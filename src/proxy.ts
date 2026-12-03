@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 /**
  * Optimistic redirect for signed-out visitors: it only checks that a session
- * cookie exists. The real checks run on the server (requireUser/requireAdmin
+ * cookie exists. The real checks run on the server (protect()
  * and the tRPC procedures), so a forged cookie gets nothing.
  */
 export function proxy(request: NextRequest) {

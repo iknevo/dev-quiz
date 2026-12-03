@@ -11,20 +11,50 @@ import { safeRedirect } from "./safe-redirect";
 /** The current session, deduplicated per request. */
 export const getSession = cache(async () => auth.api.getSession({ headers: await headers() }));
 
-/** For server components: redirect to sign-in when signed out. */
-export async function requireUser(returnTo: string) {
+export type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
+export type Role = "user" | "admin";
+
+type GuestOnlyOptions = {
+  guestOnly: true;
+  /** Where a signed-in visitor is sent instead. Defaults to "/". */
+  returnTo?: string | null;
+};
+
+type SignedInOptions = {
+  guestOnly?: false;
+  /** Minimum role. Omit (or "user") for any signed-in user. */
+  role?: Role;
+  /** Where to come back to after signing in. Defaults to "/". */
+  returnTo?: string | null;
+};
+
+/**
+ * One guard for server components (pages and route files), checked per page:
+ * layouts don't re-render on client navigation, so never guard only there.
+ *
+ * - `{ guestOnly: true }`: signed-in visitors are redirected to `returnTo`.
+ * - otherwise: guests go to `/sign-in?next=returnTo`; a user below `role` gets a 404,
+ *   which hides that the admin area exists.
+ *
+ * Data access is guarded separately by the tRPC procedures.
+ */
+export async function protect(options: GuestOnlyOptions): Promise<null>;
+export async function protect(options?: SignedInOptions): Promise<Session>;
+export async function protect(
+  options: GuestOnlyOptions | SignedInOptions = {}
+): Promise<Session | null> {
   const session = await getSession();
+  const returnTo = safeRedirect(options.returnTo ?? null);
 
-  if (!session) redirect(`/sign-in?next=${encodeURIComponent(safeRedirect(returnTo))}`);
+  if (options.guestOnly) {
+    if (session) redirect(returnTo);
 
-  return session;
-}
+    return null;
+  }
 
-/** For server components: sign-in for guests, 404 for non-admins (hides that the admin area exists). */
-export async function requireAdmin(returnTo: string) {
-  const session = await requireUser(returnTo);
+  if (!session) redirect(`/sign-in?next=${encodeURIComponent(returnTo)}`);
 
-  if (session.user.role !== "admin") notFound();
+  if (options.role === "admin" && session.user.role !== "admin") notFound();
 
   return session;
 }
