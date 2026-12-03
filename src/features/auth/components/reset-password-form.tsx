@@ -1,6 +1,7 @@
 "use client";
 
 import { type ResetPasswordValues, resetPasswordSchema } from "../types/auth.schema";
+import { authCall } from "../utils/auth-call";
 import { authErrorMessage } from "../utils/auth-errors";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
@@ -23,7 +24,9 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
   const onSubmit = form.handleSubmit(async ({ password }) => {
     setError(null);
-    const { error } = await authClient.resetPassword({ newPassword: password, token });
+    const { error } = await authCall(() =>
+      authClient.resetPassword({ newPassword: password, token })
+    );
 
     if (error) {
       setError(authErrorMessage(error));

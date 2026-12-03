@@ -1,5 +1,6 @@
 "use client";
 
+import { authCall } from "../utils/auth-call";
 import { authErrorMessage } from "../utils/auth-errors";
 import { useState } from "react";
 
@@ -28,11 +29,13 @@ export function OAuthButtons({
 
   const signIn = async (provider: Provider) => {
     setPending(provider);
-    const { error } = await authClient.signIn.social({
-      provider,
-      callbackURL: next,
-      errorCallbackURL: "/sign-in?error=oauth",
-    });
+    const { error } = await authCall(() =>
+      authClient.signIn.social({
+        provider,
+        callbackURL: next,
+        errorCallbackURL: "/sign-in?error=oauth",
+      })
+    );
 
     // On success the browser is already redirecting to the provider.
     if (error) {

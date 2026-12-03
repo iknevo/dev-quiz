@@ -2,6 +2,7 @@
 
 import { useCooldown } from "../hooks/use-cooldown";
 import { EMAIL_COPY, type EmailKind } from "../types/email-kind";
+import { authCall } from "../utils/auth-call";
 import { authErrorMessage } from "../utils/auth-errors";
 import { inboxLinkFor } from "../utils/inbox-links";
 import Link from "next/link";
@@ -41,7 +42,7 @@ export function EmailSent({ kind, email, next }: { kind: EmailKind; email: strin
 
   const onResend = async () => {
     setSending(true);
-    const { error } = await resend(kind, email, next);
+    const { error } = await authCall(() => resend(kind, email, next));
 
     setSending(false);
     if (error) {

@@ -2,6 +2,7 @@
 
 import { type EmailOnlyValues, emailOnlySchema } from "../types/auth.schema";
 import { checkEmailHref } from "../types/email-kind";
+import { authCall } from "../utils/auth-call";
 import { authErrorMessage } from "../utils/auth-errors";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
@@ -23,10 +24,12 @@ export function ForgotPasswordForm() {
 
   const onSubmit = form.handleSubmit(async ({ email }) => {
     setError(null);
-    const { error } = await authClient.requestPasswordReset({
-      email,
-      redirectTo: "/reset-password",
-    });
+    const { error } = await authCall(() =>
+      authClient.requestPasswordReset({
+        email,
+        redirectTo: "/reset-password",
+      })
+    );
 
     if (error) {
       setError(authErrorMessage(error));

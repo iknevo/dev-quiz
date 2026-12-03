@@ -1,11 +1,14 @@
 "use client";
 
+import { authCall } from "../utils/auth-call";
+import { authErrorMessage } from "../utils/auth-errors";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { authClient } from "@/lib/auth-client";
 
+import { UserAvatar } from "@/components/common/user-avatar";
 import { ChartIcon, LogoutIcon, ShieldIcon, UserIcon } from "@/components/icons";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -18,16 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-
-function Avatar({ name, image }: { name: string; image?: string | null }) {
-  if (image) {
-    // Provider avatars are tiny remote images; rendered pixelated to match the theme.
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={image} alt="" className="pixelated size-full object-cover" />;
-  }
-
-  return <span className="pixel-label text-base">{name.trim()[0]?.toUpperCase() ?? "?"}</span>;
-}
+import { toast } from "@/components/ui/toast";
 
 /** Header account control: a sign-in button for guests, a menu for signed-in users. */
 export function UserMenu() {
@@ -47,7 +41,17 @@ export function UserMenu() {
 
   const { user } = session;
   const signOut = async () => {
-    await authClient.signOut();
+    const { error } = await authCall(() => authClient.signOut());
+
+    if (error) {
+      toast.add({
+        type: "error",
+        title: "Couldn't sign out",
+        description: authErrorMessage(error),
+      });
+
+      return;
+    }
     queryClient.clear();
     router.push("/");
     router.refresh();
@@ -65,7 +69,7 @@ export function UserMenu() {
           />
         }
       >
-        <Avatar name={user.name} image={user.image} />
+        <UserAvatar image={user.image} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuGroup>

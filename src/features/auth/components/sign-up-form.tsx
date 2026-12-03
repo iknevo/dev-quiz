@@ -2,6 +2,7 @@
 
 import { type SignUpValues, signUpSchema } from "../types/auth.schema";
 import { checkEmailHref } from "../types/email-kind";
+import { authCall } from "../utils/auth-call";
 import { authErrorMessage } from "../utils/auth-errors";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
@@ -23,7 +24,9 @@ export function SignUpForm({ next }: { next: string }) {
 
   const onSubmit = form.handleSubmit(async ({ name, email, password }) => {
     setError(null);
-    const { error } = await authClient.signUp.email({ name, email, password, callbackURL: next });
+    const { error } = await authCall(() =>
+      authClient.signUp.email({ name, email, password, callbackURL: next })
+    );
 
     if (error) {
       setError(authErrorMessage(error));

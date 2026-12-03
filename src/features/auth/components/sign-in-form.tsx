@@ -7,6 +7,7 @@ import {
   signInSchema,
 } from "../types/auth.schema";
 import { checkEmailHref } from "../types/email-kind";
+import { authCall } from "../utils/auth-call";
 import { authErrorMessage } from "../utils/auth-errors";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
@@ -32,7 +33,9 @@ function PasswordSignIn({ next }: { next: string }) {
 
   const onSubmit = form.handleSubmit(async (values) => {
     setMessage(null);
-    const { error } = await authClient.signIn.email({ ...values, callbackURL: next });
+    const { error } = await authCall(() =>
+      authClient.signIn.email({ ...values, callbackURL: next })
+    );
 
     if (error) {
       if (error.code === "EMAIL_NOT_VERIFIED") {
@@ -93,11 +96,13 @@ function MagicLinkSignIn({ next }: { next: string }) {
 
   const onSubmit = form.handleSubmit(async ({ email }) => {
     setError(null);
-    const { error } = await authClient.signIn.magicLink({
-      email,
-      callbackURL: next,
-      errorCallbackURL: "/sign-in?error=INVALID_TOKEN",
-    });
+    const { error } = await authCall(() =>
+      authClient.signIn.magicLink({
+        email,
+        callbackURL: next,
+        errorCallbackURL: "/sign-in?error=INVALID_TOKEN",
+      })
+    );
 
     if (error) {
       setError(authErrorMessage(error));
