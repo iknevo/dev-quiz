@@ -12,8 +12,8 @@ const PERKS = [
 ];
 
 /**
- * Two-column auth layout. The left panel is always dark and shows the Pixel
- * Blast background with a short pitch over it; it's hidden on small screens.
+ * Two-column auth layout. The left panel shows the Pixel Blast background
+ * with a short pitch over it, follows the theme, and is hidden on small screens.
  * The page's content goes on the right.
  */
 export function AuthLayout({
@@ -29,8 +29,7 @@ export function AuthLayout({
 }) {
   return (
     <main className="grid flex-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      {/* `dark` pins this panel to the dark palette, even in light mode. */}
-      <aside className="dark border-pixel-shadow bg-background text-foreground relative hidden overflow-hidden border-r-2 lg:block">
+      <aside className="border-pixel-shadow bg-background text-foreground relative hidden overflow-hidden border-r-2 lg:block">
         <AuthBackground />
         {/* Scrim so the copy stays readable over the brightest pixels. */}
         <div
@@ -41,12 +40,12 @@ export function AuthLayout({
           <LogoMark className="size-12" />
           <div className="flex max-w-md flex-col gap-6">
             <p className="pixel-label text-3xl leading-tight xl:text-4xl">
-              Practice that <span className="text-accent">actually sticks.</span>
+              Practice that <span className="text-primary dark:text-accent">actually sticks.</span>
             </p>
             <ul className="flex flex-col gap-3 text-sm">
               {PERKS.map(({ icon: Icon, text }) => (
                 <li key={text} className="flex items-center gap-3">
-                  <span className="border-pixel-shadow bg-muted text-accent flex size-8 shrink-0 items-center justify-center border-2">
+                  <span className="border-pixel-shadow bg-muted text-primary dark:text-accent flex size-8 shrink-0 items-center justify-center border-2">
                     <Icon className="size-6" />
                   </span>
                   {text}
