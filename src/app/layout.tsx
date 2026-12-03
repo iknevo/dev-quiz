@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { SiteHeader } from "@/components/common/site-header";
 
 import "./globals.css";
+import { UserMenu } from "@/features/auth/components/user-menu";
 import { Providers } from "@/providers";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -38,7 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full flex-col">
         <Providers>
-          <SiteHeader />
+          <SiteHeader account={<UserMenu />} />
           {children}
         </Providers>
       </body>
