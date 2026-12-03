@@ -45,9 +45,9 @@ export function PixelFrame({
           )}
         >
           <span aria-hidden="true" className="flex gap-1">
-            <span className="bg-destructive size-2" />
-            <span className="bg-accent size-2" />
-            <span className="bg-success size-2" />
+            <span className="bg-destructive size-2 shadow-[0_0_0_1px_var(--pixel-shadow)]" />
+            <span className="bg-accent size-2 shadow-[0_0_0_1px_var(--pixel-shadow)]" />
+            <span className="bg-success size-2 shadow-[0_0_0_1px_var(--pixel-shadow)]" />
           </span>
           {title && <h2 className="flex-1 truncate text-xs tracking-widest">{title}</h2>}
           {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}

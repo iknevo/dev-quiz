@@ -32,6 +32,7 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -364,7 +365,9 @@ export function StyleguideShowcase() {
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" />}>Menu</DropdownMenuTrigger>
             <DropdownMenuContent>
-              <DropdownMenuLabel>Account</DropdownMenuLabel>
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Account</DropdownMenuLabel>
+              </DropdownMenuGroup>
               <DropdownMenuItem>
                 <Icons.UserIcon /> Profile <DropdownMenuShortcut>P</DropdownMenuShortcut>
               </DropdownMenuItem>
