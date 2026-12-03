@@ -1,0 +1,58 @@
+import type { ObjectId } from "mongodb";
+
+import type {
+  CategoryColor,
+  CategoryIconKey,
+  CodeLang,
+  Difficulty,
+  QuestionStatus,
+  QuestionType,
+} from "./content.constants";
+
+export type CategoryDoc = {
+  _id: ObjectId;
+  slug: string;
+  name: string;
+  description: string;
+  icon: CategoryIconKey;
+  color: CategoryColor;
+  order: number;
+  isPublished: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type QuestionOption = { id: string; text: string };
+export type QuestionCode = { lang: CodeLang; source: string };
+
+export type QuestionDoc = {
+  _id: ObjectId;
+  categoryId: ObjectId;
+  type: QuestionType;
+  /** Markdown. */
+  prompt: string;
+  code: QuestionCode | null;
+  options: QuestionOption[];
+  correctOptionIds: string[];
+  /** Markdown, shown after the player answers. */
+  explanation: string;
+  difficulty: Difficulty;
+  tags: string[];
+  status: QuestionStatus;
+  /** `contentHash(prompt, code.source)`, for duplicate detection. */
+  contentHash: string;
+  stats: { answered: number; correct: number };
+  authorId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/** A category as sent to the client (ids as strings). */
+export type Category = Omit<CategoryDoc, "_id"> & { id: string };
+
+export type CategoryWithCounts = Category & {
+  counts: Record<QuestionStatus | "total", number>;
+};
+
+/** A question as sent to admin screens (ids as strings, includes the answer). */
+export type Question = Omit<QuestionDoc, "_id" | "categoryId"> & { id: string; categoryId: string };
