@@ -1,5 +1,4 @@
 {
-  "*.{js,jsx,ts,tsx,json,jsonc,css}": [
-    "biome check --write --no-errors-on-unmatched --files-ignore-unknown=true"
-  ]
+  "*.{ts,tsx,js,jsx,mjs}": ["eslint --fix", "prettier --write"],
+  "*.{json,md}": ["prettier --write"]
 }
