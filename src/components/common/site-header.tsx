@@ -15,6 +15,12 @@ export function SiteHeader({ account }: { account?: React.ReactNode }) {
           <Logo />
         </Link>
         <nav aria-label="Main" className="ml-auto flex items-center gap-2">
+          <Link
+            href="/play"
+            className="pixel-label text-foreground hover:text-primary hidden px-2 text-xs sm:inline"
+          >
+            Play
+          </Link>
           {process.env.NODE_ENV !== "production" && (
             <Link
               href="/styleguide"

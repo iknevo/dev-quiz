@@ -54,5 +54,11 @@ export type CategoryWithCounts = Category & {
   counts: Record<QuestionStatus | "total", number>;
 };
 
+/** A published category on the play screen, with its published-question counts. */
+export type PlayableCategory = Category & {
+  questionCount: number;
+  byDifficulty: Record<Difficulty, number>;
+};
+
 /** A question as sent to admin screens (ids as strings, includes the answer). */
 export type Question = Omit<QuestionDoc, "_id" | "categoryId"> & { id: string; categoryId: string };

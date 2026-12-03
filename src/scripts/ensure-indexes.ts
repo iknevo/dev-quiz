@@ -6,6 +6,7 @@
 import { MongoClient } from "mongodb";
 
 import { ensureContentIndexes } from "@/features/core/utils/content-indexes";
+import { ensureQuizIndexes } from "@/features/quiz/utils/quiz-indexes";
 
 const uri = process.env.MONGODB_URI;
 const dbName = process.env.MONGODB_DB ?? "dev-quiz";
@@ -19,6 +20,7 @@ const client = new MongoClient(uri);
 
 try {
   await ensureContentIndexes(client.db(dbName));
+  await ensureQuizIndexes(client.db(dbName));
   console.info(`Indexes are in place on ${dbName}.`);
 } finally {
   await client.close();

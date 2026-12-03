@@ -1,8 +1,13 @@
 import "server-only";
 
 import type { CategoryValues } from "../types/category.schema";
-import type { QuestionStatus } from "../types/content.constants";
-import type { Category, CategoryDoc, CategoryWithCounts } from "../types/content.types";
+import type { Difficulty, QuestionStatus } from "../types/content.constants";
+import type {
+  Category,
+  CategoryDoc,
+  CategoryWithCounts,
+  PlayableCategory,
+} from "../types/content.types";
 import { TRPCError } from "@trpc/server";
 import { MongoServerError } from "mongodb";
 
@@ -126,4 +131,39 @@ export async function deleteCategory(id: string) {
   const { deletedCount } = await categoriesCollection().deleteOne({ _id: oid(id) });
 
   if (deletedCount === 0) throw notFound();
+}
+
+/** Published categories with their published-question counts, in display order. */
+export async function listPlayableCategories(): Promise<PlayableCategory[]> {
+  const [docs, grouped] = await Promise.all([
+    categoriesCollection().find({ isPublished: true }).sort({ order: 1, name: 1 }).toArray(),
+    questionsCollection()
+      .aggregate<{ _id: { categoryId: CategoryDoc["_id"]; difficulty: Difficulty }; n: number }>([
+        { $match: { status: "published" } },
+        {
+          $group: { _id: { categoryId: "$categoryId", difficulty: "$difficulty" }, n: { $sum: 1 } },
+        },
+      ])
+      .toArray(),
+  ]);
+
+  return docs.map((doc) => {
+    const byDifficulty = { easy: 0, medium: 0, hard: 0 };
+
+    for (const g of grouped) {
+      if (g._id.categoryId.equals(doc._id)) byDifficulty[g._id.difficulty] += g.n;
+    }
+
+    return {
+      ...toCategory(doc),
+      byDifficulty,
+      questionCount: byDifficulty.easy + byDifficulty.medium + byDifficulty.hard,
+    };
+  });
+}
+
+export async function getPlayableCategory(slug: string) {
+  const all = await listPlayableCategories();
+
+  return all.find((c) => c.slug === slug) ?? null;
 }

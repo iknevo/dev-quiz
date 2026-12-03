@@ -1,5 +1,9 @@
+import Link from "next/link";
+
 import { PixelFrame } from "@/components/common/pixel-frame";
+import { PlayIcon } from "@/components/icons";
 import { LogoMark } from "@/components/icons/logo";
+import { buttonVariants } from "@/components/ui/button";
 
 import { HealthBadge } from "@/features/public/components/health-badge";
 
@@ -14,7 +18,10 @@ export default function LandingPage() {
       <PixelFrame title="system status" className="w-full max-w-sm text-left">
         <HealthBadge />
       </PixelFrame>
-      <p className="pixel-label animate-blink text-sm">Press start · coming soon</p>
+      <Link href="/play" className={buttonVariants({ size: "lg" })}>
+        <PlayIcon />
+        Press start
+      </Link>
     </main>
   );
 }

@@ -17,6 +17,7 @@ import {
 } from "@/features/core/types/import.schema";
 import { contentHash } from "@/features/core/utils/content-hash";
 import { ensureContentIndexes } from "@/features/core/utils/content-indexes";
+import { ensureQuizIndexes } from "@/features/quiz/utils/quiz-indexes";
 
 const CATEGORIES: CategoryValues[] = [
   {
@@ -73,6 +74,7 @@ try {
   const db = client.db(dbName);
 
   await ensureContentIndexes(db);
+  await ensureQuizIndexes(db);
 
   const categories = db.collection("categories");
   const now = new Date();

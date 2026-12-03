@@ -36,8 +36,10 @@ async function create(): Promise<TestDb> {
   const mongo = await import("@/lib/db");
   const root = await import("@/services/trpc/root");
   const { ensureContentIndexes } = await import("@/features/core/utils/content-indexes");
+  const { ensureQuizIndexes } = await import("@/features/quiz/utils/quiz-indexes");
 
   await ensureContentIndexes(mongo.db);
+  await ensureQuizIndexes(mongo.db);
 
   return { replSet, mongo, root };
 }

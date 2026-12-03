@@ -7,11 +7,28 @@ import { ZodError, z } from "zod";
 
 import { auth } from "@/lib/auth";
 
-/** Per-request context: request headers plus the Better Auth session, or null for guests. */
+import type { Player } from "@/features/quiz/types/attempt.types";
+import { GUEST_COOKIE } from "@/features/quiz/types/quiz.constants";
+
+const GUEST_ID = /^[0-9a-f-]{36}$/i;
+const GUEST_COOKIE_PATTERN = new RegExp(`(?:^|;\\s*)${GUEST_COOKIE}=([^;]+)`);
+
+/** The guest cookie value, if it's a well-formed UUID. */
+function readGuestId(headers: Headers) {
+  const match = headers.get("cookie")?.match(GUEST_COOKIE_PATTERN);
+  const value = match ? decodeURIComponent(match[1]) : null;
+
+  return value && GUEST_ID.test(value) ? value : null;
+}
+
+/**
+ * Per-request context: request headers, the Better Auth session (null for
+ * guests) and the guest id cookie that keys guest quiz attempts.
+ */
 export const createTRPCContext = cache(async (opts: { headers: Headers }) => {
   const session = await auth.api.getSession({ headers: opts.headers });
 
-  return { headers: opts.headers, session };
+  return { headers: opts.headers, session, guestId: readGuestId(opts.headers) };
 });
 
 export type TRPCContext = Awaited<ReturnType<typeof createTRPCContext>>;
@@ -45,4 +62,18 @@ export const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
   if (ctx.session.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
 
   return next({ ctx });
+});
+
+/**
+ * Anyone who can play: `ctx.player` is the signed-in user, the guest from the
+ * cookie, or null for a guest who hasn't started a quiz yet.
+ */
+export const playerProcedure = t.procedure.use(({ ctx, next }) => {
+  const player: Player | null = ctx.session
+    ? { userId: ctx.session.user.id, guestId: ctx.guestId }
+    : ctx.guestId
+      ? { userId: null, guestId: ctx.guestId }
+      : null;
+
+  return next({ ctx: { ...ctx, player } });
 });
