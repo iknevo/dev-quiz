@@ -1,0 +1,3 @@
+[test]
+# Lets `bun test` run the same suite as `bun run test` (Vitest).
+preload = ["./src/test/bun-preload.mjs"]
