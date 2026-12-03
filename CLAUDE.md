@@ -1,0 +1,101 @@
+# DevQuiz
+
+A pixel-art quiz app where developers practice frontend, backend, React, Next.js and more. It succeeds `~/code/sandbox/react-quiz`, which stays untouched as the reference. The point is **learning**: an explanation after every answer, review of mistakes, and accuracy per category. Guests can play; signing in saves progress. Admins manage users, categories and questions.
+
+- **Full plan (phases, data model, rules):** `~/.claude/plans/looking-at-this-app-snoopy-flurry.md`
+- **Out of scope for v1:** spaced repetition, XP, levels and leaderboards, AI-generated questions, CSV import, typed or coding answers, candidate screening, and i18n.
+
+@AGENTS.md
+
+## Status
+
+| Phase                                                                                                 | State        |
+| ----------------------------------------------------------------------------------------------------- | ------------ |
+| 0. Scaffold (Next 16.5, Bun, tRPC, Mongo, shadcn Base UI, CI)                                         | ✅ committed |
+| 1. Pixel design system (Sweetie 16, restyled ui, icons, Tone.js sounds, `/styleguide`)                | ✅ committed |
+| 2. Auth (Better Auth, Gmail email, auth pages, account menu, guards)                                  | ✅ committed |
+| 3. Categories and question manager (admin), JSON import/export, seed of the 15 legacy React questions | ✅ committed |
+| 4. Quiz play loop                                                                                     | ✅ committed |
+| 5. Learner area: review mistakes, profile stats                                                       | **next**     |
+| 6. Admin users and dashboard                                                                          |              |
+| 7. Hardening and launch                                                                               |              |
+
+- **Content:** schemas, types and services for categories and questions live in `features/core` (`types/` is pure Zod, so scripts can import it). The admin UI and the `admin` tRPC router live in `features/admin`. Shared rendering is in `components/common/markdown.tsx` and `code-block.tsx` (Shiki, with a Sweetie 16 CSS-variables theme), plus `features/core/components/question-card.tsx`.
+- **Duplicates:** a question's `contentHash` is the normalized prompt plus its code. Import and create both refuse a duplicate.
+- **Quiz:** `features/quiz`. The server grades answers, and nothing sent before an answer contains `correctOptionIds` or the explanation. Each item stores `servedAt`, so timed mode is judged by server time (30 s plus 2 s grace) and a reload can't restart the timer. Guests are keyed by the httpOnly `dq_guest` cookie, which `quiz.start` sets. Their attempts have `expiresAt` and are deleted by a TTL index after 24 h. Use `playerProcedure` for anything a guest may call. A missing or foreign attempt is NOT_FOUND.
+- **Scripts:** `bun run db:indexes` creates the indexes. `bun run db:seed` adds 4 categories and the 15 legacy React questions from `src/scripts/data/react-legacy.json`. It never overwrites existing documents.
+
+## Commands
+
+```bash
+bun run dev            # the user usually has this running on :3000; leave it alone
+bun run lint           # eslint (flat config: eslint-config-next core-web-vitals + typescript)
+bun run format         # prettier (trivago import sort + tailwind class sort)
+bun run typecheck      # next typegen && tsc
+bun run test           # vitest (src/**/*.test.ts); `bun test` runs the same suite via bunfig.toml
+bun run admin:promote <email> [--demote]
+```
+
+Before saying a change is done, run lint, typecheck and test, and `format` first. The Husky pre-commit hook runs eslint --fix and prettier on staged files, and commitlint enforces conventional commits.
+
+## Architecture (feature-based)
+
+- **`src/app/`** holds the pages and layouts themselves: a `page.tsx` checks access with `protect()`, prefetches, and composes feature components. There are no per-feature `routes/` folders (that pattern came from the React app).
+- **`src/features/<x>/`** contains `components/ hooks/ server/ services/ types/ utils/ providers/`. Features import from `components/`, `lib/`, `hooks/`, `utils/` and `features/core`, never from each other's internals. `features/auth` exports guards and `UserMenu` for others to use.
+- **`src/components/`**:
+  - `ui/` is shadcn on Base UI, restyled pixel. We own these files.
+  - `common/` holds shared pieces: PixelFrame, SegmentedProgress, Kbd, ThemeToggle, VolumeControl, SiteHeader, UserAvatar.
+  - `form/` has TextField, which is wired to react-hook-form and gets the password toggle automatically.
+  - `icons/` is the only place icons are imported from.
+  - `backgrounds/` holds React Bits components.
+- **Server code** lives in `services/` or `server/` folders and starts with `import "server-only"`. Scripts in `src/scripts/` must not import server-only modules; they open their own `MongoClient`.
+- **tRPC:**
+  - `src/services/trpc/init.ts` defines `publicProcedure`, `protectedProcedure` and `adminProcedure`; the context carries the Better Auth `session`.
+  - Feature routers are merged in `services/trpc/root.ts`.
+  - Wrap `useTRPC().x.queryOptions()` in a feature `hooks/` file.
+  - Server-side prefetching goes through `services/trpc/server.tsx` (`trpc`, `prefetch`, `HydrateClient`, `caller`).
+- **Env:** `src/lib/env.ts` (t3-env). `EMAIL_TRANSPORT=console` prints emails, including their links, to the server log instead of sending them.
+- **Mongo:** one cached client in `src/lib/db.ts`, using the official driver with no Mongoose. Better Auth uses the same client, which enables transactions. That requires a replica set: Atlas is one, and for local tests use `MongoMemoryReplSet`.
+
+## Auth
+
+- **Config:** `src/lib/auth.ts`, with email and password (verification required, and signing in unverified resends the link), magic link, GitHub and Google (only included when their env keys are set), the admin plugin, and rate limiting stored in the database.
+- **Pages:** `src/app/(auth)/*`, using a two-column `AuthLayout` from `features/auth/components`. The left panel is the Pixel Blast background and follows the theme.
+- **Email-sent page:** sign-up, magic links, password reset and unverified sign-ins all go to `/check-email?type=verify|magic|reset&email=…&next=…`.
+- **Server guards:** one `protect()` in `features/auth/utils/session.ts`, called at the top of each page route (never only in a layout, which doesn't re-render on navigation):
+  - `await protect({ returnTo })` for any signed-in user, `protect({ role: "admin", returnTo })` for admins, and `protect({ guestOnly: true, returnTo: next })` on sign-in and sign-up.
+  - Non-admins get a 404, not a 403, because `forbidden()` is still experimental.
+  - `src/proxy.ts` (Next 16's replacement for middleware) only does optimistic cookie redirects; data is guarded by the tRPC procedures.
+- **Client calls:** always wrap browser auth calls as `await authCall(() => authClient.x(...))`. Better Auth throws on network failure, and the wrapper turns that into `{ error }`. Turn errors into text with `authErrorMessage(error)`.
+- **Redirect targets:** pass them through `safeRedirect()`.
+
+## UI conventions
+
+- **Theme:** the Sweetie 16 palette is in `src/app/globals.css` as `--sw-0` to `--sw-15`, mapped onto shadcn tokens, plus `success*`, `destructive-strong`, `warning` and `pixel-shadow`. Dark is the default. The contrast of every token pair was checked to WCAG AA, so keep it that way.
+- **Pixel utilities:** `pixel-shadow`, `pixel-shadow-sm`, `pixel-press`, `pixel-inset`, `pixel-border`, `pixel-label`, `bg-dither` and `pixelated`, and the animations `animate-blink`, `animate-shake`, `animate-pop` and `animate-pixel-spin`.
+- **Fonts:** Silkscreen (`pixel-label` / `font-pixel`) only for UI chrome: headings, buttons, badges, the HUD and labels. Content uses Geist, and code uses Geist Mono.
+- **Icons:** pixelarticons, imported from `@/components/icons`. They are only always sharp at **24 or 48px** (`size-6`, `size-12`); some blur at 12px.
+- **Toasts:** the built-in Base UI toast, used as `toast.add({ type, title, description })` from `@/components/ui/toast`. No sonner.
+- **Sounds:** Tone.js through `useSfx().play(name)`, with the sounds defined in `src/services/sfx/sounds.ts`. Primitives never play sounds themselves.
+- **`cn` package:** `cn` comes from the `cn` package by shadcn. Like tailwind-merge, it **drops `leading-*` when a `text-*` size class is also passed**, so set line-height inline when it matters.
+- **Links that look like buttons:** use `<Link className={buttonVariants()}>`, not `<Button render={<Link/>}>`, which gives the link the wrong role.
+- **Adding shadcn components:** `components.json` lists phosphor as the icon library, so swap any phosphor imports for `@/components/icons` after `shadcn add`. Base UI menu labels must sit inside a `DropdownMenuGroup`, or opening the menu crashes.
+- **React Bits:** add components with `bunx shadcn add @react-bits/<Name>-TS-TW` (the registry is in `components.json`), move them into `components/backgrounds/`, and keep the license note (MIT + Commons Clause). Pixel Blast forces `relative` on its root, so position it with a wrapper div.
+
+## Verifying changes (lessons learned)
+
+- **Integration tests** start Mongo through `src/test/test-db.ts`. Bun's runner (`bun test`) shares modules across test files, so one replica set serves them all. `src/test/bun-preload.mjs` stubs `server-only` and stops that replica set at the end.
+- **Never test against the user's Atlas database or Gmail.** For end-to-end tests:
+  1. Start a `MongoMemoryReplSet`.
+  2. `next build` and `next start -p 3123` with env overrides: `MONGODB_URI` set to the replica set, `MONGODB_DB=devquiz-e2e`, `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` set to `http://localhost:3123`, and `EMAIL_TRANSPORT=console`.
+  3. Drive it with Playwright, reading links from the server log.
+- **Leave the user's dev server on :3000 alone.** Next 16 refuses a second `next dev` in the same folder. Read-only screenshots against :3000 are fine.
+- **Stop background processes by PID.** `pkill -f "<pattern>"` also matches the shell running the command and kills it.
+- **Headless WebGL** (Pixel Blast) needs `--use-angle=swiftshader --enable-unsafe-swiftshader`.
+- **Next 16.5 changes things.** Read `node_modules/next/dist/docs/` before using an API you're unsure of.
+
+## Git
+
+- Conventional commits, split into logical commits.
+- **Never add a `Co-Authored-By` trailer or any other Claude attribution.**
+- Commit only when the user asks.
