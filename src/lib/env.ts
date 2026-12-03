@@ -14,6 +14,8 @@ export const env = createEnv({
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     GMAIL_USER: z.email().optional(),
     GMAIL_APP_PASSWORD: z.string().min(1).optional(),
+    /** "console" logs emails instead of sending them (local testing). Defaults to smtp when Gmail creds exist. */
+    EMAIL_TRANSPORT: z.enum(["smtp", "console"]).optional(),
   },
   client: {
     NEXT_PUBLIC_APP_URL: z.url(),
@@ -30,6 +32,7 @@ export const env = createEnv({
     GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
     GMAIL_USER: process.env.GMAIL_USER,
     GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD,
+    EMAIL_TRANSPORT: process.env.EMAIL_TRANSPORT,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   },
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,
