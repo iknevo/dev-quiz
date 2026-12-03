@@ -6,6 +6,7 @@
  *
  * Each icon is a deep import, so only the icons used end up in the bundle.
  */
+export { Archive as ArchiveIcon } from "pixelarticons/react/Archive.js";
 export { ArrowLeft as ArrowLeftIcon } from "pixelarticons/react/ArrowLeft.js";
 export { ArrowRight as ArrowRightIcon } from "pixelarticons/react/ArrowRight.js";
 export { Bookmark as BookmarkIcon } from "pixelarticons/react/Bookmark.js";

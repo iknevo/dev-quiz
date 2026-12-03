@@ -1,0 +1,45 @@
+import { TRPCError } from "@trpc/server";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+
+import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
+import { QuestionForm } from "@/features/admin/components/question-form";
+import { StatusBadge } from "@/features/admin/components/status-badge";
+import { protect } from "@/features/auth/utils/session";
+import { HydrateClient, caller, prefetch, trpc } from "@/services/trpc/server";
+
+export const metadata: Metadata = { title: "Edit question · Admin", robots: { index: false } };
+
+export default async function EditQuestionPage({ params }: PageProps<"/admin/questions/[id]">) {
+  const { id } = await params;
+
+  await protect({ role: "admin", returnTo: `/admin/questions/${id}` });
+
+  if (!/^[a-f\d]{24}$/i.test(id)) notFound();
+
+  const question = await (await caller()).admin.questions.byId({ id }).catch((error: unknown) => {
+    if (error instanceof TRPCError && error.code === "NOT_FOUND") return null;
+    throw error;
+  });
+
+  if (!question) notFound();
+
+  prefetch(trpc.admin.categories.list.queryOptions());
+
+  const { answered, correct } = question.stats;
+
+  return (
+    <HydrateClient>
+      <AdminPageHeader
+        title="Edit question"
+        description={
+          answered
+            ? `Answered ${answered} time(s), ${Math.round((correct / answered) * 100)}% correct.`
+            : "Nobody has answered it yet."
+        }
+        actions={<StatusBadge status={question.status} />}
+      />
+      <QuestionForm key={question.updatedAt.toISOString()} question={question} />
+    </HydrateClient>
+  );
+}
