@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "category": "react",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "Which is the most popular JavaScript framework?",
+      "options": ["Angular", "React", "Svelte", "Vue"],
+      "correct": [1],
+      "explanation": "React is technically a UI *library*, not a full framework, but it's the most used of the four by a wide margin in developer surveys such as Stack Overflow's and State of JS. Angular, Vue and Svelte are all popular too, just less widely used.",
+      "difficulty": "easy",
+      "tags": ["ecosystem"]
+    },
+    {
+      "type": "single",
+      "prompt": "Which company invented React?",
+      "options": ["Google", "Apple", "Netflix", "Facebook"],
+      "correct": [3],
+      "explanation": "React was created at Facebook (now Meta) by Jordan Walke and open-sourced in 2013. Google maintains Angular, and Apple and Netflix use React but didn't invent it.",
+      "difficulty": "easy",
+      "tags": ["history"]
+    },
+    {
+      "type": "single",
+      "prompt": "What's the fundamental building block of React apps?",
+      "options": ["Components", "Blocks", "Elements", "Effects"],
+      "correct": [0],
+      "explanation": "A React app is a tree of **components**: reusable functions that take props and return UI. *Elements* are what components return (the objects JSX creates), and *effects* are a way to sync with outside systems.",
+      "difficulty": "easy",
+      "tags": ["components"]
+    },
+    {
+      "type": "single",
+      "prompt": "What's the name of the syntax we use to describe the UI in React components?",
+      "options": ["FBJ", "Babel", "JSX", "ES2015"],
+      "correct": [2],
+      "explanation": "**JSX** is the HTML-like syntax inside components. A compiler such as Babel or SWC turns it into plain function calls (`jsx()` / `React.createElement`). Babel is the tool, not the syntax, and ES2015 is a JavaScript version.",
+      "difficulty": "easy",
+      "tags": ["jsx"]
+    },
+    {
+      "type": "single",
+      "prompt": "How does data flow naturally in React apps?",
+      "options": [
+        "From parents to children",
+        "From children to parents",
+        "Both ways",
+        "The developer decides"
+      ],
+      "correct": [0],
+      "explanation": "React uses **one-way data flow**: data goes down from parents to children through props. A child can't change its parent's data directly. To send something up, the parent passes a callback function as a prop and the child calls it.",
+      "difficulty": "easy",
+      "tags": ["props", "data-flow"]
+    },
+    {
+      "type": "single",
+      "prompt": "How to pass data into a child component?",
+      "options": ["State", "Props", "PropTypes", "Parameters"],
+      "correct": [1],
+      "explanation": "**Props** are how a parent passes data to a child: `<Avatar user={user} />`. State is data a component owns itself. PropTypes was a runtime type checker for props, and it's deprecated in favor of TypeScript.",
+      "difficulty": "easy",
+      "tags": ["props"]
+    },
+    {
+      "type": "single",
+      "prompt": "When to use derived state?",
+      "options": [
+        "Whenever the state should not trigger a re-render",
+        "Whenever the state can be synchronized with an effect",
+        "Whenever the state should be accessible to all components",
+        "Whenever the state can be computed from another state variable"
+      ],
+      "correct": [3],
+      "explanation": "If a value can be **computed from existing state or props**, compute it during render instead of storing it: `const total = items.length`. Copying it into its own state (often synced with an effect) creates two sources of truth that can drift apart and adds extra renders.",
+      "difficulty": "hard",
+      "tags": ["state", "derived-state"]
+    },
+    {
+      "type": "single",
+      "prompt": "What triggers a UI re-render in React?",
+      "options": [
+        "Running an effect",
+        "Passing props",
+        "Updating state",
+        "Adding event listeners to DOM elements"
+      ],
+      "correct": [2],
+      "explanation": "A component re-renders when its **state changes** (or when its parent re-renders). Passing the same props, running an effect or attaching listeners doesn't schedule a render by itself. Calling a state setter does.",
+      "difficulty": "medium",
+      "tags": ["rendering", "state"]
+    },
+    {
+      "type": "single",
+      "prompt": "When do we directly \"touch\" the DOM in React?",
+      "options": [
+        "When we need to listen to an event",
+        "When we need to change the UI",
+        "When we need to add styles",
+        "Almost never"
+      ],
+      "correct": [3],
+      "explanation": "Almost never. React updates the DOM for you from your state. You reach for the DOM directly, through a **ref**, only for things React doesn't manage: focusing an input, measuring an element, or integrating a non-React library.",
+      "difficulty": "medium",
+      "tags": ["dom", "refs"]
+    },
+    {
+      "type": "single",
+      "prompt": "In what situation do we use a callback to update state?",
+      "options": [
+        "When updating the state will be slow",
+        "When the updated state is very data-intensive",
+        "When the state update should happen faster",
+        "When the new state depends on the previous state"
+      ],
+      "correct": [3],
+      "explanation": "Use the updater form `setCount(c => c + 1)` when the **new state depends on the previous state**. React queues updates, so `count` inside your handler may be stale. The updater always receives the latest value, which matters when several updates are batched together.",
+      "difficulty": "hard",
+      "tags": ["state", "updater-function"]
+    },
+    {
+      "type": "single",
+      "prompt": "If we pass a function to useState, when will that function be called?",
+      "options": [
+        "On each re-render",
+        "Each time we update the state",
+        "Only on the initial render",
+        "The first time we update the state"
+      ],
+      "correct": [2],
+      "explanation": "`useState(() => expensiveInit())` is **lazy initialization**: React calls the function **only on the initial render** and ignores it afterward. Writing `useState(expensiveInit())` instead would call it on every render, even though the result is thrown away.",
+      "difficulty": "hard",
+      "tags": ["hooks", "state", "lazy-initialization"]
+    },
+    {
+      "type": "single",
+      "prompt": "Which hook to use for an API request on the component's initial render?",
+      "options": ["useState", "useEffect", "useRef", "useReducer"],
+      "correct": [1],
+      "explanation": "In plain React, **useEffect** with an empty dependency array runs after the first render, so it's the classic place to start a fetch. In real apps, prefer a data library (TanStack Query) or framework data fetching (Server Components in Next.js), which handle caching, races and loading states for you.",
+      "difficulty": "easy",
+      "tags": ["hooks", "effects", "data-fetching"]
+    },
+    {
+      "type": "single",
+      "prompt": "Which variables should go into the useEffect dependency array?",
+      "options": [
+        "Usually none",
+        "All our state variables",
+        "All state and props referenced in the effect",
+        "All variables needed for clean up"
+      ],
+      "correct": [2],
+      "explanation": "Every **reactive value used inside the effect** (state, props and anything computed from them) belongs in the dependency array. If you leave one out, the effect reads stale values. The `react-hooks/exhaustive-deps` lint rule checks this for you.",
+      "difficulty": "hard",
+      "tags": ["hooks", "effects"]
+    },
+    {
+      "type": "single",
+      "prompt": "An effect will always run on the initial render.",
+      "options": [
+        "True",
+        "It depends on the dependency array",
+        "False",
+        "It depends on the code in the effect"
+      ],
+      "correct": [0],
+      "explanation": "True. An effect **always runs after the first render** (the mount). The dependency array only controls whether it runs *again* on later renders: `[]` means never again, and `[a]` means again when `a` changes.",
+      "difficulty": "hard",
+      "tags": ["hooks", "effects"]
+    },
+    {
+      "type": "single",
+      "prompt": "When will an effect run if it doesn't have a dependency array?",
+      "options": [
+        "Only when the component mounts",
+        "Only when the component unmounts",
+        "The first time the component re-renders",
+        "Each time the component is re-rendered"
+      ],
+      "correct": [3],
+      "explanation": "With **no dependency array**, an effect runs after **every render**: the first one and each re-render. That's rarely what you want. Usually you pass `[]` (run once after mount) or list the values the effect depends on.",
+      "difficulty": "medium",
+      "tags": ["hooks", "effects"]
+    }
+  ]
+}
