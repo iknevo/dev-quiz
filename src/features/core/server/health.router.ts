@@ -1,5 +1,7 @@
 import "server-only";
+
 import { db } from "@/lib/db";
+
 import { createTRPCRouter, publicProcedure } from "@/services/trpc/init";
 
 export const healthRouter = createTRPCRouter({

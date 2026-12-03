@@ -1,4 +1,5 @@
 import "server-only";
+
 import { healthRouter } from "@/features/core/server/health.router";
 import { createCallerFactory, createTRPCRouter } from "@/services/trpc/init";
 

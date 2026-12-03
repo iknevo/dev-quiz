@@ -3,9 +3,7 @@ import { z } from "zod";
 
 export const env = createEnv({
   server: {
-    NODE_ENV: z
-      .enum(["development", "test", "production"])
-      .default("development"),
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     MONGODB_URI: z.url(),
     MONGODB_DB: z.string().min(1).default("dev-quiz"),
     BETTER_AUTH_SECRET: z.string().min(32),

@@ -1,5 +1,7 @@
 import "server-only";
+
 import { type Db, MongoClient } from "mongodb";
+
 import { env } from "@/lib/env";
 
 const globalForMongo = globalThis as unknown as {
