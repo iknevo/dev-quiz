@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Silkscreen } from "next/font/google";
+
 import { cn } from "@/lib/utils";
-import { Providers } from "@/providers";
+
+import { SiteHeader } from "@/components/common/site-header";
+
 import "./globals.css";
+import { Providers } from "@/providers";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({
@@ -17,8 +21,7 @@ const silkscreen = Silkscreen({
 
 export const metadata: Metadata = {
   title: { default: "DevQuiz", template: "%s · DevQuiz" },
-  description:
-    "Practice frontend, backend, React, Next.js and more — one pixel at a time.",
+  description: "Practice frontend, backend, React, Next.js and more - one pixel at a time.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -30,11 +33,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         "h-full antialiased",
         geistSans.variable,
         geistMono.variable,
-        silkscreen.variable,
+        silkscreen.variable
       )}
     >
       <body className="flex min-h-full flex-col">
-        <Providers>{children}</Providers>
+        <Providers>
+          <SiteHeader />
+          {children}
+        </Providers>
       </body>
     </html>
   );
