@@ -1,0 +1,96 @@
+import "server-only";
+
+import { z } from "zod";
+
+import * as categories from "@/features/core/server/categories.service";
+import * as questions from "@/features/core/server/questions.service";
+import { categoryInputSchema } from "@/features/core/types/category.schema";
+import { DIFFICULTIES, QUESTION_STATUSES } from "@/features/core/types/content.constants";
+import { objectIdSchema, questionInputSchema } from "@/features/core/types/question.schema";
+import { adminProcedure, createTRPCRouter } from "@/services/trpc/init";
+
+const idInput = z.object({ id: objectIdSchema });
+const idsInput = z.object({ ids: z.array(objectIdSchema).min(1).max(500) });
+
+export const questionFilterSchema = z.object({
+  categoryId: objectIdSchema.nullish(),
+  status: z.enum(QUESTION_STATUSES).nullish(),
+  difficulty: z.enum(DIFFICULTIES).nullish(),
+  tag: z.string().max(24).nullish(),
+  q: z.string().max(100).nullish(),
+});
+
+const categoriesRouter = createTRPCRouter({
+  list: adminProcedure.query(() => categories.listCategories()),
+
+  create: adminProcedure
+    .input(categoryInputSchema)
+    .mutation(({ input }) => categories.createCategory(input)),
+
+  update: adminProcedure
+    .input(idInput.extend({ values: categoryInputSchema }))
+    .mutation(({ input }) => categories.updateCategory(input.id, input.values)),
+
+  setPublished: adminProcedure
+    .input(idInput.extend({ isPublished: z.boolean() }))
+    .mutation(({ input }) => categories.setCategoryPublished(input.id, input.isPublished)),
+
+  move: adminProcedure
+    .input(idInput.extend({ direction: z.enum(["up", "down"]) }))
+    .mutation(({ input }) => categories.moveCategory(input.id, input.direction)),
+
+  delete: adminProcedure
+    .input(idInput)
+    .mutation(({ input }) => categories.deleteCategory(input.id)),
+});
+
+const questionsRouter = createTRPCRouter({
+  list: adminProcedure
+    .input(
+      questionFilterSchema.extend({
+        page: z.int().min(1).default(1),
+        pageSize: z.int().min(5).max(100).default(20),
+      })
+    )
+    .query(({ input }) => questions.listQuestions(input)),
+
+  tags: adminProcedure.query(() => questions.listTags()),
+
+  byId: adminProcedure.input(idInput).query(({ input }) => questions.getQuestion(input.id)),
+
+  create: adminProcedure
+    .input(questionInputSchema)
+    .mutation(({ input, ctx }) => questions.createQuestion(input, ctx.session.user.id)),
+
+  update: adminProcedure
+    .input(idInput.extend({ values: questionInputSchema }))
+    .mutation(({ input }) => questions.updateQuestion(input.id, input.values)),
+
+  setStatus: adminProcedure
+    .input(idsInput.extend({ status: z.enum(QUESTION_STATUSES) }))
+    .mutation(({ input }) => questions.setQuestionStatus(input.ids, input.status)),
+
+  delete: adminProcedure
+    .input(idsInput)
+    .mutation(({ input }) => questions.deleteQuestions(input.ids)),
+
+  /** The file is validated row by row inside the service, so it comes in untyped. */
+  importPreview: adminProcedure
+    .input(z.object({ file: z.unknown() }))
+    .mutation(({ input }) => questions.previewImport(input.file)),
+
+  importCommit: adminProcedure
+    .input(z.object({ file: z.unknown(), publish: z.boolean().default(false) }))
+    .mutation(({ input, ctx }) =>
+      questions.commitImport(input.file, { publish: input.publish, authorId: ctx.session.user.id })
+    ),
+
+  export: adminProcedure
+    .input(questionFilterSchema)
+    .mutation(({ input }) => questions.exportQuestions(input)),
+});
+
+export const adminRouter = createTRPCRouter({
+  categories: categoriesRouter,
+  questions: questionsRouter,
+});
