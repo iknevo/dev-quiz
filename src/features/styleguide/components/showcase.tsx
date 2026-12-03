@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Kbd } from "@/components/common/kbd";
 import { PixelFrame } from "@/components/common/pixel-frame";
 import { SegmentedProgress } from "@/components/common/segmented-progress";
+import { UserAvatar } from "@/components/common/user-avatar";
 import * as Icons from "@/components/icons";
 import { LogoMark } from "@/components/icons/logo";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -97,6 +98,11 @@ const PALETTE = [
   ["slate", "#566c86"],
   ["dusk", "#333c57"],
 ] as const;
+
+/** 8×8 pixel face as an inline SVG, so the "with image" avatar needs no network. */
+const SAMPLE_AVATAR = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect width="8" height="8" fill="#41a6f6"/><rect x="2" y="1" width="4" height="4" fill="#ffcd75"/><rect x="3" y="2" width="1" height="1" fill="#1a1c2c"/><rect x="5" y="2" width="1" height="1" fill="#1a1c2c"/><rect x="1" y="5" width="6" height="3" fill="#38b764"/></svg>'
+)}`;
 
 const CATEGORIES = [
   { label: "React", value: "react" },
@@ -401,6 +407,23 @@ export function StyleguideShowcase() {
             >
               {type} toast
             </Button>
+          ))}
+        </div>
+      </Section>
+
+      <Section id="avatars" title="Avatars">
+        <div className="flex flex-wrap items-end gap-6 text-xs">
+          {[
+            { label: "No image", image: null },
+            { label: "Broken image", image: "/does-not-exist.png" },
+            { label: "With image", image: SAMPLE_AVATAR },
+          ].map(({ label, image }) => (
+            <div key={label} className="flex flex-col items-center gap-2">
+              <span className="border-pixel-shadow pixel-shadow-sm size-10 border-2">
+                <UserAvatar image={image} />
+              </span>
+              {label}
+            </div>
           ))}
         </div>
       </Section>
