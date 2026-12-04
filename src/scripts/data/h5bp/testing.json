@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "category": "testing",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "What is the main advantage of having an automated test suite when you refactor code?",
+      "options": [
+        "It guarantees the refactored code runs faster",
+        "It quickly tells you whether existing behavior broke, so you can change code with confidence",
+        "It removes the need for code review",
+        "It makes the production bundle smaller"
+      ],
+      "correct": [1],
+      "explanation": "Tests are a **regression safety net**: if a refactor changes behavior they fail, often within seconds, instead of a user finding the bug. They also document how code is meant to be used. The trade-offs are the time to write and maintain them and a slower CI pipeline. They don't make code faster or the bundle smaller, and they don't replace human review.",
+      "difficulty": "easy",
+      "tags": ["testing"],
+      "references": [
+        {
+          "title": "Learn Testing (web.dev)",
+          "url": "https://web.dev/learn/testing"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "A test suite with 100% code coverage proves the code has no bugs.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. Coverage only shows which lines **ran** during the tests, not that the tests checked the right results. A test with weak or no assertions still counts as coverage, and missing cases (an empty list, a time zone, a race) can hide in fully covered code. Coverage is useful for finding untested code, but chasing 100% has diminishing returns.",
+      "difficulty": "easy",
+      "tags": ["testing", "coverage"],
+      "references": [
+        {
+          "title": "Learn Testing (web.dev)",
+          "url": "https://web.dev/learn/testing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which tool is built to run end-to-end tests that click through your app in real browser engines (Chromium, Firefox and WebKit)?",
+      "options": ["ESLint", "Playwright", "Webpack", "Prettier"],
+      "correct": [1],
+      "explanation": "**Playwright** (like Cypress or WebdriverIO) automates real browsers to test full user flows. ESLint is a linter, Prettier a code formatter, and Webpack a bundler. Unit and integration tests usually run in a test runner such as Vitest or Jest, often in Node with a simulated DOM.",
+      "difficulty": "easy",
+      "tags": ["testing", "e2e"],
+      "references": [
+        {
+          "title": "Types of tests (web.dev)",
+          "url": "https://web.dev/learn/testing/get-started/test-types"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the difference between a unit test and an integration test?",
+      "options": [
+        "A unit test checks one small piece in isolation; an integration test checks that several pieces work together, such as a route with a real database",
+        "A unit test runs in the browser; an integration test always runs on a server",
+        "A unit test is written by testers; an integration test is written by developers",
+        "A unit test checks visual appearance; an integration test checks performance"
+      ],
+      "correct": [0],
+      "explanation": "A **unit test** exercises one function or component, with its dependencies replaced by stubs if needed, so it's fast and pinpoints failures. An **integration** (or functional) test checks that units cooperate, such as an API handler with a real database, and catches mistakes at the seams that unit tests miss. Neither is tied to where it runs or who writes it.",
+      "difficulty": "easy",
+      "tags": ["testing"],
+      "references": [
+        {
+          "title": "Types of tests (web.dev)",
+          "url": "https://web.dev/learn/testing/get-started/test-types"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A code linter such as ESLint flags the condition below. What is a linter's purpose?",
+      "code": {
+        "lang": "js",
+        "source": "if (user = null) {\n  redirectToLogin();\n}"
+      },
+      "options": [
+        "To run the code and report which lines threw errors",
+        "To check that the code's types match, like a compiler",
+        "To analyze source code without running it, flagging likely bugs and enforcing team conventions",
+        "To minify the code before it's deployed"
+      ],
+      "correct": [2],
+      "explanation": "A linter performs **static analysis**: it reads the code without executing it and reports suspicious patterns, like this assignment (`=`) where a comparison (`===`) was meant, unused variables or rule violations agreed by the team. That catches bugs in the editor and keeps style consistent. It doesn't run code, and type checking is TypeScript's job.",
+      "difficulty": "medium",
+      "tags": ["linting", "tooling"],
+      "references": [
+        {
+          "title": "Client-side tooling overview",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Client-side_tools/Overview"
+        },
+        {
+          "title": "Static analysis (web.dev)",
+          "url": "https://web.dev/learn/testing/get-started/static-analysis"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these are testing best practices? Select all that apply.",
+      "options": [
+        "Keep tests independent, so they pass in any order and in isolation",
+        "Share mutable state between tests to make the suite run faster",
+        "Assert on behavior a user or caller can observe, not on private implementation details",
+        "Wait for asynchronous UI with fixed sleeps, such as two seconds, instead of waiting for a condition"
+      ],
+      "correct": [0, 2],
+      "explanation": "**Independent** tests can run in parallel and fail for one clear reason, and testing **observable behavior** lets you refactor internals without rewriting tests. Shared mutable state makes results depend on test order, and fixed sleeps are both slow and **flaky**: they fail on a slow CI machine. Wait for a condition instead, such as an element appearing.",
+      "difficulty": "medium",
+      "tags": ["testing"],
+      "references": [
+        {
+          "title": "What to test (web.dev)",
+          "url": "https://web.dev/learn/testing/get-started/what-to-test"
+        }
+      ]
+    }
+  ]
+}

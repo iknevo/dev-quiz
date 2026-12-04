@@ -1,5 +1,7 @@
 /**
- * Seed the starter categories and the 15 legacy React questions (published).
+ * Seed the categories and their questions (published): the 15 legacy React
+ * questions and the h5bp front-end interview questions, adapted into
+ * multiple choice (src/scripts/data/h5bp/README.md).
  * Idempotent: categories match by slug and questions by content hash, and
  * existing documents are never overwritten, so admin edits survive a re-run.
  *
@@ -8,8 +10,7 @@
  */
 import { MongoClient, type ObjectId } from "mongodb";
 
-import legacy from "./data/react-legacy.json";
-import type { CategoryValues } from "@/features/core/types/category.schema";
+import { CATEGORIES, SEED_FILES } from "./data/seed-data";
 import {
   importFileSchema,
   importRowSchema,
@@ -18,41 +19,6 @@ import {
 import { contentHash } from "@/features/core/utils/content-hash";
 import { ensureContentIndexes } from "@/features/core/utils/content-indexes";
 import { ensureQuizIndexes } from "@/features/quiz/utils/quiz-indexes";
-
-const CATEGORIES: CategoryValues[] = [
-  {
-    name: "React",
-    slug: "react",
-    description: "Components, props, state, hooks and effects.",
-    icon: "code",
-    color: "sw-10",
-    isPublished: true,
-  },
-  {
-    name: "Next.js",
-    slug: "nextjs",
-    description: "Routing, Server Components, caching and data fetching.",
-    icon: "zap",
-    color: "sw-11",
-    isPublished: false,
-  },
-  {
-    name: "Frontend",
-    slug: "frontend",
-    description: "HTML, CSS, the DOM, accessibility and browser APIs.",
-    icon: "layout",
-    color: "sw-4",
-    isPublished: false,
-  },
-  {
-    name: "Backend",
-    slug: "backend",
-    description: "HTTP, APIs, databases, auth and caching.",
-    icon: "database",
-    color: "sw-6",
-    isPublished: false,
-  },
-];
 
 const uri = process.env.MONGODB_URI;
 const dbName = process.env.MONGODB_DB ?? "dev-quiz";
@@ -87,40 +53,49 @@ try {
     );
   }
 
-  const file = importFileSchema.parse(legacy);
-  const react = await categories.findOne<{ _id: ObjectId }>({ slug: file.category });
-
-  if (!react) throw new Error(`Category "${file.category}" is missing after seeding categories.`);
-
   const questions = db.collection("questions");
   let inserted = 0;
+  let total = 0;
 
-  for (const raw of file.questions) {
-    const fields = rowToQuestionFields(importRowSchema.parse(raw));
-    const hash = contentHash(fields.prompt, fields.code?.source);
-    const { upsertedCount } = await questions.updateOne(
-      { contentHash: hash },
-      {
-        $setOnInsert: {
-          ...fields,
-          categoryId: react._id,
-          contentHash: hash,
-          status: "published",
-          stats: { answered: 0, correct: 0 },
-          authorId: null,
-          createdAt: now,
-          updatedAt: now,
+  for (const { name, data } of SEED_FILES) {
+    const file = importFileSchema.parse(data);
+    const category = await categories.findOne<{ _id: ObjectId }>({ slug: file.category });
+
+    if (!category) throw new Error(`${name}: category "${file.category}" doesn't exist.`);
+
+    let added = 0;
+
+    for (const raw of file.questions) {
+      const fields = rowToQuestionFields(importRowSchema.parse(raw));
+      const hash = contentHash(fields.prompt, fields.code?.source);
+      const { upsertedCount } = await questions.updateOne(
+        { contentHash: hash },
+        {
+          $setOnInsert: {
+            ...fields,
+            categoryId: category._id,
+            contentHash: hash,
+            status: "published",
+            stats: { answered: 0, correct: 0 },
+            authorId: null,
+            createdAt: now,
+            updatedAt: now,
+          },
         },
-      },
-      { upsert: true }
-    );
+        { upsert: true }
+      );
 
-    inserted += upsertedCount;
+      added += upsertedCount;
+    }
+
+    inserted += added;
+    total += file.questions.length;
+    console.info(`  ${name}: ${added} new, ${file.questions.length - added} already there`);
   }
 
   console.info(
     `Seeded ${dbName}: ${CATEGORIES.length} categories checked, ${inserted} new question(s), ` +
-      `${file.questions.length - inserted} already there.`
+      `${total - inserted} already there.`
   );
 } finally {
   await client.close();

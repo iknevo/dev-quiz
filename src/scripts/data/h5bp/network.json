@@ -1,0 +1,350 @@
+{
+  "version": 1,
+  "category": "network",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "Traditionally, sites served assets from several hostnames such as static1.example.com and static2.example.com (\"domain sharding\"). Why?",
+      "options": [
+        "It got around the same-origin policy, so scripts could read responses from any domain",
+        "Browsers capped parallel HTTP/1.1 connections per hostname, so more hostnames meant more simultaneous downloads",
+        "DNS lookups for subdomains were cached longer, which made every request faster",
+        "Each hostname could negotiate a different HTTP version for different file types"
+      ],
+      "correct": [1],
+      "explanation": "Over HTTP/1.1 each connection handles one request at a time and browsers open only about six per hostname, so spreading assets across hostnames raised the number of parallel downloads (and cookie-free domains also trimmed request headers). With **HTTP/2 and HTTP/3**, many requests are multiplexed over one connection, so sharding is now counterproductive: every extra hostname costs a DNS lookup and a TLS handshake, and it defeats request prioritization.",
+      "difficulty": "medium",
+      "tags": ["http", "performance"],
+      "references": [
+        {
+          "title": "Domain sharding (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Domain_sharding"
+        },
+        {
+          "title": "Connection management in HTTP/1.x",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Connection_management_in_HTTP_1.x"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You type `https://example.com` into the address bar on a first visit (nothing cached, HTTP/1.1 or HTTP/2). In what order do these network steps happen before the HTML starts arriving?",
+      "options": [
+        "TCP handshake, DNS lookup, TLS handshake, HTTP request",
+        "DNS lookup, HTTP request, TCP handshake, TLS handshake",
+        "TLS handshake, DNS lookup, TCP handshake, HTTP request",
+        "DNS lookup, TCP handshake, TLS handshake, HTTP request"
+      ],
+      "correct": [3],
+      "explanation": "The browser must first resolve the hostname to an IP address (**DNS**), then open a **TCP** connection to that IP, then negotiate encryption with **TLS** on top of it, and only then send the **HTTP** `GET` request. TLS can't come before TCP because it runs over the connection. HTTP/3 merges the transport and TLS handshakes into one QUIC handshake over UDP, but DNS still comes first.",
+      "difficulty": "easy",
+      "tags": ["http", "dns", "tls"],
+      "references": [
+        {
+          "title": "How browsers work",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/How_browsers_work"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which technique gives a persistent, full-duplex connection where both the client and the server can send messages at any time?",
+      "options": ["WebSockets", "Server-Sent Events", "Long polling", "HTTP keep-alive"],
+      "correct": [0],
+      "explanation": "**WebSockets** upgrade an HTTP connection into a two-way channel for messages in both directions. **Server-Sent Events** (`EventSource`) are one-way, server to client, over plain HTTP with automatic reconnection. **Long polling** holds a normal request open until the server has data, then the client sends a new one. Keep-alive only reuses a connection for more request/response pairs.",
+      "difficulty": "medium",
+      "tags": ["realtime", "websockets"],
+      "references": [
+        {
+          "title": "WebSockets API",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API"
+        },
+        {
+          "title": "Server-sent events",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A browser receives this response from a CDN. Which statements about these headers are true? Select all that apply.",
+      "code": {
+        "lang": "bash",
+        "source": "HTTP/1.1 200 OK\nDate: Fri, 04 Dec 2026 10:00:00 GMT\nExpires: Fri, 04 Dec 2026 11:00:00 GMT\nLast-Modified: Tue, 01 Dec 2026 08:00:00 GMT\nAge: 120\nContent-Type: text/css"
+      },
+      "options": [
+        "Expires is the absolute time after which the cached response is considered stale",
+        "Date is when the origin server generated this response",
+        "Age: 120 means the response has spent about 120 seconds in a cache",
+        "If-Modified-Since is missing, so the browser can never revalidate this file"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "`Date` is when the message was created, `Expires` gives an absolute staleness time (a `Cache-Control: max-age` overrides it), and `Age` is how long a shared cache such as a CDN has held the response. **`If-Modified-Since` is a request header**: when the copy goes stale, the browser sends it back with the `Last-Modified` value, and the server answers `304 Not Modified` if nothing changed.",
+      "difficulty": "hard",
+      "tags": ["http", "caching", "headers"],
+      "references": [
+        {
+          "title": "Expires",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Expires"
+        },
+        {
+          "title": "If-Modified-Since",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/If-Modified-Since"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the status of the `DNT: 1` (Do Not Track) request header today?",
+      "options": [
+        "It is a required header that makes browsers block third-party cookies",
+        "It has been replaced by Cache-Control: private",
+        "It is an active standard that every website must honor",
+        "It is deprecated: most sites ignored it, and Global Privacy Control (Sec-GPC) is the newer signal"
+      ],
+      "correct": [3],
+      "explanation": "`DNT` only *asked* sites not to track the user, and since honoring it was voluntary, most sites ignored it. It is now **deprecated**, and some browsers have dropped it. **Global Privacy Control** (`Sec-GPC: 1`) is its successor, which some privacy laws (such as California's CCPA) treat as a legally binding opt-out. `Cache-Control: private` is about caching, not tracking.",
+      "difficulty": "easy",
+      "tags": ["http", "privacy", "headers"],
+      "references": [
+        {
+          "title": "DNT",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/DNT"
+        },
+        {
+          "title": "Sec-GPC",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-GPC"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this response header tell browsers and other caches?",
+      "code": {
+        "lang": "bash",
+        "source": "Cache-Control: no-cache"
+      },
+      "options": [
+        "They must never store the response",
+        "They may store it, but must revalidate with the server before every reuse",
+        "They may reuse it without asking the server for up to one hour",
+        "Only the browser may store it; CDNs and proxies may not"
+      ],
+      "correct": [1],
+      "explanation": "Despite its name, `no-cache` **allows storing**: every reuse must first be revalidated with the server (for example with `If-None-Match`), which is cheap when the answer is `304 Not Modified`. To forbid storing at all, use `no-store`. Limiting storage to the browser is `private`, and a fixed freshness lifetime is `max-age`.",
+      "difficulty": "medium",
+      "tags": ["http", "caching", "headers"],
+      "references": [
+        {
+          "title": "Cache-Control",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control"
+        },
+        {
+          "title": "HTTP caching",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `Transfer-Encoding: chunked` let an HTTP/1.1 server do?",
+      "code": {
+        "lang": "bash",
+        "source": "HTTP/1.1 200 OK\nContent-Type: text/html\nTransfer-Encoding: chunked\n\n6\n<html>\n0"
+      },
+      "options": [
+        "Compress the body with gzip so it downloads faster",
+        "Split one response across several TCP connections",
+        "Start sending the body before knowing its total length, as a series of sized chunks",
+        "Let the client resume an interrupted download from a byte offset"
+      ],
+      "correct": [2],
+      "explanation": "With `chunked`, each piece is prefixed by its size in hex and a **zero-length chunk ends the body**, so no `Content-Length` is needed up front. That lets servers stream HTML as it's generated. Compression is `Content-Encoding`, and resuming uses `Range` requests. HTTP/2 and HTTP/3 don't use this header at all, because their own framing already streams bodies.",
+      "difficulty": "hard",
+      "tags": ["http", "headers", "streaming"],
+      "references": [
+        {
+          "title": "Transfer-Encoding",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Transfer-Encoding"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The browser cached this response. When it revalidates the file and the file hasn't changed, what does the exchange look like?",
+      "code": {
+        "lang": "bash",
+        "source": "HTTP/1.1 200 OK\nContent-Type: application/javascript\nCache-Control: no-cache\nETag: \"abc123\""
+      },
+      "options": [
+        "It sends If-Match: \"abc123\" and gets 200 OK with the full body again",
+        "It sends If-Modified-Since: \"abc123\" and gets 304 Not Modified",
+        "It sends ETag: \"abc123\" and gets 204 No Content",
+        "It sends If-None-Match: \"abc123\" and gets 304 Not Modified with no body"
+      ],
+      "correct": [3],
+      "explanation": "An **ETag** is a validator, an identifier for one version of a resource. The browser sends it back in `If-None-Match`, and if the current version still matches, the server replies `304 Not Modified` without a body, saving the download. `If-Match` is for safe updates (it makes a `PUT` fail if someone else changed the resource), and `If-Modified-Since` takes a date, not an ETag.",
+      "difficulty": "medium",
+      "tags": ["http", "caching", "headers"],
+      "references": [
+        {
+          "title": "ETag",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/ETag"
+        },
+        {
+          "title": "If-None-Match",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/If-None-Match"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What attack does `X-Frame-Options: DENY` defend against, and what has superseded the header?",
+      "options": [
+        "Cross-site scripting; superseded by the CSP script-src directive",
+        "Clickjacking; superseded by the CSP frame-ancestors directive",
+        "Cross-site request forgery; superseded by SameSite cookies",
+        "MIME sniffing; superseded by X-Content-Type-Options"
+      ],
+      "correct": [1],
+      "explanation": "It stops other sites from loading your page in a `<frame>` or `<iframe>`, which blocks **clickjacking**: tricking users into clicking your UI hidden under a decoy page. `Content-Security-Policy: frame-ancestors 'none'` (or a list of allowed origins) does the same job more flexibly and takes precedence in modern browsers, though `X-Frame-Options` is still sent for old ones.",
+      "difficulty": "medium",
+      "tags": ["http", "security", "headers"],
+      "references": [
+        {
+          "title": "X-Frame-Options",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Frame-Options"
+        },
+        {
+          "title": "CSP: frame-ancestors",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "HTTP methods describe what a request should do. Which of these methods are defined as idempotent? Select all that apply.",
+      "options": ["GET", "POST", "PUT", "DELETE", "PATCH"],
+      "correct": [0, 2, 3],
+      "explanation": "A method is **idempotent** if sending the same request several times leaves the server in the same state as sending it once. `GET` only reads, `PUT` replaces the resource with the same content each time, and `DELETE` leaves it deleted. `POST` typically creates something new on every call, and `PATCH` isn't guaranteed to be idempotent (an \"increment by 1\" patch changes the result each time).",
+      "difficulty": "medium",
+      "tags": ["http"],
+      "references": [
+        {
+          "title": "HTTP request methods",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods"
+        },
+        {
+          "title": "Idempotent (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Idempotent"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this hint in the page's `<head>` do?",
+      "code": {
+        "lang": "html",
+        "source": "<link rel=\"dns-prefetch\" href=\"https://cdn.example.com\" />"
+      },
+      "options": [
+        "It downloads every file hosted on cdn.example.com in the background",
+        "It opens a TCP and TLS connection to cdn.example.com ahead of time",
+        "It prefetches the next page the user is likely to visit",
+        "It resolves cdn.example.com to an IP address ahead of time, so later requests skip the DNS lookup"
+      ],
+      "correct": [3],
+      "explanation": "**DNS prefetching** performs only the DNS resolution early, so a later request to that domain saves the lookup time (often tens of milliseconds or more on mobile). Opening the TCP and TLS connection as well is what `rel=\"preconnect\"` does, and fetching resources or pages ahead of time is `preload` or `prefetch`. Use `dns-prefetch` for third-party origins you'll need soon.",
+      "difficulty": "easy",
+      "tags": ["dns", "performance"],
+      "references": [
+        {
+          "title": "rel=dns-prefetch",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel/dns-prefetch"
+        },
+        {
+          "title": "Using dns-prefetch",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/dns-prefetch"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the main performance benefit of serving assets through a CDN?",
+      "options": [
+        "Files are served from edge servers close to each user, which cuts latency and offloads the origin server",
+        "Files are minified and bundled automatically, so no build step is needed",
+        "It removes the need for HTTPS, because the CDN encrypts files itself",
+        "Browsers download CDN files without counting them against the page's bandwidth"
+      ],
+      "correct": [0],
+      "explanation": "A **Content Delivery Network** caches copies of your content on servers around the world, so each user is served from a nearby location: fewer round-trip milliseconds, and less load on your own server. Many CDNs also offer compression and HTTP/3, but their core value is **geographic proximity and caching**. HTTPS still applies end to end.",
+      "difficulty": "easy",
+      "tags": ["cdn", "performance"],
+      "references": [
+        {
+          "title": "CDN (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/CDN"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Over HTTP/1.1, roughly how many connections do major browsers open in parallel to a single hostname?",
+      "options": ["2", "6", "16", "There is no limit"],
+      "correct": [1],
+      "explanation": "Modern browsers allow about **six** concurrent HTTP/1.1 connections per hostname, and each connection carries one request at a time, so further requests queue. The original HTTP/1.1 spec suggested 2, which browsers raised long ago. The limit is per hostname, which is why domain sharding used to help.",
+      "difficulty": "easy",
+      "tags": ["http", "performance"],
+      "references": [
+        {
+          "title": "Connection management in HTTP/1.x",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Connection_management_in_HTTP_1.x"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "Over HTTP/2, a browser can fetch dozens of resources from one origin at the same time over a single connection, so the per-host connection limit no longer holds back parallel downloads.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. **HTTP/2 and HTTP/3** multiplex many requests and responses over one connection, so the browser doesn't queue requests behind a limit of about six connections. HTTP/1.1 keep-alive only reused a connection for one request after another, and pipelining suffered head-of-line blocking and was left disabled by default in modern browsers. That is why bundling everything and sharding domains matter far less today.",
+      "difficulty": "medium",
+      "tags": ["http", "performance"],
+      "references": [
+        {
+          "title": "Evolution of HTTP",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Evolution_of_HTTP"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does CORS stand for, and what does it do?",
+      "code": {
+        "lang": "bash",
+        "source": "HTTP/1.1 200 OK\nAccess-Control-Allow-Origin: https://app.example.com\nContent-Type: application/json"
+      },
+      "options": [
+        "Cross-Origin Request Security: it stops browsers from sending any request to another origin",
+        "Cross-Origin Resource Sharing: it protects servers from CSRF by blocking cross-site form posts",
+        "Cross-Origin Resource Sharing: it lets a server, through response headers, allow pages on other origins to read its responses",
+        "Cross-Origin Read Scripting: it lets a page run scripts loaded from another origin"
+      ],
+      "correct": [2],
+      "explanation": "The **same-origin policy** stops a page's JavaScript from reading responses from other origins. **Cross-Origin Resource Sharing** lets a server relax that selectively, as in the `Access-Control-Allow-Origin` header above (non-simple requests also get a preflight `OPTIONS` check). CORS is not a CSRF defense: simple cross-site requests are still sent, the browser just hides the response from the page.",
+      "difficulty": "medium",
+      "tags": ["cors", "security", "http"],
+      "references": [
+        {
+          "title": "Cross-Origin Resource Sharing (CORS)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS"
+        },
+        {
+          "title": "Same-origin policy",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy"
+        }
+      ]
+    }
+  ]
+}

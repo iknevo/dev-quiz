@@ -1,0 +1,864 @@
+{
+  "version": 1,
+  "category": "css",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "All three rules match the same `<p>`: it's the first child of `.card`, which sits inside `.content`, inside `#main`. What color is the paragraph?",
+      "code": {
+        "lang": "css",
+        "source": "/* A */ :where(#main) .card p { color: red; }\n/* B */ .content p:first-child { color: green; }\n/* C */ :is(#main, .page) p { color: blue; }"
+      },
+      "options": [
+        "Red: rule A includes the #main ID, so it outranks the class-based rule B",
+        "Green: rule B scores (0,2,1), the highest, because :is() and :where() add no specificity",
+        "Blue: :is() takes its most specific argument, so rule C scores (1,0,1) and beats B's (0,2,1)",
+        "Blue: the three rules tie on specificity, so the last one in the stylesheet wins"
+      ],
+      "correct": [2],
+      "explanation": "Specificity is compared column by column: (IDs, classes/attributes/pseudo-classes, types/pseudo-elements). `:where()` always counts as zero, so A is only (0,1,1). `:is()` counts as its **most specific argument** (here `#main`), even if a less specific one is what matched, so C is (1,0,1). One ID beats any number of classes, so C wins over B's (0,2,1) without source order ever coming into play.",
+      "difficulty": "hard",
+      "tags": ["specificity", "selectors"],
+      "references": [
+        {
+          "title": "Specificity",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascade/Specificity"
+        },
+        {
+          "title": ":is()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/:is"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: normalize.css removes all default browser styles (margins, heading sizes, list bullets) so that every element starts from a blank slate.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "That describes a **reset** (e.g. Eric Meyer's reset), which strips user-agent styles so you rebuild everything yourself. **normalize.css** keeps useful defaults like bold headings and list bullets and only fixes the places where browsers disagree. Many teams now use a small modern reset that combines both ideas.",
+      "difficulty": "easy",
+      "tags": ["reset", "cascade"],
+      "references": [
+        {
+          "title": "Introduction to the CSS cascade",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascade/Introduction"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An `<img>` inside a paragraph gets `float: left`. What happens?",
+      "options": [
+        "It's removed from flow like position: absolute, and the text runs underneath it",
+        "It moves to the left edge of its container, and the text wraps around its right side",
+        "It stays inline in the text, but aligned to the left end of the line it's on",
+        "It moves to the left edge, and all of the following text starts below it"
+      ],
+      "correct": [1],
+      "explanation": "A float is taken out of normal flow and shifted to the left or right edge of its containing block. Following block boxes act as if it weren't there, but their **line boxes are shortened**, so text wraps around it. Unlike `position: absolute`, text never runs underneath a float, and text only starts below it if you `clear` it.",
+      "difficulty": "easy",
+      "tags": ["floats", "layout"],
+      "references": [
+        {
+          "title": "float",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/float"
+        },
+        {
+          "title": "Floats",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/CSS_layout/Floats"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`.a` and `.b` are overlapping siblings, and `.child` is inside `.a`. Is `.child` painted above or below `.b`?",
+      "code": {
+        "lang": "css",
+        "source": ".a { position: relative; z-index: 1; }\n.b { position: relative; z-index: 2; }\n.a .child { position: relative; z-index: 9999; }"
+      },
+      "options": [
+        "Above .b, because 9999 is larger than 2",
+        "Above .b, because nested z-index values add up to 10000",
+        "Below .b, but only if .b comes later in the HTML",
+        "Below .b, because .a forms a stacking context at z-index 1 that its children can't escape"
+      ],
+      "correct": [3],
+      "explanation": "A positioned element with a `z-index` other than `auto` creates a **stacking context**. `.child`'s 9999 only orders it among the other contents of `.a`, and `.a` as a whole is painted at level 1, below `.b` at 2. Values don't add up, and HTML order only matters when z-index values tie. Other triggers include `opacity` below 1, `transform`, `filter` and `isolation: isolate`.",
+      "difficulty": "hard",
+      "tags": ["z-index", "stacking-context"],
+      "references": [
+        {
+          "title": "Stacking context",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Positioned_layout/Stacking_context"
+        },
+        {
+          "title": "z-index",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/z-index"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these declarations make an element establish a new block formatting context (BFC)? Select all that apply.",
+      "options": [
+        "display: flow-root",
+        "position: relative",
+        "overflow: auto",
+        "float: left",
+        "display: block"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "A BFC is a self-contained layout region: it contains its floats, its children's margins don't collapse through it, and it doesn't overlap neighbouring floats. `display: flow-root` exists only to create one; `overflow` other than `visible`/`clip`, floats, absolute positioning, inline-blocks and flex or grid items create one too. `position: relative` and a plain `display: block` do not.",
+      "difficulty": "hard",
+      "tags": ["bfc", "layout"],
+      "references": [
+        {
+          "title": "Block formatting context",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Display/Block_formatting_context"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An image is floated left. You want the paragraph that follows it to start **below** the image instead of wrapping beside it. Which declaration does that?",
+      "options": [
+        "clear: both on the floated image",
+        "display: flow-root on the paragraph",
+        "clear: both on the paragraph",
+        "overflow: hidden on the image"
+      ],
+      "correct": [2],
+      "explanation": "`clear` goes on the element that should move below earlier floats, so it belongs on the paragraph. `clear` on the image only affects the image itself. `display: flow-root` on the paragraph makes it a BFC, which sits **beside** the float with a narrower width. To make a *parent* contain its floats instead, use `display: flow-root` on the parent or a clearfix.",
+      "difficulty": "medium",
+      "tags": ["floats", "clearing"],
+      "references": [
+        {
+          "title": "clear",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/clear"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a browser that doesn't understand `min()` ignores this whole `.box` rule.",
+      "code": {
+        "lang": "css",
+        "source": ".box {\n  width: 90%;\n  width: min(90%, 60rem);\n}"
+      },
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "CSS error handling drops only the **declaration** it can't parse, not the rule. An older browser keeps `width: 90%`, while a modern one lets the later `min()` declaration override it. Writing a safe value first is the simplest way to deal with uneven browser support. The whole rule is dropped when its *selector* is invalid.",
+      "difficulty": "medium",
+      "tags": ["browser-support", "cascade"],
+      "references": [
+        {
+          "title": "CSS error handling",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Syntax/Error_handling"
+        },
+        {
+          "title": "min()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/min"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the `@supports` block do here?",
+      "code": {
+        "lang": "css",
+        "source": ".gallery { display: flex; flex-wrap: wrap; }\n\n@supports (display: grid) {\n  .gallery {\n    display: grid;\n    grid-template-columns: repeat(3, 1fr);\n  }\n}"
+      },
+      "options": [
+        "Browsers that understand display: grid apply the grid rules; others skip the block and keep the flex layout",
+        "It checks the user-agent string and applies grid only in browsers known to support it",
+        "It loads a polyfill that adds grid support to browsers that lack it",
+        "It applies grid everywhere, and unsupported browsers only log a console warning"
+      ],
+      "correct": [0],
+      "explanation": "`@supports` is a **feature query**: the browser tests whether it can parse the property and value, and applies the block only if so. That is **progressive enhancement**: a working baseline for everyone, then upgrades for capable browsers. It never looks at the user-agent string and doesn't polyfill anything.",
+      "difficulty": "easy",
+      "tags": ["browser-support", "progressive-enhancement"],
+      "references": [
+        {
+          "title": "@supports",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@supports"
+        },
+        {
+          "title": "Progressive enhancement",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Progressive_Enhancement"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A build runs PostCSS with Autoprefixer and a Browserslist config such as `> 0.5%, last 2 versions, not dead`. What does Autoprefixer do with it?",
+      "options": [
+        "It adds JavaScript polyfills so that old browsers can run modern CSS features",
+        "It strips every unprefixed property, leaving only the -webkit- and -moz- versions",
+        "It adds vendor-prefixed declarations, using Can I Use data, only where the targeted browsers still need them",
+        "It serves each browser its own stylesheet, chosen from the user-agent string"
+      ],
+      "correct": [2],
+      "explanation": "Autoprefixer reads the Browserslist targets, checks Can I Use data, and adds prefixed copies (such as `-webkit-`) **only** where those browsers need them, so you write standard CSS. It doesn't polyfill missing features, keeps the unprefixed declaration, and produces one stylesheet for everyone.",
+      "difficulty": "medium",
+      "tags": ["browser-support", "tooling"],
+      "references": [
+        {
+          "title": "Vendor prefix",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Vendor_Prefix"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which techniques hide content visually but leave it available to screen readers? Select all that apply.",
+      "options": [
+        "A .sr-only class: position: absolute, width and height of 1px, overflow: hidden and clip-path: inset(50%)",
+        "display: none",
+        "Positioning it off-screen, e.g. position: absolute; left: -10000px",
+        "visibility: hidden",
+        "The hidden attribute on the element"
+      ],
+      "correct": [0, 2],
+      "explanation": "The `.sr-only` (\"visually hidden\") pattern and off-screen positioning both keep the element in the accessibility tree while nothing shows on screen. `display: none`, `visibility: hidden` and the `hidden` attribute hide content from **everyone**, screen readers included. Use those when content should be hidden from all users.",
+      "difficulty": "medium",
+      "tags": ["a11y"],
+      "references": [
+        {
+          "title": "CSS and JavaScript accessibility: hiding things",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Accessibility/CSS_and_JavaScript"
+        },
+        {
+          "title": "clip-path",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/clip-path"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why do grid systems such as Bootstrap's use 12 columns?",
+      "options": [
+        "Browsers lay out 12 equal columns faster than any other count",
+        "CSS Grid caps an explicit grid at 12 column tracks",
+        "Only 12 columns divide the classic 960px page width without remainders",
+        "12 divides evenly by 2, 3, 4 and 6, so halves, thirds, quarters and sixths all line up"
+      ],
+      "correct": [3],
+      "explanation": "12 has many divisors, so one grid supports 6+6, 4+4+4, 3+9, 2+8+2 and so on. There's no performance benefit and CSS Grid has no column limit. 960px also divides evenly by 16, which is why the old 960.gs shipped a 16-column version too. In CSS Grid the same idea is `repeat(12, 1fr)` plus `grid-column: span 4`.",
+      "difficulty": "easy",
+      "tags": ["grid", "layout"],
+      "references": [
+        {
+          "title": "Grids",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/CSS_layout/Grids"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why do responsive pages need this tag for their small-screen media queries to work on phones?",
+      "code": {
+        "lang": "html",
+        "source": "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />"
+      },
+      "options": [
+        "Browsers ignore every @media rule on a page that has no viewport tag",
+        "Without it, mobile browsers lay out the page on a virtual viewport about 980px wide and zoom out, so max-width queries for phones never match",
+        "It tells the browser to download the mobile stylesheet instead of the desktop one",
+        "It locks the zoom level at 100% so that the layout can't change after it loads"
+      ],
+      "correct": [1],
+      "explanation": "Mobile browsers assume pages were built for desktop and render them on a wide **layout viewport** (about 980px), then shrink the result. Media queries test that width, so a `max-width: 600px` query never matches. `width=device-width` makes the layout viewport match the device. Media queries still work without the tag, and it doesn't block pinch-zoom unless you add `user-scalable=no`, which you shouldn't.",
+      "difficulty": "hard",
+      "tags": ["responsive", "media-queries"],
+      "references": [
+        {
+          "title": "<meta name=\"viewport\">",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport"
+        },
+        {
+          "title": "Using media queries",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Media_queries/Using"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which CSS properties color the inside and the outline of a shape in an inline `<svg>`?",
+      "options": [
+        "fill and stroke",
+        "background-color and border-color",
+        "color and outline-color",
+        "background and box-shadow"
+      ],
+      "correct": [0],
+      "explanation": "SVG shapes are painted with `fill` (the inside) and `stroke` (the outline), plus `stroke-width` and friends. Box properties like `background` and `border` don't apply to shapes. A common pattern is `fill: currentColor`, so an icon follows the surrounding text color. CSS on the page only reaches **inline** SVG, not an SVG loaded through `<img>`.",
+      "difficulty": "easy",
+      "tags": ["svg"],
+      "references": [
+        {
+          "title": "fill",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/fill"
+        },
+        {
+          "title": "stroke",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/stroke"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Besides `screen`, which of these is a valid CSS media type?",
+      "options": ["mobile", "landscape", "print", "desktop"],
+      "correct": [2],
+      "explanation": "The current media types are `all`, `screen` and `print`. `@media print { nav { display: none; } }` is the classic use: hiding navigation and tweaking colors when someone prints. `landscape` is a value of the `orientation` media feature, not a type, and `mobile` and `desktop` don't exist; target devices with features like `width` instead.",
+      "difficulty": "easy",
+      "tags": ["media-queries"],
+      "references": [
+        {
+          "title": "@media",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which properties can browsers typically animate on the compositor, without re-running layout or paint on every frame? Select all that apply.",
+      "options": ["transform", "width", "opacity", "top", "box-shadow"],
+      "correct": [0, 2],
+      "explanation": "Changing `width` or `top` changes geometry, so the browser has to recalculate **layout** and repaint on every frame. `box-shadow` doesn't move anything but still needs a **repaint**. `transform` and `opacity` can be handled by the compositor on an existing layer, which keeps animations smooth. Animating layout properties is one of the most common CSS performance gotchas.",
+      "difficulty": "medium",
+      "tags": ["performance", "animation"],
+      "references": [
+        {
+          "title": "Stick to compositor-only properties",
+          "url": "https://web.dev/articles/stick-to-compositor-only-properties-and-manage-layer-count"
+        },
+        {
+          "title": "Rendering performance",
+          "url": "https://web.dev/articles/rendering-performance"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these are genuine advantages of a preprocessor such as Sass over plain CSS? Select all that apply.",
+      "options": [
+        "Mixins and functions that reuse groups of declarations",
+        "Variables that change at runtime, e.g. inside a media query or from JavaScript",
+        "Loops and conditionals that generate repetitive rules at build time",
+        "Browsers run .scss files natively, so there's no build step",
+        "Partials that are combined into a single CSS file when compiled"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "Sass adds mixins, functions, loops, conditionals and partials, all resolved **at compile time**. The cost is a build step (browsers only understand CSS) and output that can be bigger than you expect. Its `$variables` are static once compiled; runtime values are what CSS custom properties are for. Native CSS now has nesting too, which removes one of the main reasons people used a preprocessor.",
+      "difficulty": "medium",
+      "tags": ["preprocessors"],
+      "references": [
+        {
+          "title": "CSS preprocessor",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/CSS_preprocessor"
+        },
+        {
+          "title": "CSS nesting",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Nesting"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A common complaint about Sass `$variables` is that they can't do what this snippet does. Why not?",
+      "code": {
+        "lang": "css",
+        "source": ":root { --gap: 1rem; }\n\n@media (min-width: 48rem) {\n  :root { --gap: 2rem; }\n}\n\n.card { padding: var(--gap); }"
+      },
+      "options": [
+        "Sass variables can't hold values with units such as rem",
+        "Sass variables are replaced by fixed values at compile time, so one variable can't change under a media query, a class or JavaScript",
+        "Sass variables can't be referenced inside an @media block at all",
+        "Sass variables are scoped to one file and can't be shared with other stylesheets"
+      ],
+      "correct": [1],
+      "explanation": "Sass substitutes `$gap` with its value when it compiles, so the output contains plain numbers and nothing is left to change later. **Custom properties** live in the browser: they cascade, inherit, and can be redefined per media query, per element or from JavaScript. Sass variables can hold units, be used in `@media` blocks and be shared through `@use`, so the other options are false.",
+      "difficulty": "medium",
+      "tags": ["preprocessors", "custom-properties"],
+      "references": [
+        {
+          "title": "Using CSS custom properties",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `font-display: swap` do in this `@font-face` rule?",
+      "code": {
+        "lang": "css",
+        "source": "@font-face {\n  font-family: \"Brand\";\n  src: url(\"/fonts/brand.woff2\") format(\"woff2\");\n  font-display: swap;\n}\n\nbody { font-family: \"Brand\", system-ui, sans-serif; }"
+      },
+      "options": [
+        "It hides the text until Brand has downloaded, however long that takes",
+        "It uses Brand only if it's already cached, and keeps the fallback otherwise",
+        "It swaps between WOFF2 and WOFF files depending on the browser",
+        "It shows the text right away in a fallback font, then swaps in Brand once it loads"
+      ],
+      "correct": [3],
+      "explanation": "`swap` gives the font a tiny block period and then an unlimited swap period: text renders immediately in the fallback (`system-ui`) and is re-rendered when the web font arrives. Hiding text until the font loads is closer to `block`, and \"use it only if it's ready\" describes `optional`. Self-hosted WOFF2, a matching fallback stack and preloading the key file round out the usual approach.",
+      "difficulty": "medium",
+      "tags": ["fonts", "performance"],
+      "references": [
+        {
+          "title": "font-display",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@font-face/font-display"
+        },
+        {
+          "title": "Best practices for fonts",
+          "url": "https://web.dev/articles/font-best-practices"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: to match this selector, browser engines start from each `a` element and walk up its ancestors, rather than finding `.sidebar` first and searching down.",
+      "code": {
+        "lang": "css",
+        "source": ".sidebar ul li a { color: rebeccapurple; }"
+      },
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "Engines match selectors **right to left**. For each element they first test the rightmost compound (the *key selector*, here `a`) and only then check the ancestors for `li`, `ul` and `.sidebar`. Most elements fail the key selector immediately, which is why this is fast. It also means a broad key selector like `*` or `div` with a long ancestor chain costs the most.",
+      "difficulty": "hard",
+      "tags": ["selectors", "performance"],
+      "references": [
+        {
+          "title": "Reduce the scope and complexity of style calculations",
+          "url": "https://web.dev/articles/reduce-the-scope-and-complexity-of-style-calculations"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This rule never shows anything on the page. Why?",
+      "code": {
+        "lang": "css",
+        "source": ".note::before {\n  color: red;\n  font-weight: bold;\n}"
+      },
+      "options": [
+        "::before and ::after only generate a box when content is set, even to an empty string, and it's missing",
+        "Modern browsers only accept the single-colon form :before",
+        "Pseudo-elements can't be styled with color or font-weight",
+        "::before only works on elements with display: block"
+      ],
+      "correct": [0],
+      "explanation": "Without a `content` value, `::before` and `::after` aren't generated at all. Add `content: \"Note: \"` (or `content: \"\"` for a decorative box) and the styles apply. Both colon forms work for these legacy pseudo-elements, and they style like any inline box. Pseudo-elements style a part of an element that isn't its own DOM node, like `::first-line`, `::placeholder` or `::marker`.",
+      "difficulty": "easy",
+      "tags": ["pseudo-elements"],
+      "references": [
+        {
+          "title": "::before",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/::before"
+        },
+        {
+          "title": "Pseudo-elements",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/Pseudo-elements"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With the default `box-sizing`, how wide is the border box of `.box`?",
+      "code": {
+        "lang": "css",
+        "source": ".box {\n  width: 200px;\n  padding: 20px;\n  border: 5px solid;\n  margin: 10px;\n}"
+      },
+      "options": ["200px", "230px", "250px", "270px"],
+      "correct": [2],
+      "explanation": "The default is `box-sizing: content-box`, so `width` sizes only the content: 200 + 20 × 2 padding + 5 × 2 border = **250px**. Margins sit outside the border box, so 270px is the space it takes up in layout, not its width. With `box-sizing: border-box`, the border box would be exactly 200px and the content area would shrink to 150px.",
+      "difficulty": "medium",
+      "tags": ["box-model"],
+      "references": [
+        {
+          "title": "The box model",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Box_model"
+        },
+        {
+          "title": "box-sizing",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/box-sizing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With this global rule in place, what does `width: 50%` on `.col` cover?",
+      "code": {
+        "lang": "css",
+        "source": "* { box-sizing: border-box; }\n\n.col {\n  width: 50%;\n  padding: 1rem;\n  border: 1px solid;\n}"
+      },
+      "options": [
+        "Only the content, so the padding and border are added on top of the 50%",
+        "The content, padding and border, so each column is exactly half its container",
+        "The content, padding, border and margin together",
+        "The content and padding, but not the border"
+      ],
+      "correct": [1],
+      "explanation": "`border-box` makes `width` and `height` include padding and border, so two 50% columns fit side by side no matter how much padding they have. That's the main advantage: sizes are predictable and percentages don't overflow. Margins are never included. Note that `*` doesn't match `::before` and `::after`, which is why many resets add `*::before, *::after` too.",
+      "difficulty": "easy",
+      "tags": ["box-model"],
+      "references": [
+        {
+          "title": "box-sizing",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/box-sizing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which `display` value removes an element's own box but still renders its children as if they were children of its parent, for example so they become grid items?",
+      "options": ["none", "flow-root", "inline", "contents"],
+      "correct": [3],
+      "explanation": "`display: contents` drops the element's box (its background, border and padding disappear) while its children take part in the parent's layout. `display: none` removes the element **and** its children. `flow-root` creates a block that contains floats, and `inline` keeps the box. Other everyday values are `block`, `inline-block`, `flex` and `grid`.",
+      "difficulty": "hard",
+      "tags": ["display"],
+      "references": [
+        {
+          "title": "display",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/display"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A `<span>` is `display: inline`. Which declarations have no effect on it, but start working once it's changed to `display: inline-block`?",
+      "options": [
+        "padding: 8px",
+        "margin-left: 8px",
+        "width: 120px and height: 40px",
+        "background: gold"
+      ],
+      "correct": [2],
+      "explanation": "Inline boxes ignore `width` and `height`; their size comes from their content. `inline-block` still sits in the line of text like an inline element, but has a box you can size, and its vertical padding and margins push other lines away. Horizontal margins, padding and backgrounds already work on plain inline elements.",
+      "difficulty": "easy",
+      "tags": ["display", "box-model"],
+      "references": [
+        {
+          "title": "The box model",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Box_model"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which notes end up red and which end up blue?",
+      "code": {
+        "lang": "html",
+        "source": "<style>\n  .note:nth-child(2) { color: red; }\n  .note:nth-of-type(2) { color: blue; }\n</style>\n\n<section>\n  <h2>Notes</h2>\n  <p class=\"note\">A</p>\n  <div class=\"note\">B</div>\n  <p class=\"note\">C</p>\n</section>"
+      },
+      "options": [
+        "A is red, B is blue, and C has neither",
+        "B is red, C is blue, and A has neither",
+        "A is red, C is blue, and B has neither",
+        "A is red, and nothing is blue"
+      ],
+      "correct": [2],
+      "explanation": "`:nth-child(2)` counts all siblings: A is the 2nd child (after the `h2`) and has `.note`, so it's red. `:nth-of-type(2)` counts siblings of the same **element type**, not the same class: C is the 2nd `<p>`, while B is the 1st `<div>`. So C is blue and B matches neither.",
+      "difficulty": "hard",
+      "tags": ["selectors"],
+      "references": [
+        {
+          "title": ":nth-of-type()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/:nth-of-type"
+        },
+        {
+          "title": ":nth-child()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/:nth-child"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`.badge` is inside `.card`. What are its `top: 0` and `right: 0` measured from?",
+      "code": {
+        "lang": "css",
+        "source": ".card { position: relative; }\n\n.badge {\n  position: absolute;\n  top: 0;\n  right: 0;\n}"
+      },
+      "options": [
+        "The padding edge of .card, its nearest positioned ancestor",
+        "The spot where .badge would sit in normal flow",
+        "The page itself, because absolute positioning always uses the document",
+        "The viewport, so the badge stays put when the page scrolls"
+      ],
+      "correct": [0],
+      "explanation": "An `absolute` element is removed from flow and placed against its **containing block**: the padding box of the nearest ancestor whose `position` isn't `static`. Offsetting from its normal-flow spot is what `relative` does, and staying fixed to the viewport is `fixed`. Only with no positioned ancestor does it fall back to the initial containing block. `static`, the default, ignores `top` and `left` entirely.",
+      "difficulty": "medium",
+      "tags": ["positioning"],
+      "references": [
+        {
+          "title": "position",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/position"
+        },
+        {
+          "title": "Containing block",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Display/Containing_block"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What distinguishes a utility-first framework like Tailwind from a component framework like Bootstrap?",
+      "options": [
+        "Tailwind needs JavaScript at runtime to apply its styles, while Bootstrap is pure CSS",
+        "Tailwind provides single-purpose classes (p-4, flex) that you combine in the markup; Bootstrap ships ready-made component classes (btn, card)",
+        "Bootstrap scans your templates and only outputs the classes you use, while Tailwind ships everything",
+        "Tailwind's design tokens are fixed, while Bootstrap's can be themed"
+      ],
+      "correct": [1],
+      "explanation": "Utility-first frameworks give you small classes that each set one thing, so styling happens in the markup and the CSS barely grows. Component frameworks give you finished patterns like `.btn` and `.card` that you then customise or override. It's Tailwind that scans templates to generate only the classes in use. Both are configurable and neither needs JavaScript to apply styles.",
+      "difficulty": "easy",
+      "tags": ["frameworks"],
+      "references": [
+        {
+          "title": "Organizing your CSS",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Organizing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The container is 1000px wide and holds only **2** cards. What changes if `auto-fill` is replaced with `auto-fit`?",
+      "code": {
+        "lang": "css",
+        "source": ".cards {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));\n}"
+      },
+      "options": [
+        "Nothing: the two keywords only differ when there are more cards than fit in one row",
+        "With auto-fit, the three empty tracks collapse and the two cards stretch to 500px each; with auto-fill they stay 200px",
+        "With auto-fit, the cards stay 200px; with auto-fill, they stretch to 500px each",
+        "With auto-fit, each card moves onto its own row"
+      ],
+      "correct": [1],
+      "explanation": "Both keywords create as many 200px-minimum tracks as fit, here five. `auto-fill` keeps the three empty tracks, so each card gets one 200px column. `auto-fit` **collapses** empty tracks to zero, so the `1fr` maximums share the whole 1000px between the two cards. With enough cards to fill the row, the two behave the same.",
+      "difficulty": "hard",
+      "tags": ["grid"],
+      "references": [
+        {
+          "title": "repeat()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/repeat"
+        },
+        {
+          "title": "Basic concepts of grid layout",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Grid_layout/Basic_concepts"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What makes this stylesheet **mobile-first**?",
+      "code": {
+        "lang": "css",
+        "source": ".layout { display: block; }\n\n@media (min-width: 48rem) {\n  .layout {\n    display: grid;\n    grid-template-columns: 1fr 3fr;\n  }\n}"
+      },
+      "options": [
+        "The base styles target small screens, and min-width queries add layout as space grows",
+        "Phones get the grid, and wider screens fall back to block",
+        "The media query uses rem instead of px",
+        "It uses max-width queries to undo desktop styles on phones"
+      ],
+      "correct": [0],
+      "explanation": "Responsive just means the layout adapts to the viewport. **Mobile-first** is a way of writing it: start with the simplest small-screen styles and layer enhancements on with `min-width` queries. Starting from desktop and overriding with `max-width` queries is desktop-first. Both are responsive, but mobile-first usually means less CSS to undo on the smallest devices.",
+      "difficulty": "easy",
+      "tags": ["responsive", "media-queries"],
+      "references": [
+        {
+          "title": "Responsive design",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/CSS_layout/Responsive_Design"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the browser do with this image on a high-density (\"retina\") screen?",
+      "code": {
+        "lang": "html",
+        "source": "<img\n  src=\"logo.png\"\n  srcset=\"logo.png 1x, logo@2x.png 2x\"\n  width=\"200\"\n  height=\"50\"\n  alt=\"Company logo\"\n/>"
+      },
+      "options": [
+        "It downloads both files and displays whichever is sharper",
+        "It picks logo@2x.png and still displays it at 200 × 50 CSS pixels, so it looks crisp",
+        "It picks logo@2x.png and displays it at twice the size, 400 × 100",
+        "It ignores srcset unless a matching media query is also set"
+      ],
+      "correct": [1],
+      "explanation": "**x descriptors** tell the browser which file suits which device pixel ratio. On a screen with a ratio of around 2 it fetches only `logo@2x.png` and draws it in the same 200 × 50 CSS-pixel box, so each CSS pixel gets two device pixels of detail. For CSS backgrounds, the equivalent is `image-set()` or a `(min-resolution: 2dppx)` media query, and SVG avoids the problem entirely.",
+      "difficulty": "medium",
+      "tags": ["responsive", "images"],
+      "references": [
+        {
+          "title": "Responsive images",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Guides/Responsive_images"
+        },
+        {
+          "title": "Window.devicePixelRatio",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/devicePixelRatio"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In this centering pattern, why is `translate(-50%, -50%)` used rather than adjusting `top` and `left`?",
+      "code": {
+        "lang": "css",
+        "source": ".modal {\n  position: absolute;\n  top: 50%;\n  left: 50%;\n  transform: translate(-50%, -50%);\n}"
+      },
+      "options": [
+        "Percentages in translate() refer to the viewport, which keeps the modal centered while scrolling",
+        "top and left can't take negative values, so they can't pull the element back",
+        "translate() takes the element out of normal flow, which position: absolute alone doesn't do",
+        "Percentages in translate() refer to the element's own size, while top and left percentages refer to the containing block"
+      ],
+      "correct": [3],
+      "explanation": "`top: 50%` moves the element's corner to the middle of the containing block; `translate(-50%, -50%)` then pulls it back by half of **its own** width and height, so it's centered without knowing its size. Transforms also don't affect layout, and animating them doesn't trigger reflow. Use offsets like `top` and `left` when the position itself is the layout; use transforms for visual movement and animation.",
+      "difficulty": "medium",
+      "tags": ["positioning", "transforms"],
+      "references": [
+        {
+          "title": "translate()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/transform-function/translate"
+        },
+        {
+          "title": "position",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/position"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What problem does this classic clearfix solve when added to a parent?",
+      "code": {
+        "lang": "css",
+        "source": ".clearfix::after {\n  content: \"\";\n  display: table;\n  clear: both;\n}"
+      },
+      "options": [
+        "It stops text inside the parent from wrapping around the floated children",
+        "It removes the float from every child of the parent",
+        "It makes the parent's height include its floated children, by adding a cleared box after them",
+        "It hides content from floated children that overflows the parent"
+      ],
+      "correct": [2],
+      "explanation": "Floats are out of flow, so a parent with only floated children collapses to zero height. The `::after` box is the parent's last child and has `clear: both`, so it must sit below the floats, and the parent grows to contain it. It doesn't change the floats or the text wrapping inside. Today `display: flow-root` on the parent does the same job in one line.",
+      "difficulty": "medium",
+      "tags": ["floats", "clearing"],
+      "references": [
+        {
+          "title": "clear",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/clear"
+        },
+        {
+          "title": "Block formatting context",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Display/Block_formatting_context"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Both paragraphs are inside `.parent`. What are their computed font sizes?",
+      "code": {
+        "lang": "css",
+        "source": "html { font-size: 16px; }\n\n.parent { font-size: 1.25em; }   /* 20px */\n.parent .a { font-size: 1.5em; }\n.parent .b { font-size: 1.5rem; }"
+      },
+      "options": [
+        ".a is 30px and .b is 24px",
+        ".a is 24px and .b is 24px",
+        ".a is 24px and .b is 30px",
+        ".a is 30px and .b is 30px"
+      ],
+      "correct": [0],
+      "explanation": "For `font-size`, `em` is relative to the **parent's** font size, so `.a` is 1.5 × 20px = 30px, and nesting em values compounds. `rem` is always relative to the root (`html`) font size, so `.b` is 1.5 × 16px = 24px no matter how deep it is. Fixed `px` font sizes don't scale with the user's default font size setting, which is why rem is preferred for type.",
+      "difficulty": "medium",
+      "tags": ["units", "fonts"],
+      "references": [
+        {
+          "title": "CSS values and units",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Values_and_units"
+        },
+        {
+          "title": "font-size",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/font-size"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these are pseudo-classes rather than pseudo-elements? Select all that apply.",
+      "options": [":hover", "::placeholder", ":focus-visible", ":nth-child(odd)", "::first-line"],
+      "correct": [0, 2, 3],
+      "explanation": "A **pseudo-class** (one colon) selects an element based on its state or position: `:hover` for pointer hover, `:focus-visible` for keyboard focus rings, `:nth-child(odd)` for zebra-striped rows. A **pseudo-element** (two colons) targets a part of an element that isn't its own node, like `::placeholder` or `::first-line`.",
+      "difficulty": "easy",
+      "tags": ["selectors", "pseudo-classes"],
+      "references": [
+        {
+          "title": "Pseudo-classes",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/Pseudo-classes"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: vertical margins and padding on an inline element such as `<span>` push the lines of text above and below it further apart.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "On an inline box, vertical margins have no effect and vertical padding and borders are painted but don't change the line height, so they can overlap neighbouring lines. Block-level elements such as `<div>`, `<p>`, `<h1>` and `<ul>` start on a new line, fill the available width and respect all margins. Inline elements such as `<span>`, `<a>`, `<em>` and `<strong>` flow within a line of text.",
+      "difficulty": "medium",
+      "tags": ["display", "box-model"],
+      "references": [
+        {
+          "title": "Inline-level content",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Inline-level_content"
+        },
+        {
+          "title": "Block-level content",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Block-level_content"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which statement best describes the difference between Flexbox and CSS Grid?",
+      "options": [
+        "Flexbox lays items out along one axis, sized from their content; Grid defines rows and columns together, so items align in two dimensions",
+        "Flexbox items can wrap onto new lines, but Grid items can't",
+        "Flexbox is for small components and Grid is only for whole-page layouts",
+        "Grid supports the gap property, but Flexbox doesn't"
+      ],
+      "correct": [0],
+      "explanation": "Flexbox is **one-dimensional**: items flow along a main axis, and wrapped lines don't line up with each other. Grid is **two-dimensional**: you define tracks and items align in both rows and columns. Use flex for a row of buttons or a nav bar, and grid when things must line up across rows. Both support `gap`, both can wrap, and both work at any scale.",
+      "difficulty": "easy",
+      "tags": ["grid", "flexbox", "layout"],
+      "references": [
+        {
+          "title": "Relationship of grid layout with other layout methods",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Grid_layout/Relationship_with_other_layout_methods"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which description fits a **fluid** layout, as opposed to a fixed or responsive one?",
+      "options": [
+        "Columns have set pixel widths, and the page is centered at one size",
+        "Widths are percentages, so it stretches with the viewport, but the structure never changes",
+        "Media queries switch it to a different arrangement at certain breakpoints",
+        "The server sends a separate HTML page to phones"
+      ],
+      "correct": [1],
+      "explanation": "A **fixed** layout uses pixel widths and stays the same size. A **fluid** layout uses relative widths, so it stretches and squeezes, but the arrangement is always the same, which breaks down at extreme sizes. A **responsive** layout combines fluid sizing with media queries (or flexible grid and flex) to change the arrangement when the space calls for it. Serving separate pages is an adaptive or m-dot site.",
+      "difficulty": "easy",
+      "tags": ["responsive", "layout"],
+      "references": [
+        {
+          "title": "Responsive design",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/CSS_layout/Responsive_Design"
+        }
+      ]
+    }
+  ]
+}

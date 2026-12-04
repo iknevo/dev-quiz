@@ -1,0 +1,199 @@
+{
+  "version": 1,
+  "category": "performance",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "A button feels sluggish when clicked. Which browser DevTools panel records a timeline of main-thread work (scripting, style, layout, paint) so you can find the long task behind it?",
+      "options": ["Network", "Elements", "Performance", "Application"],
+      "correct": [2],
+      "explanation": "The **Performance** panel (called Profiler in Firefox) records what the main thread did and when, so you can spot long tasks, forced layouts and expensive handlers. The Network panel shows requests and their timing, Elements inspects the DOM and CSS, and Application shows storage. Lighthouse and field data from Core Web Vitals such as INP tell you *that* something is slow; the profiler tells you *why*.",
+      "difficulty": "easy",
+      "tags": ["devtools", "profiling"],
+      "references": [
+        {
+          "title": "Optimize long tasks",
+          "url": "https://web.dev/articles/optimize-long-tasks"
+        },
+        {
+          "title": "Interaction to Next Paint (INP)",
+          "url": "https://web.dev/articles/inp"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these improve scrolling performance? Select all that apply.",
+      "options": [
+        "Registering touch and wheel listeners with { passive: true }",
+        "Using IntersectionObserver instead of calling getBoundingClientRect in a scroll handler",
+        "Animating transform instead of top or left for elements that move while scrolling",
+        "Reading offsetHeight and then writing a style for each item in a loop inside the scroll handler"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**Passive listeners** promise not to call `preventDefault()`, so the browser can scroll without waiting for your JavaScript. **IntersectionObserver** reports visibility asynchronously instead of forcing layout on every scroll event, and `transform` can be handled by the compositor. Alternating reads like `offsetHeight` with style writes forces a fresh layout on each iteration (**layout thrashing**), which makes scrolling janky.",
+      "difficulty": "hard",
+      "tags": ["scrolling", "rendering"],
+      "references": [
+        {
+          "title": "addEventListener: passive",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener"
+        },
+        {
+          "title": "Intersection Observer API",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Intersection_Observer_API"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The rendering pipeline runs layout (geometry), then paint (pixels), then compositing (assembling layers). Changing which property forces the browser to redo layout?",
+      "options": ["transform", "opacity", "background-color", "width"],
+      "correct": [3],
+      "explanation": "**Layout** computes the size and position of every box, so changing `width` can move other elements and requires layout, then paint, then compositing. `background-color` changes pixels but not geometry, so it triggers paint and compositing only. `transform` and `opacity` can usually be applied by the **compositor** alone, which is why they're the cheapest to animate.",
+      "difficulty": "medium",
+      "tags": ["rendering", "css"],
+      "references": [
+        {
+          "title": "Rendering performance",
+          "url": "https://web.dev/articles/rendering-performance"
+        },
+        {
+          "title": "Stick to compositor-only properties",
+          "url": "https://web.dev/articles/stick-to-compositor-only-properties-and-manage-layer-count"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A common performance technique is resource hints. What does this one do?",
+      "code": {
+        "lang": "html",
+        "source": "<link\n  rel=\"preload\"\n  href=\"/fonts/inter.woff2\"\n  as=\"font\"\n  type=\"font/woff2\"\n  crossorigin\n/>"
+      },
+      "options": [
+        "It fetches the font early with high priority, before the CSS that uses it has been parsed",
+        "It applies the font to the page immediately, without needing an @font-face rule",
+        "It downloads the font at low priority for a page the user might visit next",
+        "It converts the font to a format the current browser supports"
+      ],
+      "correct": [0],
+      "explanation": "Fonts are normally discovered late: the browser must download and parse the CSS and find an element that uses the font. **`rel=\"preload\"`** starts the fetch right away. You still need `@font-face`, `as` sets the priority and request type, and fonts need `crossorigin` (they're fetched in CORS mode) or the preload is wasted. Low-priority fetching for future navigations is `rel=\"prefetch\"`.",
+      "difficulty": "hard",
+      "tags": ["fonts", "preload"],
+      "references": [
+        {
+          "title": "rel=preload",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel/preload"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these reduce the number of bytes a page downloads? Select all that apply.",
+      "options": [
+        "Minifying JavaScript and CSS",
+        "Compressing text responses with Brotli or gzip",
+        "Serving images as AVIF or WebP, resized to the size they're displayed at",
+        "Inlining every image into the CSS as a base64 data URI"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**Minification** strips whitespace and shortens names, **Brotli/gzip** compress text on the wire, and **modern formats** at the right dimensions often cut image weight by half or more. Base64 makes binary data about **33% larger**, and inlined images can't be cached separately or lazy-loaded, so it only makes sense for tiny icons, if at all.",
+      "difficulty": "medium",
+      "tags": ["assets", "images", "compression"],
+      "references": [
+        {
+          "title": "Minification (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Minification"
+        },
+        {
+          "title": "Choose the right image format",
+          "url": "https://web.dev/articles/choose-the-right-image-format"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which technique improves *perceived* load time without reducing how much the page actually downloads?",
+      "options": [
+        "Showing a skeleton layout right away while the data loads",
+        "Removing unused CSS",
+        "Minifying the JavaScript bundle",
+        "Enabling Brotli compression on the server"
+      ],
+      "correct": [0],
+      "explanation": "**Perceived performance** is how fast the page *feels*. A skeleton screen gives immediate feedback and reserves space for content, so the wait feels shorter even though the same data arrives at the same time. Minifying, removing unused CSS and compressing all reduce actual bytes, which improves real load time.",
+      "difficulty": "easy",
+      "tags": ["perceived", "ux"],
+      "references": [
+        {
+          "title": "Perceived performance",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Performance/Perceived_performance"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "Serving fingerprinted files such as `app.3f9a1c.js` with `Cache-Control: max-age=31536000, immutable` makes repeat visits faster without risking stale code after a deploy.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. The hash in the file name changes whenever the content changes, so a new deploy references a **new URL** and the browser fetches it, while unchanged files are reused from cache for a year without even a revalidation request. The HTML that references them should *not* be cached this way, or users would keep loading old file names.",
+      "difficulty": "medium",
+      "tags": ["caching", "http"],
+      "references": [
+        {
+          "title": "Prevent unnecessary network requests with the HTTP Cache",
+          "url": "https://web.dev/articles/http-cache"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You have five stylesheets. Why is chaining them with `@import` from one main file a poor way to integrate them?",
+      "code": {
+        "lang": "css",
+        "source": "/* main.css */\n@import url(\"reset.css\");\n@import url(\"layout.css\");\n@import url(\"components.css\");\n@import url(\"theme.css\");"
+      },
+      "options": [
+        "@import is not supported in modern browsers",
+        "The browser only discovers the imported files after downloading and parsing main.css, which delays rendering",
+        "Imported rules always override rules in main.css, whatever their specificity",
+        "Each imported file is downloaded twice, once for screen and once for print"
+      ],
+      "correct": [1],
+      "explanation": "The imports are hidden inside `main.css`, so the browser can't start fetching them until that file arrives, adding a **sequential round trip** before the page can render. Prefer a build step that bundles and minifies them into one file (or a few `<link>`s in `<head>`, which the preload scanner finds right away). `@import` works everywhere, and imported rules come *earlier* in the cascade, so they don't automatically win.",
+      "difficulty": "medium",
+      "tags": ["css", "assets"],
+      "references": [
+        {
+          "title": "@import",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@import"
+        },
+        {
+          "title": "Critical rendering path",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Critical_rendering_path"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which statement about CSS animations versus JavaScript animations is accurate?",
+      "options": [
+        "JavaScript animations always run on the GPU, while CSS animations run on the CPU",
+        "CSS animations can't be paused once they have started",
+        "requestAnimationFrame callbacks keep running at full speed in background tabs",
+        "CSS animations of transform and opacity can run on the compositor, so they stay smooth even when the main thread is busy"
+      ],
+      "correct": [3],
+      "explanation": "The browser can hand CSS (and Web Animations API) animations of `transform` and `opacity` to the **compositor thread**, so heavy JavaScript doesn't make them stutter. JavaScript gives finer control (physics, sequencing, reacting to input), but frame-by-frame JS runs on the main thread. CSS animations can be paused with `animation-play-state`, and `requestAnimationFrame` is paused or throttled in background tabs.",
+      "difficulty": "medium",
+      "tags": ["animation", "css"],
+      "references": [
+        {
+          "title": "CSS and JavaScript animation performance",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/CSS_JavaScript_animation_performance"
+        }
+      ]
+    }
+  ]
+}

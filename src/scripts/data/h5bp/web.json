@@ -1,0 +1,426 @@
+{
+  "version": 1,
+  "category": "web",
+  "questions": [
+    {
+      "type": "multiple",
+      "prompt": "Which of these are current SEO best practices? Select all that apply.",
+      "options": [
+        "Give every page a unique, descriptive title element and meta description",
+        "Structure content with a real heading hierarchy and descriptive link text instead of \"click here\"",
+        "List target keywords in white text on a white background so only crawlers see them",
+        "Rely on the keywords meta tag to tell search engines what the page is about"
+      ],
+      "correct": [0, 1],
+      "explanation": "Search engines read the **title**, **description** and **semantic structure** to understand and present a page, and descriptive link text tells them what the target is about. Hidden keyword text is a spam technique that gets pages penalized, and Google has ignored the `keywords` meta tag for years. Fast, mobile-friendly pages with useful content matter far more than tricks.",
+      "difficulty": "easy",
+      "tags": ["seo"],
+      "references": [
+        {
+          "title": "SEO (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/SEO"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The same product page is reachable at several URLs (with tracking parameters, sorting options and so on). What does this tag in each version's `<head>` tell search engines?",
+      "code": {
+        "lang": "html",
+        "source": "<link rel=\"canonical\" href=\"https://shop.example.com/products/blue-mug\" />"
+      },
+      "options": [
+        "Treat the given URL as the preferred version, consolidating ranking signals from the duplicates",
+        "Redirect every visitor to the canonical URL",
+        "Never index any version of this page",
+        "Crawl the given URL first, then index every variant separately"
+      ],
+      "correct": [0],
+      "explanation": "`rel=\"canonical\"` marks the **preferred URL** among duplicates, so search engines index and rank that one and credit links pointing at the variants to it. It is a hint to crawlers and does nothing for visitors: a redirect needs a `301`, and keeping a page out of the index is `<meta name=\"robots\" content=\"noindex\">`.",
+      "difficulty": "medium",
+      "tags": ["seo"],
+      "references": [
+        {
+          "title": "rel attribute: canonical",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel#canonical"
+        },
+        {
+          "title": "SEO (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/SEO"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This code has a cross-site scripting (XSS) hole: `?name=<img src=x onerror=alert(1)>` runs script. What is the right fix?",
+      "code": {
+        "lang": "js",
+        "source": "const name = new URLSearchParams(location.search).get(\"name\");\ngreeting.innerHTML = `Hello, ${name}!`;"
+      },
+      "options": [
+        "Remove script tags from name with a regular expression before inserting it",
+        "Assign the string to greeting.textContent instead, so the value is inserted as text",
+        "Pass name through encodeURIComponent before inserting it",
+        "Move this code into a separate .js file loaded with defer"
+      ],
+      "correct": [1],
+      "explanation": "`textContent` never parses HTML, so whatever the user sends is shown as **text**. Stripping `<script>` tags doesn't help: `innerHTML` doesn't run `<script>` anyway, and the payload uses an `onerror` attribute, one of many bypasses. `encodeURIComponent` is for URLs, not HTML, and moving code doesn't change what it does. A strict **Content Security Policy** adds defense in depth.",
+      "difficulty": "medium",
+      "tags": ["security", "xss"],
+      "references": [
+        {
+          "title": "Cross-site scripting (XSS)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Attacks/XSS"
+        },
+        {
+          "title": "Node.textContent",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Node/textContent"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which defense specifically protects against cross-site request forgery (CSRF), where another site makes the user's browser send an authenticated request to yours?",
+      "options": [
+        "Marking the session cookie HttpOnly",
+        "A Content-Security-Policy that restricts script-src",
+        "SameSite cookies plus an anti-CSRF token checked on every state-changing request",
+        "Serving the whole site over HTTPS"
+      ],
+      "correct": [2],
+      "explanation": "CSRF works because the browser attaches your cookies to requests that *another* site triggers. **`SameSite=Lax` or `Strict`** stops cookies from being sent on most cross-site requests, and a secret **token** the attacker can't read proves the request came from your own page. `HttpOnly` only hides the cookie from JavaScript (an XSS mitigation), CSP restricts what runs on *your* page, and HTTPS protects data in transit.",
+      "difficulty": "hard",
+      "tags": ["security", "csrf", "cookies"],
+      "references": [
+        {
+          "title": "Cross-site request forgery (CSRF)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Attacks/CSRF"
+        },
+        {
+          "title": "Set-Cookie: SameSite",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the difference between progressive enhancement and graceful degradation?",
+      "options": [
+        "Progressive enhancement builds the full experience for modern browsers first, then patches it so older browsers still cope; graceful degradation starts from a basic version and layers features on top",
+        "Progressive enhancement starts from a baseline that works everywhere and layers features on for capable browsers; graceful degradation builds the full experience first, then makes sure it still works acceptably in older browsers",
+        "Progressive enhancement loads images in increasing quality; graceful degradation lowers image quality on slow networks",
+        "They are two names for the same approach"
+      ],
+      "correct": [1],
+      "explanation": "**Progressive enhancement** works *upward*: semantic HTML that works everywhere, then CSS, then JavaScript enhancements that are applied only where supported. **Graceful degradation** works *downward*: build for modern browsers, then add fallbacks so older ones don't break. The first option swaps the two definitions, a common mix-up.",
+      "difficulty": "medium",
+      "tags": ["progressive-enhancement"],
+      "references": [
+        {
+          "title": "Progressive enhancement (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Progressive_Enhancement"
+        },
+        {
+          "title": "Graceful degradation (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Graceful_degradation"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "You're building a simple slideshow (carousel) that advances automatically. Which of these make it accessible? Select all that apply.",
+      "options": [
+        "A visible control to pause or stop the automatic rotation",
+        "Not auto-advancing or animating the slides when the user has prefers-reduced-motion set",
+        "Previous and next controls that are real buttons, reachable and usable with the keyboard",
+        "Alt text on the first slide only, since screen readers can't see the others"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "WCAG requires a way to **pause, stop or hide** content that moves automatically for more than five seconds, and `prefers-reduced-motion` signals that a user wants less motion. Controls must be operable by **keyboard** and announced properly, which native `<button>`s give you for free. Every informative image needs its own alt text, whichever slide it is on.",
+      "difficulty": "medium",
+      "tags": ["a11y", "carousel"],
+      "references": [
+        {
+          "title": "Carousel best practices",
+          "url": "https://web.dev/articles/carousel-best-practices"
+        },
+        {
+          "title": "prefers-reduced-motion",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which organization maintains the HTML Living Standard that browsers implement today?",
+      "options": ["W3C", "Ecma International", "IETF", "WHATWG"],
+      "correct": [3],
+      "explanation": "The **WHATWG**, steered today by Apple, Google, Microsoft and Mozilla, maintains HTML and the DOM as living standards; since 2019 the W3C works from the WHATWG's version instead of publishing its own HTML spec. **Ecma International's TC39** standardizes JavaScript (ECMAScript), the **IETF** handles protocols such as HTTP, and the W3C still develops CSS and accessibility specs. Shared standards are what let one page work in every browser.",
+      "difficulty": "easy",
+      "tags": ["standards"],
+      "references": [
+        {
+          "title": "WHATWG (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/WHATWG"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "New JavaScript features go through TC39's staged proposal process and only become part of the ECMAScript standard once they reach stage 4.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. **TC39**, the Ecma International committee behind ECMAScript, moves proposals through stages from an initial idea to stage 4, which requires two shipping implementations and tests. Stage-4 features are then included in the next yearly edition (ES2024, ES2025 and so on). Some browsers ship earlier-stage features, but they aren't standard until stage 4.",
+      "difficulty": "medium",
+      "tags": ["standards", "javascript"],
+      "references": [
+        {
+          "title": "ECMAScript (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/ECMAScript"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which setup is most likely to cause a flash of unstyled content (FOUC)?",
+      "options": [
+        "A stylesheet link element in the head",
+        "An inline style block in the head",
+        "A stylesheet that JavaScript injects after the page has started rendering",
+        "A deferred script in the head"
+      ],
+      "correct": [2],
+      "explanation": "A **FOUC** happens when the browser paints HTML before its CSS applies, then restyles it. Stylesheets linked or inlined in `<head>` are **render-blocking**, so the first paint already has them. A stylesheet added later by JavaScript (or loaded late by some loaders) isn't, so the page shows up unstyled first. A deferred script doesn't affect styling at all.",
+      "difficulty": "easy",
+      "tags": ["css", "rendering"],
+      "references": [
+        {
+          "title": "Render blocking (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Render_blocking"
+        },
+        {
+          "title": "Critical rendering path",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Critical_rendering_path"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "ARIA (Accessible Rich Internet Applications) adds roles and states for assistive technology. Following the first rule of ARIA, how should you fix this control?",
+      "code": {
+        "lang": "html",
+        "source": "<div role=\"button\" tabindex=\"0\" onclick=\"save()\">Save</div>"
+      },
+      "options": [
+        "Add aria-label=\"Save\" to the div",
+        "Nothing: role=\"button\" already makes it fully accessible",
+        "Add aria-pressed=\"false\" to the div",
+        "Replace it with a native button element, which has the role, focus and keyboard support built in"
+      ],
+      "correct": [3],
+      "explanation": "The first rule of ARIA: if a **native HTML element** has the semantics and behavior you need, use it instead of adding ARIA. `role=\"button\"` only changes what assistive technology *announces*; the div still doesn't activate with Enter or Space or submit forms. The text \"Save\" already names it, and `aria-pressed` would wrongly make it a toggle.",
+      "difficulty": "medium",
+      "tags": ["a11y", "aria"],
+      "references": [
+        {
+          "title": "ARIA",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA"
+        },
+        {
+          "title": "ARIA: button role",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/button_role"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does a screen reader actually read when it describes a web page?",
+      "options": [
+        "A screenshot of the page, converted to text with OCR",
+        "The raw HTML source, tag by tag",
+        "Only elements that have an aria-label",
+        "The accessibility tree the browser builds from the DOM: each element's role, name and state"
+      ],
+      "correct": [3],
+      "explanation": "Browsers derive an **accessibility tree** from the DOM, native semantics, ARIA and some CSS (for example, `display: none` removes nodes), and expose it through the operating system's accessibility APIs. Screen readers query that tree, so correct semantics are what users hear. Most elements get their names from content or labels, without any `aria-label`.",
+      "difficulty": "medium",
+      "tags": ["a11y", "screen-readers"],
+      "references": [
+        {
+          "title": "Accessibility tree (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Accessibility_tree"
+        },
+        {
+          "title": "Screen reader (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Screen_reader"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "Giving a purely decorative image an empty `alt` attribute, as below, makes screen readers skip it.",
+      "code": {
+        "lang": "html",
+        "source": "<img src=\"divider-flourish.svg\" alt=\"\" />"
+      },
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. `alt=\"\"` marks the image as **decorative**, so it's left out of the accessibility tree and screen readers don't announce it. Leaving `alt` off entirely is worse: many screen readers then read the file name. Informative images need alt text that conveys their content or purpose.",
+      "difficulty": "easy",
+      "tags": ["a11y", "images"],
+      "references": [
+        {
+          "title": "HTMLImageElement.alt",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/HTMLImageElement/alt"
+        },
+        {
+          "title": "Images (Learn Accessibility)",
+          "url": "https://web.dev/learn/accessibility/images"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "After you enter a URL, the HTML starts arriving. In what order does the browser turn it into pixels?",
+      "options": [
+        "Layout, then parse HTML into the DOM, then build the render tree, then paint",
+        "Parse HTML into the DOM and CSS into the CSSOM, combine them into the render tree, then layout, then paint",
+        "Paint the raw HTML, then apply CSS, then run layout",
+        "Build the render tree, then parse HTML into the DOM, then paint, then layout"
+      ],
+      "correct": [1],
+      "explanation": "The browser parses HTML into the **DOM** and CSS into the **CSSOM**, then combines them into the **render tree** of visible elements with their computed styles. **Layout** works out each box's size and position, and **paint** (followed by compositing layers) draws the pixels. Layout can't come first, because it needs the styled tree.",
+      "difficulty": "medium",
+      "tags": ["rendering", "browser"],
+      "references": [
+        {
+          "title": "How browsers work",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/How_browsers_work"
+        },
+        {
+          "title": "Critical rendering path",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Critical_rendering_path"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Compared with client-side rendering (CSR), what is a key advantage of server-side rendering (SSR)?",
+      "options": [
+        "The first response already contains the page's HTML, so content appears sooner and crawlers see it without running JavaScript",
+        "It puts less load on the server, because the server never builds HTML",
+        "The page becomes interactive without downloading any JavaScript",
+        "Navigations after the first page are always faster than with CSR"
+      ],
+      "correct": [0],
+      "explanation": "With **SSR**, the server sends finished HTML for every request, which helps first paint and SEO. The cost is server work on every request and, for interactive pages, JavaScript that must still load and hydrate. Lower server load is an advantage of *CSR*, and once a CSR app has loaded, its in-app navigations are often fast because only data is fetched.",
+      "difficulty": "medium",
+      "tags": ["ssr", "rendering"],
+      "references": [
+        {
+          "title": "Rendering on the Web",
+          "url": "https://web.dev/articles/rendering-on-the-web"
+        },
+        {
+          "title": "SSR (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/SSR"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "With pure client-side rendering, the initial HTML is mostly an empty shell, and no meaningful content appears until the JavaScript bundle has downloaded and run.",
+      "code": {
+        "lang": "html",
+        "source": "<body>\n  <div id=\"root\"></div>\n  <script src=\"/bundle.js\"></script>\n</body>"
+      },
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. In **CSR** the browser receives a near-empty document and the JavaScript builds the whole UI, so a large bundle or a slow device delays first content. In exchange, hosting is simple (static files), and later navigations can be quick. SSR, static rendering and streaming exist largely to get content on screen before that bundle runs.",
+      "difficulty": "easy",
+      "tags": ["csr", "rendering"],
+      "references": [
+        {
+          "title": "Rendering on the Web",
+          "url": "https://web.dev/articles/rendering-on-the-web"
+        },
+        {
+          "title": "CSR (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/CSR"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is static rendering (static site generation)?",
+      "options": [
+        "Generating each page's HTML once at build time and serving the same files, often from a CDN, to every visitor",
+        "Rendering each page on the server again for every request",
+        "Rendering pages in the browser from a static JSON file",
+        "Turning off JavaScript so the page can't change after it loads"
+      ],
+      "correct": [0],
+      "explanation": "**Static rendering** does the rendering work ahead of time, at build or deploy time, so every request is just a file served from cache: fast and cheap. The catch is that content is only as fresh as the last build (or revalidation), and per-user pages don't fit. Rendering per request is SSR, and static pages can still load JavaScript and hydrate.",
+      "difficulty": "easy",
+      "tags": ["ssg", "rendering"],
+      "references": [
+        {
+          "title": "Rendering on the Web",
+          "url": "https://web.dev/articles/rendering-on-the-web"
+        },
+        {
+          "title": "SSG (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/SSG"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In server-rendered apps, what does hydration (rehydration) do?",
+      "options": [
+        "It re-fetches the page's HTML from the server whenever the data goes stale",
+        "It throws away the server-rendered HTML and rebuilds the DOM from scratch in the browser",
+        "It caches server responses in the browser so they can be reused offline",
+        "It runs the components in the browser and attaches event handlers and state to the existing server-rendered HTML"
+      ],
+      "correct": [3],
+      "explanation": "**Hydration** makes server-rendered HTML interactive: the framework renders the components again on the client and *adopts* the existing DOM, wiring up event listeners and state instead of recreating the nodes. Until it finishes, the page can look ready but not respond to input, and if the client render produces different markup you get a **hydration mismatch**. That cost motivates partial hydration, islands and server components.",
+      "difficulty": "hard",
+      "tags": ["hydration", "ssr"],
+      "references": [
+        {
+          "title": "Rendering on the Web",
+          "url": "https://web.dev/articles/rendering-on-the-web"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Static type checking is one way to make code more maintainable. What happens with this TypeScript code?",
+      "code": {
+        "lang": "ts",
+        "source": "function total(items: { price: number }[]): number {\n  return items.reduce((sum, item) => sum + item.price, 0);\n}\n\ntotal([{ price: \"9.99\" }]);"
+      },
+      "options": [
+        "It throws a TypeError at runtime when total is called",
+        "Nothing: TypeScript converts \"9.99\" to a number automatically",
+        "The type checker reports an error before the code runs: a string is not assignable to a number",
+        "It returns the string \"09.99\" with no warning"
+      ],
+      "correct": [2],
+      "explanation": "**Static typing** catches the mismatch in the editor or at build time, before anyone runs the code, and makes refactoring safer because every caller is checked. Without the types, JavaScript wouldn't throw: `0 + \"9.99\"` silently becomes the string `\"09.99\"`, which is exactly the kind of bug type checking prevents. TypeScript never converts values for you; its types are removed at compile time.",
+      "difficulty": "easy",
+      "tags": ["typescript", "maintainability"],
+      "references": [
+        {
+          "title": "TypeScript (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/TypeScript"
+        },
+        {
+          "title": "Static typing (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Static_typing"
+        }
+      ]
+    }
+  ]
+}

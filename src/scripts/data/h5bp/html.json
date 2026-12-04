@@ -1,0 +1,340 @@
+{
+  "version": 1,
+  "category": "html",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "What does the doctype at the top of this page do in a modern browser?",
+      "code": {
+        "lang": "html",
+        "source": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>…</head>\n  <body>…</body>\n</html>"
+      },
+      "options": [
+        "It sets the page's character encoding to UTF-8",
+        "It tells the browser to download the HTML5 DTD and validate the page",
+        "It switches the browser into standards mode instead of quirks mode",
+        "It is required, or the browser refuses to parse the file as HTML"
+      ],
+      "correct": [2],
+      "explanation": "Today the doctype's only job is to make the browser render in **standards mode**. Without it, browsers fall back to *quirks mode*, which emulates old, non-standard layout bugs. Browsers never download or validate against a DTD, the encoding comes from `<meta charset>` or the HTTP header, and a page without a doctype still parses, just in quirks mode.",
+      "difficulty": "easy",
+      "tags": ["doctype"],
+      "references": [
+        {
+          "title": "Doctype (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Doctype"
+        },
+        {
+          "title": "Quirks mode and standards mode",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Guides/Quirks_mode_and_standards_mode"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "You serve a site with content in several languages. Which of these are good practices? Select all that apply.",
+      "options": [
+        "Set the lang attribute on the html element of each page, and on any passage in a different language",
+        "Use the Accept-Language request header to pick a sensible default, but let users switch languages themselves",
+        "Link each page to its translations with link rel=\"alternate\" and an hreflang attribute",
+        "Detect the visitor's country by IP and force-redirect them, with no way to switch language"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "`lang` tells screen readers, spell checkers and search engines which language the text is in, and it can change per element. `Accept-Language` is a reasonable starting guess, and `hreflang` alternates help search engines show the right translation. Forcing a language by IP is wrong: a country doesn't determine a person's language (travelers, multilingual countries), so users must always be able to switch.",
+      "difficulty": "medium",
+      "tags": ["i18n"],
+      "references": [
+        {
+          "title": "lang attribute",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/lang"
+        },
+        {
+          "title": "Accept-Language",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Accept-Language"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Your site will also ship in Arabic and Hebrew, with `dir=\"rtl\"` on the `<html>` element. Which CSS property flips to the correct side automatically?",
+      "options": ["margin-inline-start", "margin-left", "padding-right", "float: left"],
+      "correct": [0],
+      "explanation": "**Logical properties** such as `margin-inline-start` are relative to the writing direction: the left in LTR text and the right in RTL text. Physical properties like `margin-left`, `padding-right` and `float: left` always mean the same screen side, so an RTL layout would need a second set of overrides.",
+      "difficulty": "medium",
+      "tags": ["i18n", "css"],
+      "references": [
+        {
+          "title": "CSS logical properties and values",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Logical_properties_and_values"
+        },
+        {
+          "title": "dir attribute",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/dir"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "Building a sentence from separately translated fragments, as below, is safe for a multilingual site as long as every fragment is translated.",
+      "code": {
+        "lang": "js",
+        "source": "const text = t(\"You have\") + \" \" + count + \" \" + t(\"new messages\");"
+      },
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. Word order and plural rules differ between languages, so fragments glued in English order often produce broken sentences, and some languages have several plural forms (Arabic has six). Translate the **whole message** with a placeholder, such as `t(\"inbox.new\", { count })`, and pick the plural form with something like `Intl.PluralRules` or ICU message syntax.",
+      "difficulty": "medium",
+      "tags": ["i18n"],
+      "references": [
+        {
+          "title": "Intl.PluralRules",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/PluralRules"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`data-` attributes let you store custom data on an element. What does this code log?",
+      "code": {
+        "lang": "html",
+        "source": "<button id=\"buy\" data-product-id=\"42\">Buy</button>\n\n<script>\n  const button = document.getElementById(\"buy\");\n  console.log(button.dataset.productId);\n</script>"
+      },
+      "options": [
+        "The number 42",
+        "undefined, because dataset keys keep their dashes",
+        "The string \"42\"",
+        "null, because data- attributes are only readable with CSS"
+      ],
+      "correct": [2],
+      "explanation": "`dataset` exposes every `data-*` attribute, converting the dashed name to camelCase (`data-product-id` → `productId`). Values are always **strings**, so you get `\"42\"` and must convert it yourself if you need a number. You would only need the dashed form with `getAttribute(\"data-product-id\")`.",
+      "difficulty": "easy",
+      "tags": ["html", "dom"],
+      "references": [
+        {
+          "title": "data-* attributes",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/data-*"
+        },
+        {
+          "title": "HTMLElement.dataset",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/dataset"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these were introduced as building blocks of HTML5 as an open web platform? Select all that apply.",
+      "options": [
+        "Semantic elements such as article, nav and header",
+        "Native audio and video elements",
+        "The canvas element for scripted drawing",
+        "The font element for styling text",
+        "The frameset element for page layouts"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "HTML5 added **semantic elements**, native **media** (`<audio>`, `<video>`) and **`<canvas>`**, alongside APIs such as Web Storage, offline support and form input types, so features that used to need plugins like Flash became part of the platform. `<font>` and `<frameset>` are presentational leftovers from HTML 4 that HTML5 made obsolete.",
+      "difficulty": "easy",
+      "tags": ["html5"],
+      "references": [
+        {
+          "title": "HTML5 (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/HTML5"
+        },
+        {
+          "title": "HTML elements reference",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about cookies, `localStorage` and `sessionStorage` are true? Select all that apply.",
+      "options": [
+        "Cookies are sent to the server automatically with every matching HTTP request",
+        "localStorage data persists after the browser is closed and reopened",
+        "sessionStorage is shared by every tab open on the same origin",
+        "localStorage entries can be marked HttpOnly so scripts can't read them"
+      ],
+      "correct": [0, 1],
+      "explanation": "Cookies travel with every request to their domain (and path), which is why they suit sessions but should stay small. `localStorage` persists until it's cleared, while `sessionStorage` is scoped to **one tab** and is cleared when that tab closes, so it isn't shared between tabs. `HttpOnly` is a cookie attribute: anything in Web Storage is always readable by JavaScript on that origin.",
+      "difficulty": "medium",
+      "tags": ["storage", "cookies"],
+      "references": [
+        {
+          "title": "Web Storage API",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Web_Storage_API"
+        },
+        {
+          "title": "Using HTTP cookies",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookies"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which of these scripts pauses the HTML parser for both its download and its execution?",
+      "code": {
+        "lang": "html",
+        "source": "<head>\n  <script src=\"a.js\"></script>\n  <script async src=\"b.js\"></script>\n  <script defer src=\"c.js\"></script>\n</head>"
+      },
+      "options": [
+        "a.js and b.js",
+        "All three, because they are in the head",
+        "None: modern browsers never block parsing for scripts",
+        "Only a.js"
+      ],
+      "correct": [3],
+      "explanation": "A plain `<script src>` stops parsing until it has been **downloaded and run**. `async` downloads in parallel and runs as soon as it arrives (in any order), interrupting the parser only while it executes. `defer` also downloads in parallel but waits until parsing is done, then runs in document order before `DOMContentLoaded`.",
+      "difficulty": "medium",
+      "tags": ["scripts"],
+      "references": [
+        {
+          "title": "The script element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Stylesheet `<link>`s traditionally go in `<head>` and `<script>`s just before `</body>`. Which script is a reasonable exception that belongs in `<head>` and runs right away?",
+      "options": [
+        "A large analytics library that tracks page views",
+        "A third-party comments widget",
+        "The code that initializes an image carousel lower on the page",
+        "A tiny inline script that applies the saved dark or light theme before the first paint"
+      ],
+      "correct": [3],
+      "explanation": "CSS goes in `<head>` so the first paint is already styled, and scripts went at the end so they wouldn't block parsing and could find the DOM (today `defer` in `<head>` does the same). A script that must affect the **first paint**, like setting the theme class to avoid a flash of the wrong theme, has to run before rendering, so a small inline one in `<head>` is justified. Analytics, carousels and widgets don't need to block rendering.",
+      "difficulty": "medium",
+      "tags": ["scripts", "rendering"],
+      "references": [
+        {
+          "title": "Critical rendering path",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Critical_rendering_path"
+        },
+        {
+          "title": "The script element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is progressive rendering?",
+      "options": [
+        "Rendering the page at a gradually increasing frame rate as the CPU frees up",
+        "Re-rendering the whole page every time its data changes",
+        "Techniques that show content as early as possible, such as streaming HTML and lazy-loading content below the fold",
+        "Serving a plain version of the page to old browsers and a rich one to new browsers"
+      ],
+      "correct": [2],
+      "explanation": "Progressive rendering is about getting useful content **on screen sooner**: streaming or flushing HTML early, prioritizing above-the-fold content and critical CSS, and lazy-loading images and content further down. Serving different versions to old and new browsers describes progressive enhancement or graceful degradation, which is a different idea.",
+      "difficulty": "easy",
+      "tags": ["rendering", "performance"],
+      "references": [
+        {
+          "title": "Lazy loading",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Lazy_loading"
+        },
+        {
+          "title": "Rendering on the Web",
+          "url": "https://web.dev/articles/rendering-on-the-web"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A phone has a viewport 400 CSS pixels wide and a device pixel ratio of 2. Assuming nothing is cached, which file will the browser pick for this image?",
+      "code": {
+        "lang": "html",
+        "source": "<img\n  src=\"cat-800.jpg\"\n  srcset=\"cat-400.jpg 400w, cat-800.jpg 800w, cat-1600.jpg 1600w\"\n  sizes=\"(max-width: 600px) 100vw, 50vw\"\n  alt=\"A cat asleep on a keyboard\"\n/>"
+      },
+      "options": [
+        "cat-400.jpg",
+        "cat-800.jpg",
+        "cat-1600.jpg",
+        "All three, and it shows whichever finishes downloading first"
+      ],
+      "correct": [1],
+      "explanation": "The browser first reads `sizes`: the media condition `(max-width: 600px)` matches, so the image will be `100vw` = 400 CSS px wide. At a pixel ratio of 2 it needs about **800 device pixels**, and the `800w` candidate matches exactly. `cat-400.jpg` would look blurry on this screen and `cat-1600.jpg` would waste bytes. The browser downloads only the one candidate it picks (it may reuse a larger copy that's already cached, hence the assumption).",
+      "difficulty": "hard",
+      "tags": ["images", "responsive"],
+      "references": [
+        {
+          "title": "Responsive images",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Guides/Responsive_images"
+        },
+        {
+          "title": "The img element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/img"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Like most HTML templating languages, EJS escapes values printed with `<%= %>`. If `user.name` is `<img src=x onerror=alert(1)>`, what does the visitor see?",
+      "code": {
+        "lang": "html",
+        "source": "<p>Hello, <%= user.name %>!</p>"
+      },
+      "options": [
+        "A broken image icon, and an alert box pops up",
+        "The literal text Hello, <img src=x onerror=alert(1)>!",
+        "A broken image icon, but no alert",
+        "Nothing: EJS throws an error on HTML in a value"
+      ],
+      "correct": [1],
+      "explanation": "Escaping turns `<` and `>` into `&lt;` and `&gt;`, so the browser shows the value as **text** instead of parsing it as markup, which blocks this XSS attack. Templating languages (EJS, Pug, Handlebars, Jinja, JSX) escape by default, and each has an explicit raw-output form (`<%- %>` in EJS, `{{{ }}}` in Handlebars) that you should only use for trusted HTML.",
+      "difficulty": "medium",
+      "tags": ["templating", "security"],
+      "references": [
+        {
+          "title": "Template primer (MDN Express tutorial)",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Server-side/Express_Nodejs/Displaying_data/Template_primer"
+        },
+        {
+          "title": "Cross-site scripting (XSS)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Attacks/XSS"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which statement correctly contrasts `<canvas>` and `<svg>`?",
+      "options": [
+        "Canvas is a bitmap you draw on with JavaScript; SVG describes vector shapes that live in the DOM and stay sharp at any size",
+        "SVG is a bitmap format, while canvas stores vector shapes as DOM elements",
+        "Canvas drawings are accessible to screen readers by default, while SVG never is",
+        "Both are vector formats, but only SVG can be animated"
+      ],
+      "correct": [0],
+      "explanation": "`<canvas>` is **immediate mode**: you paint pixels with a script and the browser keeps no objects, so it suits games and charts with thousands of points but blurs when scaled and needs extra work for accessibility. **SVG** is retained mode: each shape is a DOM node you can style with CSS, attach events to, and scale without losing sharpness, but very many nodes get slow. Both can be animated.",
+      "difficulty": "medium",
+      "tags": ["canvas", "svg", "graphics"],
+      "references": [
+        {
+          "title": "Canvas API",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API"
+        },
+        {
+          "title": "SVG: Scalable Vector Graphics",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/SVG"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these are empty (void) elements, which can't have any content or a closing tag? Select all that apply.",
+      "options": ["br", "img", "p", "input", "textarea"],
+      "correct": [0, 1, 3],
+      "explanation": "**Void elements** such as `<br>`, `<img>`, `<input>`, `<meta>`, `<link>` and `<hr>` can never have children, so they have no end tag (a trailing `/>` is allowed but ignored in HTML). `<p>` holds text, and `<textarea>` contains its default value as text content, so both need a closing tag.",
+      "difficulty": "easy",
+      "tags": ["html"],
+      "references": [
+        {
+          "title": "Void element (MDN glossary)",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Void_element"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1728 @@
+{
+  "version": 1,
+  "category": "javascript",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "This single listener on the list handles clicks on every `<li>`, even items added later. What is this technique, event delegation, relying on?",
+      "code": {
+        "lang": "js",
+        "source": "const list = document.querySelector(\"#todo\");\n\nlist.addEventListener(\"click\", (event) => {\n  const item = event.target.closest(\"li\");\n  if (item) item.classList.toggle(\"done\");\n});"
+      },
+      "options": [
+        "addEventListener on a parent copies the listener onto each of its current and future children",
+        "The browser re-runs addEventListener for the parent whenever a new child is appended",
+        "Click events bubble up from the clicked li to the list, where the handler inspects event.target",
+        "The list's listener runs in the capture phase only, before the li itself receives the event"
+      ],
+      "correct": [2],
+      "explanation": "**Event delegation** puts one listener on a common ancestor. Because a click **bubbles** from the element that was clicked up through its ancestors, the list's handler runs for every item and uses `event.target` (here with `closest()`) to find which one. Nothing is copied to the children, which is why items added later work with no extra code.",
+      "difficulty": "medium",
+      "tags": ["events", "event-delegation"],
+      "references": [
+        {
+          "title": "Event bubbling",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/Event_bubbling"
+        },
+        {
+          "title": "Element: closest() method",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Element/closest"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a regular (non-arrow) function, `this` is set by *how the function is called*. What happens when this code runs?",
+      "code": {
+        "lang": "js",
+        "source": "\"use strict\";\n\nconst counter = {\n  count: 0,\n  next() {\n    return this.count + 1;\n  },\n};\n\nconst next = counter.next;\nconsole.log(next());"
+      },
+      "options": ["It logs 1", "It logs NaN", "It logs undefined", "It throws a TypeError"],
+      "correct": [3],
+      "explanation": "`counter.next()` would set `this` to `counter`, but `next()` is a plain call with no object before the dot. In strict mode `this` is then `undefined`, so reading `this.count` throws a `TypeError`. It would log `1` only if called as `counter.next()`; in sloppy mode `this` would be the global object and the result `NaN`.",
+      "difficulty": "hard",
+      "tags": ["this", "functions"],
+      "references": [
+        {
+          "title": "this",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/this"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "ES2015 arrow functions changed how `this` works in callbacks. Inside the arrow function below, what is `this`?",
+      "code": {
+        "lang": "js",
+        "source": "class Timer {\n  constructor() {\n    this.seconds = 0;\n    setInterval(() => {\n      this.seconds++;\n    }, 1000);\n  }\n}\n\nnew Timer();"
+      },
+      "options": [
+        "The global object, because setInterval is the one calling the callback",
+        "undefined, because class bodies always run in strict mode",
+        "The Timer instance, taken from the enclosing constructor",
+        "The arrow function itself"
+      ],
+      "correct": [2],
+      "explanation": "Arrow functions have **no `this` of their own**: they use the `this` of the scope they were written in, here the constructor, so it's the new `Timer` instance. With a regular `function () {}` callback, `this` would depend on how `setInterval` calls it, which is why ES5 code needed `var self = this` or `.bind(this)`.",
+      "difficulty": "easy",
+      "tags": ["this", "arrow-functions", "es6"],
+      "references": [
+        {
+          "title": "Arrow function expressions",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/Arrow_functions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How does prototypal inheritance resolve properties? What does this log?",
+      "code": {
+        "lang": "js",
+        "source": "const animal = { speaks: true };\nconst dog = Object.create(animal);\ndog.barks = true;\n\nconsole.log(dog.speaks, Object.hasOwn(dog, \"speaks\"));"
+      },
+      "options": ["true false", "true true", "undefined false", "false false"],
+      "correct": [0],
+      "explanation": "`Object.create(animal)` makes a new object whose **prototype** is `animal`. When `dog.speaks` isn't found on `dog` itself, the lookup walks up the prototype chain and finds it on `animal`, so it reads `true`. It's still not an *own* property of `dog`, so `Object.hasOwn` returns `false`.",
+      "difficulty": "medium",
+      "tags": ["prototypes", "inheritance"],
+      "references": [
+        {
+          "title": "Inheritance and the prototype chain",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Inheritance_and_the_prototype_chain"
+        },
+        {
+          "title": "Object.create()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/create"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the difference between a variable that is `null`, `undefined` or undeclared? Which statement is correct?",
+      "options": [
+        "Reading an undeclared variable throws a ReferenceError, while a declared variable with no value holds undefined",
+        "null and undefined are strictly equal, so null === undefined is true",
+        "typeof null returns the string 'null'",
+        "Assigning to an undeclared variable throws a ReferenceError even outside strict mode"
+      ],
+      "correct": [0],
+      "explanation": "`undefined` is what a declared but unassigned variable holds, `null` is a value you assign on purpose to mean \"no value\", and an **undeclared** variable doesn't exist at all, so reading it throws a `ReferenceError`. `null == undefined` is true but `===` is false, and `typeof null` is `\"object\"` (a historical bug). Assigning to an undeclared name only throws in strict mode; sloppy mode quietly creates a global.",
+      "difficulty": "medium",
+      "tags": ["types", "null", "undefined"],
+      "references": [
+        {
+          "title": "null",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/null"
+        },
+        {
+          "title": "ReferenceError: \"x\" is not defined",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Errors/Not_defined"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "How can you check whether a variable `x` is `null`, `undefined` or undeclared? Which statements are correct? Select all that apply.",
+      "options": [
+        "x === null is true only when x is null",
+        "typeof x === 'null' is true when x is null",
+        "x == null is true when x is either null or undefined",
+        "x === undefined is safe to use even if x was never declared",
+        "typeof x === 'undefined' is safe to use even if x was never declared"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "`=== null` matches only `null`, and loose `== null` matches both `null` and `undefined`, a common shorthand. `typeof` is the one operator that doesn't throw on an undeclared name, so `typeof x === \"undefined\"` is safe, while `x === undefined` throws a `ReferenceError` if `x` was never declared. `typeof null` is `\"object\"`, never `\"null\"`.",
+      "difficulty": "hard",
+      "tags": ["types", "null", "undefined"],
+      "references": [
+        {
+          "title": "typeof",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/typeof"
+        },
+        {
+          "title": "Equality comparisons and sameness",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Equality_comparisons_and_sameness"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A closure is a function that keeps access to the variables of the scope it was created in. What does this log?",
+      "code": {
+        "lang": "js",
+        "source": "function makeCounter() {\n  let count = 0;\n  return () => ++count;\n}\n\nconst a = makeCounter();\nconst b = makeCounter();\na();\na();\nconsole.log(a(), b());"
+      },
+      "options": ["3 3", "1 1", "3 4", "3 1"],
+      "correct": [3],
+      "explanation": "Each call to `makeCounter` creates a **new** `count` variable, and the returned arrow function closes over that one. `a` has been called three times, so it returns `3`, while `b` has its own `count` and returns `1`. This is why closures are used for private state, factories and callbacks that remember data.",
+      "difficulty": "medium",
+      "tags": ["closures", "scope"],
+      "references": [
+        {
+          "title": "Closures",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Closures"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`for...in` and `for...of` are both used to loop over things. What does this `for...in` loop over an array log?",
+      "code": {
+        "lang": "js",
+        "source": "const arr = [10, 20];\narr.extra = \"x\";\n\nfor (const key in arr) {\n  console.log(key);\n}"
+      },
+      "options": ["10, 20", "0, 1", "10, 20, x", "0, 1, extra"],
+      "correct": [3],
+      "explanation": "`for...in` loops over an object's enumerable **string keys**, including non-index properties (and inherited enumerable ones), so it logs `\"0\"`, `\"1\"` and `\"extra\"`. That's why it's meant for plain objects (often as `Object.keys`/`Object.entries`). For array items use `for...of`, which iterates over the values `10, 20`, or array methods like `forEach`.",
+      "difficulty": "hard",
+      "tags": ["loops", "arrays", "objects"],
+      "references": [
+        {
+          "title": "for...in",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/for...in"
+        },
+        {
+          "title": "for...of",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/for...of"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the main difference between `Array.prototype.forEach()` and `Array.prototype.map()`?",
+      "options": [
+        "map returns a new array of the callback's return values; forEach returns undefined and is used for side effects",
+        "forEach changes the array in place, while map leaves it unchanged",
+        "map can be stopped early with break, while forEach always visits every item",
+        "forEach runs its callbacks asynchronously, while map runs them synchronously"
+      ],
+      "correct": [0],
+      "explanation": "`map` builds and returns a **new array** from what the callback returns, so pick it when you want transformed data. `forEach` always returns `undefined`; use it for side effects like logging or updating the DOM. Neither one mutates the array by itself, neither supports `break`, and both run synchronously.",
+      "difficulty": "easy",
+      "tags": ["arrays"],
+      "references": [
+        {
+          "title": "Array.prototype.map()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map"
+        },
+        {
+          "title": "Array.prototype.forEach()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/forEach"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Besides `forEach` and `map`, arrays have many other iteration methods. Which of these return a new array and leave the original unchanged? Select all that apply.",
+      "options": ["filter()", "sort()", "slice()", "splice()", "map()", "reverse()"],
+      "correct": [0, 2, 4],
+      "explanation": "`filter`, `map` and `slice` are **copying** methods: they return a new array. `sort`, `reverse` and `splice` **mutate** the array they're called on (`sort` and `reverse` return that same array). ES2023 added copying versions: `toSorted`, `toReversed` and `toSpliced`.",
+      "difficulty": "medium",
+      "tags": ["arrays"],
+      "references": [
+        {
+          "title": "Array: copying methods and mutating methods",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array#copying_methods_and_mutating_methods"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is a typical use case for anonymous functions?",
+      "options": [
+        "A function that has to call itself recursively by its own name",
+        "A function you need to call above the line where it's defined",
+        "A one-off callback passed inline, such as to setTimeout or arr.map",
+        "A utility function shared and imported across many modules"
+      ],
+      "correct": [2],
+      "explanation": "Anonymous functions shine as **inline callbacks** (`arr.map((x) => x * 2)`, event handlers, timers) and in IIFEs, where a name adds nothing. Calling a function before its definition relies on hoisting a *function declaration*, which always has a name, and recursion or reuse across modules is easier with a named function.",
+      "difficulty": "easy",
+      "tags": ["functions", "callbacks"],
+      "references": [
+        {
+          "title": "Callback function",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Callback_function"
+        },
+        {
+          "title": "IIFE",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/IIFE"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "`window` and `document` are native objects defined by the ECMAScript specification.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. **Native** (built-in) objects such as `Array`, `Date`, `Math` and `Promise` are defined by the ECMAScript spec and exist in every JavaScript environment. `window` and `document` are **host** objects: the browser provides them as Web APIs, so they don't exist in Node, which supplies its own host objects like `process`.",
+      "difficulty": "easy",
+      "tags": ["host-objects", "dom"],
+      "references": [
+        {
+          "title": "Standard built-in objects",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects"
+        },
+        {
+          "title": "Web APIs",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the difference between `function Person(){}`, `var person = Person()` and `var person = new Person()`? In a classic (non-module, non-strict) script, what is true after this runs?",
+      "code": {
+        "lang": "js",
+        "source": "function Person(name) {\n  this.name = name;\n}\n\nvar a = Person(\"Ada\");\nvar b = new Person(\"Ada\");"
+      },
+      "options": [
+        "a and b are both Person objects with name set to 'Ada'",
+        "a holds the Person function itself, and b is an instance of it",
+        "Calling Person without new throws a TypeError, so b is never created",
+        "a is undefined and window.name was set to 'Ada'; b is a new Person object"
+      ],
+      "correct": [3],
+      "explanation": "`function Person(){}` just declares a function. Called **without `new`**, it's an ordinary call: `this` is the global object in sloppy mode, so it sets `window.name`, and since it returns nothing, `a` is `undefined`. **`new`** creates a fresh object linked to `Person.prototype`, binds `this` to it and returns it. Only classes (or strict-mode code, where `this` is `undefined`) make the bare call throw.",
+      "difficulty": "hard",
+      "tags": ["constructors", "this"],
+      "references": [
+        {
+          "title": "new",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/new"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the difference in how `foo` can be used between `function foo() {}` and `var bar = function () {}`? What does this log?",
+      "code": {
+        "lang": "js",
+        "source": "console.log(typeof foo, typeof bar);\n\nfunction foo() {}\nvar bar = function () {};"
+      },
+      "options": [
+        "function function",
+        "undefined undefined",
+        "function undefined",
+        "A ReferenceError is thrown"
+      ],
+      "correct": [2],
+      "explanation": "A **function declaration** is hoisted together with its body, so `foo` is callable from the top of its scope. With a **function expression** only the `var bar` declaration is hoisted (initialized to `undefined`); the function is assigned when that line runs. Calling `bar()` before it would throw a `TypeError: bar is not a function`.",
+      "difficulty": "medium",
+      "tags": ["functions", "hoisting"],
+      "references": [
+        {
+          "title": "function declaration",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/function"
+        },
+        {
+          "title": "function expression",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/function"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Function.prototype.call` and `Function.prototype.apply` both invoke a function with a given `this`. What is the notable difference between them?",
+      "options": [
+        "call takes the arguments one by one, while apply takes them as a single array",
+        "call invokes the function immediately, while apply returns a new function to call later",
+        "apply sets this, while call only passes arguments",
+        "call works only on object methods, while apply works on any function"
+      ],
+      "correct": [0],
+      "explanation": "Both call the function right away with the `this` you pass first. `fn.call(obj, a, b)` lists the arguments individually, and `fn.apply(obj, [a, b])` takes one array (or array-like). Returning a new function for later is what `bind` does. Today spread often replaces `apply`: `fn.call(obj, ...args)`.",
+      "difficulty": "easy",
+      "tags": ["functions", "this"],
+      "references": [
+        {
+          "title": "Function.prototype.call()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Function/call"
+        },
+        {
+          "title": "Function.prototype.apply()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Function/apply"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Function.prototype.bind` returns a new function with a fixed `this`. What does this log?",
+      "code": {
+        "lang": "js",
+        "source": "const user = {\n  name: \"Ada\",\n  hi() {\n    return `Hi ${this.name}`;\n  },\n};\n\nconst hi = user.hi.bind(user);\nconst other = { name: \"Bob\", hi };\nconsole.log(other.hi());"
+      },
+      "options": ["Hi Ada", "Hi Bob", "Hi undefined", "A TypeError is thrown"],
+      "correct": [0],
+      "explanation": "`bind` returns a new function whose `this` is **permanently** `user`. Calling it as `other.hi()` would normally set `this` to `other`, but a bound function ignores that (as well as `call`/`apply`), so it still reads `user.name`. Only `new` can override a bound `this`. `bind` can also preset leading arguments (partial application).",
+      "difficulty": "hard",
+      "tags": ["functions", "this"],
+      "references": [
+        {
+          "title": "Function.prototype.bind()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Function/bind"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Feature detection, feature inference and user agent (UA) sniffing are three ways to adapt code to a browser. Which of these is **feature detection**?",
+      "options": [
+        "Assuming fetch is available because window.Promise exists",
+        "Checking that 'IntersectionObserver' in window is true before using it",
+        "Reading navigator.userAgent and checking that it contains 'Chrome'",
+        "Choosing code paths based on the version number in the UA string"
+      ],
+      "correct": [1],
+      "explanation": "**Feature detection** tests for the exact feature you're about to use, which is the reliable, recommended approach. Assuming one feature exists because another does is **feature inference**, and it breaks when browsers ship features in a different order. UA sniffing is fragile because UA strings are frozen, spoofed or misleading.",
+      "difficulty": "easy",
+      "tags": ["feature-detection", "browsers"],
+      "references": [
+        {
+          "title": "Implementing feature detection",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Testing/Feature_detection"
+        },
+        {
+          "title": "Browser detection using the user agent",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Browser_detection_using_the_user_agent"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Declarations are \"hoisted\" to the top of their scope, but not all in the same way. What happens when this runs?",
+      "code": {
+        "lang": "js",
+        "source": "console.log(a);\nconsole.log(b);\n\nvar a = 1;\nlet b = 2;"
+      },
+      "options": [
+        "It logs undefined, then throws a ReferenceError",
+        "It logs 1, then 2",
+        "It throws a ReferenceError on the first line",
+        "It logs undefined, then undefined"
+      ],
+      "correct": [0],
+      "explanation": "A `var` declaration is hoisted and initialized to `undefined`, so `a` logs `undefined` (the assignment `= 1` stays in place). `let` and `const` are hoisted too, but stay **uninitialized** in the *temporal dead zone* until their line runs, so reading `b` early throws `ReferenceError: Cannot access 'b' before initialization`.",
+      "difficulty": "medium",
+      "tags": ["hoisting", "variables"],
+      "references": [
+        {
+          "title": "Hoisting",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Hoisting"
+        },
+        {
+          "title": "let: temporal dead zone",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/let#temporal_dead_zone_tdz"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Type coercion is JavaScript converting values from one type to another automatically. What does this log?",
+      "code": {
+        "lang": "js",
+        "source": "console.log(\"5\" + 3, \"5\" - 3, true + 1);"
+      },
+      "options": ["8 2 2", "53 2 true1", "53 2 2", "8 8 2"],
+      "correct": [2],
+      "explanation": "`+` with a string operand means **concatenation**, so `\"5\" + 3` is `\"53\"`. Other arithmetic operators like `-` convert to numbers, giving `2`, and `true` becomes `1`, so `true + 1` is `2`. Pitfalls like this (and `==` comparisons) are why it's safer to convert explicitly with `Number()` or `String()` and compare with `===`.",
+      "difficulty": "medium",
+      "tags": ["coercion", "types"],
+      "references": [
+        {
+          "title": "Type coercion",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Type_coercion"
+        },
+        {
+          "title": "Addition (+)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Addition"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Describe event bubbling. When the user clicks the button, what is logged?",
+      "code": {
+        "lang": "js",
+        "source": "// <div id=\"outer\"><button id=\"inner\">Go</button></div>\nconst outer = document.querySelector(\"#outer\");\nconst inner = document.querySelector(\"#inner\");\n\nouter.addEventListener(\"click\", () => console.log(\"outer\"));\ninner.addEventListener(\"click\", () => console.log(\"inner\"));"
+      },
+      "options": ["outer, then inner", "inner, then outer", "Only inner", "Only outer"],
+      "correct": [1],
+      "explanation": "By default listeners run in the **bubbling** phase: the event fires on the element that was clicked first and then travels **up** through its ancestors. So the button's listener logs `inner`, then the div's logs `outer`. Registration order doesn't matter here, and an ancestor only misses the event if a handler calls `stopPropagation()`.",
+      "difficulty": "easy",
+      "tags": ["events", "event-bubbling"],
+      "references": [
+        {
+          "title": "Event bubbling",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/Event_bubbling"
+        },
+        {
+          "title": "EventTarget: addEventListener() method",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Describe event capturing. With the listener options below, what is logged when the user clicks the button?",
+      "code": {
+        "lang": "js",
+        "source": "// <div id=\"outer\"><button id=\"inner\">Go</button></div>\nconst outer = document.querySelector(\"#outer\");\nconst inner = document.querySelector(\"#inner\");\n\ninner.addEventListener(\"click\", () => console.log(\"inner\"));\nouter.addEventListener(\"click\", () => console.log(\"outer\"), { capture: true });"
+      },
+      "options": [
+        "inner, then outer",
+        "Only outer",
+        "outer, then inner",
+        "outer, inner, then outer again"
+      ],
+      "correct": [2],
+      "explanation": "An event first travels **down** from the window to the target (the **capture** phase), then back up (bubbling). A listener registered with `{ capture: true }` (or `true` as the third argument) runs on the way down, so `outer` logs before the button's own listener. It runs only once, in the capture phase, not again while bubbling.",
+      "difficulty": "medium",
+      "tags": ["events", "event-capturing"],
+      "references": [
+        {
+          "title": "EventTarget: addEventListener() method",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the difference between an HTML *attribute* and a DOM *property*? The page loads, then the user replaces the text in the field with \"Bob\". What does this log?",
+      "code": {
+        "lang": "js",
+        "source": "// <input id=\"name\" value=\"Ada\">\nconst input = document.querySelector(\"#name\");\n\n// ...after the user types:\nconsole.log(input.getAttribute(\"value\"), input.value);"
+      },
+      "options": ["Bob Bob", "Ada Ada", "Bob Ada", "Ada Bob"],
+      "correct": [3],
+      "explanation": "**Attributes** are written in the HTML and initialize the element; **properties** are the live state of the DOM object. The `value` attribute keeps holding the initial (default) value `\"Ada\"`, while the `value` property reflects what's currently in the field, `\"Bob\"`. Many attributes and properties reflect each other (like `id`), but `value` is a classic case where they diverge.",
+      "difficulty": "medium",
+      "tags": ["dom", "attributes"],
+      "references": [
+        {
+          "title": "Attribute",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Attribute"
+        },
+        {
+          "title": "Element: getAttribute() method",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Element/getAttribute"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the main drawback of extending built-in JavaScript objects, such as adding a method to `Array.prototype`?",
+      "options": [
+        "Built-in prototypes are frozen, so the assignment throws a TypeError",
+        "Arrays that already exist don't see the new method, only ones created afterwards",
+        "Every array then uses more memory, because the method is copied onto each one",
+        "Your method can clash with a future standard method or another library's version of the same name"
+      ],
+      "correct": [3],
+      "explanation": "Patching built-ins (\"monkey patching\") works, because prototypes are shared and every existing array sees the new method, which is its appeal. The risk is **naming collisions**: a library's `Array.prototype.flatten` is why the standard method had to be named `flat`. The only widely accepted use is a **polyfill** that adds a standard feature to older engines.",
+      "difficulty": "medium",
+      "tags": ["prototypes", "built-ins"],
+      "references": [
+        {
+          "title": "Inheritance and the prototype chain",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Inheritance_and_the_prototype_chain"
+        },
+        {
+          "title": "Polyfill",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Polyfill"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "`==` compares after type coercion, while `===` compares without it. Which of these expressions evaluate to `true`? Select all that apply.",
+      "options": [
+        "\"1\" === 1",
+        "null == undefined",
+        "NaN === NaN",
+        "0 == \"\"",
+        "null === undefined",
+        "[] == false"
+      ],
+      "correct": [1, 3, 5],
+      "explanation": "Loose `==` converts operands first: `\"\"` becomes `0`, and `[] == false` turns both sides into `0`. `null == undefined` is a special case that's `true` (and they're equal to nothing else). `===` never converts, so `\"1\" === 1` and `null === undefined` are `false`, and `NaN` isn't equal to anything, itself included (use `Number.isNaN`).",
+      "difficulty": "hard",
+      "tags": ["equality", "coercion"],
+      "references": [
+        {
+          "title": "Equality comparisons and sameness",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Equality_comparisons_and_sameness"
+        },
+        {
+          "title": "Strict equality (===)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Strict_equality"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The same-origin policy limits how a script from one origin can read resources from another. Which URL has the **same origin** as `https://example.com/app/page.html`?",
+      "options": [
+        "http://example.com/app/page.html",
+        "https://api.example.com/app/page.html",
+        "https://example.com:8443/app/page.html",
+        "https://example.com/other/data.json"
+      ],
+      "correct": [3],
+      "explanation": "An **origin** is the scheme, host and port together. Only `https://example.com/other/data.json` shares all three (the path doesn't matter). The others differ by scheme (`http`), host (a subdomain counts as a different host) or port. A script can read cross-origin responses only when the server allows it with **CORS** headers.",
+      "difficulty": "easy",
+      "tags": ["security", "same-origin"],
+      "references": [
+        {
+          "title": "Same-origin policy",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "The conditional operator `cond ? a : b` is called *ternary* because it takes three operands.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. \"Ternary\" means *made of three*: a condition, the value when it's truthy, and the value when it's falsy. Compare **unary** operators like `!x` (one operand) and **binary** ones like `a + b` (two). It's the only ternary operator in JavaScript, which is why it's often just called \"the ternary\".",
+      "difficulty": "easy",
+      "tags": ["operators"],
+      "references": [
+        {
+          "title": "Conditional (ternary) operator",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Conditional_operator"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "What changes in strict mode (`\"use strict\"`)? Select all that apply.",
+      "options": [
+        "Assigning to an undeclared variable throws instead of creating a global",
+        "Variables declared with var become block-scoped",
+        "In a function called without a receiver, this is undefined instead of the global object",
+        "The == operator stops coercing types",
+        "Duplicate parameter names in a function are a syntax error"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "Strict mode turns silent mistakes into errors (accidental globals, writes to read-only properties), makes `this` `undefined` in plain function calls, and forbids confusing syntax like duplicate parameters and `with`. It doesn't change scoping of `var` or how `==` works. ES modules and class bodies are strict automatically; the main downside is that older sloppy code may break when you opt in.",
+      "difficulty": "medium",
+      "tags": ["strict-mode"],
+      "references": [
+        {
+          "title": "Strict mode",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Strict_mode"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "When you write in a language that compiles to JavaScript, such as TypeScript, its type annotations are still checked at runtime, so passing a value of the wrong type to a typed function throws in the browser.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. TypeScript checks types **at compile time** and then erases them; the browser runs plain JavaScript with no type checks, so data from an API can still have the wrong shape. The advantage is catching many bugs and getting better editor tooling before the code runs. The costs are a build step, source maps for debugging, and learning another layer.",
+      "difficulty": "easy",
+      "tags": ["typescript", "tooling"],
+      "references": [
+        {
+          "title": "Client-side tooling overview",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Client-side_tools/Overview"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Among the tools for debugging JavaScript, what does a `debugger;` statement do while the browser's DevTools are open?",
+      "options": [
+        "It pauses execution on that line, just like a breakpoint",
+        "It logs the current call stack to the console and keeps running",
+        "It throws an error so that a stack trace appears in the console",
+        "It turns on verbose logging for the rest of the script"
+      ],
+      "correct": [0],
+      "explanation": "`debugger;` acts as a breakpoint written in code: with DevTools open, execution **pauses** there so you can inspect variables and the call stack and step through. With no debugger attached it does nothing. Logging the call stack is what `console.trace()` does.",
+      "difficulty": "easy",
+      "tags": ["debugging", "devtools"],
+      "references": [
+        {
+          "title": "debugger",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/debugger"
+        },
+        {
+          "title": "What went wrong? Troubleshooting JavaScript",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/What_went_wrong"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Mutable values can be changed in place; immutable ones can't. What does this log?",
+      "code": {
+        "lang": "js",
+        "source": "const s = \"cat\";\ns.replace(\"c\", \"b\");\n\nconst arr = [\"c\", \"a\", \"t\"];\narr.reverse();\n\nconsole.log(s, arr.join(\"\"));"
+      },
+      "options": ["bat tac", "cat cat", "cat tac", "bat cat"],
+      "correct": [2],
+      "explanation": "Strings are **immutable**: `replace()` returns a new string and the result is thrown away here, so `s` is still `\"cat\"`. Arrays are **mutable** objects, and `reverse()` reorders the array in place, so it becomes `[\"t\", \"a\", \"c\"]`. `const` has nothing to do with it; it only prevents reassigning the variable.",
+      "difficulty": "medium",
+      "tags": ["immutability", "strings", "arrays"],
+      "references": [
+        {
+          "title": "Mutable",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Mutable"
+        },
+        {
+          "title": "Array.prototype.reverse()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reverse"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which of these is an example of an immutable value in JavaScript?",
+      "options": [
+        "An array declared with const",
+        "An object literal such as { a: 1 }",
+        "A Map created with new Map()",
+        "A string primitive such as 'hello'"
+      ],
+      "correct": [3],
+      "explanation": "All **primitives** (strings, numbers, booleans, `null`, `undefined`, symbols, bigints) are immutable: operations on them produce new values. Arrays, object literals and Maps are objects, which are mutable. `const` only stops the *variable* from being reassigned; you can still push to a `const` array.",
+      "difficulty": "easy",
+      "tags": ["immutability", "primitives"],
+      "references": [
+        {
+          "title": "Immutable",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Immutable"
+        },
+        {
+          "title": "Primitive",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Primitive"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which of these is a real benefit of treating data as immutable?",
+      "options": [
+        "Changes can be detected with a cheap reference check (prev !== next)",
+        "Updates use less memory, because no data is ever copied",
+        "Updating a large object in a tight loop becomes faster",
+        "The engine no longer has to garbage-collect the old values"
+      ],
+      "correct": [0],
+      "explanation": "If data is never changed in place, any change produces a **new object**, so a simple `!==` reference check tells you something changed. This is what React and Redux rely on, and it also makes undo history and reasoning about shared data easier. The downsides are the reverse of the other options: copying costs memory and time and creates more garbage to collect.",
+      "difficulty": "medium",
+      "tags": ["immutability"],
+      "references": [
+        {
+          "title": "Immutable",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Immutable"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these help you avoid mutating data in your own code? Select all that apply.",
+      "options": [
+        "Declaring objects with const instead of let",
+        "Object.freeze(obj), which makes the object's own properties read-only",
+        "Creating updated copies with spread, such as { ...user, age: 31 }",
+        "Using arr.sort() instead of a manual sorting loop",
+        "Using non-mutating array methods like map, filter and toSorted"
+      ],
+      "correct": [1, 2, 4],
+      "explanation": "`Object.freeze` blocks changes to an object (shallowly: nested objects need their own freeze), spread copies let you produce an updated value instead of editing the old one, and copying array methods return new arrays. `const` only prevents reassigning the variable, and `sort()` sorts the array **in place**.",
+      "difficulty": "medium",
+      "tags": ["immutability"],
+      "references": [
+        {
+          "title": "Object.freeze()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/freeze"
+        },
+        {
+          "title": "Spread syntax (...)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Spread_syntax"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A synchronous call blocks until it finishes; an asynchronous one returns right away and delivers its result later. What does this log?",
+      "code": {
+        "lang": "js",
+        "source": "console.log(\"A\");\nsetTimeout(() => console.log(\"B\"), 0);\nconsole.log(\"C\");"
+      },
+      "options": ["A B C", "A C B", "B A C", "A C, and B never runs"],
+      "correct": [1],
+      "explanation": "`setTimeout` is **asynchronous**: it schedules the callback and returns immediately, so `C` logs right after `A`. Even with a delay of `0`, the callback runs only once the current synchronous code has finished and the call stack is empty, so `B` logs last.",
+      "difficulty": "easy",
+      "tags": ["async", "event-loop"],
+      "references": [
+        {
+          "title": "Introducing asynchronous JavaScript",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Async_JS/Introducing"
+        },
+        {
+          "title": "Window: setTimeout() method",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/setTimeout"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The event loop decides when queued callbacks run. What does this log?",
+      "code": {
+        "lang": "js",
+        "source": "console.log(1);\nsetTimeout(() => console.log(2), 0);\nPromise.resolve().then(() => console.log(3));\nconsole.log(4);"
+      },
+      "options": ["1 2 3 4", "1 4 2 3", "1 3 4 2", "1 4 3 2"],
+      "correct": [3],
+      "explanation": "Synchronous code runs first: `1`, then `4`. When the call stack is empty, the event loop drains the **microtask** queue (promise callbacks) before taking the next **task** (a timer callback), so `3` logs before `2`. That's why a resolved promise's `then` always beats a `setTimeout(..., 0)` scheduled at the same time.",
+      "difficulty": "hard",
+      "tags": ["event-loop", "promises"],
+      "references": [
+        {
+          "title": "JavaScript execution model",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Execution_model"
+        },
+        {
+          "title": "Using microtasks in JavaScript with queueMicrotask()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/HTML_DOM_API/Microtask_guide"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the difference between the call stack and the task queue?",
+      "options": [
+        "The call stack tracks the functions running now; the task queue holds callbacks that wait until the stack is empty",
+        "The task queue runs its callbacks on another thread, in parallel with the call stack",
+        "The call stack holds asynchronous callbacks, and the task queue holds synchronous calls",
+        "A queued callback interrupts the running function as soon as its timer fires"
+      ],
+      "correct": [0],
+      "explanation": "The **call stack** records the functions currently executing, one frame per call. The **task queue** holds callbacks that are ready to run (timers, events, I/O); the event loop takes one only when the stack is empty. JavaScript runs on one thread, so a callback never interrupts running code, which is why a long loop blocks timers and clicks.",
+      "difficulty": "medium",
+      "tags": ["event-loop"],
+      "references": [
+        {
+          "title": "JavaScript execution model",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Execution_model"
+        },
+        {
+          "title": "Call stack",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Call_stack"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`var` is function-scoped, while `let` and `const` are block-scoped. What does this log?",
+      "code": {
+        "lang": "js",
+        "source": "for (var i = 0; i < 3; i++) {\n  setTimeout(() => console.log(i));\n}\n\nfor (let j = 0; j < 3; j++) {\n  setTimeout(() => console.log(j));\n}"
+      },
+      "options": [
+        "0 1 2, then 0 1 2",
+        "3 3 3, then 0 1 2",
+        "3 3 3, then 3 3 3",
+        "0 1 2, then 3 3 3"
+      ],
+      "correct": [1],
+      "explanation": "There's only **one** `var i` for the whole loop, and by the time the callbacks run it's `3`, so all three log `3`. `let` creates a **new binding for each iteration**, so each callback closes over its own `j`. Besides scoping, `const` can't be reassigned, and `let`/`const` can't be redeclared in the same scope or read before their declaration.",
+      "difficulty": "hard",
+      "tags": ["variables", "scope", "closures"],
+      "references": [
+        {
+          "title": "let",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/let"
+        },
+        {
+          "title": "var",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/var"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Can you change a property of an object declared with `const`, and how can you prevent it? What happens when this runs?",
+      "code": {
+        "lang": "js",
+        "source": "\"use strict\";\n\nconst user = { name: \"Ada\" };\nuser.name = \"Bob\"; // line A\n\nObject.freeze(user);\nuser.name = \"Cleo\"; // line B"
+      },
+      "options": [
+        "Line A throws a TypeError, because user is a constant",
+        "Line A works; line B throws a TypeError because the object is frozen",
+        "Both lines work, since const and freeze only stop reassigning user",
+        "Line A works; line B is silently ignored, even in strict mode"
+      ],
+      "correct": [1],
+      "explanation": "`const` only makes the **binding** constant (`user = {}` would throw); the object itself stays mutable, so line A works. `Object.freeze` makes its own properties read-only, and in strict mode writing one throws a `TypeError` (sloppy mode ignores it silently). The freeze is shallow, so nested objects remain mutable.",
+      "difficulty": "hard",
+      "tags": ["const", "immutability"],
+      "references": [
+        {
+          "title": "const",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/const"
+        },
+        {
+          "title": "Object.freeze()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/freeze"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which of these is a real difference between an ES6 `class` and an ES5 constructor function?",
+      "options": [
+        "Classes don't use prototypes: their methods are copied onto every instance",
+        "Class declarations can be used before their line, just like function declarations",
+        "Calling a class without new throws a TypeError; a constructor function can be called without new",
+        "Constructor functions can't define methods that instances share"
+      ],
+      "correct": [2],
+      "explanation": "Classes are built on the same prototypes (methods live on `Class.prototype`), but they're stricter: calling one without `new` throws, the body is always strict mode, methods are non-enumerable, and the declaration sits in the temporal dead zone until its line runs. They also add `extends`/`super`, `static` and `#private` fields. ES5 constructors share methods by assigning to `Fn.prototype`.",
+      "difficulty": "medium",
+      "tags": ["classes", "prototypes"],
+      "references": [
+        {
+          "title": "Classes",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Classes"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Arrow functions are handy for short callbacks such as `arr.map((x) => x * 2)`. How do they differ from regular functions? Select all that apply.",
+      "options": [
+        "They have no own this; they use this from the surrounding scope",
+        "They are hoisted with their body, like function declarations",
+        "They can't be used as constructors with new",
+        "They can't have default parameter values",
+        "They have no own arguments object"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "Arrow functions don't bind their own `this`, `arguments` or `super`, and they have no `prototype`, so `new` on one throws a `TypeError`. They're expressions, so like any function expression they aren't usable before the line that assigns them. They support default and rest parameters like other functions.",
+      "difficulty": "medium",
+      "tags": ["arrow-functions", "es6"],
+      "references": [
+        {
+          "title": "Arrow function expressions",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/Arrow_functions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What advantage is there to defining a method as an arrow function inside a constructor, as below?",
+      "code": {
+        "lang": "js",
+        "source": "function Button(label) {\n  this.label = label;\n  this.onClick = () => console.log(this.label);\n}\n\nconst b = new Button(\"Save\");\nconst handler = b.onClick;\nhandler(); // logs \"Save\""
+      },
+      "options": [
+        "onClick lives on Button.prototype, so all instances share one copy",
+        "onClick can be called with new to create child buttons",
+        "onClick gets its own arguments object, separate from the constructor's",
+        "this in onClick is always the instance, so it can be passed as a callback without bind"
+      ],
+      "correct": [3],
+      "explanation": "The arrow function captures `this` from the constructor call, so `onClick` stays tied to its instance even when it's detached, as in `element.addEventListener(\"click\", b.onClick)`. The trade-off is the opposite of the first option: each instance gets **its own** function instead of sharing one on the prototype, which costs memory. Class field arrows (`onClick = () => {}`) work the same way.",
+      "difficulty": "hard",
+      "tags": ["arrow-functions", "this", "constructors"],
+      "references": [
+        {
+          "title": "Arrow function expressions",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/Arrow_functions"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "`Array.prototype.map` is a higher-order function.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. A **higher-order function** takes a function as an argument or returns one (or both). `map` takes a callback, as do `filter`, `reduce`, `setTimeout` and `addEventListener`; `bind` and curried functions *return* functions. This works because functions are first-class values in JavaScript.",
+      "difficulty": "easy",
+      "tags": ["functions", "functional"],
+      "references": [
+        {
+          "title": "First-class function",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/First-class_Function"
+        },
+        {
+          "title": "Array.prototype.map()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Destructuring unpacks values from arrays and objects into variables. What does this log?",
+      "code": {
+        "lang": "js",
+        "source": "const [first, , third = 30] = [1, 2];\nconst { name: title, age = 18 } = { name: \"Ada\", age: undefined };\n\nconsole.log(first, third, title, age);"
+      },
+      "options": ["1 undefined Ada undefined", "1 2 Ada 18", "1 30 undefined 18", "1 30 Ada 18"],
+      "correct": [3],
+      "explanation": "The empty slot skips the array's second item, and since there's no third item, `third` falls back to its default `30`. `name: title` reads `name` into a variable called `title` (there's no `name` variable). Defaults apply whenever the value is `undefined`, including an explicit `age: undefined`, so `age` is `18`; a `null` would not trigger the default.",
+      "difficulty": "hard",
+      "tags": ["destructuring", "es6"],
+      "references": [
+        {
+          "title": "Destructuring",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Destructuring"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "ES6 template literals interpolate expressions with `${...}`. What is the value of `msg`?",
+      "code": {
+        "lang": "js",
+        "source": "const qty = 2;\nconst item = \"coffee\";\nconst price = 3;\n\nconst msg = `${qty} ${item}s cost $${qty * price}`;"
+      },
+      "options": [
+        "2 coffees cost ${qty * price}",
+        "2 coffees cost $6",
+        "2 coffees cost $qty * price",
+        "${qty} ${item}s cost $6"
+      ],
+      "correct": [1],
+      "explanation": "Inside backticks, every `${...}` is evaluated as a JavaScript expression and converted to a string, so `${qty * price}` becomes `6`. A `$` that isn't followed by `{` is just a literal dollar sign, which is how `$${...}` prints `$6`. Template literals can also span multiple lines without `\\n`.",
+      "difficulty": "easy",
+      "tags": ["template-literals", "es6", "strings"],
+      "references": [
+        {
+          "title": "Template literals",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Template_literals"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A curried function takes its arguments one at a time, so `add(2)(3)` returns a function waiting for the last one. What does this log?",
+      "code": {
+        "lang": "js",
+        "source": "const add = (a) => (b) => (c) => a + b + c;\n\nconst addFive = add(2)(3);\nconsole.log(addFive(10));"
+      },
+      "options": ["5", "NaN", "15", "A function"],
+      "correct": [2],
+      "explanation": "`add(2)` returns `(b) => ...`, and calling that with `3` returns `(c) => 2 + 3 + c`, a function that remembers `a` and `b` through closures. Calling it with `10` gives `15`. The advantage is easy **partial application**: you can create specialized functions like `addFive` and pass them to `map` or compose them.",
+      "difficulty": "medium",
+      "tags": ["currying", "closures", "functional"],
+      "references": [
+        {
+          "title": "Closures",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Closures"
+        },
+        {
+          "title": "Arrow function expressions",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/Arrow_functions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Spread and rest syntax both use `...`. In this code, which is which?",
+      "code": {
+        "lang": "js",
+        "source": "function sum(...nums) {\n  return nums.reduce((total, n) => total + n, 0);\n}\n\nconst values = [1, 2, 3];\nconsole.log(sum(...values, 4)); // 10"
+      },
+      "options": [
+        "The parameter ...nums is spread, and ...values in the call is rest",
+        "The parameter ...nums is rest, and ...values in the call is spread",
+        "Both are spread syntax; rest syntax only exists in destructuring",
+        "Both are rest syntax; spread syntax only works inside array literals"
+      ],
+      "correct": [1],
+      "explanation": "**Rest** *collects* several values into one array, so it appears where values are received: a parameter list or a destructuring pattern. **Spread** *expands* an iterable (or an object's properties) where values are supplied: in a call, an array literal or an object literal. Spread makes copies and merges concise, like `[...a, ...b]` or `{ ...defaults, ...options }`.",
+      "difficulty": "easy",
+      "tags": ["spread", "rest", "es6"],
+      "references": [
+        {
+          "title": "Spread syntax (...)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Spread_syntax"
+        },
+        {
+          "title": "Rest parameters",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/rest_parameters"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "ES modules share code between files with `export` and `import`. Which statement imports `add` from the default export and `PI` from the named export?",
+      "code": {
+        "lang": "js",
+        "source": "// math.js\nexport default function add(a, b) {\n  return a + b;\n}\nexport const PI = 3.14;"
+      },
+      "options": [
+        "import { add, PI } from \"./math.js\";",
+        "import * as add from \"./math.js\";",
+        "import add, { PI } from \"./math.js\";",
+        "import { default, PI } from \"./math.js\";"
+      ],
+      "correct": [2],
+      "explanation": "A **default** export is imported without braces, under any name you choose; **named** exports go in braces and must match their exported names. `{ add }` fails because there's no export *named* `add`, only the default, and `{ default }` is a syntax error unless renamed (`{ default as add }`). `import * as` gives a namespace object, where the function would be `add.default`.",
+      "difficulty": "hard",
+      "tags": ["modules", "es6"],
+      "references": [
+        {
+          "title": "JavaScript modules",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules"
+        },
+        {
+          "title": "import",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/import"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why might you want to create a static class member?",
+      "options": [
+        "To give each instance its own private copy of the method",
+        "Because static methods skip the prototype chain and always run faster",
+        "So the method is private to the class and can't be called from outside",
+        "For a utility or factory that belongs to the class but needs no instance data, like Array.from"
+      ],
+      "correct": [3],
+      "explanation": "`static` members live on the **class itself**, not on instances: you call `Array.from()` or `Date.now()`, never `[].from()`. They suit factory methods, helpers, constants and caches shared by the whole class. They're public unless named with `#`, and they aren't properties of instances, so `[].from` is `undefined`.",
+      "difficulty": "easy",
+      "tags": ["classes", "static"],
+      "references": [
+        {
+          "title": "static",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Classes/static"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "This loop logs nothing, because its condition is false from the start.",
+      "code": {
+        "lang": "js",
+        "source": "let i = 10;\n\ndo {\n  console.log(i);\n  i++;\n} while (i < 5);"
+      },
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False: it logs `10` once. A `do...while` loop runs its body **first** and checks the condition afterwards, so the body always runs at least once. A `while (i < 5)` loop checks first and would log nothing here.",
+      "difficulty": "easy",
+      "tags": ["loops"],
+      "references": [
+        {
+          "title": "do...while",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/do...while"
+        },
+        {
+          "title": "while",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/while"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A promise represents the eventual result of an asynchronous operation, such as a `fetch()`. What does this log?",
+      "code": {
+        "lang": "js",
+        "source": "const p = new Promise((resolve, reject) => {\n  resolve(\"first\");\n  reject(new Error(\"nope\"));\n  resolve(\"second\");\n});\n\np.then((value) => console.log(value)).catch((err) => console.log(err.message));"
+      },
+      "options": ["first", "nope", "second", "first, then nope"],
+      "correct": [0],
+      "explanation": "A promise **settles once**: the first `resolve(\"first\")` fulfills it, and the later `reject` and `resolve` calls are ignored. So `then` logs `first` and `catch` never runs. You use promises (usually through `async`/`await`) for anything that finishes later, such as network requests, timers or file reads, instead of nesting callbacks.",
+      "difficulty": "medium",
+      "tags": ["promises", "async"],
+      "references": [
+        {
+          "title": "Promise",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise"
+        },
+        {
+          "title": "How to use promises",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Async_JS/Promises"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Encapsulation is a core OOP principle. With private class fields, what does this log?",
+      "code": {
+        "lang": "js",
+        "source": "class Account {\n  #balance = 0;\n\n  deposit(amount) {\n    this.#balance += amount;\n  }\n\n  get balance() {\n    return this.#balance;\n  }\n}\n\nconst acc = new Account();\nacc.deposit(50);\nconsole.log(acc.balance, acc[\"#balance\"]);"
+      },
+      "options": ["50 50", "50 undefined", "undefined undefined", "A SyntaxError is thrown"],
+      "correct": [1],
+      "explanation": "`#balance` is a **private field**: only code inside the class body can read it, so the `balance` getter returns `50`. A private name isn't a string key, so `acc[\"#balance\"]` just looks up an ordinary property that doesn't exist and gives `undefined`. Writing `acc.#balance` outside the class would be a `SyntaxError`. Private fields give you encapsulation, while `extends` and method overriding give you inheritance and polymorphism.",
+      "difficulty": "hard",
+      "tags": ["oop", "classes"],
+      "references": [
+        {
+          "title": "Private elements",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Classes/Private_elements"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the difference between `event.target` and `event.currentTarget`? When the user clicks the button, what does this log?",
+      "code": {
+        "lang": "js",
+        "source": "// <ul id=\"list\"><li><button>Delete</button></li></ul>\nconst list = document.querySelector(\"#list\");\n\nlist.addEventListener(\"click\", (event) => {\n  console.log(event.target.tagName, event.currentTarget.tagName);\n});"
+      },
+      "options": ["UL BUTTON", "BUTTON BUTTON", "BUTTON UL", "LI UL"],
+      "correct": [2],
+      "explanation": "`event.target` is the element where the event **started**, the button that was clicked. `event.currentTarget` is the element whose listener is **running now**, the `ul` the handler is attached to. They're the same only when the listener is on the clicked element itself; the difference is what makes event delegation work.",
+      "difficulty": "medium",
+      "tags": ["events"],
+      "references": [
+        {
+          "title": "Event: currentTarget property",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Event/currentTarget"
+        },
+        {
+          "title": "Event: target property",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Event/target"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the difference between `event.preventDefault()` and `event.stopPropagation()`?",
+      "options": [
+        "preventDefault stops the event reaching other elements; stopPropagation cancels the browser's default action",
+        "Both cancel the default action and stop the event; stopPropagation is just the older name",
+        "preventDefault cancels the browser's default action; stopPropagation stops the event reaching other elements",
+        "preventDefault works only in the capture phase, and stopPropagation only in the bubbling phase"
+      ],
+      "correct": [2],
+      "explanation": "`preventDefault()` cancels what the browser would do by default, such as following a link or submitting a form, but the event keeps propagating. `stopPropagation()` stops the event from travelling to further elements in the capture or bubble path, but the default action still happens. They're independent, so call both if you need both.",
+      "difficulty": "easy",
+      "tags": ["events"],
+      "references": [
+        {
+          "title": "Event: preventDefault() method",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Event/preventDefault"
+        },
+        {
+          "title": "Event: stopPropagation() method",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Event/stopPropagation"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the value of `foo`?",
+      "code": {
+        "lang": "js",
+        "source": "var foo = 10 + '20';"
+      },
+      "options": ["30 (a number)", "\"1020\" (a string)", "1020 (a number)", "NaN"],
+      "correct": [1],
+      "explanation": "When either operand of `+` is a string, `+` does **string concatenation**: the number `10` is coerced to `\"10\"` and joined with `\"20\"`, giving the string `\"1020\"`. You'd only get `30` if both sides were numbers, for example `10 + Number('20')`. The other arithmetic operators (`-`, `*`, `/`) coerce to numbers instead, so `10 - '20'` is `-10`.",
+      "difficulty": "easy",
+      "tags": ["coding", "coercion"],
+      "references": [
+        {
+          "title": "Addition (+)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Addition"
+        },
+        {
+          "title": "Type coercion",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Type_coercion"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What will be the output of the code below?",
+      "code": {
+        "lang": "js",
+        "source": "console.log(0.1 + 0.2 == 0.3);"
+      },
+      "options": ["true", "0.30000000000000004", "false", "TypeError"],
+      "correct": [2],
+      "explanation": "JavaScript numbers are IEEE 754 double-precision floats, and neither `0.1` nor `0.2` can be stored exactly in binary. Their sum is `0.30000000000000004`, which is not the same double as `0.3`, so the comparison is `false`. That long number is what `0.1 + 0.2` prints on its own, but here it's compared, so a boolean is logged. To compare floats, check that the difference is tiny: `Math.abs(a - b) < Number.EPSILON`.",
+      "difficulty": "medium",
+      "tags": ["coding", "numbers"],
+      "references": [
+        {
+          "title": "Number.EPSILON",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/EPSILON"
+        },
+        {
+          "title": "Equality (==)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Equality"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How would you make this work? Which implementation of `add` makes both calls return `7`?",
+      "code": {
+        "lang": "js",
+        "source": "add(2, 5); // 7\nadd(2)(5); // 7"
+      },
+      "options": [
+        "function add(a, b) { return function (b) { return a + b; }; }",
+        "function add(a, b) { return a + b; }",
+        "function add(a, b) { return arguments.length === 1 ? a + b : function (b) { return a + b; }; }",
+        "function add(a, b) { return b === undefined ? function (b) { return a + b; } : a + b; }"
+      ],
+      "correct": [3],
+      "explanation": "`add(2, 5)` must return a number while `add(2)` must return a function, so `add` has to check whether it got a second argument. The correct version returns `a + b` when `b` is present, and otherwise returns a **closure** that remembers `a` and waits for `b`. Always returning a function breaks `add(2, 5)`, plain `a + b` makes `add(2)` return `NaN` (calling it throws a TypeError), and the `arguments.length` version has its branches swapped.",
+      "difficulty": "medium",
+      "tags": ["coding", "currying", "closures"],
+      "references": [
+        {
+          "title": "Closures",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Closures"
+        },
+        {
+          "title": "The arguments object",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/arguments"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What value is returned from the following statement?",
+      "code": {
+        "lang": "js",
+        "source": "\"i'm a lasagna hog\".split(\"\").reverse().join(\"\");"
+      },
+      "options": [
+        "goh angasal a m'i",
+        "hog lasagna a i'm",
+        "i'm a lasagna hog",
+        "TypeError: reverse is not a function"
+      ],
+      "correct": [0],
+      "explanation": "`split(\"\")` turns the string into an array of single characters, `reverse()` reverses that array in place, and `join(\"\")` glues the characters back into a string. The result is the whole string backwards, character by character: `\"goh angasal a m'i\"`. Reversing word by word would need `split(\" \")` and `join(\" \")`. There's no TypeError, because `reverse` is called on the array that `split` returns, not on the string.",
+      "difficulty": "easy",
+      "tags": ["coding", "strings", "arrays"],
+      "references": [
+        {
+          "title": "String.prototype.split()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/split"
+        },
+        {
+          "title": "Array.prototype.reverse()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reverse"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the value of `window.foo`?",
+      "code": {
+        "lang": "js",
+        "source": "( window.foo || ( window.foo = \"bar\" ) );"
+      },
+      "options": [
+        "true",
+        "\"bar\", unless window.foo already held a truthy value, which is kept",
+        "Always \"bar\", because the assignment in parentheses runs first",
+        "undefined, because the result of the expression is never stored"
+      ],
+      "correct": [1],
+      "explanation": "`||` short-circuits: it only evaluates its right side when the left side is falsy. On a fresh page `window.foo` is `undefined`, so `window.foo = \"bar\"` runs and `window.foo` becomes `\"bar\"`. If it already held a truthy value (even an element with `id=\"foo\"`, which browsers expose as `window.foo`), the assignment is skipped and that value stays. Parentheses group, they don't make the right side run first. Today you'd write `window.foo ||= \"bar\"`.",
+      "difficulty": "medium",
+      "tags": ["coding", "coercion", "logical-operators"],
+      "references": [
+        {
+          "title": "Logical OR (||)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Logical_OR"
+        },
+        {
+          "title": "Logical OR assignment (||=)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Logical_OR_assignment"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the outcome of the two alerts below?",
+      "code": {
+        "lang": "js",
+        "source": "var foo = \"Hello\";\n(function() {\n  var bar = \" World\";\n  alert(foo + bar);\n})();\nalert(foo + bar);"
+      },
+      "options": [
+        "\"Hello World\" twice",
+        "\"Hello World\", then \"Helloundefined\"",
+        "A ReferenceError before any alert",
+        "\"Hello World\", then a ReferenceError: bar is not defined"
+      ],
+      "correct": [3],
+      "explanation": "Inside the IIFE, `bar` is a local `var` and `foo` is found on the scope chain (it's global), so the first alert shows `\"Hello World\"`. `bar` only exists inside that function, so the second `foo + bar` reads an identifier that was never declared in the global scope. Reading an undeclared variable throws `ReferenceError: bar is not defined`; you only get `undefined` for variables that are declared but not yet assigned.",
+      "difficulty": "easy",
+      "tags": ["coding", "scope", "iife"],
+      "references": [
+        {
+          "title": "Scope",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Scope"
+        },
+        {
+          "title": "ReferenceError: \"x\" is not defined",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Errors/Not_defined"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the value of `foo.length`?",
+      "code": {
+        "lang": "js",
+        "source": "var foo = [];\nfoo.push(1);\nfoo.push(2);"
+      },
+      "options": ["2", "1", "3", "undefined"],
+      "correct": [0],
+      "explanation": "`push` adds its arguments to the end of the array, mutating it in place, and returns the new length. After two pushes the array is `[1, 2]`, so `foo.length` is `2`. `var` doesn't freeze the array (neither would `const`): it's the same array object, just with more elements.",
+      "difficulty": "easy",
+      "tags": ["coding", "arrays"],
+      "references": [
+        {
+          "title": "Array.prototype.push()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/push"
+        },
+        {
+          "title": "Array: length",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/length"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the value of `foo.x`?",
+      "code": {
+        "lang": "js",
+        "source": "var foo = {n: 1};\nvar bar = foo;\nfoo.x = foo = {n: 2};"
+      },
+      "options": ["{n: 2}", "{n: 1}", "A circular reference to foo", "undefined"],
+      "correct": [3],
+      "explanation": "In a chained assignment, the **left-hand reference is evaluated first**, left to right. `foo.x` is resolved while `foo` still points to the original `{n: 1}` object (the one `bar` also holds). Then `foo = {n: 2}` rebinds `foo` to a new object, and that new object is stored as `x` on the *old* one. So `bar.x` is `{n: 2}`, while the new `foo` has no `x` property: `foo.x` is `undefined`. Right-associativity only decides the grouping, not when `foo.x` is looked up.",
+      "difficulty": "hard",
+      "tags": ["coding", "assignment", "objects"],
+      "references": [
+        {
+          "title": "Assignment (=)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Assignment"
+        },
+        {
+          "title": "Operator precedence",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Operator_precedence"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Follow-up to \"What is the value of `foo.x`?\": after the code below runs, which of these expressions are `true`? Select all that apply.",
+      "code": {
+        "lang": "js",
+        "source": "var foo = {n: 1};\nvar bar = foo;\nfoo.x = foo = {n: 2};"
+      },
+      "options": ["bar.x === foo", "bar === foo", "bar.n === 1", "foo.x.n === 2", "foo.n === 2"],
+      "correct": [0, 2, 4],
+      "explanation": "`foo.x` is resolved against the original object before `foo` is reassigned, so the new `{n: 2}` ends up as `x` on the old object, which only `bar` still points to. That makes `bar.x === foo`, `bar.n === 1` and `foo.n === 2` all true. `bar` and `foo` are now different objects, and `foo.x` is `undefined`, so `foo.x.n` doesn't even evaluate: it throws a TypeError.",
+      "difficulty": "hard",
+      "tags": ["coding", "assignment", "objects"],
+      "references": [
+        {
+          "title": "Assignment (=)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Assignment"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the following code print?",
+      "code": {
+        "lang": "js",
+        "source": "console.log('one');\nsetTimeout(function() {\n  console.log('two');\n}, 0);\nPromise.resolve().then(function() {\n  console.log('three');\n})\nconsole.log('four');"
+      },
+      "options": [
+        "one, two, three, four",
+        "one, four, two, three",
+        "one, four, three, two",
+        "one, three, four, two"
+      ],
+      "correct": [2],
+      "explanation": "Synchronous code runs to completion first, so `one` and `four` print before any callback. A `then` callback is a **microtask**, and the microtask queue is drained as soon as the current script finishes, so `three` comes next. A `setTimeout` callback is a **task** (macrotask): even with a 0 ms delay it waits for the next turn of the event loop, after all microtasks, so `two` prints last.",
+      "difficulty": "medium",
+      "tags": ["coding", "event-loop", "promises"],
+      "references": [
+        {
+          "title": "Using microtasks in JavaScript with queueMicrotask()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/HTML_DOM_API/Microtask_guide"
+        },
+        {
+          "title": "JavaScript execution model",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Execution_model"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "What is the difference between these four promises? Assuming `doSomething` and `doSomethingElse` both return promises, in which ones does the promise returned by `then()` wait for `doSomethingElse` to finish and resolve with its result? Select all that apply.",
+      "code": {
+        "lang": "js",
+        "source": "doSomething().then(function () {\n  return doSomethingElse();\n});\n\ndoSomething().then(function () {\n  doSomethingElse();\n});\n\ndoSomething().then(doSomethingElse());\n\ndoSomething().then(doSomethingElse);"
+      },
+      "options": [
+        "The first: then(function () { return doSomethingElse(); })",
+        "The second: then(function () { doSomethingElse(); })",
+        "The third: then(doSomethingElse())",
+        "The fourth: then(doSomethingElse)"
+      ],
+      "correct": [0, 3],
+      "explanation": "When a `then` handler returns a promise, the chain waits for it and takes its result. The first one returns it explicitly. The fourth passes the function itself as the handler, so it gets called with `doSomething`'s result as its argument, and its promise is followed the same way. The second forgets `return`, so the chain resolves with `undefined` straight away. The third *calls* `doSomethingElse` immediately and hands its promise to `then`, which ignores anything that isn't a function.",
+      "difficulty": "medium",
+      "tags": ["coding", "promises"],
+      "references": [
+        {
+          "title": "Using promises",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Using_promises"
+        },
+        {
+          "title": "Promise.prototype.then()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/then"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the difference between these four promises? Focus on the third one, `doSomething().then(doSomethingElse());`. What does it do?",
+      "code": {
+        "lang": "js",
+        "source": "doSomething().then(function () {\n  return doSomethingElse();\n});\n\ndoSomething().then(function () {\n  doSomethingElse();\n});\n\ndoSomething().then(doSomethingElse());\n\ndoSomething().then(doSomethingElse);"
+      },
+      "options": [
+        "then() throws a TypeError, because its argument is a promise rather than a function",
+        "doSomethingElse runs after doSomething resolves and receives its result",
+        "doSomethingElse runs right away, alongside doSomething; then() ignores the non-function argument, so the chain resolves with doSomething's result",
+        "doSomethingElse never runs, because then() only stores the function for later"
+      ],
+      "correct": [2],
+      "explanation": "The parentheses in `doSomethingElse()` call the function **now**, while the arguments to `then` are evaluated, right after `doSomething()` starts. So both run at the same time, not one after the other. `then` receives a promise instead of a function, and by spec a non-function handler is silently replaced by a pass-through, so there's no TypeError and the chain just resolves with `doSomething`'s value. If `doSomethingElse` rejects, nothing in this chain catches it.",
+      "difficulty": "hard",
+      "tags": ["coding", "promises"],
+      "references": [
+        {
+          "title": "Promise.prototype.then()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/then"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the difference between these four promises? In the second one, what does the promise returned by `then()` resolve with?",
+      "code": {
+        "lang": "js",
+        "source": "doSomething().then(function () {\n  return doSomethingElse();\n});\n\ndoSomething().then(function () {\n  doSomethingElse();\n});\n\ndoSomething().then(doSomethingElse());\n\ndoSomething().then(doSomethingElse);"
+      },
+      "options": [
+        "undefined, as soon as the handler returns, without waiting for doSomethingElse",
+        "The result of doSomethingElse(), once it finishes",
+        "The result of doSomething()",
+        "It never resolves"
+      ],
+      "correct": [0],
+      "explanation": "The handler calls `doSomethingElse()` but doesn't `return` its promise, so the handler returns `undefined`. The promise from `then` resolves with that `undefined` right away, while `doSomethingElse` keeps running unobserved: the next step can't wait for it, and its errors go uncaught. It doesn't fall back to `doSomething`'s value either, because a function handler's return value always replaces it. Adding `return` turns it into the first version.",
+      "difficulty": "medium",
+      "tags": ["coding", "promises"],
+      "references": [
+        {
+          "title": "Using promises",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Using_promises"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What will the code below output to the console and why?",
+      "code": {
+        "lang": "js",
+        "source": "(function(){\n  var a = b = 3;\n})();\n\nconsole.log(\"a defined? \" + (typeof a !== 'undefined'));\nconsole.log(\"b defined? \" + (typeof b !== 'undefined'));"
+      },
+      "options": [
+        "a defined? true, b defined? true",
+        "a defined? false, b defined? true",
+        "a defined? false, b defined? false",
+        "a defined? true, b defined? false"
+      ],
+      "correct": [1],
+      "explanation": "`var a = b = 3` is not `var a = 3, b = 3`. It means `var a = (b = 3)`: only `a` is declared, and it's local to the function. `b` is assigned without any declaration, which in non-strict code silently creates a **global** variable. Outside the function, `typeof a` is `\"undefined\"` (and `typeof` doesn't throw for undeclared names), while `b` is a global holding `3`.",
+      "difficulty": "medium",
+      "tags": ["coding", "scope", "iife"],
+      "references": [
+        {
+          "title": "var",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/var"
+        },
+        {
+          "title": "Assignment (=)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Assignment"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "What will the code below output to the console and why? True or false: if the function body started with `'use strict';`, the code would still log `b defined? true`.",
+      "code": {
+        "lang": "js",
+        "source": "(function(){\n  var a = b = 3;\n})();\n\nconsole.log(\"a defined? \" + (typeof a !== 'undefined'));\nconsole.log(\"b defined? \" + (typeof b !== 'undefined'));"
+      },
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. Strict mode forbids creating globals by assigning to an undeclared name, so `b = 3` throws `ReferenceError: b is not defined`. The exception escapes the IIFE, so neither `console.log` line runs at all. That's one of the main reasons to use strict mode (which ES modules and classes turn on automatically): typos and missing declarations fail loudly instead of leaking globals.",
+      "difficulty": "medium",
+      "tags": ["coding", "scope", "strict-mode"],
+      "references": [
+        {
+          "title": "Strict mode",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Strict_mode"
+        },
+        {
+          "title": "ReferenceError: \"x\" is not defined",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Errors/Not_defined"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Consider the two functions below. Will they both return the same thing? Why or why not?",
+      "code": {
+        "lang": "js",
+        "source": "function foo1()\n{\n  return {\n      bar: \"hello\"\n  };\n}\n\nfunction foo2()\n{\n  return\n  {\n      bar: \"hello\"\n  };\n}"
+      },
+      "options": [
+        "Yes, both return { bar: \"hello\" }",
+        "No: foo2 throws a SyntaxError because of the line break after return",
+        "No: foo1 returns { bar: \"hello\" }, but foo2 returns undefined",
+        "No: foo1 returns undefined, but foo2 returns { bar: \"hello\" }"
+      ],
+      "correct": [2],
+      "explanation": "**Automatic semicolon insertion** never lets a line break follow `return`: if the value isn't on the same line, a semicolon is inserted, so `foo2` runs `return;` and gives back `undefined`. The `{ bar: \"hello\" };` that follows still parses, as an unreachable block containing the label `bar:` and the expression `\"hello\"`, so there's no SyntaxError. Keep the returned value (or its opening brace) on the same line as `return`.",
+      "difficulty": "medium",
+      "tags": ["coding", "asi"],
+      "references": [
+        {
+          "title": "Automatic semicolon insertion",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Lexical_grammar#automatic_semicolon_insertion"
+        },
+        {
+          "title": "return",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/return"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Make this work: which implementation of `duplicate` returns the expected array?",
+      "code": {
+        "lang": "js",
+        "source": "duplicate([1,2,3,4,5]); // [1,2,3,4,5,1,2,3,4,5]"
+      },
+      "options": [
+        "function duplicate(arr) { return arr.push(...arr); }",
+        "function duplicate(arr) { return [arr, arr]; }",
+        "function duplicate(arr) { return arr.concat(arr); }",
+        "function duplicate(arr) { return arr + arr; }"
+      ],
+      "correct": [2],
+      "explanation": "`concat` returns a **new** array with the elements of `arr` followed by the elements of its argument, so `arr.concat(arr)` is exactly the doubled array (as is `[...arr, ...arr]`). `push` mutates the array but returns its new length, `10`. `[arr, arr]` nests two references to the same array, and `+` converts both arrays to strings, giving `\"1,2,3,4,51,2,3,4,5\"`.",
+      "difficulty": "easy",
+      "tags": ["coding", "arrays"],
+      "references": [
+        {
+          "title": "Array.prototype.concat()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/concat"
+        },
+        {
+          "title": "Array.prototype.push()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/push"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Create a for loop that iterates up to `100` while outputting \"fizz\" at multiples of `3`, \"buzz\" at multiples of `5` and \"fizzbuzz\" at multiples of `3` and `5`.\n\nEach option is the body of the loop below (other numbers are printed as-is). Which one is correct?",
+      "code": {
+        "lang": "js",
+        "source": "for (var i = 1; i <= 100; i++) {\n  // ???\n}"
+      },
+      "options": [
+        "if (i % 3 === 0) console.log('fizz'); else if (i % 5 === 0) console.log('buzz'); else if (i % 15 === 0) console.log('fizzbuzz'); else console.log(i);",
+        "if (i % 15 === 0) console.log('fizzbuzz'); else if (i % 3 === 0) console.log('fizz'); else if (i % 5 === 0) console.log('buzz'); else console.log(i);",
+        "if (i % 3 === 0 && i % 5 === 0) console.log('fizzbuzz'); if (i % 3 === 0) console.log('fizz'); else if (i % 5 === 0) console.log('buzz'); else console.log(i);",
+        "if (i % 3 === 0 || i % 5 === 0) console.log('fizzbuzz'); else if (i % 3 === 0) console.log('fizz'); else if (i % 5 === 0) console.log('buzz'); else console.log(i);"
+      ],
+      "correct": [1],
+      "explanation": "In an `if / else if` chain only the first matching branch runs, so the most specific case, a multiple of both 3 and 5 (`i % 15 === 0`), must be tested first. Checking `i % 3` first prints \"fizz\" for 15 and never reaches the fizzbuzz branch. Using two separate `if` statements prints both \"fizzbuzz\" and \"fizz\" for 15, and `||` prints \"fizzbuzz\" for every multiple of 3 or 5.",
+      "difficulty": "medium",
+      "tags": ["coding", "loops"],
+      "references": [
+        {
+          "title": "Remainder (%)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Remainder"
+        },
+        {
+          "title": "if...else",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/if...else"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What will be returned by each of these?",
+      "code": {
+        "lang": "js",
+        "source": "console.log(\"hello\" || \"world\")\nconsole.log(\"foo\" && \"bar\")"
+      },
+      "options": ["true, then true", "world, then foo", "hello, then foo", "hello, then bar"],
+      "correct": [3],
+      "explanation": "`||` and `&&` return one of their **operands**, not a boolean. `a || b` returns `a` if it's truthy, otherwise `b`; since `\"hello\"` is truthy, you get `\"hello\"`. `a && b` returns `a` if it's falsy, otherwise `b`; `\"foo\"` is truthy, so it moves on and returns `\"bar\"`. You'd only see `true` by converting explicitly, as in `Boolean(\"hello\" || \"world\")`.",
+      "difficulty": "easy",
+      "tags": ["coding", "coercion", "logical-operators"],
+      "references": [
+        {
+          "title": "Logical OR (||)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Logical_OR"
+        },
+        {
+          "title": "Logical AND (&&)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Logical_AND"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Write an immediately invoked function expression (IIFE). Which of these turn the function below into a valid IIFE that logs \"hi\" as soon as the script runs? Select all that apply.",
+      "code": {
+        "lang": "js",
+        "source": "// An anonymous function to run once, right away:\nfunction () {\n  console.log(\"hi\");\n}"
+      },
+      "options": [
+        "(function () { console.log(\"hi\"); })();",
+        "function () { console.log(\"hi\"); }();",
+        "(function () { console.log(\"hi\"); }());",
+        "(function () { console.log(\"hi\"); });",
+        "(() => { console.log(\"hi\"); })();"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "A statement that starts with the `function` keyword is parsed as a **declaration**, which needs a name and can't be called in place, so `function () {...}();` is a SyntaxError. Wrapping the function in parentheses (the grouping operator) makes it an *expression*, and the call parentheses can sit outside or inside the group; an arrow function in parentheses works the same way. Wrapping it without the trailing `()` creates the function but never calls it.",
+      "difficulty": "medium",
+      "tags": ["coding", "iife", "functions"],
+      "references": [
+        {
+          "title": "IIFE",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/IIFE"
+        },
+        {
+          "title": "Grouping operator ( )",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Grouping"
+        }
+      ]
+    }
+  ]
+}
