@@ -16,6 +16,10 @@ export const env = createEnv({
     GMAIL_APP_PASSWORD: z.string().min(1).optional(),
     /** "console" logs emails instead of sending them (local testing). Defaults to smtp when Gmail creds exist. */
     EMAIL_TRANSPORT: z.enum(["smtp", "console"]).optional(),
+    /** Tests only ("off" disables auth rate limiting for e2e runs). Never set this in production. */
+    AUTH_RATE_LIMIT: z.enum(["on", "off"]).default("on"),
+    /** Tests only: with the console transport, also append each email as a JSON line here. */
+    EMAIL_OUTBOX_FILE: z.string().min(1).optional(),
   },
   client: {
     NEXT_PUBLIC_APP_URL: z.url(),
@@ -33,6 +37,8 @@ export const env = createEnv({
     GMAIL_USER: process.env.GMAIL_USER,
     GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD,
     EMAIL_TRANSPORT: process.env.EMAIL_TRANSPORT,
+    EMAIL_OUTBOX_FILE: process.env.EMAIL_OUTBOX_FILE,
+    AUTH_RATE_LIMIT: process.env.AUTH_RATE_LIMIT,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   },
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { appendFile } from "node:fs/promises";
 import nodemailer, { type Transporter } from "nodemailer";
 
 import { env } from "@/lib/env";
@@ -13,10 +14,17 @@ export type OutgoingEmail = {
 
 type Mailer = { send: (email: OutgoingEmail) => Promise<void> };
 
-/** Logs emails instead of sending them. Used for local testing and e2e. */
+/**
+ * Logs emails instead of sending them. Used for local testing and e2e, where
+ * EMAIL_OUTBOX_FILE also collects them as JSON lines for the tests to read.
+ */
 const consoleMailer: Mailer = {
   async send({ to, subject, text }) {
     console.info(`\n[email:console] to=${to} subject="${subject}"\n${text}\n`);
+
+    if (env.EMAIL_OUTBOX_FILE) {
+      await appendFile(env.EMAIL_OUTBOX_FILE, `${JSON.stringify({ to, subject, text })}\n`);
+    }
   },
 };
 
@@ -44,13 +52,17 @@ export function getMailer(): Mailer {
 
   if (mode === "smtp") {
     if (!env.GMAIL_USER || !env.GMAIL_APP_PASSWORD) {
-      throw new Error("EMAIL_TRANSPORT=smtp needs GMAIL_USER and GMAIL_APP_PASSWORD");
+      throw new Error(
+        "EMAIL_TRANSPORT=smtp needs GMAIL_USER and GMAIL_APP_PASSWORD (see DEPLOY.md)"
+      );
     }
     mailer = smtpMailer(env.GMAIL_USER, env.GMAIL_APP_PASSWORD);
   } else {
     if (env.NODE_ENV === "production" && !env.EMAIL_TRANSPORT) {
       // Never silently drop auth emails in production.
-      throw new Error("No email transport configured: set GMAIL_USER and GMAIL_APP_PASSWORD");
+      throw new Error(
+        "No email transport configured: set GMAIL_USER and GMAIL_APP_PASSWORD (see DEPLOY.md)"
+      );
     }
     mailer = consoleMailer;
   }

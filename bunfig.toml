@@ -1,3 +1,5 @@
 [test]
-# Lets `bun test` run the same suite as `bun run test` (Vitest).
+# Lets `bun test` run the same suite as `bun run test` (Vitest). The
+# Playwright specs in e2e/ run with `bun run e2e`, not here.
+root = "./src"
 preload = ["./src/test/bun-preload.mjs"]

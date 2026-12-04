@@ -91,7 +91,8 @@ export const auth = betterAuth({
   },
 
   // Database storage so limits hold across serverless instances.
-  rateLimit: { enabled: true, storage: "database" },
+  // AUTH_RATE_LIMIT=off is for e2e runs only (many sign-ups from one IP in seconds).
+  rateLimit: { enabled: env.AUTH_RATE_LIMIT !== "off", storage: "database" },
 
   plugins: [
     admin({
