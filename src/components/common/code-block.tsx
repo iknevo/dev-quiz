@@ -20,6 +20,9 @@ const GRAMMARS: Record<CodeLang, () => Promise<unknown>> = {
   python: () => import("shiki/langs/python.mjs"),
   yaml: () => import("shiki/langs/yaml.mjs"),
   graphql: () => import("shiki/langs/graphql.mjs"),
+  dart: () => import("shiki/langs/dart.mjs"),
+  vue: () => import("shiki/langs/vue.mjs"),
+  dockerfile: () => import("shiki/langs/dockerfile.mjs"),
 };
 
 /** Shiki's id for each language (the short names are aliases). */
@@ -36,6 +39,9 @@ const SHIKI_ID: Record<CodeLang, string> = {
   python: "python",
   yaml: "yaml",
   graphql: "graphql",
+  dart: "dart",
+  vue: "vue",
+  dockerfile: "dockerfile",
 };
 
 const THEME = "sweetie";

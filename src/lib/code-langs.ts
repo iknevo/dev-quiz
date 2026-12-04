@@ -12,5 +12,8 @@ export const CODE_LANGS = [
   "python",
   "yaml",
   "graphql",
+  "dart",
+  "vue",
+  "dockerfile",
 ] as const;
 export type CodeLang = (typeof CODE_LANGS)[number];

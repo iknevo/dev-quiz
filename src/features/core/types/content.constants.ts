@@ -28,6 +28,12 @@ export const CATEGORY_ICONS = [
   "lightbulb",
   "target",
   "gamepad",
+  "phone",
+  "chart",
+  "git",
+  "cpu",
+  "cloud",
+  "box",
 ] as const;
 export type CategoryIconKey = (typeof CATEGORY_ICONS)[number];
 
