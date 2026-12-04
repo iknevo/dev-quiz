@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { playThrough, signIn, signUp, startReactQuiz } from "./helpers";
+import { playThrough, setRole, signIn, signUp, startReactQuiz } from "./helpers";
 
 test("missed questions go to review, a review clears them, the profile counts it all", async ({
   page,
@@ -56,5 +56,44 @@ test("a guest's quiz moves to the account after signing in", async ({ browser })
 
   await page.goto(results);
   await expect(page.getByRole("main")).not.toContainText("Playing as a guest");
+  await context.close();
+});
+
+test("save a question, practice saved ones, and report one to the admins", async ({
+  page,
+  browser,
+}) => {
+  await signUp(page, "Bo Bookmark", "bo@e2e.dev");
+
+  await startReactQuiz(page);
+  await page.getByRole("button", { name: "Save question for later" }).click();
+  await expect(page.getByRole("button", { name: "Remove from saved questions" })).toBeVisible();
+  await playThrough(page, () => false);
+
+  await page.getByRole("button", { name: "Report a problem with this question" }).first().click();
+  await page.getByText("Typo or formatting").click();
+  await page.getByRole("dialog").locator("textarea").fill("A word is missing");
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByText("Thanks for the report")).toBeVisible();
+
+  await page.goto("/saved");
+  await expect(page.getByRole("main")).toContainText(/1\s+saved question/i);
+  await page.getByRole("button", { name: "Practice saved" }).click();
+  await page.waitForURL(/\/quiz\/[a-f0-9]{24}$/);
+  await playThrough(page, () => true);
+  await expect(page.getByRole("main")).toContainText("Saved questions");
+
+  // An admin sees the report and resolves it.
+  const context = await browser.newContext();
+  const admin = await context.newPage();
+
+  await signUp(admin, "Ada Admin", "ada-reports@e2e.dev");
+  await setRole("ada-reports@e2e.dev", "admin");
+  await admin.goto("/admin/reports");
+  await expect(admin.getByRole("main")).toContainText("A word is missing");
+  await expect(admin.getByRole("main")).toContainText("Bo Bookmark");
+  await admin.getByRole("button", { name: "Resolve" }).click();
+  await expect(admin.getByText("Report resolved")).toBeVisible();
+  await expect(admin.getByRole("main")).toContainText("No open reports");
   await context.close();
 });

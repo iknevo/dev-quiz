@@ -26,7 +26,15 @@ for (const theme of ["dark", "light"] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
 
-    for (const path of ["/", "/play", "/play/react", "/sign-in", "/sign-up", "/no-such-page"]) {
+    for (const path of [
+      "/",
+      "/play",
+      "/play/react",
+      "/play/mix",
+      "/sign-in",
+      "/sign-up",
+      "/no-such-page",
+    ]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
       await audit(page, `${theme} ${path}`);
@@ -54,12 +62,15 @@ for (const theme of ["dark", "light"] as const) {
     for (const path of [
       "/profile",
       "/review",
+      "/saved",
+      "/settings",
       "/admin",
       "/admin/users",
       "/admin/categories",
       "/admin/questions",
       "/admin/questions/new",
       "/admin/questions/import",
+      "/admin/reports",
     ]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
