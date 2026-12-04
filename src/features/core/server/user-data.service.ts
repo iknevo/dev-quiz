@@ -1,0 +1,23 @@
+import "server-only";
+
+import {
+  attemptsCollection,
+  questionsCollection,
+  userQuestionStatsCollection,
+} from "./collections";
+
+/**
+ * Removes everything DevQuiz stores about a user, outside Better Auth's own
+ * collections (user, session, account), which Better Auth deletes itself.
+ * Runs from the `beforeDelete` hook when an account is deleted.
+ *
+ * Questions the user wrote stay, without an author. `questions.stats` holds
+ * only totals, so it is left alone.
+ */
+export async function deleteUserData(userId: string) {
+  await Promise.all([
+    attemptsCollection().deleteMany({ $or: [{ userId }, { "claimLock.userId": userId }] }),
+    userQuestionStatsCollection().deleteMany({ userId }),
+    questionsCollection().updateMany({ authorId: userId }, { $set: { authorId: null } }),
+  ]);
+}

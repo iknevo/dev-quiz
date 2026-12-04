@@ -48,6 +48,12 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
     >
       {banned && <BanNotice notice={banNotice} />}
       <FormAlert tone="error" message={error} />
+      <FormAlert
+        tone="success"
+        message={
+          last(params.deleted) === "1" ? "Your account and all its data have been deleted." : null
+        }
+      />
       <OAuthButtons providers={enabledSocialProviders} next={next} />
       {(enabledSocialProviders.github || enabledSocialProviders.google) && <AuthDivider />}
       <SignInForm next={next} />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCooldown } from "../hooks/use-cooldown";
-import { EMAIL_COPY, type EmailKind } from "../types/email-kind";
+import { ACCOUNT_DELETED_URL, EMAIL_COPY, type EmailKind } from "../types/email-kind";
 import { authCall } from "../utils/auth-call";
 import { authErrorMessage } from "../utils/auth-errors";
 import { inboxLinkFor } from "../utils/inbox-links";
@@ -16,7 +16,11 @@ import { toast } from "@/components/ui/toast";
 
 const RESEND_COOLDOWN = 60;
 
-function resend(kind: EmailKind, email: string, next: string) {
+function resend(
+  kind: EmailKind,
+  email: string,
+  next: string
+): Promise<{ error: { code?: string; message?: string; status?: number } | null }> {
   switch (kind) {
     case "verify":
       return authClient.sendVerificationEmail({ email, callbackURL: next });
@@ -28,6 +32,8 @@ function resend(kind: EmailKind, email: string, next: string) {
       });
     case "reset":
       return authClient.requestPasswordReset({ email, redirectTo: "/reset-password" });
+    case "delete":
+      return authClient.deleteUser({ callbackURL: ACCOUNT_DELETED_URL });
   }
 }
 
@@ -123,7 +129,7 @@ export function EmailSent({ kind, email, next }: { kind: EmailKind; email: strin
       </div>
 
       <p className="text-muted-foreground text-sm">
-        Wrong address?{" "}
+        {copy.startOver.prompt}{" "}
         <Link href={copy.startOver.href} className="text-foreground underline underline-offset-4">
           {copy.startOver.label}
         </Link>

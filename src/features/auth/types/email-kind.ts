@@ -1,4 +1,7 @@
-export const EMAIL_KINDS = ["verify", "magic", "reset"] as const;
+/** Where the emailed delete-account link lands once the account is gone. */
+export const ACCOUNT_DELETED_URL = "/sign-in?deleted=1";
+
+export const EMAIL_KINDS = ["verify", "magic", "reset", "delete"] as const;
 export type EmailKind = (typeof EMAIL_KINDS)[number];
 
 export const isEmailKind = (value: unknown): value is EmailKind =>
@@ -11,26 +14,40 @@ export const EMAIL_COPY: Record<
     button: string;
     outcome: string;
     expires: string;
-    startOver: { label: string; href: string };
+    startOver: { prompt: string; label: string; href: string };
   }
 > = {
   verify: {
     button: "Verify email",
     outcome: "You'll be signed in automatically.",
     expires: "1 hour",
-    startOver: { label: "Sign up again", href: "/sign-up" },
+    startOver: { prompt: "Wrong address?", label: "Sign up again", href: "/sign-up" },
   },
   magic: {
     button: "Sign in",
     outcome: "You'll be signed in on this browser.",
     expires: "10 minutes",
-    startOver: { label: "Use a different email", href: "/sign-in" },
+    startOver: { prompt: "Wrong address?", label: "Use a different email", href: "/sign-in" },
   },
   reset: {
     button: "Choose new password",
     outcome: "Pick a new password, then sign in.",
     expires: "1 hour",
-    startOver: { label: "Use a different email", href: "/forgot-password" },
+    startOver: {
+      prompt: "Wrong address?",
+      label: "Use a different email",
+      href: "/forgot-password",
+    },
+  },
+  delete: {
+    button: "Delete my account",
+    outcome: "Your account and everything in it are deleted for good.",
+    expires: "24 hours",
+    startOver: {
+      prompt: "Changed your mind? Ignore the email, or",
+      label: "go back to settings",
+      href: "/settings",
+    },
   },
 };
 

@@ -48,3 +48,20 @@ export function ResetPasswordEmail({ name, url }: LinkEmailProps) {
     </EmailLayout>
   );
 }
+
+export function DeleteAccountEmail({ name, url }: LinkEmailProps) {
+  return (
+    <EmailLayout
+      preview="Confirm deleting your DevQuiz account"
+      title="Delete account"
+      action={{ label: "Delete my account", href: url }}
+      footnote="If you didn't ask for this, ignore this email and nothing changes. Open the link in the browser where you're signed in. It expires in 24 hours."
+    >
+      <Text>{greeting(name)}</Text>
+      <Text>
+        You asked to delete your DevQuiz account. Following the link removes your account, quiz
+        history, stats and saved questions for good. This can&apos;t be undone.
+      </Text>
+    </EmailLayout>
+  );
+}

@@ -3,7 +3,12 @@ import "server-only";
 import { render } from "@react-email/components";
 import type * as React from "react";
 
-import { MagicLinkEmail, ResetPasswordEmail, VerifyEmail } from "./templates/auth-emails";
+import {
+  DeleteAccountEmail,
+  MagicLinkEmail,
+  ResetPasswordEmail,
+  VerifyEmail,
+} from "./templates/auth-emails";
 import { getMailer } from "./transport";
 
 async function sendEmail(to: string, subject: string, element: React.ReactElement) {
@@ -22,3 +27,10 @@ export const sendMagicLinkEmail = ({ to, url }: LinkEmail) =>
 
 export const sendResetPasswordEmail = ({ to, name, url }: LinkEmail) =>
   sendEmail(to, "Reset your DevQuiz password", <ResetPasswordEmail name={name} url={url} />);
+
+export const sendDeleteAccountEmail = ({ to, name, url }: LinkEmail) =>
+  sendEmail(
+    to,
+    "Confirm deleting your DevQuiz account",
+    <DeleteAccountEmail name={name} url={url} />
+  );

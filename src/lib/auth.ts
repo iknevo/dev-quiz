@@ -2,7 +2,7 @@ import "server-only";
 
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
-import { createAuthMiddleware, isAPIError } from "better-auth/api";
+import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { admin, magicLink } from "better-auth/plugins";
 
@@ -10,7 +10,9 @@ import { signBanToken } from "@/lib/ban-token";
 import { db, mongoClient } from "@/lib/db";
 import { env } from "@/lib/env";
 
+import { deleteUserData } from "@/features/core/server/user-data.service";
 import {
+  sendDeleteAccountEmail,
   sendMagicLinkEmail,
   sendResetPasswordEmail,
   sendVerificationEmail,
@@ -18,6 +20,19 @@ import {
 
 /** Sign-ins a user starts by clicking an emailed link (a plain GET, so errors must redirect). */
 const LINK_SIGN_IN_PATHS = new Set(["/magic-link/verify", "/verify-email"]);
+
+/**
+ * Admins can't delete themselves: another admin demotes them first, so the
+ * app never loses its last admin by accident.
+ */
+function assertDeletable(user: object) {
+  if ("role" in user && user.role === "admin") {
+    throw new APIError("BAD_REQUEST", {
+      code: "ADMIN_CANNOT_DELETE",
+      message: "Admins can't delete their account. Ask another admin to demote you first.",
+    });
+  }
+}
 
 /** OAuth providers whose keys are configured; the others are left out. */
 export const enabledSocialProviders = {
@@ -59,6 +74,20 @@ export const auth = betterAuth({
       google: { clientId: env.GOOGLE_CLIENT_ID!, clientSecret: env.GOOGLE_CLIENT_SECRET! },
     }),
   },
+  user: {
+    deleteUser: {
+      enabled: true,
+      // Every user confirms by email, whether they have a password, a magic link or OAuth.
+      sendDeleteAccountVerification: async ({ user, url }) => {
+        assertDeletable(user);
+        await sendDeleteAccountEmail({ to: user.email, name: user.name, url });
+      },
+      beforeDelete: async (user) => {
+        assertDeletable(user);
+        await deleteUserData(user.id);
+      },
+    },
+  },
   account: {
     // Signing in with GitHub/Google using an email that already has an account links them.
     accountLinking: { enabled: true, trustedProviders: ["github", "google"] },
@@ -85,6 +114,19 @@ export const auth = betterAuth({
         return new Response(null, {
           status: 302,
           headers: { Location: `/sign-in?error=BANNED_USER&ban=${token}` },
+        });
+      }
+
+      // The emailed delete link is a GET too. On success it redirects (a FOUND
+      // "error"); anything else (expired token, other browser) goes to settings.
+      if (
+        ctx.path === "/delete-user/callback" &&
+        isAPIError(returned) &&
+        returned.status !== "FOUND"
+      ) {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: "/settings?delete=failed" },
         });
       }
     }),

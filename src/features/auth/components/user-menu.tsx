@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 
 import { UserAvatar } from "@/components/common/user-avatar";
-import { ChartIcon, LogoutIcon, ShieldIcon, UserIcon } from "@/components/icons";
+import { ChartIcon, LogoutIcon, ShieldIcon, SlidersIcon, UserIcon } from "@/components/icons";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -84,6 +84,9 @@ export function UserMenu() {
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => router.push("/review")}>
           <ChartIcon /> Review mistakes
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => router.push("/settings")}>
+          <SlidersIcon /> Settings
         </DropdownMenuItem>
         {user.role === "admin" && (
           <DropdownMenuItem onClick={() => router.push("/admin")}>
