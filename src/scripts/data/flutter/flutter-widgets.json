@@ -1,0 +1,978 @@
+{
+  "version": 1,
+  "category": "flutter-widgets",
+  "questions": [
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `StatefulWidget` are true? Select all that apply.",
+      "options": [
+        "The widget object is immutable, and its changing data lives in a separate State object",
+        "createState can run more than once for the same widget, for example if it's inserted in two places",
+        "setState updates the widget's final fields in place, then calls build with the new values",
+        "A StatefulWidget rebuilds itself every frame, while a StatelessWidget builds only once"
+      ],
+      "correct": [0, 1],
+      "explanation": "A **StatefulWidget** is as immutable as any other widget: its `createState` method returns a `State` object, and that object holds the data that changes and survives rebuilds. The framework calls `createState` each time it inflates the widget, so one widget instance can have several `State` objects if it appears in several places. `setState` changes fields of the `State`, not of the widget, and only schedules a rebuild; neither kind of widget rebuilds every frame on its own.",
+      "difficulty": "medium",
+      "tags": ["widgets", "lifecycle"],
+      "references": [
+        {
+          "title": "StatefulWidget class",
+          "url": "https://api.flutter.dev/flutter/widgets/StatefulWidget-class.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: A `StatelessWidget`'s `build` method runs only once, when the widget is first inserted into the tree.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. **build** also runs when the widget's parent rebuilds with a new configuration for it, and when an `InheritedWidget` it depends on (through `Theme.of(context)`, for example) changes. *Stateless* means the widget holds no mutable state of its own, not that it never rebuilds, which is why `build` should be fast and free of side effects.",
+      "difficulty": "easy",
+      "tags": ["widgets"],
+      "references": [
+        {
+          "title": "StatelessWidget class",
+          "url": "https://api.flutter.dev/flutter/widgets/StatelessWidget-class.html"
+        },
+        {
+          "title": "Flutter architectural overview",
+          "url": "https://docs.flutter.dev/resources/architectural-overview"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Logo` is always created as `const Logo()`, so its parent's rebuilds skip it. The user then switches the app from the light theme to the dark theme. What happens to `Logo`?",
+      "code": {
+        "lang": "dart",
+        "source": "class Logo extends StatelessWidget {\n  const Logo({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return Text('DevQuiz', style: Theme.of(context).textTheme.titleLarge);\n  }\n}"
+      },
+      "options": [
+        "It keeps the light style until its parent passes it a new, non-const instance",
+        "It rebuilds with the dark style, because Theme.of made it depend on the theme",
+        "It keeps the light style, because a const widget's build output is cached for good",
+        "Its element is thrown away and recreated, because a const widget can't be updated"
+      ],
+      "correct": [1],
+      "explanation": "`const` makes every parent rebuild pass the **identical instance**, so the rebuild walk stops at `Logo` instead of descending into it. That is the only thing `const` skips. Calling `Theme.of(context)` registered `Logo`'s element as a **dependent** of the inherited theme, and when the theme data changes the framework marks every dependent dirty and calls its `build` again, whether or not the widget was const. Nothing is recreated: the same element simply rebuilds with the new theme.",
+      "difficulty": "hard",
+      "tags": ["widgets", "trees"],
+      "references": [
+        {
+          "title": "Performance best practices",
+          "url": "https://docs.flutter.dev/perf/best-practices"
+        },
+        {
+          "title": "StatelessWidget class",
+          "url": "https://api.flutter.dev/flutter/widgets/StatelessWidget-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You're splitting a long `build` method into reusable pieces. Why do the Flutter docs recommend a small `StatelessWidget` over a method that returns a widget?",
+      "options": [
+        "Helper methods that return widgets trigger an assertion when build calls them in debug mode",
+        "A widget class is compiled ahead of time in release mode, while a helper method is interpreted",
+        "Helper methods can't call Theme.of, because only build methods receive a BuildContext",
+        "A widget gets its own element, so Flutter can rebuild or skip it apart from its parent"
+      ],
+      "correct": [3],
+      "explanation": "A separate widget class gets its own **element** in the tree. When the parent calls `setState`, Flutter can skip a `const` child or rebuild only the parts that changed, and the child looks up inherited widgets with its own context. A helper method is just code inside the parent's `build`, so everything it returns is rebuilt with the parent every time. Helper methods are legal and can take a `BuildContext` argument; they are only less efficient.",
+      "difficulty": "medium",
+      "tags": ["widgets"],
+      "references": [
+        {
+          "title": "StatelessWidget class",
+          "url": "https://api.flutter.dev/flutter/widgets/StatelessWidget-class.html"
+        },
+        {
+          "title": "Performance best practices",
+          "url": "https://docs.flutter.dev/perf/best-practices"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A developer coming from CSS looks for a `padding` property on `Text` to add space around it. How is this usually done in Flutter?",
+      "options": [
+        "Set a padding value in the TextStyle passed to the Text",
+        "Wrap the Text in a Padding widget, which insets its child",
+        "Pass a padding argument to the Text constructor, like CSS padding",
+        "Add padding to the app's ThemeData, which applies it around every Text"
+      ],
+      "correct": [1],
+      "explanation": "In Flutter, layout behavior is itself made of **widgets**: `Text` only paints text, and you add space around it by wrapping it in a `Padding`. `TextStyle` controls the font, color and letter or line spacing, not a box around the text. A `Container` with `padding` works too, because it simply builds a `Padding` widget for you.",
+      "difficulty": "easy",
+      "tags": ["widgets", "layout"],
+      "references": [
+        {
+          "title": "Padding class",
+          "url": "https://api.flutter.dev/flutter/widgets/Padding-class.html"
+        },
+        {
+          "title": "Layouts in Flutter",
+          "url": "https://docs.flutter.dev/ui/layout"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which `State` method runs exactly once, right after the State object is inserted into the tree, and is the usual place for one-time setup such as creating an `AnimationController`?",
+      "options": ["didChangeDependencies", "build", "initState", "didUpdateWidget"],
+      "correct": [2],
+      "explanation": "**initState** is called once per `State` object, after it is mounted and before the first `build`, and it should start with `super.initState()`. `didChangeDependencies` also runs right after it, but runs again whenever an inherited widget the State depends on changes, so one-time setup there would repeat. `didUpdateWidget` runs when the parent supplies a new widget configuration, and `build` can run many times.",
+      "difficulty": "easy",
+      "tags": ["lifecycle"],
+      "references": [
+        {
+          "title": "initState method - State class",
+          "url": "https://api.flutter.dev/flutter/widgets/State/initState.html"
+        },
+        {
+          "title": "State class",
+          "url": "https://api.flutter.dev/flutter/widgets/State-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What's wrong with this `State`, and where should the theme lookup go?",
+      "code": {
+        "lang": "dart",
+        "source": "class _PriceTagState extends State<PriceTag> {\n  late TextStyle _style;\n\n  @override\n  void initState() {\n    super.initState();\n    _style = Theme.of(context).textTheme.titleLarge!;\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    return Text(widget.label, style: _style);\n  }\n}"
+      },
+      "options": [
+        "context is still null in initState; move the lookup into the widget's constructor",
+        "Nothing: initState is the recommended place for any lookup that uses context",
+        "super.initState() must be the last line, after the fields have been assigned",
+        "Theme.of depends on an inherited widget; look it up in didChangeDependencies or build"
+      ],
+      "correct": [3],
+      "explanation": "`Theme.of` registers a dependency on an **inherited widget**, and the docs say not to call `dependOnInheritedWidgetOfExactType` from `initState` (debug builds assert). Even if it worked, it would run only once, so the style would go stale when the theme changes. `didChangeDependencies` runs right after `initState` and again whenever the dependency changes, or you can read the theme in `build`. `context` isn't null here: the State is mounted before `initState` runs.",
+      "difficulty": "medium",
+      "tags": ["lifecycle", "theming"],
+      "references": [
+        {
+          "title": "initState method - State class",
+          "url": "https://api.flutter.dev/flutter/widgets/State/initState.html"
+        },
+        {
+          "title": "didChangeDependencies method - State class",
+          "url": "https://api.flutter.dev/flutter/widgets/State/didChangeDependencies.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `State.dispose` are true? Select all that apply.",
+      "options": [
+        "It's where the State disposes the controllers and cancels the subscriptions it created",
+        "Its implementation should end with a call to super.dispose()",
+        "It runs each time the parent rebuilds and passes a new widget configuration",
+        "After it runs, mounted is false and calling setState is an error",
+        "If the widget is shown again later, the framework calls build on the same disposed State"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "**dispose** is the last lifecycle call: release resources such as controllers, focus nodes and stream subscriptions, and end with `super.dispose()`. Afterwards the State is unmounted (`mounted` is false), it never builds again, and `setState` is an error. A new configuration from the parent triggers `didUpdateWidget` instead, and a widget that comes back later gets a brand-new State.",
+      "difficulty": "medium",
+      "tags": ["lifecycle"],
+      "references": [
+        {
+          "title": "dispose method - State class",
+          "url": "https://api.flutter.dev/flutter/widgets/State/dispose.html"
+        },
+        {
+          "title": "mounted property - State class",
+          "url": "https://api.flutter.dev/flutter/widgets/State/mounted.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The parent rebuilds and passes a different `prices` stream to `PriceFeed`, at the same position and with no key. What happens?",
+      "code": {
+        "lang": "dart",
+        "source": "class _PriceFeedState extends State<PriceFeed> {\n  late StreamSubscription<double> _sub;\n  double _price = 0;\n\n  @override\n  void initState() {\n    super.initState();\n    _sub = widget.prices.listen((p) => setState(() => _price = p));\n  }\n\n  @override\n  void dispose() {\n    _sub.cancel();\n    super.dispose();\n  }\n\n  @override\n  Widget build(BuildContext context) => Text('$_price');\n}"
+      },
+      "options": [
+        "A new State is created for the new stream, so initState subscribes to it automatically",
+        "The State is reused and keeps the old subscription; resubscribe in didUpdateWidget",
+        "initState runs again with the new widget, which leaks the first subscription",
+        "didChangeDependencies runs with the new widget, and it's the place to resubscribe"
+      ],
+      "correct": [1],
+      "explanation": "Same type and same key at the same position means the framework **reuses the State**: it updates `widget`, calls **didUpdateWidget(oldWidget)** and then `build`. `initState` never runs again, so this State keeps listening to the old stream. The fix is to compare `oldWidget.prices` with `widget.prices` in `didUpdateWidget`, cancel the old subscription and listen to the new stream. `didChangeDependencies` is about inherited widgets, not new constructor arguments.",
+      "difficulty": "hard",
+      "tags": ["lifecycle"],
+      "references": [
+        {
+          "title": "didUpdateWidget method - State class",
+          "url": "https://api.flutter.dev/flutter/widgets/State/didUpdateWidget.html"
+        },
+        {
+          "title": "State class",
+          "url": "https://api.flutter.dev/flutter/widgets/State-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the `BuildContext` passed to a widget's `build` method?",
+      "options": [
+        "A handle to the widget's element, which marks its location in the tree",
+        "A snapshot of the entire widget tree that the widget can read from",
+        "The render object that lays out and paints this particular widget",
+        "An app-wide singleton that holds the current theme and screen size"
+      ],
+      "correct": [0],
+      "explanation": "Each widget has its own **BuildContext**, and it is in fact the widget's `Element`: a handle to where that widget sits in the tree. Lookups such as `Theme.of(context)` walk up from that location to the nearest matching ancestor. It isn't global, which is why two widgets can see different themes, and layout and painting belong to the separate render tree.",
+      "difficulty": "easy",
+      "tags": ["trees"],
+      "references": [
+        {
+          "title": "BuildContext class",
+          "url": "https://api.flutter.dev/flutter/widgets/BuildContext-class.html"
+        },
+        {
+          "title": "Flutter architectural overview",
+          "url": "https://docs.flutter.dev/resources/architectural-overview"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Widgets are cheap, immutable objects that `build` recreates every time. Which object persists from frame to frame and keeps a `StatefulWidget`'s `State`?",
+      "options": [
+        "The RenderObject, which keeps the State next to its layout data",
+        "The widget instance, which Flutter caches by its runtimeType",
+        "The Element, which the framework updates with each new widget",
+        "The Key, which stores the State while the widget is rebuilt"
+      ],
+      "correct": [2],
+      "explanation": "Flutter keeps three trees. **Widgets** are disposable descriptions, the **element tree** persists between frames and holds the `State` of stateful widgets, and **render objects** do layout and painting. On a rebuild, an element compares the new widget with its old one and updates itself when the type and key match. A key only influences that matching; it doesn't store anything.",
+      "difficulty": "medium",
+      "tags": ["trees"],
+      "references": [
+        {
+          "title": "Flutter architectural overview",
+          "url": "https://docs.flutter.dev/resources/architectural-overview"
+        },
+        {
+          "title": "key property - Widget class",
+          "url": "https://api.flutter.dev/flutter/widgets/Widget/key.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The user expands the first tile, then the first todo is removed from `todos`. What does the user see, and what's the fix?",
+      "code": {
+        "lang": "dart",
+        "source": "// TodoTile is a StatefulWidget whose State holds an `expanded` flag.\nColumn(children: [for (final todo in todos) TodoTile(todo: todo)])"
+      },
+      "options": [
+        "Nothing is expanded, because removing an item disposes every State in the Column",
+        "The tile now showing the second todo is expanded; give each tile a UniqueKey() in build",
+        "The tile now showing the second todo is expanded; give each tile a ValueKey(todo.id)",
+        "Nothing is expanded, because the removed todo's State is disposed along with it"
+      ],
+      "correct": [2],
+      "explanation": "Without keys, elements are matched by **type and position**. The first element, which holds `expanded: true`, is updated with the widget for the second todo, and the last element is the one removed. A **ValueKey** built from a stable id makes Flutter match each State to its todo instead of its index. A `UniqueKey()` created in `build` is a new key on every build, so every tile would lose its State on every rebuild.",
+      "difficulty": "hard",
+      "tags": ["trees", "lifecycle"],
+      "references": [
+        {
+          "title": "ValueKey class",
+          "url": "https://api.flutter.dev/flutter/foundation/ValueKey-class.html"
+        },
+        {
+          "title": "Key class",
+          "url": "https://api.flutter.dev/flutter/foundation/Key-class.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Giving a `StatefulWidget` a `GlobalKey` lets it move to a different parent within the same frame and keep its `State`.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. A **GlobalKey** is unique across the whole app, so when a widget with that key leaves one place and appears in another during the same frame, the framework moves its element (and its State) instead of creating new ones. Reparenting is relatively expensive, and the key must be created once, for example in a State field, not in `build`, or the subtree's state is thrown away on every rebuild.",
+      "difficulty": "medium",
+      "tags": ["trees"],
+      "references": [
+        {
+          "title": "GlobalKey class",
+          "url": "https://api.flutter.dev/flutter/widgets/GlobalKey-class.html"
+        },
+        {
+          "title": "StatefulWidget class",
+          "url": "https://api.flutter.dev/flutter/widgets/StatefulWidget-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which rule summarizes how Flutter lays out widgets?",
+      "options": [
+        "Sizes go down, constraints go up, and each child picks its own position",
+        "Each widget picks any size it wants, and the parent clips what doesn't fit",
+        "Constraints go down, sizes go up, and the parent sets the position",
+        "Parents measure each child's content first, then stretch them to fill"
+      ],
+      "correct": [2],
+      "explanation": "A parent passes **constraints** (a minimum and maximum width and height) down to each child, each child picks a size within them and reports it back up, and the parent then decides where to place the child. So a widget can't have any size it wants, and it neither knows nor chooses its own position. Flutter does this in a single pass over the render tree.",
+      "difficulty": "easy",
+      "tags": ["constraints"],
+      "references": [
+        {
+          "title": "Understanding constraints",
+          "url": "https://docs.flutter.dev/ui/layout/constraints"
+        },
+        {
+          "title": "Flutter architectural overview",
+          "url": "https://docs.flutter.dev/resources/architectural-overview"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this app display?",
+      "code": {
+        "lang": "dart",
+        "source": "void main() {\n  runApp(Container(width: 100, height: 100, color: Colors.red));\n}"
+      },
+      "options": [
+        "A 100 by 100 red square in the top-left corner of the screen",
+        "A 100 by 100 red square in the center of the screen",
+        "An error, because a Container needs a parent such as Center",
+        "The whole screen in red, because the root forces the screen size"
+      ],
+      "correct": [3],
+      "explanation": "The root of the app receives **tight constraints** equal to the screen size, so the `Container` must be exactly that big and its `width` and `height` are ignored. A widget's size is only a request that its parent's constraints can override. Wrapping the `Container` in `Center` or `Align` loosens the constraints, and then the 100 by 100 square appears.",
+      "difficulty": "medium",
+      "tags": ["constraints"],
+      "references": [
+        {
+          "title": "Understanding constraints",
+          "url": "https://docs.flutter.dev/ui/layout/constraints"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How big is the red box?",
+      "code": {
+        "lang": "dart",
+        "source": "Center(\n  child: ConstrainedBox(\n    constraints: const BoxConstraints(\n      minWidth: 70,\n      minHeight: 70,\n      maxWidth: 150,\n      maxHeight: 150,\n    ),\n    child: Container(color: Colors.red, width: 10, height: 10),\n  ),\n)"
+      },
+      "options": [
+        "10 by 10, the size the child asked for",
+        "70 by 70, the minimum the ConstrainedBox allows",
+        "150 by 150, the maximum the ConstrainedBox allows",
+        "The size of the screen, because Center passes tight constraints"
+      ],
+      "correct": [1],
+      "explanation": "`Center` loosens the screen's constraints, so the `ConstrainedBox` may be anything up to the screen size. It then passes its own constraints (70 to 150 in each direction) to the child, and a child must stay within its constraints, so the 10 by 10 request is raised to the **minimum**, 70 by 70. A child asking for 1000 would get 150, and one asking for 100 would get exactly 100.",
+      "difficulty": "medium",
+      "tags": ["constraints"],
+      "references": [
+        {
+          "title": "Understanding constraints",
+          "url": "https://docs.flutter.dev/ui/layout/constraints"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The `Row` is 400 pixels wide. How wide are the red and blue boxes?",
+      "code": {
+        "lang": "dart",
+        "source": "Row(\n  children: [\n    Flexible(child: Container(width: 50, height: 50, color: Colors.red)),\n    Expanded(child: Container(width: 50, height: 50, color: Colors.blue)),\n  ],\n)"
+      },
+      "options": [
+        "Both are 50 wide, because each Container sets width: 50",
+        "Both are 200 wide, because each flex child gets half the Row",
+        "Red is 50 wide and blue is 350 wide, filling the rest of the Row",
+        "Red is 50 wide and blue is 200 wide, leaving 150 pixels empty"
+      ],
+      "correct": [3],
+      "explanation": "The Row splits its free space by flex factor before laying out the flexible children, so each gets a 200-pixel share. **Expanded** is a `Flexible` with `FlexFit.tight`: it forces its child to fill the share, so blue is 200 wide and its `width: 50` is ignored. **Flexible** defaults to `FlexFit.loose`: red may be anything up to 200 and keeps its 50, but the unused 150 pixels are not handed to blue.",
+      "difficulty": "hard",
+      "tags": ["constraints", "layout"],
+      "references": [
+        {
+          "title": "Row class",
+          "url": "https://api.flutter.dev/flutter/widgets/Row-class.html"
+        },
+        {
+          "title": "Flexible class",
+          "url": "https://api.flutter.dev/flutter/widgets/Flexible-class.html"
+        },
+        {
+          "title": "Understanding constraints",
+          "url": "https://docs.flutter.dev/ui/layout/constraints"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This `Row` shows a yellow and black overflow stripe instead of wrapping the text onto a second line. Why?",
+      "code": {
+        "lang": "dart",
+        "source": "const Row(\n  children: [\n    Icon(Icons.info),\n    Text('Saved, but some files could not be synced to the server yet.'),\n  ],\n)"
+      },
+      "options": [
+        "Text only wraps when softWrap: true is passed, and it's false by default",
+        "The Row gives the Text unbounded width, so it lays out on a single line",
+        "The Icon takes all the remaining width before the Text is laid out",
+        "Row clips its children on purpose, and the stripe marks the cut-off text"
+      ],
+      "correct": [1],
+      "explanation": "A Row lays out its **non-flexible children with unbounded width** along the main axis, so the `Text` has no maximum width to wrap at; it reports its full one-line width and overflows. Wrapping the `Text` in `Expanded` or `Flexible` gives it a bounded width (the space left after the icon), and then it wraps. Text already wraps by default; it just had no limit to wrap against.",
+      "difficulty": "hard",
+      "tags": ["constraints", "layout"],
+      "references": [
+        {
+          "title": "Row class",
+          "url": "https://api.flutter.dev/flutter/widgets/Row-class.html"
+        },
+        {
+          "title": "Common Flutter errors",
+          "url": "https://docs.flutter.dev/testing/common-errors"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: `Center` passes the tight constraints it receives from the screen on to its child unchanged.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. **Center** turns the tight constraints it receives into **loose** ones for its child: the same maximum, but a minimum of zero. That's why a `Container(width: 100, height: 100)` inside a `Center` really is 100 by 100, while the same `Container` at the root of the app fills the screen.",
+      "difficulty": "easy",
+      "tags": ["constraints"],
+      "references": [
+        {
+          "title": "Understanding constraints",
+          "url": "https://docs.flutter.dev/ui/layout/constraints"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `Expanded` and `Flexible` are true? Select all that apply.",
+      "options": [
+        "Expanded is a Flexible whose fit is fixed to FlexFit.tight",
+        "Flexible defaults to flex: 1 and fit: FlexFit.loose",
+        "Expanded also works directly inside a Stack, where it fills the stack",
+        "With flex 1 and 2, the space is split in proportion to the children's own widths"
+      ],
+      "correct": [0, 1],
+      "explanation": "**Expanded** is a subclass of `Flexible` that hard-codes `FlexFit.tight`, so its child must fill its share, while `Flexible` defaults to `flex: 1` and `FlexFit.loose`, which lets the child be smaller. Both are parent-data widgets for a `Row`, `Column` or `Flex`; inside a `Stack` you get an \"Incorrect use of ParentDataWidget\" error (use `Positioned` there). Flex factors split the free space by the factors alone and ignore the children's preferred sizes.",
+      "difficulty": "medium",
+      "tags": ["constraints", "layout"],
+      "references": [
+        {
+          "title": "Expanded class",
+          "url": "https://api.flutter.dev/flutter/widgets/Expanded-class.html"
+        },
+        {
+          "title": "Flexible class",
+          "url": "https://api.flutter.dev/flutter/widgets/Flexible-class.html"
+        },
+        {
+          "title": "Common Flutter errors",
+          "url": "https://docs.flutter.dev/testing/common-errors"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a `Column`, which property controls how the children are aligned horizontally?",
+      "options": ["mainAxisAlignment", "crossAxisAlignment", "alignment", "textAlign"],
+      "correct": [1],
+      "explanation": "A Column's **main axis** is vertical and its **cross axis** is horizontal, so `crossAxisAlignment` (start, center, end, stretch) places the children from left to right, and `mainAxisAlignment` distributes them vertically. In a `Row` the two axes swap. A Column has no `alignment` property, and `textAlign` only aligns the lines inside a `Text`.",
+      "difficulty": "easy",
+      "tags": ["layout"],
+      "references": [
+        {
+          "title": "Layouts in Flutter",
+          "url": "https://docs.flutter.dev/ui/layout"
+        },
+        {
+          "title": "Column class",
+          "url": "https://api.flutter.dev/flutter/widgets/Column-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Two children of a `Stack` overlap. Which one is painted on top?",
+      "options": [
+        "The first child in the children list",
+        "The child with the larger size",
+        "The child with the higher elevation",
+        "The last child in the children list"
+      ],
+      "correct": [3],
+      "explanation": "A **Stack** paints its children in list order, with the first child at the bottom and the last on top. There is no z-index or elevation that reorders them as in CSS: to bring a child to the front, rebuild the Stack with the children in a different order.",
+      "difficulty": "easy",
+      "tags": ["layout"],
+      "references": [
+        {
+          "title": "Stack class",
+          "url": "https://api.flutter.dev/flutter/widgets/Stack-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a debug build, what happens with this `Column`?",
+      "code": {
+        "lang": "dart",
+        "source": "const Column(\n  children: [\n    Text('Inbox'),\n    Positioned(top: 0, right: 0, child: Icon(Icons.circle)),\n  ],\n)"
+      },
+      "options": [
+        "An Incorrect use of ParentDataWidget error, because Positioned needs a Stack parent",
+        "The dot is drawn at the Column's top-right corner, overlapping the text",
+        "The dot is laid out below the text, and Positioned's offsets are silently ignored",
+        "A RenderFlex overflow, because Positioned children have no size of their own"
+      ],
+      "correct": [0],
+      "explanation": "`Positioned` is a **parent-data widget**: it only tells a `Stack` how to lay out its child, so it must sit inside a `Stack` (with only stateless or stateful widgets in between). Anywhere else, Flutter reports \"Incorrect use of ParentDataWidget\". The same rule ties `Expanded` and `Flexible` to `Row`, `Column` and `Flex`. To overlay a badge, put the text and the `Positioned` dot in a `Stack`.",
+      "difficulty": "medium",
+      "tags": ["layout"],
+      "references": [
+        {
+          "title": "Common Flutter errors",
+          "url": "https://docs.flutter.dev/testing/common-errors"
+        },
+        {
+          "title": "Positioned class",
+          "url": "https://api.flutter.dev/flutter/widgets/Positioned-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A row of filter chips doesn't fit on narrow phones. Which widget moves the chips that don't fit onto a new line?",
+      "options": [
+        "A Row with mainAxisSize set to MainAxisSize.min",
+        "A FittedBox around the Row, which reflows its chips",
+        "Wrap, which starts a new run when it runs out of space",
+        "A Row whose chips are each wrapped in Flexible"
+      ],
+      "correct": [2],
+      "explanation": "**Wrap** lays its children out along the main axis and, when the next child doesn't fit, starts a new **run** next to the existing ones; `spacing` sets the gap within a run and `runSpacing` the gap between runs. A `Row` always stays on one line, so it either overflows or squeezes its children. A `FittedBox` scales the whole Row down instead of reflowing it.",
+      "difficulty": "easy",
+      "tags": ["layout"],
+      "references": [
+        {
+          "title": "Wrap class",
+          "url": "https://api.flutter.dev/flutter/widgets/Wrap-class.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `LayoutBuilder` are true? Select all that apply.",
+      "options": [
+        "Its builder receives the BoxConstraints that its parent passes to it",
+        "The builder runs at layout time, and again when those constraints change",
+        "The widget its builder returns may take any size, whatever the constraints are",
+        "It tells you the final size its child chose once layout is done"
+      ],
+      "correct": [0, 1],
+      "explanation": "**LayoutBuilder** calls its builder during layout with the **parent's constraints**, and calls it again when the parent passes different ones, so the same widget can build one subtree in a narrow panel and another in a wide one. The child it returns is still laid out within those constraints: a `SizedBox(width: 1000)` offered at most 300 pixels ends up 300 wide. It doesn't report the child's resulting size either, because the builder runs before the child it returns is laid out.",
+      "difficulty": "medium",
+      "tags": ["layout", "responsive"],
+      "references": [
+        {
+          "title": "LayoutBuilder class",
+          "url": "https://api.flutter.dev/flutter/widgets/LayoutBuilder-class.html"
+        },
+        {
+          "title": "General approach to adaptive apps",
+          "url": "https://docs.flutter.dev/ui/adaptive-responsive/general"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`items` holds 3 strings, and this `ListView.builder` has no `itemCount`. What happens?",
+      "code": {
+        "lang": "dart",
+        "source": "ListView.builder(\n  itemBuilder: (context, i) => ListTile(title: Text(items[i])),\n)"
+      },
+      "options": [
+        "The list stops after the third item, because ListView.builder counts the items itself",
+        "The list starts over at the first item, so it scrolls through the three items forever",
+        "It fails to compile, because itemCount is a required parameter of ListView.builder",
+        "itemBuilder is also called with index 3, and items[3] throws a RangeError"
+      ],
+      "correct": [3],
+      "explanation": "Without `itemCount`, a builder list doesn't know where it ends: it keeps calling `itemBuilder` with the next index until the builder **returns null**. Here it asks for index 3, `items[3]` throws a **RangeError**, and that item shows an error widget instead. `ListView.builder` never inspects your data, so it can't count the items for you; pass `itemCount: items.length`, which also lets the list estimate its scroll extent.",
+      "difficulty": "easy",
+      "tags": ["scrolling"],
+      "references": [
+        {
+          "title": "ListView.builder constructor - ListView",
+          "url": "https://api.flutter.dev/flutter/widgets/ListView/ListView.builder.html"
+        },
+        {
+          "title": "childCount property - SliverChildBuilderDelegate class",
+          "url": "https://api.flutter.dev/flutter/widgets/SliverChildBuilderDelegate/childCount.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This throws \"Vertical viewport was given unbounded height\". Which change makes the list fill the rest of the screen and scroll there?",
+      "code": {
+        "lang": "dart",
+        "source": "Column(\n  children: [\n    const Text('Recent'),\n    ListView.builder(\n      itemCount: items.length,\n      itemBuilder: (context, i) => ListTile(title: Text(items[i])),\n    ),\n  ],\n)"
+      },
+      "options": [
+        "Wrap the Column in a SingleChildScrollView",
+        "Set mainAxisSize: MainAxisSize.min on the Column",
+        "Wrap the ListView in an Expanded",
+        "Wrap the ListView in a Center"
+      ],
+      "correct": [2],
+      "explanation": "A `Column` gives its non-flexible children **unbounded height**, and a `ListView` tries to be as long as possible along its scroll axis, so it has no finite size. Wrapping it in **Expanded** gives it exactly the space left after the header. `mainAxisSize` only changes the Column's own height, `Center` passes the unbounded height straight through, and a `SingleChildScrollView` makes the Column's height unbounded too.",
+      "difficulty": "medium",
+      "tags": ["scrolling", "constraints"],
+      "references": [
+        {
+          "title": "Common Flutter errors",
+          "url": "https://docs.flutter.dev/testing/common-errors"
+        },
+        {
+          "title": "Understanding constraints",
+          "url": "https://docs.flutter.dev/ui/layout/constraints"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "To silence an unbounded-height error, a developer sets `shrinkWrap: true` on a long `ListView.builder` inside a `Column`. What do the docs say this costs?",
+      "options": [
+        "Nothing: shrinkWrap only changes the overscroll effect at the list's edges",
+        "Sizing the list from its content is much more expensive than filling the space given",
+        "Items are built on a background isolate, which adds latency when scrolling fast",
+        "Every item is forced to the same height, as if itemExtent had been set"
+      ],
+      "correct": [1],
+      "explanation": "**shrinkWrap** makes the scroll view's extent depend on its contents instead of expanding to the maximum size allowed. The docs call this **significantly more expensive**, because the content can grow and shrink while scrolling, so the size must be recomputed as the scroll position changes. For a long list, give the `ListView` a bounded height (`Expanded` or a `SizedBox`), or put everything in a `CustomScrollView` with slivers.",
+      "difficulty": "hard",
+      "tags": ["scrolling"],
+      "references": [
+        {
+          "title": "shrinkWrap property - ScrollView class",
+          "url": "https://api.flutter.dev/flutter/widgets/ScrollView/shrinkWrap.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What's wrong with this scroll view?",
+      "code": {
+        "lang": "dart",
+        "source": "CustomScrollView(\n  slivers: [\n    const SliverAppBar(title: Text('Inbox'), floating: true),\n    const Padding(padding: EdgeInsets.all(16), child: Text('Today')),\n    SliverList.builder(\n      itemCount: messages.length,\n      itemBuilder: (context, i) => MessageTile(message: messages[i]),\n    ),\n  ],\n)"
+      },
+      "options": [
+        "SliverAppBar only works inside a NestedScrollView, not a CustomScrollView",
+        "SliverList.builder must come first, because slivers are laid out bottom to top",
+        "Nothing: CustomScrollView wraps box widgets in a sliver adapter for you",
+        "Padding is a box widget, not a sliver; wrap it in a SliverToBoxAdapter"
+      ],
+      "correct": [3],
+      "explanation": "Every child of a **CustomScrollView** must produce a `RenderSliver`. `Padding` is a box widget, so layout fails; wrapping it in **SliverToBoxAdapter** fits a box into the sliver protocol (`SliverPadding` also exists, but it pads another sliver). Mixing an app bar, single boxes and a lazily built `SliverList` in one scroll view is exactly what `CustomScrollView` is for.",
+      "difficulty": "hard",
+      "tags": ["scrolling"],
+      "references": [
+        {
+          "title": "CustomScrollView class",
+          "url": "https://api.flutter.dev/flutter/widgets/CustomScrollView-class.html"
+        },
+        {
+          "title": "Using slivers to achieve fancy scrolling",
+          "url": "https://docs.flutter.dev/ui/layout/scrolling/slivers"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `ColorScheme.fromSeed(seedColor: Colors.teal)` produce?",
+      "options": [
+        "A full Material 3 color scheme generated from tonal palettes based on teal",
+        "A color scheme in which every color role is set to the same teal",
+        "A random color scheme, using teal as the random generator's seed",
+        "A MaterialColor swatch of ten teal shades for primarySwatch"
+      ],
+      "correct": [0],
+      "explanation": "**fromSeed** turns the one seed color into **tonal palettes** and fills every role of the scheme from them (primary, secondary, tertiary, surface, the matching `on…` colors and more) so that the pairs contrast well. The seed itself usually isn't one of the resulting colors, and the error roles come from a fixed red palette rather than from the seed. Any color you pass explicitly overrides the generated value for that role, and `brightness: Brightness.dark` gives the dark variant. A `MaterialColor` swatch for `primarySwatch` is the Material 2 way of theming.",
+      "difficulty": "easy",
+      "tags": ["theming"],
+      "references": [
+        {
+          "title": "ColorScheme.fromSeed constructor - ColorScheme",
+          "url": "https://api.flutter.dev/flutter/material/ColorScheme/ColorScheme.fromSeed.html"
+        },
+        {
+          "title": "Use themes to share colors and font styles",
+          "url": "https://docs.flutter.dev/cookbook/design/themes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which primary color does the `Text` use?",
+      "code": {
+        "lang": "dart",
+        "source": "@override\nWidget build(BuildContext context) {\n  return Theme(\n    data: Theme.of(context).copyWith(\n      colorScheme: ColorScheme.fromSeed(seedColor: Colors.pink),\n    ),\n    child: Text(\n      'Sale',\n      style: TextStyle(color: Theme.of(context).colorScheme.primary),\n    ),\n  );\n}"
+      },
+      "options": [
+        "The app theme's primary, because this context is above the new Theme",
+        "The pink-seeded primary, because the Text is a child of the new Theme",
+        "Exactly Colors.pink, because the seed color becomes the primary as is",
+        "None: Theme.of throws when a Theme is created in the same build method"
+      ],
+      "correct": [0],
+      "explanation": "`Theme.of(context)` looks up from the **context it is given**, and the `build` method's context belongs to the widget that creates the `Theme`, which sits above it. So the lookup finds the app's theme. Wrap the `Text` in a `Builder` (or move it into its own widget) to get a context below the new `Theme`. Even then, `fromSeed` derives the primary from the seed rather than using the seed color itself.",
+      "difficulty": "hard",
+      "tags": ["theming", "trees"],
+      "references": [
+        {
+          "title": "of method - Theme class",
+          "url": "https://api.flutter.dev/flutter/material/Theme/of.html"
+        },
+        {
+          "title": "BuildContext class",
+          "url": "https://api.flutter.dev/flutter/widgets/BuildContext-class.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Since Flutter 3.16, `ThemeData` uses Material 3 by default, so you don't need to set `useMaterial3: true`.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. **Material 3** became the default in Flutter 3.16: `useMaterial3` is true unless you set it to false. Opting out keeps Material 2 colors, typography and component styles, but the flag is meant to be deprecated eventually, leaving only Material 3. Under Material 3, components take most of their look from `ThemeData.colorScheme` and `ThemeData.textTheme`.",
+      "difficulty": "easy",
+      "tags": ["theming"],
+      "references": [
+        {
+          "title": "The ThemeData.useMaterial3 flag is true by default",
+          "url": "https://docs.flutter.dev/release/breaking-changes/material-3-default"
+        },
+        {
+          "title": "useMaterial3 property - ThemeData class",
+          "url": "https://api.flutter.dev/flutter/material/ThemeData/useMaterial3.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A `StatefulWidget` passes a `TextEditingController` to its `TextField`. Where should the controller be created and disposed?",
+      "options": [
+        "Create it in build so each rebuild gets a fresh one, and never dispose it",
+        "Create it once as a State field or in initState, and dispose it in State.dispose",
+        "Create it in the widget's constructor; the TextField disposes it when removed",
+        "Create it in build and call dispose on it at the end of the same build"
+      ],
+      "correct": [1],
+      "explanation": "A **TextEditingController** holds the field's text and selection and is a long-lived resource, so the `State` creates it once (as a field or in `initState`) and calls its `dispose()` from `State.dispose`. Creating it in `build` would reset the text on every rebuild. A `TextField` only disposes a controller it created itself, never one that you pass in.",
+      "difficulty": "easy",
+      "tags": ["input", "lifecycle"],
+      "references": [
+        {
+          "title": "TextEditingController class",
+          "url": "https://api.flutter.dev/flutter/widgets/TextEditingController-class.html"
+        },
+        {
+          "title": "Handle changes to a text field",
+          "url": "https://docs.flutter.dev/cookbook/forms/text-field-changes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The user leaves the field empty and taps submit. What does `validate()` do?",
+      "code": {
+        "lang": "dart",
+        "source": "TextFormField(\n  validator: (value) {\n    if (value == null || value.isEmpty) {\n      return 'Enter your email';\n    }\n    return null;\n  },\n)\n\n// In the submit button's onPressed:\nif (_formKey.currentState!.validate()) save();"
+      },
+      "options": [
+        "Throws a FormatException whose message is 'Enter your email'",
+        "Returns 'Enter your email', which the caller must show in a SnackBar",
+        "Returns true, because the validator ran without throwing an error",
+        "Shows 'Enter your email' under the field and returns false"
+      ],
+      "correct": [3],
+      "explanation": "`FormState.validate()` runs the **validator** of every field in the form. A validator returns `null` when the input is fine and an error string when it isn't; the form then rebuilds to show that string under the field, and `validate()` returns `false`, so `save()` is skipped. The `GlobalKey<FormState>` that reaches the form's state should be created once in a State, not in `build`.",
+      "difficulty": "medium",
+      "tags": ["input"],
+      "references": [
+        {
+          "title": "Build a form with validation",
+          "url": "https://docs.flutter.dev/cookbook/forms/validation"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Tapping the text calls `select`, but no ripple is visible. Why?",
+      "code": {
+        "lang": "dart",
+        "source": "Card(\n  child: Container(\n    color: Colors.amber,\n    child: InkWell(\n      onTap: () => select(item),\n      child: const Padding(\n        padding: EdgeInsets.all(16),\n        child: Text('Pick me'),\n      ),\n    ),\n  ),\n)"
+      },
+      "options": [
+        "The ink is drawn on the Card's Material, below the Container's opaque color",
+        "InkWell only shows a ripple when onLongPress is set as well as onTap",
+        "Card has no Material of its own, so the InkWell acts like a GestureDetector",
+        "Material 3 removed ripples, so InkWell only changes the mouse cursor now"
+      ],
+      "correct": [0],
+      "explanation": "An **InkWell** draws its splashes on the nearest **Material** ancestor, here the one inside the `Card`. The `Container`'s opaque color sits between that Material and the InkWell, so it covers the ink. Move the color onto the `Card`, or use an `Ink` widget, which paints its decoration on the Material itself. A `GestureDetector` would handle the tap the same way but never draws any feedback.",
+      "difficulty": "hard",
+      "tags": ["input"],
+      "references": [
+        {
+          "title": "InkWell class",
+          "url": "https://api.flutter.dev/flutter/material/InkWell-class.html"
+        },
+        {
+          "title": "GestureDetector class",
+          "url": "https://api.flutter.dev/flutter/widgets/GestureDetector-class.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `FocusNode` are true? Select all that apply.",
+      "options": [
+        "On desktop and web, pressing Tab moves focus to the next focusable widget by default",
+        "Requesting focus on a text field's node usually brings up the keyboard",
+        "Creating a new FocusNode in build is fine, because Flutter reuses the old one",
+        "A TextField without a focusNode argument can never receive focus"
+      ],
+      "correct": [0, 1],
+      "explanation": "A **FocusNode** marks a widget that can take keyboard focus. Requesting focus on a text field's node gives the field focus and usually shows the on-screen keyboard, and the app's default shortcuts map **Tab** and Shift+Tab to moving focus to the next and previous focusable widget. A node is long-lived state: create it once in a `State` and dispose it there, because allocating a new node in every `build` leaks nodes and can make the field lose focus when it rebuilds. If you don't pass a node, `TextField` creates its own, and tapping the field still focuses it.",
+      "difficulty": "medium",
+      "tags": ["input", "lifecycle"],
+      "references": [
+        {
+          "title": "FocusNode class",
+          "url": "https://api.flutter.dev/flutter/widgets/FocusNode-class.html"
+        },
+        {
+          "title": "Understanding Flutter's keyboard focus system",
+          "url": "https://docs.flutter.dev/ui/interactivity/focus"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why do the Flutter docs recommend `MediaQuery.sizeOf(context)` over `MediaQuery.of(context).size`?",
+      "options": [
+        "The widget rebuilds only when the size changes, not when any other field does",
+        "sizeOf returns the parent widget's size, while of returns the whole window's",
+        "MediaQuery.of is deprecated and will be removed in the next major release",
+        "sizeOf works inside initState, while MediaQuery.of throws an error there"
+      ],
+      "correct": [0],
+      "explanation": "`MediaQuery.of` makes the widget depend on the whole `MediaQueryData`, so it rebuilds when **any** field changes, such as the keyboard insets or the text scaling. The targeted methods (`sizeOf`, `paddingOf`, `viewInsetsOf`, `textScalerOf` and more) depend on one property, so the widget rebuilds only when that property changes. Both report the app window's size; for the space a parent gives you, use `LayoutBuilder`.",
+      "difficulty": "medium",
+      "tags": ["responsive"],
+      "references": [
+        {
+          "title": "MediaQuery class",
+          "url": "https://api.flutter.dev/flutter/widgets/MediaQuery-class.html"
+        },
+        {
+          "title": "General approach to adaptive apps",
+          "url": "https://docs.flutter.dev/ui/adaptive-responsive/general"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On a 1400-pixel-wide desktop window, `ProductCard` is shown inside a 300-pixel-wide side panel. Which layout does it build there?",
+      "code": {
+        "lang": "dart",
+        "source": "class ProductCard extends StatelessWidget {\n  const ProductCard({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return LayoutBuilder(\n      builder: (context, constraints) {\n        if (constraints.maxWidth < 400) return const ProductColumn();\n        return const ProductRow();\n      },\n    );\n  }\n}"
+      },
+      "options": [
+        "ProductRow, because the window is far wider than 400 pixels",
+        "ProductColumn, because the panel offers it at most 300 pixels",
+        "ProductRow, because LayoutBuilder reports the screen's physical size",
+        "Either one, because the constraints are only known after painting"
+      ],
+      "correct": [1],
+      "explanation": "**LayoutBuilder** passes the **parent's constraints**, so inside the panel `maxWidth` is 300 and the card builds the column layout, while the same card in a wide main area would build the row. A check on `MediaQuery.sizeOf(context).width` would see the 1400-pixel window instead. Rule of thumb: the window size for app-level choices such as navigation, and `LayoutBuilder` for components that live in containers of varying width.",
+      "difficulty": "medium",
+      "tags": ["responsive", "layout"],
+      "references": [
+        {
+          "title": "LayoutBuilder class",
+          "url": "https://api.flutter.dev/flutter/widgets/LayoutBuilder-class.html"
+        },
+        {
+          "title": "General approach to adaptive apps",
+          "url": "https://docs.flutter.dev/ui/adaptive-responsive/general"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does wrapping a screen's body in `SafeArea` do?",
+      "options": [
+        "Catches exceptions from its child and shows a fallback widget instead",
+        "Scales its child down so that it can never overflow the screen",
+        "Insets its child so it avoids the status bar, notches and system UI",
+        "Enlarges every tap target in its child to at least 48 by 48 pixels"
+      ],
+      "correct": [2],
+      "explanation": "**SafeArea** reads the padding the operating system reports through `MediaQuery` and insets its child by it, so content isn't hidden under the status bar, a notch or the home indicator. Each side can be switched off (`top: false`, for example), and `minimum` sets a floor. It also removes that padding from the `MediaQuery` it passes down, so nested widgets don't pad twice.",
+      "difficulty": "easy",
+      "tags": ["responsive"],
+      "references": [
+        {
+          "title": "SafeArea class",
+          "url": "https://api.flutter.dev/flutter/widgets/SafeArea-class.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements match Flutter's guidance for adaptive and responsive apps? Select all that apply.",
+      "options": [
+        "Choose layouts from the app window's size, not from the type of device",
+        "Switch.adaptive shows a Cupertino-style switch on iOS and a Material one on Android",
+        "Lock the app to portrait, so tablets and desktops can reuse the phone layout",
+        "Use Platform.isAndroid or Platform.isIOS to choose between phone and tablet layouts",
+        "MediaQuery.viewInsetsOf(context).bottom grows when the on-screen keyboard opens"
+      ],
+      "correct": [0, 1, 4],
+      "explanation": "The docs say layout choices should depend on the **available window size**, not the device type, since an app can run in a small window on a large screen, and they advise against locking to portrait. A platform check says nothing about screen size. `.adaptive` constructors such as `Switch.adaptive` use the Cupertino look on iOS (and macOS) for controls users expect to look native. **viewInsets** is the part of the display covered by system UI, typically the keyboard.",
+      "difficulty": "hard",
+      "tags": ["responsive"],
+      "references": [
+        {
+          "title": "General approach to adaptive apps",
+          "url": "https://docs.flutter.dev/ui/adaptive-responsive/general"
+        },
+        {
+          "title": "Automatic platform adaptations",
+          "url": "https://docs.flutter.dev/ui/adaptive-responsive/platform-adaptations"
+        },
+        {
+          "title": "viewInsets property - MediaQueryData class",
+          "url": "https://api.flutter.dev/flutter/widgets/MediaQueryData/viewInsets.html"
+        }
+      ]
+    }
+  ]
+}
