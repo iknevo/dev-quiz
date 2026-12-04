@@ -105,6 +105,7 @@ Before saying a change is done, run lint, typecheck and test, and `format` first
 - **Toasts:** the built-in Base UI toast, used as `toast.add({ type, title, description })` from `@/components/ui/toast`. No sonner.
 - **Sounds:** Tone.js through `useSfx().play(name)`, with the sounds defined in `src/services/sfx/sounds.ts`. Primitives never play sounds themselves.
 - **`cn` package:** `cn` comes from the `cn` package by shadcn. Like tailwind-merge, it **drops `leading-*` when a `text-*` size class is also passed**, so set line-height inline when it matters.
+- **Data tables:** put a `RefreshButton` (`components/common/refresh-button.tsx`) in the table's `PixelFrame` actions. Pass the query's `refetch` and `isFetching` (it spins while any fetch runs); leave them out on server-rendered tables and it calls `router.refresh()`.
 - **Links that look like buttons:** use `<Link className={buttonVariants()}>`, not `<Button render={<Link/>}>`, which gives the link the wrong role.
 - **Adding shadcn components:** `components.json` lists phosphor as the icon library, so swap any phosphor imports for `@/components/icons` after `shadcn add`. Base UI menu labels must sit inside a `DropdownMenuGroup`, or opening the menu crashes.
 - **React Bits:** add components with `bunx shadcn add @react-bits/<Name>-TS-TW` (the registry is in `components.json`), move them into `components/backgrounds/`, and keep the license note (MIT + Commons Clause). Pixel Blast forces `relative` on its root, so position it with a wrapper div.

@@ -7,6 +7,7 @@ import { useQueryStates } from "nuqs";
 
 import { PageHeader } from "@/components/common/page-header";
 import { PixelFrame } from "@/components/common/pixel-frame";
+import { RefreshButton } from "@/components/common/refresh-button";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import {
   CheckIcon,
@@ -45,7 +46,7 @@ const STATUS_LABELS: Record<ReportStatus, string> = {
 /** The inbox of players' question reports. */
 export function ReportsTable() {
   const [params, setParams] = useQueryStates(reportSearchParams);
-  const { data, isFetching, isError } = useReportList(toReportListInput(params));
+  const { data, isFetching, isError, refetch } = useReportList(toReportListInput(params));
   const setStatus = useSetReportStatus();
 
   const update = (id: string, status: ReportStatus) =>
@@ -78,9 +79,7 @@ export function ReportsTable() {
 
       <PixelFrame
         title={`reports.${params.status} · ${data?.total ?? "…"}`}
-        actions={
-          isFetching && <span className="pixel-label animate-blink text-[10px]">loading</span>
-        }
+        actions={<RefreshButton onRefresh={refetch} refreshing={isFetching} />}
       >
         {isError ? (
           <p className="text-destructive-strong py-10 text-center">Couldn&apos;t load reports.</p>

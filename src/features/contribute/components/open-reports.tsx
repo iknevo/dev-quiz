@@ -8,6 +8,7 @@ import { useQueryStates } from "nuqs";
 import { PageHeader } from "@/components/common/page-header";
 import { Pager } from "@/components/common/pager";
 import { PixelFrame } from "@/components/common/pixel-frame";
+import { RefreshButton } from "@/components/common/refresh-button";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -25,7 +26,7 @@ const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 /** Open player reports, read-only: a list of questions worth fixing. Admins resolve them. */
 export function OpenReports() {
   const [params, setParams] = useQueryStates(reportPageParams);
-  const { data, isFetching, isError } = useOpenReports(Math.max(1, params.page));
+  const { data, isFetching, isError, refetch } = useOpenReports(Math.max(1, params.page));
 
   return (
     <>
@@ -35,9 +36,7 @@ export function OpenReports() {
       />
       <PixelFrame
         title={`reports.open · ${data?.total ?? "…"}`}
-        actions={
-          isFetching && <span className="pixel-label animate-blink text-[10px]">loading</span>
-        }
+        actions={<RefreshButton onRefresh={refetch} refreshing={isFetching} />}
       >
         {isError ? (
           <p className="text-destructive-strong py-10 text-center">Couldn&apos;t load reports.</p>

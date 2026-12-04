@@ -9,6 +9,7 @@ import { OptionSelect } from "@/components/common/option-select";
 import { PageHeader } from "@/components/common/page-header";
 import { Pager } from "@/components/common/pager";
 import { PixelFrame } from "@/components/common/pixel-frame";
+import { RefreshButton } from "@/components/common/refresh-button";
 import { SearchIcon } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import {
@@ -28,7 +29,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 export function QuestionBank() {
   const [params, setParams] = useQueryStates(questionBrowseParams);
   const debouncedQ = useDebouncedValue(params.q, 300);
-  const { data, isFetching } = useBankQuestions(
+  const { data, isFetching, refetch } = useBankQuestions(
     toQuestionBrowseInput({ ...params, q: debouncedQ })
   );
   const { data: categories } = useContributeCategories();
@@ -78,9 +79,7 @@ export function QuestionBank() {
 
       <PixelFrame
         title={`questions · ${data?.total ?? "…"}`}
-        actions={
-          isFetching && <span className="pixel-label animate-blink text-[10px]">loading</span>
-        }
+        actions={<RefreshButton onRefresh={refetch} refreshing={isFetching} />}
       >
         {data && data.items.length === 0 ? (
           <p className="text-muted-foreground py-10 text-center">No questions match.</p>

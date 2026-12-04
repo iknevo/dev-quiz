@@ -20,6 +20,7 @@ import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { OptionSelect } from "@/components/common/option-select";
 import { PageHeader } from "@/components/common/page-header";
 import { PixelFrame } from "@/components/common/pixel-frame";
+import { RefreshButton } from "@/components/common/refresh-button";
 import {
   ArchiveIcon,
   ChevronLeftIcon,
@@ -62,7 +63,7 @@ export function QuestionsTable() {
   const [params, setParams] = useQueryStates(questionSearchParams);
   const debouncedQ = useDebouncedValue(params.q, 300);
   const input = toQuestionListInput({ ...params, q: debouncedQ });
-  const { data, isFetching, isError } = useQuestionList(input);
+  const { data, isFetching, isError, refetch } = useQuestionList(input);
   const { data: categories } = useAdminCategories();
   const { data: tags = [] } = useQuestionTags();
   const { setStatus, remove } = useQuestionMutations();
@@ -289,9 +290,7 @@ export function QuestionsTable() {
 
       <PixelFrame
         title={`questions.db · ${data?.total ?? "…"}`}
-        actions={
-          isFetching && <span className="pixel-label animate-blink text-[10px]">loading</span>
-        }
+        actions={<RefreshButton onRefresh={refetch} refreshing={isFetching} />}
       >
         {isError ? (
           <p className="text-destructive-strong py-10 text-center">Couldn&apos;t load questions.</p>

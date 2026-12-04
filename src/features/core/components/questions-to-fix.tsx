@@ -2,6 +2,7 @@ import { MIN_ANSWERS_TO_JUDGE, type QuestionToFix } from "../types/questions-to-
 import Link from "next/link";
 
 import { PixelFrame } from "@/components/common/pixel-frame";
+import { RefreshButton } from "@/components/common/refresh-button";
 import { SegmentedProgress } from "@/components/common/segmented-progress";
 import {
   Table,
@@ -22,7 +23,7 @@ export function QuestionsToFix({
   hrefFor?: (id: string) => string;
 }) {
   return (
-    <PixelFrame title="questions to fix">
+    <PixelFrame title="questions to fix" actions={<RefreshButton />}>
       {questions.length === 0 ? (
         <p className="text-muted-foreground py-6 text-center">
           Nothing yet. Questions show up here once they have {MIN_ANSWERS_TO_JUDGE}+ answers.

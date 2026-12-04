@@ -12,6 +12,7 @@ import { useQueryStates } from "nuqs";
 import { PageHeader } from "@/components/common/page-header";
 import { Pager } from "@/components/common/pager";
 import { PixelFrame } from "@/components/common/pixel-frame";
+import { RefreshButton } from "@/components/common/refresh-button";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import {
   Table,
@@ -39,7 +40,7 @@ function age(date: Date | null) {
 /** Contributors' submissions. Pending ones come oldest first: it's a queue. */
 export function ReviewQueue() {
   const [params, setParams] = useQueryStates(reviewSearchParams);
-  const { data, isFetching, isError } = useReviewQueue(toReviewListInput(params));
+  const { data, isFetching, isError, refetch } = useReviewQueue(toReviewListInput(params));
 
   return (
     <>
@@ -61,9 +62,7 @@ export function ReviewQueue() {
 
       <PixelFrame
         title={`review.${params.status} · ${data?.total ?? "…"}`}
-        actions={
-          isFetching && <span className="pixel-label animate-blink text-[10px]">loading</span>
-        }
+        actions={<RefreshButton onRefresh={refetch} refreshing={isFetching} />}
       >
         {isError ? (
           <p className="text-destructive-strong py-10 text-center">Couldn&apos;t load the queue.</p>

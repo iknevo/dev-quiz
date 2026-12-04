@@ -8,6 +8,7 @@ import { useQueryStates } from "nuqs";
 import { PageHeader } from "@/components/common/page-header";
 import { Pager } from "@/components/common/pager";
 import { PixelFrame } from "@/components/common/pixel-frame";
+import { RefreshButton } from "@/components/common/refresh-button";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -39,7 +40,7 @@ const FILTERS = [
 /** Everything the contributor sent, with where each batch stands. */
 export function MySubmissions() {
   const [params, setParams] = useQueryStates(submissionSearchParams);
-  const { data, isFetching, isError } = useMySubmissions(toSubmissionListInput(params));
+  const { data, isFetching, isError, refetch } = useMySubmissions(toSubmissionListInput(params));
 
   return (
     <>
@@ -68,9 +69,7 @@ export function MySubmissions() {
 
       <PixelFrame
         title={`submissions · ${data?.total ?? "…"}`}
-        actions={
-          isFetching && <span className="pixel-label animate-blink text-[10px]">loading</span>
-        }
+        actions={<RefreshButton onRefresh={refetch} refreshing={isFetching} />}
       >
         {isError ? (
           <p className="text-destructive-strong py-10 text-center">

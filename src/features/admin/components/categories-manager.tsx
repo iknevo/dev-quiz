@@ -7,6 +7,7 @@ import { useState } from "react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { PageHeader } from "@/components/common/page-header";
 import { PixelFrame } from "@/components/common/pixel-frame";
+import { RefreshButton } from "@/components/common/refresh-button";
 import {
   ChevronDownIcon,
   ChevronUpIcon,
@@ -32,7 +33,7 @@ import type { CategoryWithCounts } from "@/features/core/types/content.types";
 import { toastError } from "@/utils/toast-error";
 
 export function CategoriesManager() {
-  const { data: categories } = useAdminCategories();
+  const { data: categories, isFetching, refetch } = useAdminCategories();
   const { setPublished, move, remove } = useCategoryMutations();
   const [editing, setEditing] = useState<CategoryWithCounts | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -68,7 +69,10 @@ export function CategoriesManager() {
         }
       />
 
-      <PixelFrame title={`categories.db · ${categories.length}`}>
+      <PixelFrame
+        title={`categories.db · ${categories.length}`}
+        actions={<RefreshButton onRefresh={refetch} refreshing={isFetching} />}
+      >
         {categories.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-10 text-center">
             <p className="text-muted-foreground">No categories yet.</p>

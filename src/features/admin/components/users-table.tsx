@@ -8,6 +8,7 @@ import { useQueryStates } from "nuqs";
 import { OptionSelect } from "@/components/common/option-select";
 import { PageHeader } from "@/components/common/page-header";
 import { PixelFrame } from "@/components/common/pixel-frame";
+import { RefreshButton } from "@/components/common/refresh-button";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { ChevronLeftIcon, ChevronRightIcon, SearchIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
@@ -32,7 +33,9 @@ const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 export function UsersTable({ currentUserId }: { currentUserId: string }) {
   const [params, setParams] = useQueryStates(userSearchParams);
   const debouncedQ = useDebouncedValue(params.q, 300);
-  const { data, isFetching, isError } = useUserList(toUserListInput({ ...params, q: debouncedQ }));
+  const { data, isFetching, isError, refetch } = useUserList(
+    toUserListInput({ ...params, q: debouncedQ })
+  );
   const filtered = Boolean(params.q || params.role || params.status);
   const setFilter = (patch: Partial<typeof params>) => void setParams({ ...patch, page: 1 });
 
@@ -94,9 +97,7 @@ export function UsersTable({ currentUserId }: { currentUserId: string }) {
 
       <PixelFrame
         title={`users.db · ${data?.total ?? "…"}`}
-        actions={
-          isFetching && <span className="pixel-label animate-blink text-[10px]">loading</span>
-        }
+        actions={<RefreshButton onRefresh={refetch} refreshing={isFetching} />}
       >
         {isError ? (
           <p className="text-destructive-strong py-10 text-center">Couldn&apos;t load users.</p>
