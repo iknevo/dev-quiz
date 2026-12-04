@@ -5,6 +5,8 @@ import { PixelFrame } from "@/components/common/pixel-frame";
 import { CategoryIcon } from "@/features/core/components/category-icon";
 import type { PlayableCategory, Track } from "@/features/core/types/content.types";
 
+const questions = (n: number) => `${n} question${n === 1 ? "" : "s"}`;
+
 /**
  * One track's categories on the play screen, led by its mixed quiz when more
  * than one category has questions. Categories with no published questions
@@ -45,7 +47,7 @@ export function CategoryGrid({
                 Questions from every {track.name} category, shuffled.
               </span>
               <span className="pixel-label text-muted-foreground mt-1 text-[10px]">
-                {categories.reduce((sum, c) => sum + c.questionCount, 0)} questions
+                {questions(categories.reduce((sum, c) => sum + c.questionCount, 0))}
               </span>
             </div>
           </Link>
@@ -62,7 +64,7 @@ export function CategoryGrid({
                 <span className="text-muted-foreground text-sm">{category.description}</span>
               )}
               <span className="pixel-label text-muted-foreground mt-1 text-[10px]">
-                {playable ? `${category.questionCount} questions` : "No questions yet"}
+                {playable ? questions(category.questionCount) : "No questions yet"}
               </span>
             </div>
           </>
