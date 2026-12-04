@@ -2,9 +2,12 @@
 
 /**
  * Pixel Blast by React Bits (https://reactbits.dev/backgrounds/pixel-blast).
- * Installed with `bunx shadcn add @react-bits/PixelBlast-TS-TW`.
- * License: MIT + Commons Clause. It may be used in this app, but not sold or
- * redistributed on its own.
+ * Copyright (c) 2026 David Haz. Installed with `bunx shadcn add @react-bits/PixelBlast-TS-TW`.
+ *
+ * NOT covered by this project's MIT license: it's under MIT + Commons Clause
+ * (full text in THIRD_PARTY_NOTICES.md). It may be used as part of this app,
+ * but the component itself may not be sold, sublicensed or redistributed on
+ * its own.
  */
 import { type CSSProperties, useEffect, useRef } from "react";
 
