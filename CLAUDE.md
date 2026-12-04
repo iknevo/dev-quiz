@@ -36,7 +36,7 @@ A pixel-art quiz app where developers practice frontend, backend, React, Next.js
 - **Weak topics:** `getWeakTopics` sums a player's stats per tag over playable questions (at least 3 answers, under 80%). Shown on `/profile` and the admin user page, each linking to `/play/mix?tag=…`.
 - **Saved questions:** the `bookmarks` collection (unique per user and question), `learner.bookmarks.*`, `BookmarkToggle` in the quiz runner and results (signed-in only; `AttemptState.isGuest`), and `/saved`, which starts `quiz.startReview({ source: "bookmarks" })`.
 - **Question reports:** `learner.reportQuestion` takes a reason and note for a published question the player has answered. A partial unique index allows one _open_ report per player and question (a duplicate is CONFLICT). Admins triage them at `/admin/reports` (`admin.reports.*`); the dashboard counts open ones, and the question's edit page shows a notice.
-- **Scripts:** `bun run db:indexes` creates the indexes. `bun run db:seed` adds 4 categories and the 15 legacy React questions from `src/scripts/data/react-legacy.json`. It never overwrites existing documents.
+- **Scripts:** `bun run db:indexes` creates the indexes. `bun run db:seed` loads what `src/scripts/data/seed-data.ts` lists: 11 categories, the 15 legacy React questions (`react-legacy.json`), and the h5bp front-end interview questions adapted into multiple choice (`h5bp/*.json`, one file per category; see `h5bp/README.md` for the source, the license and what was left out). It never overwrites existing documents. To add questions, add a v1 import file and list it in `SEED_FILES`; `seed-data.test.ts` validates every file.
 
 ## Commands
 

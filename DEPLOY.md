@@ -60,7 +60,7 @@ The scripts read `.env.local` by default. For production, point them at Atlas ex
 export MONGODB_URI='mongodb+srv://…' MONGODB_DB='dev-quiz'
 
 bun src/scripts/ensure-indexes.ts                          # indexes, including the guest-attempt TTL
-NODE_ENV=production bun src/scripts/seed.ts --yes          # 4 categories + 15 React questions (skips what exists)
+NODE_ENV=production bun src/scripts/seed.ts --yes          # categories + React and h5bp questions (skips what exists)
 ```
 
 Then sign up on the live site, confirm your email, and make yourself admin:
