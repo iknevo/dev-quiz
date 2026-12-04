@@ -15,6 +15,7 @@ import { ExplanationPanel } from "@/features/core/components/explanation-panel";
 import { OptionRow } from "@/features/core/components/option-row";
 import { QuestionBody } from "@/features/core/components/question-body";
 import { QuestionHeader } from "@/features/core/components/question-header";
+import { ReportQuestion } from "@/features/core/components/report-question";
 
 const OUTCOME = {
   correct: { label: "Correct", variant: "success" },
@@ -136,6 +137,9 @@ function ResultCard({ item, canSave }: { item: ResultItem; canSave: boolean }) {
       title={`q.${String(item.index + 1).padStart(2, "0")}`}
       actions={
         <>
+          {canSave && item.outcome !== "skipped" && (
+            <ReportQuestion questionId={item.question.id} />
+          )}
           {canSave && <BookmarkToggle questionId={item.question.id} />}
           <Badge variant={outcome.variant}>{outcome.label}</Badge>
         </>

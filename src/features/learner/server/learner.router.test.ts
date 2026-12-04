@@ -77,7 +77,14 @@ beforeAll(async () => {
 afterAll(stopTestDb);
 
 beforeEach(async () => {
-  for (const name of ["questions", "categories", "attempts", "userQuestionStats", "bookmarks"]) {
+  for (const name of [
+    "questions",
+    "categories",
+    "attempts",
+    "userQuestionStats",
+    "bookmarks",
+    "questionReports",
+  ]) {
     await mongo.db.collection(name).deleteMany({});
   }
 
@@ -348,6 +355,97 @@ describe("bookmarks", () => {
     const css = await api.quiz.startReview({ source: "bookmarks", categorySlug: "css", count: 5 });
 
     expect((await api.quiz.state({ attemptId: css.attemptId })).total).toBe(1);
+  });
+});
+
+describe("question reports", () => {
+  // A real user id, so the admin list can show the reporter's name.
+  const REPORTER = "65b000000000000000000001";
+
+  async function answeredQuestion() {
+    const who = { user: REPORTER };
+    const { attemptId } = await as(who).quiz.start({ categorySlug: "css", count: 5 });
+    const outcome = await play(who, attemptId, () => false);
+
+    return outcome.wrong[0];
+  }
+
+  it("takes one open report per player and question, only for questions they answered", async () => {
+    const { ObjectId } = await import("mongodb");
+    const api = as({ user: REPORTER });
+    const unseen = (await mongo.db
+      .collection("questions")
+      .findOne({ prompt: "Learner question react 0?" }))!._id.toHexString();
+
+    await expect(
+      api.learner.reportQuestion({ questionId: unseen, reason: "typo" })
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+
+    const questionId = await answeredQuestion();
+
+    await expect(
+      api.learner.reportQuestion({ questionId, reason: "other", note: " " })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(
+      await api.learner.reportQuestion({ questionId, reason: "wrong_answer", note: "B is right" })
+    ).toEqual({ ok: true });
+    await expect(api.learner.reportQuestion({ questionId, reason: "typo" })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    await expect(
+      as({ guest: GUEST }).learner.reportQuestion({ questionId, reason: "typo" })
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+
+    expect(
+      await mongo.db.collection("questionReports").findOne({ questionId: new ObjectId(questionId) })
+    ).toMatchObject({
+      userId: REPORTER,
+      reason: "wrong_answer",
+      note: "B is right",
+      status: "open",
+    });
+  });
+
+  it("lets admins list, resolve and reopen reports, and nobody else", async () => {
+    const { ObjectId } = await import("mongodb");
+
+    await mongo.db.collection("user").deleteMany({});
+    await mongo.db.collection("user").insertOne({
+      _id: new ObjectId(REPORTER),
+      name: "Rita Reporter",
+      email: "rita@example.com",
+    });
+    const questionId = await answeredQuestion();
+
+    await as({ user: REPORTER }).learner.reportQuestion({ questionId, reason: "unclear" });
+
+    const admin = as({ user: "admin", role: "admin" });
+    const open = await admin.admin.reports.list({ status: "open" });
+
+    expect(open.total).toBe(1);
+    expect(open.items[0]).toMatchObject({
+      reason: "unclear",
+      question: { id: questionId, category: "CSS" },
+      reporter: { id: REPORTER, name: "Rita Reporter", email: "rita@example.com" },
+    });
+    expect(await admin.admin.reports.openCount({ id: questionId })).toBe(1);
+    expect((await admin.admin.dashboard()).openReports).toBe(1);
+
+    await admin.admin.reports.setStatus({ ids: [open.items[0].id], status: "resolved" });
+    expect((await admin.admin.reports.list({ status: "open" })).total).toBe(0);
+    expect((await admin.admin.reports.list({ status: "resolved" })).items[0]).toMatchObject({
+      status: "resolved",
+    });
+
+    // Resolved, so the player may report the same question again; reopening the old one then clashes.
+    await as({ user: REPORTER }).learner.reportQuestion({ questionId, reason: "typo" });
+    await expect(
+      admin.admin.reports.setStatus({ ids: [open.items[0].id], status: "open" })
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+
+    await expect(as({ user: REPORTER }).admin.reports.list({})).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
   });
 });
 

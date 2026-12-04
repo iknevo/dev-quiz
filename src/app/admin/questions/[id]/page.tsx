@@ -1,6 +1,10 @@
 import { TRPCError } from "@trpc/server";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+
+import { FlagIcon } from "@/components/icons";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
 import { QuestionForm } from "@/features/admin/components/question-form";
@@ -17,12 +21,15 @@ export default async function EditQuestionPage({ params }: PageProps<"/admin/que
 
   if (!/^[a-f\d]{24}$/i.test(id)) notFound();
 
-  const question = await (await caller()).admin.questions.byId({ id }).catch((error: unknown) => {
+  const api = await caller();
+  const question = await api.admin.questions.byId({ id }).catch((error: unknown) => {
     if (error instanceof TRPCError && error.code === "NOT_FOUND") return null;
     throw error;
   });
 
   if (!question) notFound();
+
+  const openReports = await api.admin.reports.openCount({ id });
 
   prefetch(trpc.admin.categories.list.queryOptions());
 
@@ -39,6 +46,17 @@ export default async function EditQuestionPage({ params }: PageProps<"/admin/que
         }
         actions={<StatusBadge status={question.status} />}
       />
+      {openReports > 0 && (
+        <Alert variant="destructive">
+          <FlagIcon />
+          <AlertDescription>
+            Players have {openReports} open report{openReports === 1 ? "" : "s"} on this question.{" "}
+            <Link href="/admin/reports" className="underline underline-offset-4">
+              See reports
+            </Link>
+          </AlertDescription>
+        </Alert>
+      )}
       <QuestionForm key={question.updatedAt.toISOString()} question={question} />
     </HydrateClient>
   );

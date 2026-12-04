@@ -6,9 +6,11 @@ import { getDashboard } from "./dashboard.service";
 import * as users from "./users.service";
 import * as categories from "@/features/core/server/categories.service";
 import * as questions from "@/features/core/server/questions.service";
+import * as reports from "@/features/core/server/reports.service";
 import { categoryInputSchema } from "@/features/core/types/category.schema";
 import { DIFFICULTIES, QUESTION_STATUSES } from "@/features/core/types/content.constants";
 import { objectIdSchema, questionInputSchema } from "@/features/core/types/question.schema";
+import { REPORT_STATUSES } from "@/features/core/types/report.types";
 import { adminProcedure, createTRPCRouter } from "@/services/trpc/init";
 
 const idInput = z.object({ id: objectIdSchema });
@@ -131,9 +133,27 @@ const usersRouter = createTRPCRouter({
     .mutation(({ ctx, input }) => users.revokeUserSessions(ctx.session.user.id, input.userId)),
 });
 
+const reportsRouter = createTRPCRouter({
+  list: adminProcedure
+    .input(
+      z.object({ status: z.enum(REPORT_STATUSES).default("open"), page: z.int().min(1).default(1) })
+    )
+    .query(({ input }) => reports.listReports(input)),
+
+  /** Open reports on one question (shown on its edit page). */
+  openCount: adminProcedure.input(idInput).query(({ input }) => reports.countOpenReports(input.id)),
+
+  setStatus: adminProcedure
+    .input(idsInput.extend({ status: z.enum(REPORT_STATUSES) }))
+    .mutation(({ ctx, input }) =>
+      reports.setReportStatus(input.ids, input.status, ctx.session.user.id)
+    ),
+});
+
 export const adminRouter = createTRPCRouter({
   categories: categoriesRouter,
   questions: questionsRouter,
   users: usersRouter,
+  reports: reportsRouter,
   dashboard: adminProcedure.query(() => getDashboard()),
 });

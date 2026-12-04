@@ -1,7 +1,7 @@
 import type { Db } from "mongodb";
 
 /**
- * Indexes for the content collections, per-user question stats and bookmarks. Not server-only on purpose: the
+ * Indexes for the content collections, per-user question stats, bookmarks and question reports. Not server-only on purpose: the
  * `db:indexes` script and the integration tests call it with their own `Db`.
  */
 export async function ensureContentIndexes(db: Db) {
@@ -25,5 +25,17 @@ export async function ensureContentIndexes(db: Db) {
   await db.collection("bookmarks").createIndexes([
     { key: { userId: 1, questionId: 1 }, name: "user_question_unique", unique: true },
     { key: { userId: 1, createdAt: -1 }, name: "user_recent" },
+  ]);
+
+  await db.collection("questionReports").createIndexes([
+    // One open report per user and question, which also keeps spam down.
+    {
+      key: { userId: 1, questionId: 1 },
+      name: "user_question_open_unique",
+      unique: true,
+      partialFilterExpression: { status: "open" },
+    },
+    { key: { status: 1, createdAt: -1 }, name: "status_recent" },
+    { key: { questionId: 1, status: 1 }, name: "question_status" },
   ]);
 }

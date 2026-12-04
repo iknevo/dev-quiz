@@ -8,6 +8,7 @@ import {
   questionsCollection,
   usersCollection,
 } from "@/features/core/server/collections";
+import { countOpenReports } from "@/features/core/server/reports.service";
 import type { QuestionStatus } from "@/features/core/types/content.constants";
 
 /** Questions with fewer answers than this are too new to judge. */
@@ -37,6 +38,7 @@ export async function getDashboard() {
     categories,
     publishedCategories,
     toFix,
+    openReports,
   ] = await Promise.all([
     usersCollection().countDocuments(),
     usersCollection().countDocuments({ createdAt: { $gte: weekAgo } }),
@@ -81,6 +83,7 @@ export async function getDashboard() {
         { $project: { prompt: 1, stats: 1, category: 1, accuracy: 1 } },
       ])
       .toArray(),
+    countOpenReports(),
   ]);
   const questions = { draft: 0, published: 0, archived: 0 };
 
@@ -91,6 +94,7 @@ export async function getDashboard() {
     quizzes: { finished, thisWeek: finishedThisWeek, byGuests: guestFinished },
     questions,
     categories: { total: categories, published: publishedCategories },
+    openReports,
     questionsToFix: toFix.map((q): QuestionToFix => ({
       id: q._id.toHexString(),
       prompt: q.prompt,

@@ -4,7 +4,7 @@ import { cn } from "cn";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { ChartIcon, GridIcon, ListIcon, UploadIcon, UsersIcon } from "@/components/icons";
+import { ChartIcon, FlagIcon, GridIcon, ListIcon, UploadIcon, UsersIcon } from "@/components/icons";
 
 const LINKS = [
   { href: "/admin", label: "Dashboard", icon: ChartIcon, exact: true },
@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/admin/categories", label: "Categories", icon: GridIcon },
   { href: "/admin/questions", label: "Questions", icon: ListIcon },
   { href: "/admin/questions/import", label: "Import", icon: UploadIcon, exact: true },
+  { href: "/admin/reports", label: "Reports", icon: FlagIcon },
 ] as const;
 
 function isActive(pathname: string, link: (typeof LINKS)[number]) {

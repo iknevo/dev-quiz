@@ -13,7 +13,9 @@ import {
   getReviewSummary,
   getWeakTopics,
 } from "@/features/core/server/player-stats.service";
+import { createReport } from "@/features/core/server/reports.service";
 import { objectIdSchema } from "@/features/core/types/question.schema";
+import { reportInputSchema } from "@/features/core/types/report.types";
 import { createTRPCRouter, learnerProcedure } from "@/services/trpc/init";
 
 const bookmarksRouter = createTRPCRouter({
@@ -37,6 +39,11 @@ export const learnerRouter = createTRPCRouter({
   history: learnerProcedure
     .input(z.object({ page: z.int().min(1).default(1) }))
     .query(({ ctx, input }) => getHistory(ctx.session.user.id, input.page)),
+
+  /** Flag a question the player answered as wrong, unclear or mistyped. */
+  reportQuestion: learnerProcedure
+    .input(reportInputSchema)
+    .mutation(({ ctx, input }) => createReport(ctx.session.user.id, input)),
 
   weakTopics: learnerProcedure.query(({ ctx }) => getWeakTopics(ctx.session.user.id)),
 

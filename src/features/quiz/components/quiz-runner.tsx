@@ -31,6 +31,7 @@ import { ExplanationPanel } from "@/features/core/components/explanation-panel";
 import { OptionRow, type OptionState } from "@/features/core/components/option-row";
 import { QuestionBody } from "@/features/core/components/question-body";
 import { QuestionHeader } from "@/features/core/components/question-header";
+import { ReportQuestion } from "@/features/core/components/report-question";
 import { useSfx } from "@/hooks/use-sfx";
 
 type Phase = "loading" | "answering" | "submitting" | "revealed" | "finishing";
@@ -248,7 +249,14 @@ export function QuizRunner({ initial }: { initial: AttemptState }) {
       ) : (
         <PixelFrame
           title={`q.${String(item.index + 1).padStart(2, "0")}`}
-          actions={!initial.isGuest && <BookmarkToggle questionId={question.id} />}
+          actions={
+            !initial.isGuest && (
+              <>
+                {result && <ReportQuestion questionId={question.id} />}
+                <BookmarkToggle questionId={question.id} />
+              </>
+            )
+          }
         >
           <div
             ref={questionRef}

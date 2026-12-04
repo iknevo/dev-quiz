@@ -37,6 +37,12 @@ export default async function AdminDashboardPage() {
       detail: `${dashboard.categories.total} total`,
       href: "/admin/categories",
     },
+    {
+      label: "Open reports",
+      value: dashboard.openReports,
+      detail: dashboard.openReports ? "Players flagged a problem" : "Nothing flagged",
+      href: "/admin/reports",
+    },
   ];
 
   return (
@@ -56,7 +62,7 @@ export default async function AdminDashboardPage() {
         }
       />
 
-      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {tiles.map((tile) => (
           <div
             key={tile.label}
