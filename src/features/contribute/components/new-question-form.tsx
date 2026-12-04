@@ -1,17 +1,17 @@
 "use client";
 
 import { useContributeCategories, useSubmissionMutations } from "../hooks/use-contribute";
-import { useRouter } from "next/navigation";
 
 import { PixelFrame } from "@/components/common/pixel-frame";
 import { toast } from "@/components/ui/toast";
 
 import { QuestionEditor, questionEditorDefaults } from "@/features/core/components/question-editor";
+import { useNavigate } from "@/hooks/use-navigate";
 import { toastError } from "@/utils/toast-error";
 
 /** A new question for a live category, sent straight to review. */
 export function NewQuestionForm() {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { data: categories } = useContributeCategories();
   const { submitQuestion } = useSubmissionMutations();
 
@@ -41,7 +41,7 @@ export function NewQuestionForm() {
             title: "Sent for review",
             description: "An admin will approve it or send it back with a note.",
           });
-          if (mode === "close") router.push(`/contribute/submissions/${id}`);
+          if (mode === "close") navigate(`/contribute/submissions/${id}`);
         } catch (error) {
           toastError("Couldn't submit the question", error);
 

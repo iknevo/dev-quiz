@@ -3,7 +3,6 @@
 import { useAdminCategories } from "../hooks/use-admin-categories";
 import { useQuestionMutations } from "../hooks/use-admin-questions";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 import { PixelFrame } from "@/components/common/pixel-frame";
 import { buttonVariants } from "@/components/ui/button";
@@ -12,11 +11,12 @@ import { toast } from "@/components/ui/toast";
 import { QuestionEditor, questionEditorDefaults } from "@/features/core/components/question-editor";
 import type { Question } from "@/features/core/types/content.types";
 import type { QuestionValues } from "@/features/core/types/question.schema";
+import { useNavigate } from "@/hooks/use-navigate";
 import { toastError } from "@/utils/toast-error";
 
 /** An admin's direct create or edit: saves straight to the live question. */
 export function QuestionForm({ question }: { question?: Question | null }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { data: categories } = useAdminCategories();
   const { create, update } = useQuestionMutations();
 
@@ -65,7 +65,7 @@ export function QuestionForm({ question }: { question?: Question | null }) {
           description:
             data.status === "published" ? "It's live for players." : `Saved as ${data.status}.`,
         });
-        if (mode === "close") router.push("/admin/questions");
+        if (mode === "close") navigate("/admin/questions");
 
         return true;
       }}

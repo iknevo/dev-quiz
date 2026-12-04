@@ -1,17 +1,17 @@
 "use client";
 
 import { useContributeCategories, useSubmissionMutations } from "../hooks/use-contribute";
-import { useRouter } from "next/navigation";
 
 import { toast } from "@/components/ui/toast";
 
 import { QuestionEditor, questionEditorDefaults } from "@/features/core/components/question-editor";
 import type { Question } from "@/features/core/types/content.types";
+import { useNavigate } from "@/hooks/use-navigate";
 import { toastError } from "@/utils/toast-error";
 
 /** The live question, prefilled: whatever the contributor changes becomes a proposed edit. */
 export function ProposeEditForm({ question }: { question: Question }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { data: published } = useContributeCategories();
   const { proposeEdit } = useSubmissionMutations();
   // Its current category stays available even if it's unpublished.
@@ -36,7 +36,7 @@ export function ProposeEditForm({ question }: { question: Question }) {
             title: "Edit sent for review",
             description: "The live question stays as it is until an admin approves.",
           });
-          router.push(`/contribute/submissions/${id}`);
+          navigate(`/contribute/submissions/${id}`);
         } catch (error) {
           toastError("Couldn't propose the edit", error);
 

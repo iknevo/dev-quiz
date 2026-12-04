@@ -3,7 +3,6 @@
 import { ACCOUNT_DELETED_URL, checkEmailHref } from "../../types/email-kind";
 import { authCall } from "../../utils/auth-call";
 import { authErrorMessage } from "../../utils/auth-errors";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
@@ -22,9 +21,11 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
 
+import { useNavigate } from "@/hooks/use-navigate";
+
 /** Deleting is confirmed by an emailed link, the same for every way of signing in. */
 export function DeleteAccount({ email, isAdmin }: { email: string; isAdmin: boolean }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
 
@@ -41,7 +42,7 @@ export function DeleteAccount({ email, isAdmin }: { email: string; isAdmin: bool
       return;
     }
     setOpen(false);
-    router.push(checkEmailHref("delete", email));
+    navigate(checkEmailHref("delete", email));
   };
 
   return (

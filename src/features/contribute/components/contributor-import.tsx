@@ -1,18 +1,18 @@
 "use client";
 
 import { useSubmissionMutations } from "../hooks/use-contribute";
-import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 
 import { JsonImport } from "@/features/core/components/json-import";
+import { useNavigate } from "@/hooks/use-navigate";
 import { useSfx } from "@/hooks/use-sfx";
 import { toastError } from "@/utils/toast-error";
 
 /** Upload, check, then send the valid rows for review as one submission. */
 export function ContributorImport() {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { play } = useSfx();
   const { importPreview, submitImport } = useSubmissionMutations();
 
@@ -34,7 +34,7 @@ export function ContributorImport() {
                       title: `Sent ${submitted} question(s) for review`,
                       description: skipped ? `Skipped ${skipped}.` : undefined,
                     });
-                    router.push(`/contribute/submissions/${id}`);
+                    navigate(`/contribute/submissions/${id}`);
                   },
                   onError: (error) => toastError("Couldn't submit the file", error),
                 }

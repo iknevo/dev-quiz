@@ -13,6 +13,7 @@ import { toast } from "@/components/ui/toast";
 import { CategoryIcon } from "@/features/core/components/category-icon";
 import { useToggleBookmark } from "@/features/core/hooks/use-bookmarks";
 import type { SavedQuestion } from "@/features/core/server/bookmarks.service";
+import { useNavigate } from "@/hooks/use-navigate";
 import { useSfx } from "@/hooks/use-sfx";
 
 const SIZES = ["5", "10", "20"] as const;
@@ -22,6 +23,7 @@ const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 /** The saved-questions list, with a launcher for a quiz made of them. */
 export function SavedQuestions({ saved }: { saved: SavedQuestion[] }) {
   const router = useRouter();
+  const navigate = useNavigate();
   const { play } = useSfx();
   const startReview = useStartReview();
   const toggle = useToggleBookmark();
@@ -37,7 +39,7 @@ export function SavedQuestions({ saved }: { saved: SavedQuestion[] }) {
         count: Number(size) as 5 | 10 | 20,
       });
 
-      router.push(`/quiz/${attemptId}`);
+      navigate(`/quiz/${attemptId}`);
     } catch (error) {
       toast.add({
         type: "error",

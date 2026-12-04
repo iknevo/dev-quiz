@@ -5,7 +5,6 @@ import type { AttemptState, ItemResult, PlayItem } from "../types/attempt.types"
 import { optionOutcome } from "../utils/grading";
 import { cn } from "cn";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { Kbd } from "@/components/common/kbd";
@@ -32,6 +31,7 @@ import { OptionRow, type OptionState } from "@/features/core/components/option-r
 import { QuestionBody } from "@/features/core/components/question-body";
 import { QuestionHeader } from "@/features/core/components/question-header";
 import { ReportQuestion } from "@/features/core/components/report-question";
+import { useNavigate } from "@/hooks/use-navigate";
 import { useSfx } from "@/hooks/use-sfx";
 
 type Phase = "loading" | "answering" | "submitting" | "revealed" | "finishing";
@@ -39,7 +39,7 @@ type Phase = "loading" | "answering" | "submitting" | "revealed" | "finishing";
 const KEYS = "abcdef";
 
 export function QuizRunner({ initial }: { initial: AttemptState }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { play } = useSfx();
   const api = useQuizMutations();
   const [item, setItem] = useState<PlayItem | null>(initial.current);
@@ -72,7 +72,7 @@ export function QuizRunner({ initial }: { initial: AttemptState }) {
     try {
       await api.finish.mutateAsync({ attemptId });
       play("finish");
-      router.push(`/quiz/${attemptId}/results`);
+      navigate(`/quiz/${attemptId}/results`);
     } catch (error) {
       setPhase("revealed");
       fail("Couldn't finish the quiz", error);

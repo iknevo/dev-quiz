@@ -5,7 +5,6 @@ import { checkEmailHref } from "../types/email-kind";
 import { authCall } from "../utils/auth-call";
 import { authErrorMessage } from "../utils/auth-errors";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
@@ -15,9 +14,10 @@ import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
 
 import { FormAlert } from "./form-alert";
+import { useNavigate } from "@/hooks/use-navigate";
 
 export function ForgotPasswordForm() {
-  const router = useRouter();
+  const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const form = useForm<EmailOnlyValues>({ resolver: zodResolver(emailOnlySchema) });
   const { errors, isSubmitting } = form.formState;
@@ -37,7 +37,7 @@ export function ForgotPasswordForm() {
       return;
     }
     // Same page whether or not the account exists, so emails can't be probed.
-    router.push(checkEmailHref("reset", email));
+    navigate(checkEmailHref("reset", email));
   });
 
   return (

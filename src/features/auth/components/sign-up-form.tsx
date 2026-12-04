@@ -5,7 +5,6 @@ import { checkEmailHref } from "../types/email-kind";
 import { authCall } from "../utils/auth-call";
 import { authErrorMessage } from "../utils/auth-errors";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
@@ -15,9 +14,10 @@ import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
 
 import { FormAlert } from "./form-alert";
+import { useNavigate } from "@/hooks/use-navigate";
 
 export function SignUpForm({ next }: { next: string }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const form = useForm<SignUpValues>({ resolver: zodResolver(signUpSchema) });
   const { errors, isSubmitting } = form.formState;
@@ -33,7 +33,7 @@ export function SignUpForm({ next }: { next: string }) {
 
       return;
     }
-    router.push(checkEmailHref("verify", email, next));
+    navigate(checkEmailHref("verify", email, next));
   });
 
   return (

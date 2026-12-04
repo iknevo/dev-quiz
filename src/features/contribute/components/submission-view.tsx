@@ -1,7 +1,6 @@
 "use client";
 
 import { useMySubmission, useSubmissionMutations } from "../hooks/use-contribute";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -29,6 +28,7 @@ import {
   SubmissionKindBadge,
   SubmissionStatusBadge,
 } from "@/features/core/components/submission-badges";
+import { useNavigate } from "@/hooks/use-navigate";
 import { useSfx } from "@/hooks/use-sfx";
 import { toastError } from "@/utils/toast-error";
 
@@ -36,7 +36,7 @@ const dateTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle:
 
 /** One submission as its contributor sees it: status, notes, and everything they can still change. */
 export function SubmissionView({ id }: { id: string }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { play } = useSfx();
   const { data: s } = useMySubmission(id);
   const m = useSubmissionMutations();
@@ -294,7 +294,7 @@ export function SubmissionView({ id }: { id: string }) {
               onSuccess: () => {
                 setDeleteOpen(false);
                 toast.add({ type: "success", title: isDraft ? "Draft discarded" : "Deleted" });
-                router.push("/contribute");
+                navigate("/contribute");
               },
               onError: (error) => toastError("Couldn't delete it", error),
             }

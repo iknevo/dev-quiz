@@ -11,7 +11,6 @@ import { authCall } from "../utils/auth-call";
 import { authErrorMessage } from "../utils/auth-errors";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
@@ -22,10 +21,11 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { FormAlert } from "./form-alert";
+import { useNavigate } from "@/hooks/use-navigate";
 import { useSfx } from "@/hooks/use-sfx";
 
 function PasswordSignIn({ next }: { next: string }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { play } = useSfx();
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const form = useForm<SignInValues>({ resolver: zodResolver(signInSchema) });
@@ -40,13 +40,15 @@ function PasswordSignIn({ next }: { next: string }) {
     if (error) {
       if (error.code === "BANNED_USER") {
         // The page shows the ban's reason and end date from the signed token.
-        router.replace(`/sign-in?error=BANNED_USER&ban=${encodeURIComponent(error.message ?? "")}`);
+        navigate(`/sign-in?error=BANNED_USER&ban=${encodeURIComponent(error.message ?? "")}`, {
+          replace: true,
+        });
 
         return;
       }
       if (error.code === "EMAIL_NOT_VERIFIED") {
         // Signing in unverified re-sends the link (sendOnSignIn), so show the inbox page.
-        router.push(checkEmailHref("verify", values.email, next));
+        navigate(checkEmailHref("verify", values.email, next));
 
         return;
       }
@@ -96,7 +98,7 @@ function PasswordSignIn({ next }: { next: string }) {
 }
 
 function MagicLinkSignIn({ next }: { next: string }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const form = useForm<EmailOnlyValues>({ resolver: zodResolver(emailOnlySchema) });
   const { errors, isSubmitting } = form.formState;
@@ -116,7 +118,7 @@ function MagicLinkSignIn({ next }: { next: string }) {
 
       return;
     }
-    router.push(checkEmailHref("magic", email, next));
+    navigate(checkEmailHref("magic", email, next));
   });
 
   return (

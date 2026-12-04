@@ -1,7 +1,6 @@
 "use client";
 
 import { useStartReview } from "../hooks/use-start-review";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { PixelFrame } from "@/components/common/pixel-frame";
@@ -12,12 +11,13 @@ import { toast } from "@/components/ui/toast";
 
 import { CategoryIcon } from "@/features/core/components/category-icon";
 import type { ReviewSummary } from "@/features/core/server/player-stats.service";
+import { useNavigate } from "@/hooks/use-navigate";
 import { useSfx } from "@/hooks/use-sfx";
 
 const SIZES = ["5", "10", "20"] as const;
 
 export function ReviewLauncher({ summary }: { summary: ReviewSummary }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { play } = useSfx();
   const startReview = useStartReview();
   const [size, setSize] = useState<(typeof SIZES)[number]>("10");
@@ -33,7 +33,7 @@ export function ReviewLauncher({ summary }: { summary: ReviewSummary }) {
         count: Number(size) as 5 | 10 | 20,
       });
 
-      router.push(`/quiz/${attemptId}`);
+      navigate(`/quiz/${attemptId}`);
     } catch (error) {
       setStarting(null);
       toast.add({

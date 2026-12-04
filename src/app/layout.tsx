@@ -1,9 +1,11 @@
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Jersey_10 } from "next/font/google";
+import { Suspense } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { NavigationProgress } from "@/components/common/navigation-progress";
 import { SiteHeader } from "@/components/common/site-header";
 import { Signature } from "@/components/ui/signature";
 
@@ -34,6 +36,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full flex-col">
         <Providers>
+          {/* useSearchParams needs a Suspense boundary, or static pages bail out to client rendering. */}
+          <Suspense fallback={null}>
+            <NavigationProgress />
+          </Suspense>
           <SiteHeader account={<UserMenu />} />
           {children}
           <Signature />

@@ -4,7 +4,6 @@ import { type ResetPasswordValues, resetPasswordSchema } from "../types/auth.sch
 import { authCall } from "../utils/auth-call";
 import { authErrorMessage } from "../utils/auth-errors";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
@@ -15,9 +14,10 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 
 import { FormAlert } from "./form-alert";
+import { useNavigate } from "@/hooks/use-navigate";
 
 export function ResetPasswordForm({ token }: { token: string }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const form = useForm<ResetPasswordValues>({ resolver: zodResolver(resetPasswordSchema) });
   const { errors, isSubmitting } = form.formState;
@@ -38,7 +38,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
       title: "Password updated",
       description: "Sign in with your new password.",
     });
-    router.push("/sign-in");
+    navigate("/sign-in");
   });
 
   return (

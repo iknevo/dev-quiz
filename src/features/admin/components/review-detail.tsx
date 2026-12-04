@@ -4,7 +4,6 @@ import { useAdminCategories } from "../hooks/use-admin-categories";
 import { useDecide, useReview } from "../hooks/use-admin-review";
 import { cn } from "cn";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { Kbd } from "@/components/common/kbd";
@@ -44,6 +43,7 @@ import type {
   ProposedFields,
   ReviewDetail as Review,
 } from "@/features/core/types/submission.types";
+import { useNavigate } from "@/hooks/use-navigate";
 import { useSfx } from "@/hooks/use-sfx";
 import { toastError } from "@/utils/toast-error";
 
@@ -109,7 +109,7 @@ function entriesOf(review: Review): Entry[] {
  * one transaction), sent-back items return to the contributor with the note.
  */
 export function ReviewDetail({ id }: { id: string }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { play } = useSfx();
   const { data: review } = useReview(id);
   const decide = useDecide();
@@ -227,7 +227,7 @@ export function ReviewDetail({ id }: { id: string }) {
           });
           setDecisions({});
           setEditing(null);
-          if (result.status !== "pending") router.push("/admin/review");
+          if (result.status !== "pending") navigate("/admin/review");
         },
         onError: (error) => toastError("Couldn't apply the decisions", error),
       }

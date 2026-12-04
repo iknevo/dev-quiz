@@ -25,6 +25,7 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuLinkItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -32,10 +33,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 
 import { hasRole } from "@/features/core/types/user.types";
+import { useNavigate } from "@/hooks/use-navigate";
 
 /** Header account control: a sign-in button for guests, a menu for signed-in users. */
 export function UserMenu() {
   const router = useRouter();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: session, isPending } = authClient.useSession();
 
@@ -63,7 +66,7 @@ export function UserMenu() {
       return;
     }
     queryClient.clear();
-    router.push("/");
+    navigate("/");
     router.refresh();
   };
 
@@ -89,27 +92,27 @@ export function UserMenu() {
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => router.push("/profile")}>
+        <DropdownMenuLinkItem render={<Link href="/profile" />}>
           <UserIcon /> Profile
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => router.push("/review")}>
+        </DropdownMenuLinkItem>
+        <DropdownMenuLinkItem render={<Link href="/review" />}>
           <ChartIcon /> Review mistakes
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => router.push("/saved")}>
+        </DropdownMenuLinkItem>
+        <DropdownMenuLinkItem render={<Link href="/saved" />}>
           <BookmarkIcon /> Saved questions
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => router.push("/settings")}>
+        </DropdownMenuLinkItem>
+        <DropdownMenuLinkItem render={<Link href="/settings" />}>
           <SlidersIcon /> Settings
-        </DropdownMenuItem>
+        </DropdownMenuLinkItem>
         {hasRole(user.role, "contributor") && (
-          <DropdownMenuItem onClick={() => router.push("/contribute")}>
+          <DropdownMenuLinkItem render={<Link href="/contribute" />}>
             <PencilIcon /> Contribute
-          </DropdownMenuItem>
+          </DropdownMenuLinkItem>
         )}
         {user.role === "admin" && (
-          <DropdownMenuItem onClick={() => router.push("/admin")}>
+          <DropdownMenuLinkItem render={<Link href="/admin" />}>
             <ShieldIcon /> Admin
-          </DropdownMenuItem>
+          </DropdownMenuLinkItem>
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={signOut}>

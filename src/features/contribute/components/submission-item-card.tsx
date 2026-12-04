@@ -1,7 +1,6 @@
 "use client";
 
 import { useContributeCategories, useSubmissionMutations } from "../hooks/use-contribute";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -15,6 +14,7 @@ import { QuestionCard } from "@/features/core/components/question-card";
 import { QuestionEditor, questionEditorDefaults } from "@/features/core/components/question-editor";
 import { ItemStatusBadge } from "@/features/core/components/submission-badges";
 import type { SubmissionItem } from "@/features/core/types/submission.types";
+import { useNavigate } from "@/hooks/use-navigate";
 import { toastError } from "@/utils/toast-error";
 
 type Mode = "closed" | "preview" | "edit";
@@ -39,7 +39,7 @@ export function SubmissionItemCard({
   proposedCategoryName: string | null;
   canWithdraw: boolean;
 }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { data: published } = useContributeCategories();
   const { reviseItem, withdrawItem } = useSubmissionMutations();
   const [mode, setMode] = useState<Mode>(item.status === "changes_requested" ? "edit" : "closed");
@@ -173,7 +173,7 @@ export function SubmissionItemCard({
                     ? "It was the last one, so the submission is gone."
                     : undefined,
                 });
-                if (deleted) router.push("/contribute");
+                if (deleted) navigate("/contribute");
               },
               onError: (error) => toastError("Couldn't withdraw it", error),
             }

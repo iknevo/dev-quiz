@@ -2,7 +2,6 @@
 
 import { useQuizMutations } from "../hooks/use-quiz";
 import { QUIZ_SIZES, type QuizSize, TIME_LIMIT_S } from "../types/quiz.constants";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { PixelFrame } from "@/components/common/pixel-frame";
@@ -23,6 +22,7 @@ import { toast } from "@/components/ui/toast";
 import { CategoryIcon } from "@/features/core/components/category-icon";
 import { DIFFICULTIES, type Difficulty } from "@/features/core/types/content.constants";
 import type { PlayableCategory, PlayableCounts, Track } from "@/features/core/types/content.types";
+import { useNavigate } from "@/hooks/use-navigate";
 import { useSfx } from "@/hooks/use-sfx";
 
 type Level = Difficulty | "any";
@@ -45,7 +45,7 @@ export function QuizSetup({
   counts: PlayableCounts;
   initialTag?: string | null;
 }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { play } = useSfx();
   const { start } = useQuizMutations();
   const [level, setLevel] = useState<Level>("any");
@@ -78,7 +78,7 @@ export function QuizSetup({
         timed,
       });
 
-      router.push(`/quiz/${attemptId}`);
+      navigate(`/quiz/${attemptId}`);
     } catch (error) {
       toast.add({
         type: "error",

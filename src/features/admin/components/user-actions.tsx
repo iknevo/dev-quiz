@@ -2,6 +2,7 @@
 
 import { useUserMutations } from "../hooks/use-admin-users";
 import type { AdminUser } from "../server/users.service";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -13,6 +14,7 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLinkItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -81,9 +83,9 @@ export function UserActions({
         <DropdownMenuContent align="end" className="w-56">
           {showProfileLink && (
             <>
-              <DropdownMenuItem onClick={() => router.push(`/admin/users/${user.id}`)}>
+              <DropdownMenuLinkItem render={<Link href={`/admin/users/${user.id}`} />}>
                 <UserIcon /> View details
-              </DropdownMenuItem>
+              </DropdownMenuLinkItem>
               <DropdownMenuSeparator />
             </>
           )}
