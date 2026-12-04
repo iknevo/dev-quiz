@@ -37,7 +37,7 @@ for (const pack of PACKS) {
   }
 }
 
-const { checked, broken } = await brokenUrls(uses.keys());
+const { checked, broken, unreachableHosts } = await brokenUrls(uses.keys());
 
 for (const { url, result } of broken) {
   console.error(`✗ ${result} ${url}`);
@@ -45,4 +45,9 @@ for (const { url, result } of broken) {
 }
 
 console.info(`Checked ${checked} unique link(s): ${broken.length} broken.`);
+if (unreachableHosts.length) {
+  console.info(
+    `Unreachable from this network, so checked via their docs source or a recent archived copy: ${unreachableHosts.join(", ")}`
+  );
+}
 process.exit(broken.length ? 1 : 0);

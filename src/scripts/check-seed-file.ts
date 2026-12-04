@@ -78,10 +78,16 @@ const hashOf = (row: ImportRow) => {
   return contentHash(q.prompt, q.code?.source);
 };
 
+// Questions other registered files already give this category (e.g. legacy files a top-up adds to).
+let alreadyInCategory = 0;
+
 for (const p of PACKS) {
   for (const f of p.files) {
     // Once its pack is registered, the file being checked is in PACKS too.
     if (`${f.name}.json` === relative) continue;
+    if (importFileSchema.parse(f.data).category === slug) {
+      alreadyInCategory += importFileSchema.parse(f.data).questions.length;
+    }
 
     for (const raw of importFileSchema.parse(f.data).questions) {
       const r = importRowSchema.safeParse(raw);
@@ -167,7 +173,11 @@ const n = rows.length;
 const share = (count: number) => Math.round((count / Math.max(n, 1)) * 100);
 const count = (pred: (r: ImportRow) => boolean) => rows.filter(pred).length;
 
-if (n < 35) errors.push(`only ${n} questions (35+ needed)`);
+if (n + alreadyInCategory < 35) {
+  errors.push(
+    `only ${n + alreadyInCategory} questions in ${slug}, counting other files (35+ needed)`
+  );
+}
 
 for (const d of ["easy", "medium", "hard"] as const) {
   if (count((r) => r.difficulty === d) === 0) errors.push(`no ${d} questions`);
@@ -203,7 +213,10 @@ const primary = new Map<string, number>();
 
 for (const r of rows) primary.set(r.tags[0], (primary.get(r.tags[0]) ?? 0) + 1);
 
-console.info(`${relative}: ${n} questions`);
+console.info(
+  `${relative}: ${n} questions` +
+    (alreadyInCategory ? ` (+${alreadyInCategory} in other files of ${slug})` : "")
+);
 console.info(
   `  difficulty  easy ${share(count((r) => r.difficulty === "easy"))}% · medium ${share(count((r) => r.difficulty === "medium"))}% · hard ${share(count((r) => r.difficulty === "hard"))}%   (target 35/40/25)`
 );
@@ -226,9 +239,14 @@ if (targets.length) {
 }
 
 if (args.includes("--links")) {
-  const { checked, broken } = await brokenUrls(rows.flatMap((r) => r.references.map((x) => x.url)));
+  const { checked, broken, unreachableHosts } = await brokenUrls(
+    rows.flatMap((r) => r.references.map((x) => x.url))
+  );
 
   console.info(`  links       ${checked} checked, ${broken.length} broken`);
+  if (unreachableHosts.length) {
+    console.info(`              offline check (source or archive): ${unreachableHosts.join(", ")}`);
+  }
   for (const b of broken) errors.push(`broken link (${b.result}): ${b.url}`);
 }
 
