@@ -16,13 +16,15 @@ A pixel-art quiz app where developers practice frontend, backend, React, Next.js
 | 2. Auth (Better Auth, Gmail email, auth pages, account menu, guards)                                  | ✅ committed |
 | 3. Categories and question manager (admin), JSON import/export, seed of the 15 legacy React questions | ✅ committed |
 | 4. Quiz play loop                                                                                     | ✅ committed |
-| 5. Learner area: review mistakes, profile stats                                                       | **next**     |
-| 6. Admin users and dashboard                                                                          |              |
+| 5. Learner area: review mistakes, profile stats                                                       | ✅ committed |
+| 6. Admin users and dashboard                                                                          | **next**     |
 | 7. Hardening and launch                                                                               |              |
 
 - **Content:** schemas, types and services for categories and questions live in `features/core` (`types/` is pure Zod, so scripts can import it). The admin UI and the `admin` tRPC router live in `features/admin`. Shared rendering is in `components/common/markdown.tsx` and `code-block.tsx` (Shiki, with a Sweetie 16 CSS-variables theme), plus `features/core/components/question-card.tsx`.
 - **Duplicates:** a question's `contentHash` is the normalized prompt plus its code. Import and create both refuse a duplicate.
 - **Quiz:** `features/quiz`. The server grades answers, and nothing sent before an answer contains `correctOptionIds` or the explanation. Each item stores `servedAt`, so timed mode is judged by server time (30 s plus 2 s grace) and a reload can't restart the timer. Guests are keyed by the httpOnly `dq_guest` cookie, which `quiz.start` sets. Their attempts have `expiresAt` and are deleted by a TTL index after 24 h. Use `playerProcedure` for anything a guest may call. A missing or foreign attempt is NOT_FOUND.
+- **Learner:** `features/learner` (the `learner` router, `/profile` and `/review`). Per-user stats live in `userQuestionStats` and are written at answer time by `recordAnswer` in `features/core/server/user-stats.service.ts`. A wrong answer or a timeout sets `needsReview`, and the next correct answer clears it. A review is an attempt with `mode: "review"`, made of flagged questions that are still published, and started by `quiz.startReview`. Shared stored shapes (attempts, user stats) live in `features/core`.
+- **Guest claim:** a signed-in request that still carries `dq_guest` claims that browser's guest attempts. They lose `expiresAt` and their answers are replayed into the user's stats. This is a middleware on `playerProcedure` and `learnerProcedure` in `services/trpc/init.ts`. Use `learnerProcedure` for signed-in learner routes.
 - **Scripts:** `bun run db:indexes` creates the indexes. `bun run db:seed` adds 4 categories and the 15 legacy React questions from `src/scripts/data/react-legacy.json`. It never overwrites existing documents.
 
 ## Commands
@@ -73,7 +75,7 @@ Before saying a change is done, run lint, typecheck and test, and `format` first
 
 - **Theme:** the Sweetie 16 palette is in `src/app/globals.css` as `--sw-0` to `--sw-15`, mapped onto shadcn tokens, plus `success*`, `destructive-strong`, `warning` and `pixel-shadow`. Dark is the default. The contrast of every token pair was checked to WCAG AA, so keep it that way.
 - **Pixel utilities:** `pixel-shadow`, `pixel-shadow-sm`, `pixel-press`, `pixel-inset`, `pixel-border`, `pixel-label`, `bg-dither` and `pixelated`, and the animations `animate-blink`, `animate-shake`, `animate-pop` and `animate-pixel-spin`.
-- **Fonts:** Silkscreen (`pixel-label` / `font-pixel`) only for UI chrome: headings, buttons, badges, the HUD and labels. Content uses Geist, and code uses Geist Mono.
+- **Fonts:** Jersey 10 (`font-pixel`) only for UI chrome. `pixel-label` (uppercase) is for buttons, badges, the HUD and labels, and `pixel-heading` (mixed case) is for h1–h3. Both use `font-size-adjust: cap-height 0.7`, because Jersey is condensed with short caps; keep the usual size classes. Silkscreen and Pixelify Sans were dropped: their digits (5 vs S) were hard to read. Content uses Geist, and code uses Geist Mono.
 - **Icons:** pixelarticons, imported from `@/components/icons`. They are only always sharp at **24 or 48px** (`size-6`, `size-12`); some blur at 12px.
 - **Toasts:** the built-in Base UI toast, used as `toast.add({ type, title, description })` from `@/components/ui/toast`. No sonner.
 - **Sounds:** Tone.js through `useSfx().play(name)`, with the sounds defined in `src/services/sfx/sounds.ts`. Primitives never play sounds themselves.
