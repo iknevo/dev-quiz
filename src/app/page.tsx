@@ -1,11 +1,11 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
-import { PixelFrame } from "@/components/common/pixel-frame";
 import { PlayIcon } from "@/components/icons";
 import { LogoMark } from "@/components/icons/logo";
 import { buttonVariants } from "@/components/ui/button";
 
-import { HealthBadge } from "@/features/public/components/health-badge";
+import { GameStats, GameStatsSkeleton } from "@/features/public/components/game-stats";
 
 export default function LandingPage() {
   return (
@@ -18,9 +18,9 @@ export default function LandingPage() {
       <p className="text-muted-foreground max-w-prose text-lg">
         Practice frontend, backend, React, Next.js and more - one pixel at a time.
       </p>
-      <PixelFrame title="system status" className="w-full max-w-sm text-left">
-        <HealthBadge />
-      </PixelFrame>
+      <Suspense fallback={<GameStatsSkeleton />}>
+        <GameStats />
+      </Suspense>
       <Link href="/play" className={buttonVariants({ size: "lg" })}>
         <PlayIcon />
         Press start
