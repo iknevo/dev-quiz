@@ -17,14 +17,17 @@ A pixel-art quiz app where developers practice frontend, backend, React, Next.js
 | 3. Categories and question manager (admin), JSON import/export, seed of the 15 legacy React questions | ✅ committed |
 | 4. Quiz play loop                                                                                     | ✅ committed |
 | 5. Learner area: review mistakes, profile stats                                                       | ✅ committed |
-| 6. Admin users and dashboard                                                                          | **next**     |
-| 7. Hardening and launch                                                                               |              |
+| 6. Admin users and dashboard                                                                          | ✅ committed |
+| 7. Hardening (error/404 pages, headers, a11y, e2e in CI); deploy pending, see `DEPLOY.md`             | ✅ committed |
 
 - **Content:** schemas, types and services for categories and questions live in `features/core` (`types/` is pure Zod, so scripts can import it). The admin UI and the `admin` tRPC router live in `features/admin`. Shared rendering is in `components/common/markdown.tsx` and `code-block.tsx` (Shiki, with a Sweetie 16 CSS-variables theme), plus `features/core/components/question-card.tsx`.
 - **Duplicates:** a question's `contentHash` is the normalized prompt plus its code. Import and create both refuse a duplicate.
 - **Quiz:** `features/quiz`. The server grades answers, and nothing sent before an answer contains `correctOptionIds` or the explanation. Each item stores `servedAt`, so timed mode is judged by server time (30 s plus 2 s grace) and a reload can't restart the timer. Guests are keyed by the httpOnly `dq_guest` cookie, which `quiz.start` sets. Their attempts have `expiresAt` and are deleted by a TTL index after 24 h. Use `playerProcedure` for anything a guest may call. A missing or foreign attempt is NOT_FOUND.
 - **Learner:** `features/learner` (the `learner` router, `/profile` and `/review`). Per-user stats live in `userQuestionStats` and are written at answer time by `recordAnswer` in `features/core/server/user-stats.service.ts`. A wrong answer or a timeout sets `needsReview`, and the next correct answer clears it. A review is an attempt with `mode: "review"`, made of flagged questions that are still published, and started by `quiz.startReview`. Shared stored shapes (attempts, user stats) live in `features/core`.
 - **Guest claim:** a signed-in request that still carries `dq_guest` claims that browser's guest attempts. They lose `expiresAt` and their answers are replayed into the user's stats. This is a middleware on `playerProcedure` and `learnerProcedure` in `services/trpc/init.ts`. Use `learnerProcedure` for signed-in learner routes.
+- **Admin users:** `/admin/users` and `/admin/users/[id]` (`admin.users.*`). Reads come straight from Better Auth's `user` collection (`usersCollection`), so one search covers name or email. Writes (role, ban, unban, sign out everywhere) go through `auth.$context.internalAdapter`, the same calls the admin plugin makes, so no admin cookie is needed and they're testable. A ban also deletes the user's sessions, and Better Auth refuses their next sign-in (`BANNED_USER`). Admins can't change their own role or ban themselves, and must demote an admin before banning them. The first admin still comes from `bun run admin:promote`.
+- **Dashboard:** `/admin` (`admin.dashboard`) shows totals, plus "questions to fix": published questions with at least 5 answers, lowest accuracy first.
+- **Player stats** (`getOverview`, `getHistory`) and their components (`StatTiles`, `CategoryProgressList`, `HistoryTable`) live in `features/core`, shared by `/profile` and the admin user page. Pass `links={false}` or `linkResults={false}` on admin views.
 - **Scripts:** `bun run db:indexes` creates the indexes. `bun run db:seed` adds 4 categories and the 15 legacy React questions from `src/scripts/data/react-legacy.json`. It never overwrites existing documents.
 
 ## Commands
@@ -35,6 +38,7 @@ bun run lint           # eslint (flat config: eslint-config-next core-web-vitals
 bun run format         # prettier (trivago import sort + tailwind class sort)
 bun run typecheck      # next typegen && tsc
 bun run test           # vitest (src/**/*.test.ts); `bun test` runs the same suite via bunfig.toml
+bun run e2e            # Playwright: in-memory Mongo + production build on :3123 (E2E_SKIP_BUILD=1 reuses .next)
 bun run admin:promote <email> [--demote]
 ```
 
@@ -70,6 +74,10 @@ Before saying a change is done, run lint, typecheck and test, and `format` first
   - `src/proxy.ts` (Next 16's replacement for middleware) only does optimistic cookie redirects; data is guarded by the tRPC procedures.
 - **Client calls:** always wrap browser auth calls as `await authCall(() => authClient.x(...))`. Better Auth throws on network failure, and the wrapper turns that into `{ error }`. Turn errors into text with `authErrorMessage(error)`.
 - **Redirect targets:** pass them through `safeRedirect()`.
+- **Banned sign-ins:** every path ends at `/sign-in?error=BANNED_USER&ban=<token>`, which shows the ban's reason and end date from the database.
+  - The admin plugin's `bannedUserMessage` returns a token signed with `BETTER_AUTH_SECRET` (`src/lib/ban-token.ts`). The page verifies it and never shows text from the URL, so a crafted link can't put words on our page.
+  - Password sign-in redirects there from the form. Magic-link and verify-email links get there through a `hooks.after` in `src/lib/auth.ts`, which returns a real 302 (throwing `ctx.redirect` there keeps the original 403). OAuth gets there through Better Auth's own error redirect.
+  - Our `errorCallbackURL`s are `/sign-in?via=oauth|magic`. Don't preset `?error=` in them: Better Auth adds its own `error`, and a duplicate arrives as an array.
 
 ## UI conventions
 
@@ -86,11 +94,10 @@ Before saying a change is done, run lint, typecheck and test, and `format` first
 
 ## Verifying changes (lessons learned)
 
-- **Integration tests** start Mongo through `src/test/test-db.ts`. Bun's runner (`bun test`) shares modules across test files, so one replica set serves them all. `src/test/bun-preload.mjs` stubs `server-only` and stops that replica set at the end.
-- **Never test against the user's Atlas database or Gmail.** For end-to-end tests:
-  1. Start a `MongoMemoryReplSet`.
-  2. `next build` and `next start -p 3123` with env overrides: `MONGODB_URI` set to the replica set, `MONGODB_DB=devquiz-e2e`, `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` set to `http://localhost:3123`, and `EMAIL_TRANSPORT=console`.
-  3. Drive it with Playwright, reading links from the server log.
+- **Integration tests** start Mongo through `src/test/test-db.ts`. Bun's runner (`bun test`) shares one module registry across test files, and `@/lib/env` reads `process.env` once, on first import. So `src/test/bun-preload.mjs` starts the replica set and sets the test env (`src/test/test-env.mjs`) before any file loads, stubs `server-only`, and stops it at the end. Any test, even a unit test, may then import env-reading modules.
+- **End-to-end tests live in `e2e/`** and run with `bun run e2e`; CI runs them too. `e2e/global-setup.ts` starts a `MongoMemoryReplSet`, seeds it, builds, and runs `next start -p 3123` with overrides: `EMAIL_TRANSPORT=console`, `EMAIL_OUTBOX_FILE` (helpers read links from it), and `AUTH_RATE_LIMIT=off`, because sign-up allows 3 per 10 s per IP. Never point them at Atlas or Gmail. The server log path is printed at startup.
+- **Playwright gotchas:** use `getByRole("main")`, not `locator("main")`, because streaming briefly keeps a hidden copy of the page. `pixel-label` text is uppercased by CSS, and textContent has no spaces between `<dt>` and `<dd>`, so match case-insensitively with `\s*`.
+- **`loading.tsx` turns 404s into 200s:** once a loading screen streams, `notFound()` can only change the UI, not the status. Don't add one to routes that 404 for privacy (quiz attempts, admin, `/play/[slug]`). Loading screens render a `<div>`, never `<main>`.
 - **Leave the user's dev server on :3000 alone.** Next 16 refuses a second `next dev` in the same folder. Read-only screenshots against :3000 are fine.
 - **Stop background processes by PID.** `pkill -f "<pattern>"` also matches the shell running the command and kills it.
 - **Headless WebGL** (Pixel Blast) needs `--use-angle=swiftshader --enable-unsafe-swiftshader`.
