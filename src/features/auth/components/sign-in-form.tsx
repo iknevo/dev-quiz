@@ -56,8 +56,9 @@ function PasswordSignIn({ next }: { next: string }) {
       return;
     }
     play("correct");
-    router.replace(next);
-    router.refresh();
+    // A full navigation: the whole page (header included) changes with the new
+    // session, and one request means one guest-claim pass on the next page.
+    window.location.assign(next);
   });
 
   return (

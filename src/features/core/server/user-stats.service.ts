@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { AttemptDoc } from "../types/attempt-doc.types";
 import type { UserQuestionStatsDoc } from "../types/user-stats.types";
 import type { AnyBulkWriteOperation, ObjectId } from "mongodb";
 
@@ -53,11 +54,22 @@ export async function recordAnswers(userId: string, answers: AnswerRecord[]) {
   );
 }
 
+/** A claim lock older than this belongs to a request that died mid-claim. */
+const CLAIM_LOCK_STALE_MS = 30_000;
+/** How long a request waits for another request's claim of the same guest to finish. */
+const CLAIM_WAIT_MS = 2_000;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 /**
  * Move this browser's guest attempts to the signed-in user: they lose their
- * expiry, and their answers are replayed into the user's stats. Each attempt is
- * claimed with its own conditional update, so two concurrent requests can't
- * replay the same answers twice. Returns how many attempts were claimed.
+ * expiry, and their answers are replayed into the user's stats.
+ *
+ * Several requests can claim at once (a page and its prefetch, two tabs), so:
+ * each attempt is locked by one request with a conditional update, its answers
+ * are replayed, and only then does it get its `userId`. A request that finds a
+ * claim in progress waits for it, so its own reads already include those
+ * stats. Returns how many attempts this request claimed.
  */
 export async function claimGuestAttempts(userId: string, guestId: string) {
   const candidates = await attemptsCollection()
@@ -66,19 +78,52 @@ export async function claimGuestAttempts(userId: string, guestId: string) {
 
   if (candidates.length === 0) return 0;
 
-  const claimed = [];
+  const locked = [];
 
   for (const { _id } of candidates) {
     const attempt = await attemptsCollection().findOneAndUpdate(
-      { _id, userId: null },
-      { $set: { userId }, $unset: { expiresAt: "" } },
+      {
+        _id,
+        userId: null,
+        $or: [
+          { claimLock: { $exists: false } },
+          { "claimLock.at": { $lt: new Date(Date.now() - CLAIM_LOCK_STALE_MS) } },
+        ],
+      },
+      { $set: { claimLock: { userId, at: new Date() } } },
       { returnDocument: "after" }
     );
 
-    if (attempt) claimed.push(attempt);
+    if (attempt) locked.push(attempt);
   }
 
-  const answered = claimed.flatMap((a) =>
+  if (locked.length > 0) {
+    await replayAnswers(userId, locked);
+    await attemptsCollection().updateMany(
+      { _id: { $in: locked.map((a) => a._id) } },
+      { $set: { userId }, $unset: { expiresAt: "", claimLock: "" } }
+    );
+  }
+
+  // Another request may be mid-claim for this browser: wait so this request's
+  // reads (profile, history) include what it replays.
+  for (let waited = 0; waited < CLAIM_WAIT_MS; waited += 50) {
+    const pending = await attemptsCollection().countDocuments({
+      guestId,
+      userId: null,
+      claimLock: { $exists: true },
+    });
+
+    if (pending === 0) break;
+    await sleep(50);
+  }
+
+  return locked.length;
+}
+
+/** Replay claimed attempts' answers into the user's stats, oldest first. */
+async function replayAnswers(userId: string, attempts: AttemptDoc[]) {
+  const answered = attempts.flatMap((a) =>
     a.items.filter((i) => i.answeredAt).map((i) => ({ item: i, at: i.answeredAt! }))
   );
   const questions = await questionsCollection()
@@ -100,6 +145,4 @@ export async function claimGuestAttempts(userId: string, guestId: string) {
         : [];
     })
   );
-
-  return claimed.length;
 }

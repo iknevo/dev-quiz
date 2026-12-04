@@ -45,4 +45,6 @@ export type AttemptDoc = {
   finishedAt: Date | null;
   /** Guests only: the TTL index deletes the attempt at this time. */
   expiresAt?: Date;
+  /** Set while a sign-in claims this guest attempt (see claimGuestAttempts). */
+  claimLock?: { userId: string; at: Date };
 };

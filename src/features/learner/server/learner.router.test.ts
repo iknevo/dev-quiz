@@ -281,3 +281,39 @@ describe("guest claim", () => {
     expect((await signedIn.quiz.results({ attemptId })).isGuest).toBe(false);
   });
 });
+
+describe("concurrent guest claims", () => {
+  it("lets every concurrent request see the claimed stats, counted once", async () => {
+    const { attemptId } = await as({ guest: GUEST }).quiz.start({
+      categorySlug: "react",
+      count: 5,
+    });
+
+    await play({ guest: GUEST }, attemptId, () => true);
+
+    const signedIn = () => as({ user: "u7", guest: GUEST });
+    // A page render and its prefetch, at the same moment.
+    const overviews = await Promise.all([1, 2, 3].map(() => signedIn().learner.overview()));
+
+    expect(overviews.map((o) => o.answered)).toEqual([5, 5, 5]);
+    expect((await stats("u7")).reduce((n, d) => n + d.correctCount + d.wrongCount, 0)).toBe(5);
+  });
+
+  it("takes over a claim left behind by a request that died", async () => {
+    const { attemptId } = await as({ guest: GUEST }).quiz.start({
+      categorySlug: "react",
+      count: 5,
+    });
+    const { ObjectId } = await import("mongodb");
+
+    await play({ guest: GUEST }, attemptId, () => true);
+    await mongo.db
+      .collection("attempts")
+      .updateOne(
+        { _id: new ObjectId(attemptId) },
+        { $set: { claimLock: { userId: "ghost", at: new Date(Date.now() - 60_000) } } }
+      );
+
+    expect((await as({ user: "u8", guest: GUEST }).learner.overview()).answered).toBe(5);
+  });
+});
