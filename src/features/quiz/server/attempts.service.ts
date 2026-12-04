@@ -1,8 +1,6 @@
 import "server-only";
 
 import type {
-  AttemptDoc,
-  AttemptItem,
   AttemptState,
   ItemResult,
   PlayCategory,
@@ -11,20 +9,24 @@ import type {
   Player,
 } from "../types/attempt.types";
 import { GUEST_ATTEMPT_TTL_MS, TIME_GRACE_S, TIME_LIMIT_S } from "../types/quiz.constants";
-import type { quizSetupSchema } from "../types/quiz.schema";
+import type { quizSetupSchema, reviewSetupSchema } from "../types/quiz.schema";
 import { grade, missedOptionIds } from "../utils/grading";
 import { shuffle } from "../utils/shuffle";
 import { TRPCError } from "@trpc/server";
 import { type Filter, ObjectId } from "mongodb";
 import type { z } from "zod";
 
-import { db } from "@/lib/db";
-
-import { categoriesCollection, oid, questionsCollection } from "@/features/core/server/collections";
+import {
+  attemptsCollection,
+  categoriesCollection,
+  oid,
+  questionsCollection,
+  userQuestionStatsCollection,
+} from "@/features/core/server/collections";
+import { recordAnswer } from "@/features/core/server/user-stats.service";
+import type { AttemptDoc, AttemptItem } from "@/features/core/types/attempt-doc.types";
 import { POINTS } from "@/features/core/types/content.constants";
 import type { CategoryDoc, QuestionDoc } from "@/features/core/types/content.types";
-
-export const attemptsCollection = () => db.collection<AttemptDoc>("attempts");
 
 const notFound = () => new TRPCError({ code: "NOT_FOUND", message: "Quiz not found" });
 
@@ -63,6 +65,28 @@ const toPlayCategory = ({ slug, name, icon, color }: CategoryDoc): PlayCategory 
   icon,
   color,
 });
+
+/**
+ * What the HUD and results show for an attempt: its category, or for a review
+ * "Review mistakes" (limited to a category when it was started from one).
+ * The slug lets "Play again" start the same kind of quiz.
+ */
+async function labelFor(attempt: AttemptDoc): Promise<PlayCategory> {
+  const category = attempt.categoryId
+    ? await categoriesCollection().findOne({ _id: attempt.categoryId })
+    : null;
+
+  if (attempt.mode === "review") {
+    return {
+      slug: category?.slug ?? "",
+      name: category ? `Review · ${category.name}` : "Review mistakes",
+      icon: "target",
+      color: category?.color ?? "sw-3",
+    };
+  }
+
+  return category ? toPlayCategory(category) : REMOVED_CATEGORY;
+}
 
 /** The question as shown before answering: options in the player's order, no answer. */
 function toPlayQuestion(q: QuestionDoc, item: AttemptItem): PlayQuestion {
@@ -112,7 +136,7 @@ export async function startAttempt(player: Player, setup: z.output<typeof quizSe
   if (!category) throw new TRPCError({ code: "NOT_FOUND", message: "Category not found" });
 
   const picked = await questionsCollection()
-    .aggregate<Pick<QuestionDoc, "_id" | "type" | "options" | "difficulty">>([
+    .aggregate<PickedQuestion>([
       {
         $match: {
           categoryId: category._id,
@@ -132,6 +156,22 @@ export async function startAttempt(player: Player, setup: z.output<typeof quizSe
     });
   }
 
+  return insertAttempt(player, picked, {
+    mode: "category",
+    categoryId: category._id,
+    difficulty: setup.difficulty,
+    timed: setup.timed,
+  });
+}
+
+type PickedQuestion = Pick<QuestionDoc, "_id" | "type" | "options" | "difficulty">;
+
+/** Build the items (shuffled options, points) and store a new attempt. */
+async function insertAttempt(
+  player: Player,
+  picked: PickedQuestion[],
+  setup: Pick<AttemptDoc, "mode" | "categoryId" | "difficulty" | "timed">
+) {
   const items: AttemptItem[] = picked.map((q) => {
     const ids = q.options.map((o) => o.id);
 
@@ -153,10 +193,7 @@ export async function startAttempt(player: Player, setup: z.output<typeof quizSe
     _id: new ObjectId(),
     userId: player.userId,
     guestId: player.userId ? null : player.guestId,
-    mode: "category",
-    categoryId: category._id,
-    difficulty: setup.difficulty,
-    timed: setup.timed,
+    ...setup,
     items,
     score: 0,
     maxScore: items.reduce((sum, item) => sum + item.points, 0),
@@ -171,6 +208,56 @@ export async function startAttempt(player: Player, setup: z.output<typeof quizSe
   return { attemptId: doc._id.toHexString() };
 }
 
+/**
+ * A review quiz: up to `count` of the user's flagged questions that are still
+ * published in a published category, optionally limited to one category.
+ */
+export async function startReview(userId: string, setup: z.output<typeof reviewSetupSchema>) {
+  const category = setup.categorySlug
+    ? await categoriesCollection().findOne({ slug: setup.categorySlug, isPublished: true })
+    : null;
+
+  if (setup.categorySlug && !category) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Category not found" });
+  }
+
+  const [flagged, published] = await Promise.all([
+    userQuestionStatsCollection()
+      .find(
+        { userId, needsReview: true, ...(category ? { categoryId: category._id } : {}) },
+        { projection: { questionId: 1 } }
+      )
+      .toArray(),
+    categoriesCollection()
+      .find({ isPublished: true }, { projection: { _id: 1 } })
+      .toArray(),
+  ]);
+  const picked = await questionsCollection()
+    .aggregate<PickedQuestion>([
+      {
+        $match: {
+          _id: { $in: flagged.map((f) => f.questionId) },
+          status: "published",
+          categoryId: { $in: published.map((c) => c._id) },
+        },
+      },
+      { $sample: { size: setup.count } },
+      { $project: { type: 1, options: 1, difficulty: 1 } },
+    ])
+    .toArray();
+
+  if (picked.length === 0) {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Nothing to review right now" });
+  }
+
+  return insertAttempt({ userId, guestId: null }, picked, {
+    mode: "review",
+    categoryId: category?._id ?? null,
+    difficulty: null,
+    timed: false,
+  });
+}
+
 // ---------------------------------------------------------------- play
 
 export async function getAttemptState(
@@ -178,7 +265,6 @@ export async function getAttemptState(
   attemptId: string
 ): Promise<AttemptState> {
   const attempt = await loadAttempt(player, attemptId);
-  const category = await categoriesCollection().findOne({ _id: attempt.categoryId });
   const answered = attempt.items.filter((i) => i.answeredAt).length;
 
   // Waiting item first; otherwise the last answered one, so a reload shows its explanation again.
@@ -202,7 +288,8 @@ export async function getAttemptState(
 
   return {
     id: attempt._id.toHexString(),
-    category: category ? toPlayCategory(category) : REMOVED_CATEGORY,
+    mode: attempt.mode,
+    category: await labelFor(attempt),
     timed: attempt.timed,
     total: attempt.items.length,
     answered,
@@ -322,6 +409,16 @@ export async function answerItem(
     );
   }
 
+  // The player's own record. Here a timeout counts as a miss: they didn't know it in time.
+  if (attempt.userId) {
+    await recordAnswer(attempt.userId, {
+      questionId: question._id,
+      categoryId: question.categoryId,
+      correct,
+      at: now,
+    });
+  }
+
   return {
     index: input.index,
     score: attempt.score + gained,
@@ -370,7 +467,7 @@ export async function getResults(player: Player | null, attemptId: string) {
   }
 
   const [category, questions] = await Promise.all([
-    categoriesCollection().findOne({ _id: attempt.categoryId }),
+    labelFor(attempt),
     questionsCollection()
       .find({ _id: { $in: attempt.items.map((i) => i.questionId) } })
       .toArray(),
@@ -404,7 +501,8 @@ export async function getResults(player: Player | null, attemptId: string) {
 
   return {
     id: attempt._id.toHexString(),
-    category: category ? toPlayCategory(category) : REMOVED_CATEGORY,
+    mode: attempt.mode,
+    category,
     setup: { difficulty: attempt.difficulty, timed: attempt.timed, count: attempt.items.length },
     score: attempt.score,
     maxScore: attempt.maxScore,

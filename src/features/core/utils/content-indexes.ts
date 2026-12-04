@@ -1,7 +1,7 @@
 import type { Db } from "mongodb";
 
 /**
- * Indexes for the content collections. Not server-only on purpose: the
+ * Indexes for the content collections and per-user question stats. Not server-only on purpose: the
  * `db:indexes` script and the integration tests call it with their own `Db`.
  */
 export async function ensureContentIndexes(db: Db) {
@@ -15,5 +15,10 @@ export async function ensureContentIndexes(db: Db) {
     { key: { tags: 1 }, name: "tags" },
     { key: { contentHash: 1 }, name: "content_hash" },
     { key: { updatedAt: -1, _id: -1 }, name: "recent" },
+  ]);
+
+  await db.collection("userQuestionStats").createIndexes([
+    { key: { userId: 1, questionId: 1 }, name: "user_question_unique", unique: true },
+    { key: { userId: 1, needsReview: 1, categoryId: 1 }, name: "user_review" },
   ]);
 }

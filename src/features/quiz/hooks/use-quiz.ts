@@ -10,6 +10,7 @@ export function useQuizMutations() {
 
   return {
     start: useMutation(trpc.quiz.start.mutationOptions()),
+    startReview: useMutation(trpc.quiz.startReview.mutationOptions()),
     next: useMutation(trpc.quiz.next.mutationOptions()),
     answer: useMutation(trpc.quiz.answer.mutationOptions()),
     finish: useMutation(trpc.quiz.finish.mutationOptions()),

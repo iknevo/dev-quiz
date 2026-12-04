@@ -39,6 +39,10 @@ function headline(accuracy: number) {
 export function ResultsView({ results }: { results: AttemptResults }) {
   const accuracy = results.total ? Math.round((results.correct / results.total) * 100) : 0;
   const toReview = results.items.filter((i) => i.outcome !== "correct").length;
+  // Wrong answers and timeouts are flagged for review; skipped questions aren't.
+  const missed = results.items.filter(
+    (i) => i.outcome === "wrong" || i.outcome === "timed_out"
+  ).length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -77,13 +81,28 @@ export function ResultsView({ results }: { results: AttemptResults }) {
           />
 
           <div className="flex flex-wrap gap-2">
-            {results.category.slug && (
-              <PlayAgainButton categorySlug={results.category.slug} setup={results.setup} />
+            {(results.mode === "review" || results.category.slug) && (
+              <PlayAgainButton
+                mode={results.mode}
+                categorySlug={results.category.slug}
+                setup={results.setup}
+              />
             )}
             <Link href="/play" className={buttonVariants({ variant: "outline", size: "lg" })}>
               Choose another category
             </Link>
           </div>
+
+          {!results.isGuest && (missed > 0 || results.mode === "review") && (
+            <p className="border-accent bg-accent/10 border-2 border-dashed p-3 text-sm">
+              {results.mode === "review"
+                ? `Cleared ${results.correct} of ${results.total} from your review list. `
+                : `${missed} question${missed === 1 ? "" : "s"} added to your review list. `}
+              <Link href="/review" className="underline underline-offset-4">
+                Review mistakes
+              </Link>
+            </p>
+          )}
 
           {results.isGuest && (
             <p className="border-primary bg-primary/10 border-2 border-dashed p-3 text-sm">

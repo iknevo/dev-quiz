@@ -14,6 +14,12 @@ export const quizSetupSchema = z.object({
 
 export type QuizSetup = z.input<typeof quizSetupSchema>;
 
+/** A review of the player's flagged questions, optionally limited to one category. */
+export const reviewSetupSchema = z.object({
+  categorySlug: slugSchema.nullable().default(null),
+  count: z.literal([...QUIZ_SIZES]),
+});
+
 export const attemptIdSchema = z.object({ attemptId: objectIdSchema });
 
 export const answerSchema = attemptIdSchema.extend({

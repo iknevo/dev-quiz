@@ -2,7 +2,12 @@ import "server-only";
 
 import type { Player } from "../types/attempt.types";
 import { GUEST_COOKIE } from "../types/quiz.constants";
-import { answerSchema, attemptIdSchema, quizSetupSchema } from "../types/quiz.schema";
+import {
+  answerSchema,
+  attemptIdSchema,
+  quizSetupSchema,
+  reviewSetupSchema,
+} from "../types/quiz.schema";
 import { TRPCError } from "@trpc/server";
 import { cookies } from "next/headers";
 import { randomUUID } from "node:crypto";
@@ -16,7 +21,12 @@ import {
   listPlayableCategories,
 } from "@/features/core/server/categories.service";
 import { slugSchema } from "@/features/core/types/category.schema";
-import { createTRPCRouter, playerProcedure, publicProcedure } from "@/services/trpc/init";
+import {
+  createTRPCRouter,
+  learnerProcedure,
+  playerProcedure,
+  publicProcedure,
+} from "@/services/trpc/init";
 
 /** A guest's first quiz gets them an id cookie; later quizzes reuse it. */
 async function ensurePlayer(player: Player | null): Promise<Player> {
@@ -51,6 +61,11 @@ export const quizRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) =>
       attempts.startAttempt(await ensurePlayer(ctx.player), input)
     ),
+
+  /** A quiz of the signed-in player's flagged questions. */
+  startReview: learnerProcedure
+    .input(reviewSetupSchema)
+    .mutation(({ ctx, input }) => attempts.startReview(ctx.session.user.id, input)),
 
   state: playerProcedure
     .input(attemptIdSchema)

@@ -7,6 +7,7 @@ import { ZodError, z } from "zod";
 
 import { auth } from "@/lib/auth";
 
+import { claimGuestAttempts } from "@/features/core/server/user-stats.service";
 import type { Player } from "@/features/quiz/types/attempt.types";
 import { GUEST_COOKIE } from "@/features/quiz/types/quiz.constants";
 
@@ -65,15 +66,31 @@ export const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
 });
 
 /**
+ * A signed-in request that still carries the guest cookie claims that
+ * browser's guest attempts (and their stats). Idempotent and cheap: one indexed
+ * lookup when there's nothing left to claim.
+ */
+const claimGuestAttemptsMiddleware = t.middleware(async ({ ctx, next }) => {
+  if (ctx.session && ctx.guestId) await claimGuestAttempts(ctx.session.user.id, ctx.guestId);
+
+  return next();
+});
+
+/** Signed-in learner routes (profile, review): claims guest attempts first. */
+export const learnerProcedure = protectedProcedure.use(claimGuestAttemptsMiddleware);
+
+/**
  * Anyone who can play: `ctx.player` is the signed-in user, the guest from the
  * cookie, or null for a guest who hasn't started a quiz yet.
  */
-export const playerProcedure = t.procedure.use(({ ctx, next }) => {
-  const player: Player | null = ctx.session
-    ? { userId: ctx.session.user.id, guestId: ctx.guestId }
-    : ctx.guestId
-      ? { userId: null, guestId: ctx.guestId }
-      : null;
+export const playerProcedure = t.procedure
+  .use(claimGuestAttemptsMiddleware)
+  .use(({ ctx, next }) => {
+    const player: Player | null = ctx.session
+      ? { userId: ctx.session.user.id, guestId: ctx.guestId }
+      : ctx.guestId
+        ? { userId: null, guestId: ctx.guestId }
+        : null;
 
-  return next({ ctx: { ...ctx, player } });
-});
+    return next({ ctx: { ...ctx, player } });
+  });

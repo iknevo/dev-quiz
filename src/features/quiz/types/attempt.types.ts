@@ -1,5 +1,4 @@
-import type { ObjectId } from "mongodb";
-
+import type { AttemptMode } from "@/features/core/types/attempt-doc.types";
 import type {
   CategoryColor,
   CategoryIconKey,
@@ -7,41 +6,6 @@ import type {
   QuestionType,
 } from "@/features/core/types/content.constants";
 import type { QuestionCode, QuestionOption } from "@/features/core/types/content.types";
-
-export type AttemptItem = {
-  questionId: ObjectId;
-  /** Option ids in the order this player sees them. */
-  optionOrder: string[];
-  /** Points at the time the attempt started (difficulty can change later). */
-  points: number;
-  selected: string[];
-  correct: boolean | null;
-  timedOut: boolean;
-  /** Server time the item was first shown: the basis for the timer and `timeMs`. */
-  servedAt: Date | null;
-  answeredAt: Date | null;
-  timeMs: number | null;
-};
-
-export type AttemptStatus = "in_progress" | "finished";
-
-export type AttemptDoc = {
-  _id: ObjectId;
-  userId: string | null;
-  guestId: string | null;
-  mode: "category";
-  categoryId: ObjectId;
-  difficulty: Difficulty | null;
-  timed: boolean;
-  items: AttemptItem[];
-  score: number;
-  maxScore: number;
-  status: AttemptStatus;
-  startedAt: Date;
-  finishedAt: Date | null;
-  /** Guests only: the TTL index deletes the attempt at this time. */
-  expiresAt?: Date;
-};
 
 /** Who is playing: a signed-in user, or a guest keyed by the `dq_guest` cookie. */
 export type Player = { userId: string; guestId: string | null } | { userId: null; guestId: string };
@@ -82,6 +46,7 @@ export type PlayItem = {
 
 export type AttemptState = {
   id: string;
+  mode: AttemptMode;
   category: PlayCategory;
   timed: boolean;
   total: number;
