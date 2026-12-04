@@ -24,7 +24,7 @@ function resend(kind: EmailKind, email: string, next: string) {
       return authClient.signIn.magicLink({
         email,
         callbackURL: next,
-        errorCallbackURL: "/sign-in?error=INVALID_TOKEN",
+        errorCallbackURL: "/sign-in?via=magic",
       });
     case "reset":
       return authClient.requestPasswordReset({ email, redirectTo: "/reset-password" });

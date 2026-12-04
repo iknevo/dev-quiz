@@ -38,6 +38,12 @@ function PasswordSignIn({ next }: { next: string }) {
     );
 
     if (error) {
+      if (error.code === "BANNED_USER") {
+        // The page shows the ban's reason and end date from the signed token.
+        router.replace(`/sign-in?error=BANNED_USER&ban=${encodeURIComponent(error.message ?? "")}`);
+
+        return;
+      }
       if (error.code === "EMAIL_NOT_VERIFIED") {
         // Signing in unverified re-sends the link (sendOnSignIn), so show the inbox page.
         router.push(checkEmailHref("verify", values.email, next));
@@ -100,7 +106,7 @@ function MagicLinkSignIn({ next }: { next: string }) {
       authClient.signIn.magicLink({
         email,
         callbackURL: next,
-        errorCallbackURL: "/sign-in?error=INVALID_TOKEN",
+        errorCallbackURL: "/sign-in?via=magic",
       })
     );
 

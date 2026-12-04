@@ -1,3 +1,5 @@
+import { SUPPORT_EMAIL } from "@/lib/site";
+
 type AuthError = { code?: string; message?: string; status?: number } | null | undefined;
 
 const MESSAGES: Record<string, string> = {
@@ -8,7 +10,7 @@ const MESSAGES: Record<string, string> = {
     "An account with that email already exists. Try signing in.",
   PASSWORD_TOO_SHORT: "Use at least 8 characters.",
   INVALID_TOKEN: "That link is invalid or has expired. Request a new one.",
-  BANNED_USER: "This account has been suspended. Contact support if you think that's a mistake.",
+  BANNED_USER: `This account has been suspended. Contact ${SUPPORT_EMAIL} if you think that's a mistake.`,
 };
 
 /** Turns a Better Auth client error into a sentence for the UI. */
@@ -23,10 +25,19 @@ export function authErrorMessage(error: AuthError) {
   );
 }
 
-/** Messages for `?error=` on the sign-in page (OAuth and magic-link redirects). */
-export function redirectErrorMessage(code: string | undefined) {
+/**
+ * Messages for `?error=` on the sign-in page, after an OAuth or magic-link
+ * redirect. `via` (set on our errorCallbackURL) picks the fallback for codes
+ * we don't map, such as a provider's access_denied. BANNED_USER is handled by
+ * the page itself.
+ */
+export function redirectErrorMessage(code: string | undefined, via?: string) {
   if (!code) return null;
-  if (code === "oauth") return "Signing in with that provider didn't work. Please try again.";
 
-  return MESSAGES[code.toUpperCase()] ?? "That link is invalid or has expired. Request a new one.";
+  const known = MESSAGES[code.toUpperCase()];
+
+  if (known) return known;
+  if (via === "oauth") return "Signing in with that provider didn't work. Please try again.";
+
+  return "That link is invalid or has expired. Request a new one.";
 }

@@ -33,7 +33,7 @@ export function OAuthButtons({
       authClient.signIn.social({
         provider,
         callbackURL: next,
-        errorCallbackURL: "/sign-in?error=oauth",
+        errorCallbackURL: "/sign-in?via=oauth",
       })
     );
 

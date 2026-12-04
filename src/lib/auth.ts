@@ -2,9 +2,11 @@ import "server-only";
 
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { createAuthMiddleware, isAPIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { admin, magicLink } from "better-auth/plugins";
 
+import { signBanToken } from "@/lib/ban-token";
 import { db, mongoClient } from "@/lib/db";
 import { env } from "@/lib/env";
 
@@ -13,6 +15,9 @@ import {
   sendResetPasswordEmail,
   sendVerificationEmail,
 } from "@/services/email";
+
+/** Sign-ins a user starts by clicking an emailed link (a plain GET, so errors must redirect). */
+const LINK_SIGN_IN_PATHS = new Set(["/magic-link/verify", "/verify-email"]);
 
 /** OAuth providers whose keys are configured; the others are left out. */
 export const enabledSocialProviders = {
@@ -59,11 +64,44 @@ export const auth = betterAuth({
     accountLinking: { enabled: true, trustedProviders: ["github", "google"] },
   },
 
+  hooks: {
+    /**
+     * Link-based sign-ins (magic link, email verification) are plain GETs, and
+     * a banned user's error would render as raw JSON. Send them to the sign-in
+     * page instead, which explains the ban. Password sign-in handles the same
+     * error in the form; OAuth redirects to errorCallbackURL by itself.
+     */
+    after: createAuthMiddleware(async (ctx) => {
+      const returned = ctx.context.returned;
+
+      if (
+        LINK_SIGN_IN_PATHS.has(ctx.path) &&
+        isAPIError(returned) &&
+        returned.body?.code === "BANNED_USER"
+      ) {
+        const token = encodeURIComponent(String(returned.body.message));
+
+        // A real 302: throwing ctx.redirect here would keep the original 403 status.
+        return new Response(null, {
+          status: 302,
+          headers: { Location: `/sign-in?error=BANNED_USER&ban=${token}` },
+        });
+      }
+    }),
+  },
+
   // Database storage so limits hold across serverless instances.
   rateLimit: { enabled: true, storage: "database" },
 
   plugins: [
-    admin({ defaultRole: "user", adminRoles: ["admin"] }),
+    admin({
+      defaultRole: "user",
+      adminRoles: ["admin"],
+      // The BANNED_USER error carries a signed token instead of prose, so every
+      // sign-in path can send the user to /sign-in, which shows the ban's
+      // reason and end date from the database.
+      bannedUserMessage: (user) => signBanToken(user.id),
+    }),
     magicLink({
       expiresIn: 60 * 10,
       sendMagicLink: async ({ email, url }) => {
