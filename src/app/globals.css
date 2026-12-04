@@ -30,8 +30,8 @@
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --font-pixel: var(--font-silkscreen);
-  --font-heading: var(--font-silkscreen);
+  --font-pixel: var(--font-jersey);
+  --font-heading: var(--font-jersey);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -267,10 +267,25 @@
 }
 
 /* Label treatment for pixel-font text. */
+/*
+ * Jersey 10 is condensed with short caps, so font-size-adjust scales it until
+ * its capitals are 70% of the font size. Existing size classes (text-[10px],
+ * text-xs, …) keep working and the pixel text stays readable.
+ */
+
+/* Short UI chrome (buttons, badges, HUD, field labels): uppercase pixel type. */
 @utility pixel-label {
   font-family: var(--font-pixel);
+  font-size-adjust: cap-height 0.7;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
+}
+
+/* Headings: same pixel face in mixed case, which reads far better than all caps. */
+@utility pixel-heading {
+  font-family: var(--font-heading);
+  font-size-adjust: cap-height 0.7;
+  letter-spacing: 0.02em;
 }
 
 @layer base {
@@ -287,7 +302,7 @@
   h1,
   h2,
   h3 {
-    @apply pixel-label leading-tight;
+    @apply pixel-heading leading-tight;
   }
   ::selection {
     background: var(--primary);
