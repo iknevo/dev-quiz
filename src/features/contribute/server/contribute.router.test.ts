@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { TRPCContext } from "@/services/trpc/init";
 import { startTestDb, stopTestDb } from "@/test/test-db";
+import { defaultTrackId } from "@/test/tracks";
 
 let root: typeof import("@/services/trpc/root");
 let mongo: typeof import("@/lib/db");
@@ -20,7 +21,10 @@ const as = (role: Role | null, id = `${role}-1`) =>
     session: role ? { user: { id, role, name: id, email: `${id}@test.dev` }, session: {} } : null,
   } as unknown as TRPCContext);
 
+let trackId: string;
+
 const category = (slug: string, isPublished = true) => ({
+  trackId,
   name: slug.toUpperCase(),
   slug,
   description: "",
@@ -66,10 +70,11 @@ afterAll(stopTestDb);
 
 beforeEach(async () => {
   await Promise.all(
-    ["questions", "categories", "submissions", "questionReports"].map((c) =>
+    ["questions", "categories", "submissions", "questionReports", "tracks"].map((c) =>
       mongo.db.collection(c).deleteMany({})
     )
   );
+  trackId = await defaultTrackId(mongo.db);
   reactId = (await as("admin").admin.categories.create(category("react"))).id;
 });
 
@@ -399,6 +404,7 @@ describe("a proposed category", () => {
   async function draftWithQuestions() {
     const me = as("contributor");
     const { id } = await me.contribute.proposedCategory.create({
+      trackId,
       name: "Rust",
       slug: "rust",
       description: "Ownership and friends",
@@ -431,6 +437,7 @@ describe("a proposed category", () => {
     const id = await draftWithQuestions();
     const rival = as("contributor", "contributor-2");
     const rust = {
+      trackId,
       name: "Rust again",
       slug: "rust",
       description: "",
@@ -493,7 +500,14 @@ describe("a proposed category", () => {
     await decide(id, "changes", "Fix the name");
     await me.contribute.proposedCategory.revise({
       id,
-      values: { name: "Rust lang", slug: "rust", description: "", icon: "zap", color: "sw-3" },
+      values: {
+        trackId,
+        name: "Rust lang",
+        slug: "rust",
+        description: "",
+        icon: "zap",
+        color: "sw-3",
+      },
     });
 
     const detail = await me.contribute.submissions.byId({ id });
@@ -589,6 +603,53 @@ describe("reports and data", () => {
   });
 });
 
+describe("tracks", () => {
+  it("needs a published track for a proposed category, and creates the category in it", async () => {
+    const api = as("admin");
+    const hidden = await api.admin.tracks.create({
+      name: "Hidden",
+      slug: "hidden-track",
+      icon: "zap",
+      color: "sw-3",
+      isPublished: false,
+    });
+    const data = await api.admin.tracks.create({
+      name: "Data",
+      slug: "data",
+      icon: "database",
+      color: "sw-3",
+      isPublished: true,
+    });
+    const me = as("contributor");
+    const proposal = {
+      name: "SQL",
+      slug: "sql",
+      description: "",
+      icon: "database",
+      color: "sw-3",
+    } as const;
+
+    await expect(
+      me.contribute.proposedCategory.create({ ...proposal, trackId: hidden.id })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect((await me.contribute.tracks()).map((t) => t.slug)).toEqual(["webdev", "data"]);
+
+    const { id } = await me.contribute.proposedCategory.create({ ...proposal, trackId: data.id });
+
+    await me.contribute.proposedCategory.addQuestion({
+      id,
+      values: question(null, "What does SELECT return?"),
+    });
+    await me.contribute.proposedCategory.submit({ id });
+    expect((await api.admin.review.byId({ id })).category?.trackName).toBe("Data");
+    await decide(id, "approve");
+
+    const sql = await mongo.db.collection("categories").findOne({ slug: "sql" });
+
+    expect(sql?.trackId.toHexString()).toBe(data.id);
+  });
+});
+
 describe("review fixes", () => {
   it("deletes a submission when its last question is withdrawn", async () => {
     const me = as("contributor");
@@ -606,6 +667,7 @@ describe("review fixes", () => {
   it("lets a contributor withdraw the last question once their category is live", async () => {
     const me = as("contributor");
     const { id } = await me.contribute.proposedCategory.create({
+      trackId,
       name: "Go",
       slug: "go",
       description: "",
@@ -634,6 +696,7 @@ describe("review fixes", () => {
   it("caps a proposed category at 500 questions", async () => {
     const me = as("contributor");
     const { id } = await me.contribute.proposedCategory.create({
+      trackId,
       name: "Big",
       slug: "big",
       description: "",

@@ -15,6 +15,7 @@
     "e2e": "playwright test",
     "db:seed": "bun --env-file=.env.local src/scripts/seed.ts",
     "db:indexes": "bun --env-file=.env.local src/scripts/ensure-indexes.ts",
+    "db:migrate:tracks": "bun --env-file=.env.local src/scripts/migrate-tracks.ts",
     "admin:promote": "bun --env-file=.env.local src/scripts/promote-admin.ts",
     "prepare": "husky"
   },

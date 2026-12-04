@@ -1,12 +1,18 @@
 import type { Db } from "mongodb";
 
 /**
- * Indexes for the content collections, per-user question stats, bookmarks, question reports and
+ * Indexes for the content collections (tracks, categories, questions), per-user question stats, bookmarks, question reports and
  * contributors' submissions. Not server-only on purpose: the
  * `db:indexes` script and the integration tests call it with their own `Db`.
  */
 export async function ensureContentIndexes(db: Db) {
+  await db.collection("tracks").createIndexes([
+    { key: { slug: 1 }, name: "slug_unique", unique: true },
+    { key: { order: 1 }, name: "order" },
+  ]);
+
   await db.collection("categories").createIndexes([
+    { key: { trackId: 1, order: 1 }, name: "track_order" },
     { key: { slug: 1 }, name: "slug_unique", unique: true },
     { key: { order: 1 }, name: "order" },
   ]);

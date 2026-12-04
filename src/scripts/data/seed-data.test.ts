@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CATEGORIES, SEED_FILES } from "./seed-data";
+import { CATEGORIES, SEED_FILES, TRACKS } from "./seed-data";
 import {
   type ImportRow,
   importFileSchema,
@@ -28,6 +28,12 @@ const rowsOf = (name: string) => files.find((f) => f.name === name)!.rows;
 const h5bp = files.filter((f) => f.name.startsWith("h5bp/"));
 
 describe("seed data", () => {
+  it("puts every category in a seeded track", () => {
+    const tracks = new Set(TRACKS.map((t) => t.slug));
+
+    for (const category of CATEGORIES) expect(tracks, category.slug).toContain(category.track);
+  });
+
   it("names a seeded category in every file", () => {
     const slugs = new Set(CATEGORIES.map((c) => c.slug));
 

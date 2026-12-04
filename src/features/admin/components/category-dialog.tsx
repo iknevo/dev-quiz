@@ -1,8 +1,9 @@
 "use client";
 
 import { useCategoryMutations } from "../hooks/use-admin-categories";
+import { useAdminTracks } from "../hooks/use-admin-tracks";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { type Control, type UseFormReturn, useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -15,10 +16,13 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
 
-import { CategoryFields, EMPTY_CATEGORY } from "@/features/core/components/category-fields";
+import { CategoryFields, EMPTY_GROUP } from "@/features/core/components/category-fields";
+import { TrackSelect } from "@/features/core/components/track-select";
 import {
   type CategoryInput,
   type CategoryValues,
+  type TrackInput,
+  type TrackValues,
   categoryInputSchema,
 } from "@/features/core/types/category.schema";
 import type { Category } from "@/features/core/types/content.types";
@@ -29,9 +33,16 @@ type CategoryDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** Edit this category; omit to create one. */
   category?: Category | null;
+  /** The track a new category starts in. */
+  defaultTrackId?: string;
 };
 
-export function CategoryDialog({ open, onOpenChange, category }: CategoryDialogProps) {
+export function CategoryDialog({
+  open,
+  onOpenChange,
+  category,
+  defaultTrackId,
+}: CategoryDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
@@ -40,6 +51,7 @@ export function CategoryDialog({ open, onOpenChange, category }: CategoryDialogP
           <CategoryForm
             key={category?.id ?? "new"}
             category={category}
+            defaultTrackId={defaultTrackId}
             onDone={() => onOpenChange(false)}
           />
         )}
@@ -48,8 +60,17 @@ export function CategoryDialog({ open, onOpenChange, category }: CategoryDialogP
   );
 }
 
-function CategoryForm({ category, onDone }: { category?: Category | null; onDone: () => void }) {
+function CategoryForm({
+  category,
+  defaultTrackId,
+  onDone,
+}: {
+  category?: Category | null;
+  defaultTrackId?: string;
+  onDone: () => void;
+}) {
   const { create, update } = useCategoryMutations();
+  const { data: tracks } = useAdminTracks();
   const form = useForm<CategoryInput, unknown, CategoryValues>({
     resolver: zodResolver(categoryInputSchema),
     defaultValues: category
@@ -60,8 +81,9 @@ function CategoryForm({ category, onDone }: { category?: Category | null; onDone
           icon: category.icon,
           color: category.color,
           isPublished: category.isPublished,
+          trackId: category.trackId,
         }
-      : EMPTY_CATEGORY,
+      : { ...EMPTY_GROUP, trackId: defaultTrackId ?? tracks[0]?.id ?? "" },
   });
   const { isSubmitting } = form.formState;
 
@@ -89,7 +111,17 @@ function CategoryForm({ category, onDone }: { category?: Category | null; onDone
         <DialogDescription>Players see published categories on the play screen.</DialogDescription>
       </DialogHeader>
 
-      <CategoryFields form={form} slugTouched={Boolean(category)} showPublished />
+      <CategoryFields
+        form={form as unknown as UseFormReturn<TrackInput, unknown, TrackValues>}
+        slugTouched={Boolean(category)}
+        showPublished
+      >
+        <TrackSelect
+          control={form.control as unknown as Control<{ trackId: string }>}
+          tracks={tracks}
+          error={form.formState.errors.trackId}
+        />
+      </CategoryFields>
 
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>

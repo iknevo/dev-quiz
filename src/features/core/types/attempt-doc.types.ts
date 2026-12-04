@@ -26,7 +26,8 @@ export type AttemptItem = {
 export type AttemptStatus = "in_progress" | "finished";
 
 /**
- * "category": a normal quiz, from one category or (with no categoryId) all of them.
+ * "category": a normal quiz, from one category or (with no categoryId) a mixed
+ * quiz over one track.
  * "review": built from the player's flagged or saved questions.
  */
 export type AttemptMode = "category" | "review";
@@ -45,6 +46,8 @@ export type AttemptDoc = {
    * review that wasn't limited to one.
    */
   categoryId: ObjectId | null;
+  /** A mixed quiz's track. Older mixed attempts (from every category) have none. */
+  trackId?: ObjectId | null;
   difficulty: Difficulty | null;
   /** Only questions with this tag. Older attempts have none. */
   tag?: string | null;

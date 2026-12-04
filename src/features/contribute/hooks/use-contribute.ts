@@ -18,6 +18,13 @@ export function useContributeCategories() {
   return useSuspenseQuery(trpc.contribute.categories.queryOptions());
 }
 
+/** Published tracks: a proposed category's track picker. */
+export function useContributeTracks() {
+  const trpc = useTRPC();
+
+  return useSuspenseQuery(trpc.contribute.tracks.queryOptions());
+}
+
 export function useMySubmissions(input: ReturnType<typeof toSubmissionListInput>) {
   const trpc = useTRPC();
 

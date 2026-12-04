@@ -3,10 +3,20 @@ import Link from "next/link";
 import { PixelFrame } from "@/components/common/pixel-frame";
 
 import { CategoryIcon } from "@/features/core/components/category-icon";
-import type { PlayableCategory } from "@/features/core/types/content.types";
+import type { PlayableCategory, Track } from "@/features/core/types/content.types";
 
-/** The play screen's category picker. Categories with no published questions show but can't be picked. */
-export function CategoryGrid({ categories }: { categories: PlayableCategory[] }) {
+/**
+ * One track's categories on the play screen, led by its mixed quiz when more
+ * than one category has questions. Categories with no published questions
+ * show but can't be picked.
+ */
+export function CategoryGrid({
+  track,
+  categories,
+}: {
+  track: Track;
+  categories: PlayableCategory[];
+}) {
   if (categories.length === 0) {
     return (
       <PixelFrame title="no cartridges">
@@ -25,14 +35,14 @@ export function CategoryGrid({ categories }: { categories: PlayableCategory[] })
       {playableCount > 1 && (
         <li>
           <Link
-            href="/play/mix"
+            href={`/play/mix?track=${encodeURIComponent(track.slug)}`}
             className={`${tile} pixel-shadow pixel-press hover:bg-muted outline-offset-4`}
           >
-            <CategoryIcon icon="grid" color="sw-5" size="lg" />
+            <CategoryIcon icon="grid" color={track.color} size="lg" />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="pixel-label text-base">Mixed</span>
+              <span className="pixel-label text-base">Mix {track.name}</span>
               <span className="text-muted-foreground text-sm">
-                Questions from every category, shuffled.
+                Questions from every {track.name} category, shuffled.
               </span>
               <span className="pixel-label text-muted-foreground mt-1 text-[10px]">
                 {categories.reduce((sum, c) => sum + c.questionCount, 0)} questions

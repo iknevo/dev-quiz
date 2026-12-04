@@ -20,7 +20,9 @@ import {
   getMixedCounts,
   getPlayableCategory,
   listPlayableCategories,
+  listPlayableTracks,
 } from "@/features/core/server/categories.service";
+import { getPublishedTrackBySlug, toTrack } from "@/features/core/server/tracks.service";
 import { slugSchema } from "@/features/core/types/category.schema";
 import {
   createTRPCRouter,
@@ -47,6 +49,9 @@ async function ensurePlayer(player: Player | null): Promise<Player> {
 }
 
 export const quizRouter = createTRPCRouter({
+  /** The play screen: published tracks with their playable categories. */
+  tracks: publicProcedure.query(() => listPlayableTracks()),
+
   categories: publicProcedure.query(() => listPlayableCategories()),
 
   category: publicProcedure.input(z.object({ slug: slugSchema })).query(async ({ input }) => {
@@ -57,8 +62,14 @@ export const quizRouter = createTRPCRouter({
     return category;
   }),
 
-  /** Counts for the mixed quiz: every published category together. */
-  mixed: publicProcedure.query(() => getMixedCounts()),
+  /** A track's mixed quiz: the track and the counts over its playable categories. */
+  mixed: publicProcedure.input(z.object({ trackSlug: slugSchema })).query(async ({ input }) => {
+    const track = await getPublishedTrackBySlug(input.trackSlug);
+
+    if (!track) throw new TRPCError({ code: "NOT_FOUND", message: "Track not found" });
+
+    return { track: toTrack(track), counts: await getMixedCounts(track._id) };
+  }),
 
   start: playerProcedure
     .input(quizSetupSchema)

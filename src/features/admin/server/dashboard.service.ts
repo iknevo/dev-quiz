@@ -4,6 +4,7 @@ import {
   attemptsCollection,
   categoriesCollection,
   questionsCollection,
+  tracksCollection,
   usersCollection,
 } from "@/features/core/server/collections";
 import { getQuestionsToFix } from "@/features/core/server/questions-to-fix.service";
@@ -26,6 +27,7 @@ export async function getDashboard() {
     byStatus,
     categories,
     publishedCategories,
+    trackCount,
     questionsToFix,
     openReports,
     pendingReviews,
@@ -48,6 +50,7 @@ export async function getDashboard() {
       .toArray(),
     categoriesCollection().countDocuments(),
     categoriesCollection().countDocuments({ isPublished: true }),
+    tracksCollection().countDocuments(),
     getQuestionsToFix(),
     countOpenReports(),
     countPendingSubmissions(),
@@ -60,7 +63,7 @@ export async function getDashboard() {
     users: { total: users, newThisWeek: newUsers, admins, contributors, banned },
     quizzes: { finished, thisWeek: finishedThisWeek, byGuests: guestFinished },
     questions,
-    categories: { total: categories, published: publishedCategories },
+    categories: { total: categories, published: publishedCategories, tracks: trackCount },
     openReports,
     pendingReviews,
     questionsToFix,

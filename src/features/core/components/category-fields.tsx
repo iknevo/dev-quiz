@@ -1,6 +1,6 @@
 "use client";
 
-import { type CategoryInput, type CategoryValues, slugify } from "../types/category.schema";
+import { type TrackInput, type TrackValues, slugify } from "../types/category.schema";
 import { CATEGORY_COLORS, CATEGORY_ICONS } from "../types/content.constants";
 import { useState } from "react";
 import { type UseFormReturn, useWatch } from "react-hook-form";
@@ -12,7 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 
 import { CATEGORY_ICON_COMPONENTS } from "./category-icon";
 
-export const EMPTY_CATEGORY: CategoryInput = {
+/** Blank name, slug, description, icon and color: the fields tracks and categories share. */
+export const EMPTY_GROUP: TrackInput = {
   name: "",
   slug: "",
   description: "",
@@ -22,19 +23,25 @@ export const EMPTY_CATEGORY: CategoryInput = {
 };
 
 /**
- * Name, slug (follows the name until edited), description, icon and color.
- * Shared by the admin dialog and a contributor's proposed category. Only
- * admins see the Published switch.
+ * Name, slug (follows the name until edited), description, icon and color:
+ * the fields tracks and categories share. Used by the admin track and category
+ * dialogs and a contributor's proposed category. Only admins see the Published
+ * switch. A category form passes its Track picker as `children`, shown first.
  */
 export function CategoryFields({
   form,
   slugTouched: initialSlugTouched = false,
   showPublished = false,
+  slugHint = "Used in URLs and import files.",
+  children,
 }: {
-  form: UseFormReturn<CategoryInput, unknown, CategoryValues>;
-  /** Start with the slug detached from the name (editing an existing category). */
+  // A category form has these fields too (plus trackId): callers cast it.
+  form: UseFormReturn<TrackInput, unknown, TrackValues>;
+  /** Start with the slug detached from the name (editing an existing one). */
   slugTouched?: boolean;
   showPublished?: boolean;
+  slugHint?: string;
+  children?: React.ReactNode;
 }) {
   const [slugTouched, setSlugTouched] = useState(initialSlugTouched);
   const { errors } = form.formState;
@@ -49,6 +56,7 @@ export function CategoryFields({
 
   return (
     <>
+      {children}
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
           id="category-name"
@@ -61,7 +69,7 @@ export function CategoryFields({
           id="category-slug"
           label="Slug"
           autoComplete="off"
-          description="Used in URLs and import files."
+          description={slugHint}
           registration={slugField}
           error={errors.slug}
         />

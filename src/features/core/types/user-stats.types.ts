@@ -21,7 +21,13 @@ export const WEAK_TOPIC_MIN_ANSWERS = 3;
 export const WEAK_TOPIC_BELOW = 80;
 
 /** A tag the player often gets wrong (see getWeakTopics). */
-export type WeakTopic = { tag: string; answered: number; accuracy: number };
+export type WeakTopic = {
+  tag: string;
+  answered: number;
+  accuracy: number;
+  /** Topics are per track: its mixed quiz is where the tag gets practised. */
+  track: { slug: string; name: string };
+};
 
 /** A question the user saved for later. */
 export type BookmarkDoc = {

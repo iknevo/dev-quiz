@@ -6,14 +6,23 @@ import { slugSchema } from "@/features/core/types/category.schema";
 import { DIFFICULTIES } from "@/features/core/types/content.constants";
 import { objectIdSchema, tagSchema } from "@/features/core/types/question.schema";
 
-/** A new quiz. No category means a mixed quiz over every published category. */
-export const quizSetupSchema = z.object({
-  categorySlug: slugSchema.nullable(),
-  tag: tagSchema.nullable().default(null),
-  count: z.literal([...QUIZ_SIZES]),
-  difficulty: z.enum(DIFFICULTIES).nullable().default(null),
-  timed: z.boolean().default(false),
-});
+/**
+ * A new quiz: one category, or a mixed quiz over one track's categories.
+ * Exactly one of `categorySlug` and `trackSlug` is set.
+ */
+export const quizSetupSchema = z
+  .object({
+    categorySlug: slugSchema.nullable(),
+    trackSlug: slugSchema.nullable().default(null),
+    tag: tagSchema.nullable().default(null),
+    count: z.literal([...QUIZ_SIZES]),
+    difficulty: z.enum(DIFFICULTIES).nullable().default(null),
+    timed: z.boolean().default(false),
+  })
+  .refine((s) => (s.categorySlug === null) !== (s.trackSlug === null), {
+    path: ["trackSlug"],
+    message: "Pick a category, or a track for a mixed quiz",
+  });
 
 export type QuizSetup = z.input<typeof quizSetupSchema>;
 

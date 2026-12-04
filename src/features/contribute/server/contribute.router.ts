@@ -9,6 +9,7 @@ import { getQuestionsToFix } from "@/features/core/server/questions-to-fix.servi
 import * as questions from "@/features/core/server/questions.service";
 import { listReports } from "@/features/core/server/reports.service";
 import * as submissions from "@/features/core/server/submissions.service";
+import * as tracks from "@/features/core/server/tracks.service";
 import { DIFFICULTIES } from "@/features/core/types/content.constants";
 import { objectIdSchema, proposalInputSchema } from "@/features/core/types/question.schema";
 import {
@@ -150,6 +151,8 @@ const proposedCategoryRouter = createTRPCRouter({
 export const contributeRouter = createTRPCRouter({
   /** Published categories, for the question form's picker and the format guide. */
   categories: contributorProcedure.query(() => categories.listPublishedCategories()),
+  /** Published tracks, for a proposed category's track picker. */
+  tracks: contributorProcedure.query(() => tracks.listPublishedTracks()),
   questions: questionsRouter,
   submissions: submissionsRouter,
   proposedCategory: proposedCategoryRouter,

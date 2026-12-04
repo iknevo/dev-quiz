@@ -78,6 +78,8 @@ export type SubmissionItemDoc = Review & {
 };
 
 export type ProposedCategoryFields = {
+  /** The track it joins (stored as a string; older proposals may lack it). */
+  trackId: string;
   name: string;
   slug: string;
   description: string;
@@ -131,6 +133,8 @@ export type SubmissionItem = Omit<Review, "reviewedBy"> & {
 
 export type ProposedCategory = Omit<Review, "reviewedBy"> & {
   fields: ProposedCategoryFields;
+  /** Its track's name, or null if the track was deleted. */
+  trackName: string | null;
   createdId: string | null;
 };
 

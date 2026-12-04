@@ -137,7 +137,7 @@ export function SubmissionView({ id }: { id: string }) {
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="font-medium">{s.category.fields.name}</span>
                   <span className="text-muted-foreground font-mono text-xs">
-                    /play/{s.category.fields.slug}
+                    /play/{s.category.fields.slug} · {s.category.trackName ?? "no track"}
                   </span>
                   {s.category.fields.description && (
                     <span className="text-sm">{s.category.fields.description}</span>

@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { TRPCContext } from "@/services/trpc/init";
 import { startTestDb, stopTestDb } from "@/test/test-db";
+import { defaultTrackId } from "@/test/tracks";
 
 let root: typeof import("@/services/trpc/root");
 let mongo: typeof import("@/lib/db");
@@ -40,6 +41,8 @@ beforeAll(async () => {
 
 afterAll(stopTestDb);
 
+let trackId: string;
+
 beforeEach(async () => {
   for (const name of [
     "user",
@@ -48,9 +51,11 @@ beforeEach(async () => {
     "userQuestionStats",
     "questions",
     "categories",
+    "tracks",
   ]) {
     await mongo.db.collection(name).deleteMany({});
   }
+  trackId = await defaultTrackId(mongo.db);
 });
 
 describe("listing", () => {
@@ -164,6 +169,7 @@ describe("dashboard", () => {
     const api = as(admin);
 
     await api.admin.categories.create({
+      trackId,
       name: "React",
       slug: "react",
       icon: "code",

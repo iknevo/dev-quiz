@@ -22,7 +22,7 @@ import { toast } from "@/components/ui/toast";
 
 import { CategoryIcon } from "@/features/core/components/category-icon";
 import { DIFFICULTIES, type Difficulty } from "@/features/core/types/content.constants";
-import type { PlayableCategory, PlayableCounts } from "@/features/core/types/content.types";
+import type { PlayableCategory, PlayableCounts, Track } from "@/features/core/types/content.types";
 import { useSfx } from "@/hooks/use-sfx";
 
 type Level = Difficulty | "any";
@@ -30,16 +30,18 @@ type Level = Difficulty | "any";
 const ANY_TOPIC = "__any__";
 
 /**
- * The quiz setup screen: one category, or (with `category` null) a mixed quiz
- * over every published category. `initialTag` preselects a topic, as the
- * profile's "practice" links do.
+ * The quiz setup screen: one category, or a mixed quiz over one track's
+ * categories (pass `track` and no `category`). `initialTag` preselects a
+ * topic, as the profile's "practice" links do.
  */
 export function QuizSetup({
   category,
+  track = null,
   counts,
   initialTag = null,
 }: {
   category: PlayableCategory | null;
+  track?: Track | null;
   counts: PlayableCounts;
   initialTag?: string | null;
 }) {
@@ -69,6 +71,7 @@ export function QuizSetup({
     try {
       const { attemptId } = await start.mutateAsync({
         categorySlug: category?.slug ?? null,
+        trackSlug: category ? null : (track?.slug ?? null),
         count,
         difficulty: level === "any" ? null : level,
         tag,
@@ -90,14 +93,18 @@ export function QuizSetup({
       <div className="flex flex-col gap-6">
         <div className="flex items-center gap-4">
           <CategoryIcon
-            icon={category?.icon ?? "grid"}
-            color={category?.color ?? "sw-5"}
+            icon={category?.icon ?? track?.icon ?? "grid"}
+            color={category?.color ?? track?.color ?? "sw-5"}
             size="lg"
           />
           <div className="flex flex-col gap-1">
-            <h1 className="text-2xl md:text-3xl">{category?.name ?? "Mixed"}</h1>
+            <h1 className="text-2xl md:text-3xl">
+              {category?.name ?? `Mixed · ${track?.name ?? "all"}`}
+            </h1>
             <p className="text-muted-foreground">
-              {category ? category.description : "Questions from every category, shuffled."}
+              {category
+                ? category.description
+                : `Questions from every ${track?.name ?? ""} category, shuffled.`}
             </p>
           </div>
         </div>

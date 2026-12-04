@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { TRPCContext } from "@/services/trpc/init";
 import { startTestDb, stopTestDb } from "@/test/test-db";
+import { defaultTrackId } from "@/test/tracks";
 
 let root: typeof import("@/services/trpc/root");
 let mongo: typeof import("@/lib/db");
@@ -57,14 +58,18 @@ beforeAll(async () => {
 
 afterAll(stopTestDb);
 
+let trackId: string;
+
 beforeEach(async () => {
-  for (const name of ["questions", "categories", "attempts"]) {
+  for (const name of ["questions", "categories", "attempts", "tracks"]) {
     await mongo.db.collection(name).deleteMany({});
   }
+  trackId = await defaultTrackId(mongo.db);
 
   const api = admin();
 
   await api.admin.categories.create({
+    trackId,
     name: "React",
     slug: "react",
     icon: "code",
@@ -72,6 +77,7 @@ beforeEach(async () => {
     isPublished: true,
   });
   await api.admin.categories.create({
+    trackId,
     name: "Hidden",
     slug: "hidden",
     icon: "code",
@@ -247,6 +253,7 @@ describe("mixed and topic quizzes", () => {
     const api = admin();
 
     await api.admin.categories.create({
+      trackId,
       name: "CSS",
       slug: "css",
       icon: "layout",
@@ -283,24 +290,127 @@ describe("mixed and topic quizzes", () => {
     };
   }
 
-  it("draws a mixed quiz from every published category, never a hidden one", async () => {
+  /** A published "Data" track with a published "sql" category and one question. */
+  async function addDataTrack() {
+    const api = admin();
+    const data = await api.admin.tracks.create({
+      name: "Data",
+      slug: "data",
+      icon: "database",
+      color: "sw-3",
+      isPublished: true,
+    });
+
+    await api.admin.categories.create({
+      trackId: data.id,
+      name: "SQL",
+      slug: "sql",
+      icon: "database",
+      color: "sw-3",
+      isPublished: true,
+    });
+    await api.admin.questions.importCommit({
+      publish: true,
+      file: { version: 1, category: "sql", questions: [row(1, { prompt: "What does JOIN do?" })] },
+    });
+
+    return data;
+  }
+
+  it("draws a mixed quiz from its track's published categories only", async () => {
     await addCategories();
+    await addDataTrack();
     const api = as({ guest: GUEST_A });
-    const { attemptId } = await api.quiz.start({ categorySlug: null, count: 20 });
+    const { attemptId } = await api.quiz.start({
+      categorySlug: null,
+      trackSlug: "webdev",
+      count: 20,
+    });
 
     await api.quiz.finish({ attemptId });
     const { results, slugs } = await categoriesOf(api, attemptId);
 
     expect(results.total).toBe(11);
     expect([...slugs].sort()).toEqual(["css", "react"]);
-    expect(results.category).toMatchObject({ name: "Mixed", slug: "" });
+    expect(results.category).toMatchObject({
+      name: "Mixed · Web development",
+      slug: "",
+      trackSlug: "webdev",
+    });
     expect(results.replay).toEqual({
       kind: "quiz",
-      input: { categorySlug: null, count: 20, difficulty: null, tag: null, timed: false },
+      input: {
+        categorySlug: null,
+        trackSlug: "webdev",
+        count: 20,
+        difficulty: null,
+        tag: null,
+        timed: false,
+      },
+    });
+
+    const data = await api.quiz.start({ categorySlug: null, trackSlug: "data", count: 20 });
+
+    await api.quiz.finish({ attemptId: data.attemptId });
+    expect([...(await categoriesOf(api, data.attemptId)).slugs]).toEqual(["sql"]);
+  });
+
+  it("needs exactly one of a category and a track", async () => {
+    const api = as({ guest: GUEST_A });
+
+    await expect(api.quiz.start({ categorySlug: null, count: 5 })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+    await expect(
+      api.quiz.start({ categorySlug: "react", trackSlug: "webdev", count: 5 })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(
+      api.quiz.start({ categorySlug: null, trackSlug: "nope", count: 5 })
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("hides a track's categories while the track is unpublished", async () => {
+    const data = await addDataTrack();
+
+    expect(
+      (await as({}).quiz.tracks()).map((t) => [t.slug, t.categories.map((c) => c.slug)])
+    ).toEqual([
+      ["webdev", ["react"]],
+      ["data", ["sql"]],
+    ]);
+
+    await admin().admin.tracks.setPublished({ id: data.id, isPublished: false });
+
+    expect((await as({}).quiz.tracks()).map((t) => t.slug)).toEqual(["webdev"]);
+    await expect(
+      as({ guest: GUEST_A }).quiz.start({ categorySlug: "sql", count: 5 })
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(as({}).quiz.mixed({ trackSlug: "data" })).rejects.toMatchObject({
+      code: "NOT_FOUND",
     });
   });
 
-  it("filters by tag, within a category or across all of them", async () => {
+  it("can't replay an older mixed quiz from before tracks", async () => {
+    const api = as({ guest: GUEST_A });
+    const { attemptId } = await api.quiz.start({
+      categorySlug: null,
+      trackSlug: "webdev",
+      count: 5,
+    });
+    const { ObjectId } = await import("mongodb");
+
+    await mongo.db
+      .collection("attempts")
+      .updateOne({ _id: new ObjectId(attemptId) }, { $unset: { trackId: "" } });
+    await api.quiz.finish({ attemptId });
+
+    const results = await api.quiz.results({ attemptId });
+
+    expect(results.category.name).toBe("Mixed");
+    expect(results.replay).toBeNull();
+  });
+
+  it("filters by tag, within a category or across a track", async () => {
     await addCategories();
     await mongo.db.collection("questions").updateMany(
       { prompt: { $in: ["Question number 0?", "Question number 1?"] } },
@@ -311,7 +421,12 @@ describe("mixed and topic quizzes", () => {
     const api = as({ guest: GUEST_A });
 
     const inReact = await api.quiz.start({ categorySlug: "react", tag: "hooks", count: 10 });
-    const everywhere = await api.quiz.start({ categorySlug: null, tag: "hooks", count: 10 });
+    const everywhere = await api.quiz.start({
+      categorySlug: null,
+      trackSlug: "webdev",
+      tag: "hooks",
+      count: 10,
+    });
 
     for (const { attemptId } of [inReact, everywhere]) await api.quiz.finish({ attemptId });
 
@@ -323,7 +438,11 @@ describe("mixed and topic quizzes", () => {
     expect(all.results.total).toBe(3);
     expect([...all.slugs].sort()).toEqual(["css", "react"]);
     expect(all.docs.every((d) => d.tags.includes("hooks"))).toBe(true);
-    expect(all.results.replay?.input).toMatchObject({ categorySlug: null, tag: "hooks" });
+    expect(all.results.replay?.input).toMatchObject({
+      categorySlug: null,
+      trackSlug: "webdev",
+      tag: "hooks",
+    });
 
     await expect(
       api.quiz.start({ categorySlug: "react", tag: "nope", count: 5 })
@@ -332,7 +451,7 @@ describe("mixed and topic quizzes", () => {
 
   it("counts published questions per tag for the setup screens", async () => {
     await addCategories();
-    const mixed = await as({}).quiz.mixed();
+    const { counts: mixed } = await as({}).quiz.mixed({ trackSlug: "webdev" });
     const css = await as({}).quiz.category({ slug: "css" });
 
     expect(mixed.questionCount).toBe(11);
@@ -348,7 +467,13 @@ describe("mixed and topic quizzes", () => {
 
   it("reserves the mix slug for the mixed quiz", async () => {
     await expect(
-      admin().admin.categories.create({ name: "Mix", slug: "mix", icon: "code", color: "sw-2" })
+      admin().admin.categories.create({
+        trackId,
+        name: "Mix",
+        slug: "mix",
+        icon: "code",
+        color: "sw-2",
+      })
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 });

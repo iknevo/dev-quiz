@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { TRPCContext } from "@/services/trpc/init";
 import { startTestDb, stopTestDb } from "@/test/test-db";
+import { defaultTrackId } from "@/test/tracks";
 
 let root: typeof import("@/services/trpc/root");
 let mongo: typeof import("@/lib/db");
@@ -76,6 +77,8 @@ beforeAll(async () => {
 
 afterAll(stopTestDb);
 
+let trackId: string;
+
 beforeEach(async () => {
   for (const name of [
     "questions",
@@ -84,9 +87,11 @@ beforeEach(async () => {
     "userQuestionStats",
     "bookmarks",
     "questionReports",
+    "tracks",
   ]) {
     await mongo.db.collection(name).deleteMany({});
   }
+  trackId = await defaultTrackId(mongo.db);
 
   const admin = as({ user: "admin", role: "admin" });
 
@@ -95,6 +100,7 @@ beforeEach(async () => {
     ["CSS", "css"],
   ]) {
     await admin.admin.categories.create({
+      trackId,
       name,
       slug,
       icon: "code",
@@ -279,9 +285,19 @@ describe("weak topics", () => {
     ]);
 
     expect(await as({ user: "u1" }).learner.weakTopics()).toEqual([
-      { tag: "hooks", answered: 4, accuracy: 25 },
-      { tag: "jsx", answered: 3, accuracy: 67 },
-      { tag: "state", answered: 3, accuracy: 67 },
+      {
+        tag: "hooks",
+        answered: 4,
+        accuracy: 25,
+        track: { slug: "webdev", name: "Web development" },
+      },
+      { tag: "jsx", answered: 3, accuracy: 67, track: { slug: "webdev", name: "Web development" } },
+      {
+        tag: "state",
+        answered: 3,
+        accuracy: 67,
+        track: { slug: "webdev", name: "Web development" },
+      },
     ]);
   });
 });

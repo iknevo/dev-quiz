@@ -30,7 +30,7 @@ for (const theme of ["dark", "light"] as const) {
       "/",
       "/play",
       "/play/react",
-      "/play/mix",
+      "/play/mix?track=webdev",
       "/sign-in",
       "/sign-up",
       "/no-such-page",

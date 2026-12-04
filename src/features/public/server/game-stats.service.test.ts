@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 
 import type { TRPCContext } from "@/services/trpc/init";
 import { startTestDb, stopTestDb } from "@/test/test-db";
+import { defaultTrackId } from "@/test/tracks";
 
 let root: typeof import("@/services/trpc/root");
 let mongo: typeof import("@/lib/db");
@@ -29,10 +30,13 @@ beforeAll(async () => {
 
 afterAll(stopTestDb);
 
+let trackId: string;
+
 it("counts playable questions and categories, and this week's finished quizzes", async () => {
-  for (const name of ["questions", "categories", "attempts"]) {
+  for (const name of ["questions", "categories", "attempts", "tracks"]) {
     await mongo.db.collection(name).deleteMany({});
   }
+  trackId = await defaultTrackId(mongo.db);
 
   const api = admin();
 
@@ -42,6 +46,7 @@ it("counts playable questions and categories, and this week's finished quizzes",
     ["hidden", false],
   ] as const) {
     await api.admin.categories.create({
+      trackId,
       name: slug,
       slug,
       icon: "code",
