@@ -6,7 +6,7 @@ import { optionOutcome } from "../utils/grading";
 import { cn } from "cn";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Kbd } from "@/components/common/kbd";
 import { PixelFrame } from "@/components/common/pixel-frame";
@@ -137,6 +137,25 @@ export function QuizRunner({ initial }: { initial: AttemptState }) {
     else void loadNext();
   };
 
+  // A new question takes focus (the Next button that had it is gone), so screen
+  // readers announce it and Tab continues from its options.
+  const questionRef = useRef<HTMLDivElement>(null);
+  const shownIndex = useRef(item?.index);
+
+  useEffect(() => {
+    if (!item || shownIndex.current === item.index) return;
+    shownIndex.current = item.index;
+    questionRef.current?.focus();
+  }, [item]);
+
+  // Once an answer is revealed, Next (or See results) takes focus. autoFocus can't do
+  // this: React reuses the Submit button's element, so nothing new mounts.
+  const advanceRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (phase === "revealed") advanceRef.current?.focus();
+  }, [phase]);
+
   // Keyboard: 1–6 or A–F pick, Enter submits / continues.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -227,11 +246,16 @@ export function QuizRunner({ initial }: { initial: AttemptState }) {
         </PixelFrame>
       ) : (
         <PixelFrame title={`q.${String(item.index + 1).padStart(2, "0")}`}>
-          <div className="flex flex-col gap-4">
+          <div
+            ref={questionRef}
+            tabIndex={-1}
+            aria-label={`Question ${item.index + 1} of ${total}`}
+            className="flex flex-col gap-4 outline-none"
+          >
             <QuestionHeader type={question.type} difficulty={question.difficulty} />
             <QuestionBody prompt={question.prompt} code={question.code} />
 
-            <ol
+            <div
               role={multiple ? "group" : "radiogroup"}
               aria-label={multiple ? "Pick all that apply" : "Pick one"}
               className="flex flex-col gap-2"
@@ -246,9 +270,10 @@ export function QuizRunner({ initial }: { initial: AttemptState }) {
                   role={multiple ? "checkbox" : "radio"}
                   disabled={phase !== "answering"}
                   onToggle={() => toggle(option.id)}
+                  as="div"
                 />
               ))}
-            </ol>
+            </div>
 
             {result && verdict && (
               <div className="animate-pop flex flex-col gap-3" role="status">
@@ -272,7 +297,12 @@ export function QuizRunner({ initial }: { initial: AttemptState }) {
                 {phase === "revealed" ? "continue" : "submit"}
               </p>
               {phase === "revealed" || phase === "finishing" ? (
-                <Button size="lg" onClick={advance} disabled={phase === "finishing"} autoFocus>
+                <Button
+                  ref={advanceRef}
+                  size="lg"
+                  onClick={advance}
+                  disabled={phase === "finishing"}
+                >
                   {isLast ? (
                     <>
                       <FlagIcon />

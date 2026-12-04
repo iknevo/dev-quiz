@@ -40,6 +40,11 @@ type OptionRowProps = {
   onToggle?: () => void;
   role?: "radio" | "checkbox";
   disabled?: boolean;
+  /**
+   * The row's wrapper. "li" inside a real <ol>/<ul>; "div" inside a
+   * role="radiogroup"/"group" container, where list items would be invalid.
+   */
+  as?: "li" | "div";
 };
 
 export function OptionRow({
@@ -50,6 +55,7 @@ export function OptionRow({
   onToggle,
   role,
   disabled,
+  as: Wrapper = "li",
 }: OptionRowProps) {
   const letter = String.fromCharCode(65 + index);
   const content: React.ReactNode = (
@@ -91,11 +97,11 @@ export function OptionRow({
   const className = cn("flex w-full items-center gap-3 border-2 px-3 py-2", ROW[state]);
 
   if (!onToggle) {
-    return <li className={className}>{content}</li>;
+    return <Wrapper className={className}>{content}</Wrapper>;
   }
 
   return (
-    <li>
+    <Wrapper>
       <button
         type="button"
         role={role}
@@ -110,6 +116,6 @@ export function OptionRow({
       >
         {content}
       </button>
-    </li>
+    </Wrapper>
   );
 }

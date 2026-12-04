@@ -11,7 +11,7 @@ export function ExplanationPanel({ explanation }: { explanation: string }) {
       {explanation.trim() ? (
         <Markdown>{explanation}</Markdown>
       ) : (
-        <p className="text-muted-foreground italic">The explanation appears here.</p>
+        <p className="text-foreground italic">The explanation appears here.</p>
       )}
     </div>
   );

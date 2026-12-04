@@ -28,7 +28,7 @@ export function AuthLayout({
   footer?: React.ReactNode;
 }) {
   return (
-    <main className="grid flex-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+    <main id="main" className="grid flex-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <aside className="border-pixel-shadow bg-background text-foreground relative hidden overflow-hidden border-r-2 lg:block">
         <AuthBackground />
         {/* Scrim so the copy stays readable over the brightest pixels. */}
