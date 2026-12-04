@@ -5,6 +5,7 @@ import { Geist, Geist_Mono, Jersey_10 } from "next/font/google";
 import { cn } from "@/lib/utils";
 
 import { SiteHeader } from "@/components/common/site-header";
+import { Signature } from "@/components/ui/signature";
 
 import "./globals.css";
 import { UserMenu } from "@/features/auth/components/user-menu";
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Providers>
           <SiteHeader account={<UserMenu />} />
           {children}
+          <Signature />
           <ReactQueryDevtools initialIsOpen={false} />
         </Providers>
       </body>
