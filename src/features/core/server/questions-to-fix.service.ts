@@ -1,13 +1,19 @@
 import "server-only";
 
-import { MIN_ANSWERS_TO_JUDGE, type QuestionToFix } from "../types/questions-to-fix.types";
+import {
+  FIX_ACCURACY_BELOW,
+  MIN_ANSWERS_TO_JUDGE,
+  type QuestionToFix,
+} from "../types/questions-to-fix.types";
 import type { ObjectId } from "mongodb";
 
 import { questionsCollection } from "./collections";
 
 /**
- * The hardest published questions: often a wrong answer key, a misleading
- * prompt or a missing option. Ties go to the most answered.
+ * Published questions most players get wrong (accuracy under
+ * FIX_ACCURACY_BELOW%, with enough answers to judge): often a wrong answer
+ * key, a misleading prompt or a missing option. Lowest accuracy first; ties go
+ * to the most answered.
  */
 export async function getQuestionsToFix(limit = 10): Promise<QuestionToFix[]> {
   const rows = await questionsCollection()
@@ -20,6 +26,7 @@ export async function getQuestionsToFix(limit = 10): Promise<QuestionToFix[]> {
     }>([
       { $match: { status: "published", "stats.answered": { $gte: MIN_ANSWERS_TO_JUDGE } } },
       { $addFields: { accuracy: { $divide: ["$stats.correct", "$stats.answered"] } } },
+      { $match: { accuracy: { $lt: FIX_ACCURACY_BELOW / 100 } } },
       { $sort: { accuracy: 1, "stats.answered": -1 } },
       { $limit: limit },
       {
