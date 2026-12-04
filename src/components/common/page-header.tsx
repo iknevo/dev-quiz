@@ -1,6 +1,7 @@
 import type * as React from "react";
 
-export function AdminPageHeader({
+/** A page title with an optional description and actions (admin and contributor areas). */
+export function PageHeader({
   title,
   description,
   actions,

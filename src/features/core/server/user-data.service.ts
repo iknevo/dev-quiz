@@ -5,6 +5,7 @@ import {
   bookmarksCollection,
   questionReportsCollection,
   questionsCollection,
+  submissionsCollection,
   userQuestionStatsCollection,
 } from "./collections";
 
@@ -13,8 +14,9 @@ import {
  * collections (user, session, account), which Better Auth deletes itself.
  * Runs from the `beforeDelete` hook when an account is deleted.
  *
- * Questions the user wrote stay, without an author. `questions.stats` holds
- * only totals, so it is left alone.
+ * Questions the user wrote stay, without an author, and their submissions
+ * (proposals) go: anything approved already lives in `questions`.
+ * `questions.stats` holds only totals, so it is left alone.
  */
 export async function deleteUserData(userId: string) {
   await Promise.all([
@@ -23,5 +25,6 @@ export async function deleteUserData(userId: string) {
     bookmarksCollection().deleteMany({ userId }),
     questionReportsCollection().deleteMany({ userId }),
     questionsCollection().updateMany({ authorId: userId }, { $set: { authorId: null } }),
+    submissionsCollection().deleteMany({ authorId: userId }),
   ]);
 }

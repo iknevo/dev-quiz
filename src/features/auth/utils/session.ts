@@ -7,12 +7,13 @@ import { cache } from "react";
 import { auth } from "@/lib/auth";
 
 import { safeRedirect } from "./safe-redirect";
+import { type Role, hasRole } from "@/features/core/types/user.types";
 
 /** The current session, deduplicated per request. */
 export const getSession = cache(async () => auth.api.getSession({ headers: await headers() }));
 
 export type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
-export type Role = "user" | "admin";
+export type { Role };
 
 type GuestOnlyOptions = {
   guestOnly: true;
@@ -34,7 +35,7 @@ type SignedInOptions = {
  *
  * - `{ guestOnly: true }`: signed-in visitors are redirected to `returnTo`.
  * - otherwise: guests go to `/sign-in?next=returnTo`; a user below `role` gets a 404,
- *   which hides that the admin area exists.
+ *   which hides that the admin and contributor areas exist.
  *
  * Data access is guarded separately by the tRPC procedures.
  */
@@ -54,7 +55,7 @@ export async function protect(
 
   if (!session) redirect(`/sign-in?next=${encodeURIComponent(returnTo)}`);
 
-  if (options.role === "admin" && session.user.role !== "admin") notFound();
+  if (options.role && !hasRole(session.user.role, options.role)) notFound();
 
   return session;
 }

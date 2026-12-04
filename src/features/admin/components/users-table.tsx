@@ -5,6 +5,8 @@ import { toUserListInput, userSearchParams } from "../utils/user-search-params";
 import Link from "next/link";
 import { useQueryStates } from "nuqs";
 
+import { OptionSelect } from "@/components/common/option-select";
+import { PageHeader } from "@/components/common/page-header";
 import { PixelFrame } from "@/components/common/pixel-frame";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { ChevronLeftIcon, ChevronRightIcon, SearchIcon } from "@/components/icons";
@@ -20,9 +22,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-import { AdminPageHeader } from "./admin-page-header";
-import { OptionSelect } from "./option-select";
 import { UserActions } from "./user-actions";
+import { RoleBadge } from "@/features/core/components/role-badge";
+import type { Role } from "@/features/core/types/user.types";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
@@ -36,7 +38,7 @@ export function UsersTable({ currentUserId }: { currentUserId: string }) {
 
   return (
     <>
-      <AdminPageHeader
+      <PageHeader
         title="Users"
         description="Find players, manage admins, and ban accounts that break the rules."
       />
@@ -60,9 +62,10 @@ export function UsersTable({ currentUserId }: { currentUserId: string }) {
           label="Role"
           allLabel="Any role"
           value={params.role}
-          onChange={(role) => setFilter({ role: role as "admin" | "user" | null })}
+          onChange={(role) => setFilter({ role: role as Role | null })}
           options={[
             { value: "admin", label: "Admins" },
+            { value: "contributor", label: "Contributors" },
             { value: "user", label: "Players" },
           ]}
           className="w-36"
@@ -141,9 +144,7 @@ export function UsersTable({ currentUserId }: { currentUserId: string }) {
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
-                        <Badge variant={user.role === "admin" ? "accent" : "secondary"}>
-                          {user.role}
-                        </Badge>
+                        <RoleBadge role={user.role} />
                         {user.banned && <Badge variant="destructive">banned</Badge>}
                         {!user.emailVerified && <Badge variant="outline">unverified</Badge>}
                       </div>

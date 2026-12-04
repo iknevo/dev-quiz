@@ -1,10 +1,11 @@
 "use client";
 
 import { useAdminCategories, useCategoryMutations } from "../hooks/use-admin-categories";
-import { toastError } from "../utils/toast-error";
 import Link from "next/link";
 import { useState } from "react";
 
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { PageHeader } from "@/components/common/page-header";
 import { PixelFrame } from "@/components/common/pixel-frame";
 import {
   ChevronDownIcon,
@@ -25,11 +26,10 @@ import {
 } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 
-import { AdminPageHeader } from "./admin-page-header";
 import { CategoryDialog } from "./category-dialog";
-import { ConfirmDialog } from "./confirm-dialog";
 import { CategoryIcon } from "@/features/core/components/category-icon";
 import type { CategoryWithCounts } from "@/features/core/types/content.types";
+import { toastError } from "@/utils/toast-error";
 
 export function CategoriesManager() {
   const { data: categories } = useAdminCategories();
@@ -57,7 +57,7 @@ export function CategoriesManager() {
 
   return (
     <>
-      <AdminPageHeader
+      <PageHeader
         title="Categories"
         description="Group questions by topic. Order here is the order players see."
         actions={

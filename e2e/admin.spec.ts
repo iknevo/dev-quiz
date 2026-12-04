@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { setRole, signIn, signUp } from "./helpers";
+import { pickRole, setRole, signIn, signUp } from "./helpers";
 
 test("admins manage content and users; a banned user learns why", async ({ browser }) => {
   const admin = await browser.newPage();
@@ -40,14 +40,14 @@ test("admins manage content and users; a banned user learns why", async ({ brows
 
   const actions = () => admin.getByRole("button", { name: "Actions for Grace Player" });
 
-  await actions().click();
-  await admin.getByRole("menuitem", { name: "Make admin", exact: true }).click();
+  const setRoleTo = (label: string) => pickRole(admin, "Grace Player", label);
+
+  await setRoleTo("Admin");
   await expect(admin.getByText("Now an admin").first()).toBeVisible();
   expect((await player.goto("/admin"))?.status()).toBe(200);
 
-  await actions().click();
-  await admin.getByRole("menuitem", { name: "Remove admin", exact: true }).click();
-  await expect(admin.getByText("Admin role removed").first()).toBeVisible();
+  await setRoleTo("Player");
+  await expect(admin.getByText("Now a player").first()).toBeVisible();
 
   await actions().click();
   await admin.getByRole("menuitem", { name: "Ban…" }).click();

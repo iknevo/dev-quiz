@@ -28,6 +28,13 @@ It ships with about 190 questions on React, HTML, CSS, JavaScript, networking, p
 - **Report a question:** tell the admins when an answer looks wrong or the wording is unclear.
 - **Account settings:** change your name and password, connect GitHub or Google, and delete your account (confirmed by email).
 
+**For contributors**
+
+- **Propose questions:** write one with the same editor and live preview admins use, or import a JSON file next to a guide to the format.
+- **Improve existing ones:** propose an edit to any live question, starting from player reports and the list of questions players get wrong most.
+- **Propose a category:** name it, add its questions, and send it all for review together.
+- **My submissions:** where each proposal stands, with the admin's notes on anything sent back. Fix it and resubmit.
+
 **For admins**
 
 - **Dashboard:** totals, and "questions to fix": the published questions players get wrong most often.
@@ -35,6 +42,7 @@ It ships with about 190 questions on React, HTML, CSS, JavaScript, networking, p
 - **Categories:** create them, publish them and set their order.
 - **Users:** search, change roles, ban with a reason and an end date, and sign a user out everywhere.
 - **Reports inbox:** player reports, to resolve or dismiss.
+- **Review queue:** contributors' proposals, item by item, with a field-by-field diff for edits. Approve, fix it yourself and approve your version, or send it back with a note, then apply all decisions at once. Nothing a contributor writes goes live without approval.
 
 **Under the hood**
 
@@ -103,7 +111,7 @@ To get into the admin area, sign up in the app (the verification link appears in
 bun run admin:promote you@example.com
 ```
 
-Sign out and back in, and **Admin** appears in the account menu.
+Sign out and back in, and **Admin** appears in the account menu. To let someone propose questions without admin rights, open **Users**, then their actions menu, **Role**, **Contributor**; **Contribute** then appears in their account menu.
 
 ## Scripts
 

@@ -13,6 +13,7 @@ import {
   BookmarkIcon,
   ChartIcon,
   LogoutIcon,
+  PencilIcon,
   ShieldIcon,
   SlidersIcon,
   UserIcon,
@@ -29,6 +30,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
+
+import { hasRole } from "@/features/core/types/user.types";
 
 /** Header account control: a sign-in button for guests, a menu for signed-in users. */
 export function UserMenu() {
@@ -98,6 +101,11 @@ export function UserMenu() {
         <DropdownMenuItem onClick={() => router.push("/settings")}>
           <SlidersIcon /> Settings
         </DropdownMenuItem>
+        {hasRole(user.role, "contributor") && (
+          <DropdownMenuItem onClick={() => router.push("/contribute")}>
+            <PencilIcon /> Contribute
+          </DropdownMenuItem>
+        )}
         {user.role === "admin" && (
           <DropdownMenuItem onClick={() => router.push("/admin")}>
             <ShieldIcon /> Admin

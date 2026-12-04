@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { PageHeader } from "@/components/common/page-header";
 import { buttonVariants } from "@/components/ui/button";
 
-import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
-import { QuestionsToFix } from "@/features/admin/components/questions-to-fix";
 import { protect } from "@/features/auth/utils/session";
+import { QuestionsToFix } from "@/features/core/components/questions-to-fix";
 import { caller } from "@/services/trpc/server";
 
 export const metadata: Metadata = { title: "Admin", robots: { index: false } };
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export default async function AdminDashboardPage() {
   const { user } = await protect({ role: "admin", returnTo: "/admin" });
@@ -17,7 +19,14 @@ export default async function AdminDashboardPage() {
     {
       label: "Users",
       value: dashboard.users.total,
-      detail: `+${dashboard.users.newThisWeek} this week · ${dashboard.users.admins} admin${dashboard.users.admins === 1 ? "" : "s"}${dashboard.users.banned ? ` · ${dashboard.users.banned} banned` : ""}`,
+      detail: [
+        `+${dashboard.users.newThisWeek} this week`,
+        plural(dashboard.users.admins, "admin"),
+        dashboard.users.contributors && plural(dashboard.users.contributors, "contributor"),
+        dashboard.users.banned && `${dashboard.users.banned} banned`,
+      ]
+        .filter(Boolean)
+        .join(" · "),
       href: "/admin/users",
     },
     {
@@ -38,6 +47,12 @@ export default async function AdminDashboardPage() {
       href: "/admin/categories",
     },
     {
+      label: "Pending reviews",
+      value: dashboard.pendingReviews,
+      detail: dashboard.pendingReviews ? "Contributors are waiting" : "Queue is empty",
+      href: "/admin/review",
+    },
+    {
       label: "Open reports",
       value: dashboard.openReports,
       detail: dashboard.openReports ? "Players flagged a problem" : "Nothing flagged",
@@ -47,7 +62,7 @@ export default async function AdminDashboardPage() {
 
   return (
     <>
-      <AdminPageHeader
+      <PageHeader
         title="Dashboard"
         description={`Welcome back, ${user.name}.`}
         actions={

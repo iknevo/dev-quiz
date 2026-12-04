@@ -192,24 +192,46 @@ export type ImportPreviewRow = {
   errors: string[];
 };
 
-type CheckedRow = ImportPreviewRow & {
-  fields?: ReturnType<typeof rowToQuestionFields> & { categoryId: ObjectId; contentHash: string };
+export type CheckedRow = ImportPreviewRow & {
+  fields?: ReturnType<typeof rowToQuestionFields> & {
+    /** null only for the "proposed" scope: the submission's own new category. */
+    categoryId: ObjectId | null;
+    contentHash: string;
+  };
 };
+
+/**
+ * Which categories an import may target:
+ * - `any`: every category (admins).
+ * - `published`: only live ones (contributors adding to the bank).
+ * - `proposed`: a contributor's new category, not created yet. Every row goes
+ *   there and its own `category` is ignored.
+ */
+export type ImportScope =
+  { kind: "any" } | { kind: "published" } | { kind: "proposed"; slug: string };
 
 const issueText = (error: z.ZodError) =>
   error.issues.map((i) => (i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message));
 
 /** Validate a whole file without writing anything. Throws BAD_REQUEST for a bad envelope. */
-async function checkImport(file: unknown): Promise<CheckedRow[]> {
+export async function checkImport(
+  file: unknown,
+  scope: ImportScope = { kind: "any" }
+): Promise<CheckedRow[]> {
   const envelope = importFileSchema.safeParse(file);
 
   if (!envelope.success) {
     throw new TRPCError({ code: "BAD_REQUEST", message: issueText(envelope.error).join("; ") });
   }
 
-  const categories = await categoriesCollection()
-    .find({}, { projection: { _id: 1, slug: 1 } })
-    .toArray();
+  const categories =
+    scope.kind === "proposed"
+      ? []
+      : await categoriesCollection()
+          .find(scope.kind === "published" ? { isPublished: true } : {}, {
+            projection: { _id: 1, slug: 1 },
+          })
+          .toArray();
   const categoryIds = new Map(categories.map((c) => [c.slug, c._id]));
 
   const rows: CheckedRow[] = envelope.data.questions.map((raw, index) => {
@@ -218,7 +240,10 @@ async function checkImport(file: unknown): Promise<CheckedRow[]> {
       index,
       prompt: typeof loose.prompt === "string" ? loose.prompt.slice(0, 160) : "",
       category:
-        (typeof loose.category === "string" ? loose.category : envelope.data.category) ?? null,
+        scope.kind === "proposed"
+          ? scope.slug
+          : ((typeof loose.category === "string" ? loose.category : envelope.data.category) ??
+            null),
       type: null,
       difficulty: null,
     };
@@ -227,6 +252,20 @@ async function checkImport(file: unknown): Promise<CheckedRow[]> {
     if (!parsed.success) return { ...base, status: "invalid", errors: issueText(parsed.error) };
 
     const row: ImportRow = parsed.data;
+    const fields = rowToQuestionFields(row);
+    const hash = contentHash(fields.prompt, fields.code?.source);
+
+    if (scope.kind === "proposed") {
+      return {
+        ...base,
+        type: row.type,
+        difficulty: row.difficulty,
+        status: "valid",
+        errors: [],
+        fields: { ...fields, categoryId: null, contentHash: hash },
+      };
+    }
+
     const slug = row.category ?? envelope.data.category;
     const categoryId = slug ? categoryIds.get(slug) : undefined;
     const checked = { ...base, type: row.type, difficulty: row.difficulty, category: slug ?? null };
@@ -239,20 +278,22 @@ async function checkImport(file: unknown): Promise<CheckedRow[]> {
       };
     }
     if (!categoryId) {
-      return { ...checked, status: "invalid", errors: [`Unknown category "${slug}"`] };
+      return {
+        ...checked,
+        status: "invalid",
+        errors: [
+          scope.kind === "published"
+            ? `Unknown or unpublished category "${slug}"`
+            : `Unknown category "${slug}"`,
+        ],
+      };
     }
-
-    const fields = rowToQuestionFields(row);
 
     return {
       ...checked,
       status: "valid",
       errors: [],
-      fields: {
-        ...fields,
-        categoryId,
-        contentHash: contentHash(fields.prompt, fields.code?.source),
-      },
+      fields: { ...fields, categoryId, contentHash: hash },
     };
   });
 
@@ -286,9 +327,8 @@ async function checkImport(file: unknown): Promise<CheckedRow[]> {
   return rows;
 }
 
-export async function previewImport(file: unknown) {
-  const rows = await checkImport(file);
-
+/** The rows and counts an import screen shows, without the parsed fields. */
+export function toImportPreview(rows: CheckedRow[]) {
   return {
     rows: rows.map(
       ({ index, status, prompt, category, type, difficulty, errors }): ImportPreviewRow => ({
@@ -307,6 +347,12 @@ export async function previewImport(file: unknown) {
       duplicate: rows.filter((r) => r.status === "duplicate").length,
     },
   };
+}
+
+export type ImportPreview = ReturnType<typeof toImportPreview>;
+
+export async function previewImport(file: unknown) {
+  return toImportPreview(await checkImport(file));
 }
 
 /** Re-checks the file on the server and inserts only the valid rows. */

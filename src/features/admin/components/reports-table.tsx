@@ -2,10 +2,10 @@
 
 import { useReportList, useSetReportStatus } from "../hooks/use-admin-reports";
 import { reportSearchParams, toReportListInput } from "../utils/report-search-params";
-import { toastError } from "../utils/toast-error";
 import Link from "next/link";
 import { useQueryStates } from "nuqs";
 
+import { PageHeader } from "@/components/common/page-header";
 import { PixelFrame } from "@/components/common/pixel-frame";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import {
@@ -27,12 +27,12 @@ import {
 } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 
-import { AdminPageHeader } from "./admin-page-header";
 import {
   REPORT_REASON_LABELS,
   REPORT_STATUSES,
   type ReportStatus,
 } from "@/features/core/types/report.types";
+import { toastError } from "@/utils/toast-error";
 
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 
@@ -63,7 +63,7 @@ export function ReportsTable() {
 
   return (
     <>
-      <AdminPageHeader
+      <PageHeader
         title="Reports"
         description="Problems players flagged on questions. Fix the question, then resolve the report."
       />

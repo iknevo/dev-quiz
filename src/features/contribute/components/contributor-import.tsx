@@ -1,0 +1,50 @@
+"use client";
+
+import { useSubmissionMutations } from "../hooks/use-contribute";
+import { useRouter } from "next/navigation";
+
+import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
+
+import { JsonImport } from "@/features/core/components/json-import";
+import { useSfx } from "@/hooks/use-sfx";
+import { toastError } from "@/utils/toast-error";
+
+/** Upload, check, then send the valid rows for review as one submission. */
+export function ContributorImport() {
+  const router = useRouter();
+  const { play } = useSfx();
+  const { importPreview, submitImport } = useSubmissionMutations();
+
+  return (
+    <JsonImport
+      check={(file) => importPreview.mutateAsync({ file })}
+      footer={({ file, preview }) => (
+        <div className="flex justify-end">
+          <Button
+            disabled={preview.counts.valid === 0 || submitImport.isPending}
+            onClick={() =>
+              submitImport.mutate(
+                { file },
+                {
+                  onSuccess: ({ id, submitted, skipped }) => {
+                    play("finish");
+                    toast.add({
+                      type: "success",
+                      title: `Sent ${submitted} question(s) for review`,
+                      description: skipped ? `Skipped ${skipped}.` : undefined,
+                    });
+                    router.push(`/contribute/submissions/${id}`);
+                  },
+                  onError: (error) => toastError("Couldn't submit the file", error),
+                }
+              )
+            }
+          >
+            Submit {preview.counts.valid} valid question(s)
+          </Button>
+        </div>
+      )}
+    />
+  );
+}

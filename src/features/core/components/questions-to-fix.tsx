@@ -1,4 +1,4 @@
-import { MIN_ANSWERS_TO_JUDGE, type QuestionToFix } from "../server/dashboard.service";
+import { MIN_ANSWERS_TO_JUDGE, type QuestionToFix } from "../types/questions-to-fix.types";
 import Link from "next/link";
 
 import { PixelFrame } from "@/components/common/pixel-frame";
@@ -13,7 +13,14 @@ import {
 } from "@/components/ui/table";
 
 /** The hardest published questions: worth checking for a wrong key or a misleading prompt. */
-export function QuestionsToFix({ questions }: { questions: QuestionToFix[] }) {
+export function QuestionsToFix({
+  questions,
+  hrefFor = (id) => `/admin/questions/${id}`,
+}: {
+  questions: QuestionToFix[];
+  /** Where each question links: its admin edit page, or a contributor's "propose edit" page. */
+  hrefFor?: (id: string) => string;
+}) {
   return (
     <PixelFrame title="questions to fix">
       {questions.length === 0 ? (
@@ -39,7 +46,7 @@ export function QuestionsToFix({ questions }: { questions: QuestionToFix[] }) {
                 <TableRow key={q.id}>
                   <TableCell className="max-w-md whitespace-normal">
                     <Link
-                      href={`/admin/questions/${q.id}`}
+                      href={hrefFor(q.id)}
                       className="line-clamp-2 underline-offset-4 hover:underline"
                     >
                       {q.prompt}

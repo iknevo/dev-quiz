@@ -7,17 +7,18 @@ import {
   useQuestionMutations,
   useQuestionTags,
 } from "../hooks/use-admin-questions";
-import { downloadJson } from "../utils/download-json";
 import {
   questionSearchParams,
   toQuestionFilter,
   toQuestionListInput,
 } from "../utils/question-search-params";
-import { toastError } from "../utils/toast-error";
 import Link from "next/link";
 import { useQueryStates } from "nuqs";
 import { useState } from "react";
 
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { OptionSelect } from "@/components/common/option-select";
+import { PageHeader } from "@/components/common/page-header";
 import { PixelFrame } from "@/components/common/pixel-frame";
 import {
   ArchiveIcon,
@@ -42,9 +43,6 @@ import {
 } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 
-import { AdminPageHeader } from "./admin-page-header";
-import { ConfirmDialog } from "./confirm-dialog";
-import { OptionSelect } from "./option-select";
 import { StatusBadge } from "./status-badge";
 import { DifficultyBadge } from "@/features/core/components/difficulty-badge";
 import {
@@ -53,6 +51,8 @@ import {
   type QuestionStatus,
 } from "@/features/core/types/content.constants";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { downloadJson } from "@/utils/download-json";
+import { toastError } from "@/utils/toast-error";
 
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 
@@ -160,7 +160,7 @@ export function QuestionsTable() {
 
   return (
     <>
-      <AdminPageHeader
+      <PageHeader
         title="Questions"
         description="Write, review and publish the question bank."
         actions={

@@ -1,27 +1,15 @@
 import "server-only";
 
-import type { ObjectId } from "mongodb";
-
 import {
   attemptsCollection,
   categoriesCollection,
   questionsCollection,
   usersCollection,
 } from "@/features/core/server/collections";
+import { getQuestionsToFix } from "@/features/core/server/questions-to-fix.service";
 import { countOpenReports } from "@/features/core/server/reports.service";
+import { countPendingSubmissions } from "@/features/core/server/submissions.service";
 import type { QuestionStatus } from "@/features/core/types/content.constants";
-
-/** Questions with fewer answers than this are too new to judge. */
-export const MIN_ANSWERS_TO_JUDGE = 5;
-
-export type QuestionToFix = {
-  id: string;
-  prompt: string;
-  category: string;
-  answered: number;
-  correct: number;
-  accuracy: number;
-};
 
 export async function getDashboard() {
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
@@ -30,6 +18,7 @@ export async function getDashboard() {
     users,
     newUsers,
     admins,
+    contributors,
     banned,
     finished,
     finishedThisWeek,
@@ -37,12 +26,14 @@ export async function getDashboard() {
     byStatus,
     categories,
     publishedCategories,
-    toFix,
+    questionsToFix,
     openReports,
+    pendingReviews,
   ] = await Promise.all([
     usersCollection().countDocuments(),
     usersCollection().countDocuments({ createdAt: { $gte: weekAgo } }),
     usersCollection().countDocuments({ role: "admin" }),
+    usersCollection().countDocuments({ role: "contributor" }),
     usersCollection().countDocuments({
       banned: true,
       $or: [{ banExpires: null }, { banExpires: { $gt: now } }],
@@ -57,52 +48,22 @@ export async function getDashboard() {
       .toArray(),
     categoriesCollection().countDocuments(),
     categoriesCollection().countDocuments({ isPublished: true }),
-    // The hardest published questions: often a wrong answer key, a misleading
-    // prompt or a missing option. Ties go to the most answered.
-    questionsCollection()
-      .aggregate<{
-        _id: ObjectId;
-        prompt: string;
-        stats: { answered: number; correct: number };
-        category: { name: string }[];
-        accuracy: number;
-      }>([
-        { $match: { status: "published", "stats.answered": { $gte: MIN_ANSWERS_TO_JUDGE } } },
-        { $addFields: { accuracy: { $divide: ["$stats.correct", "$stats.answered"] } } },
-        { $sort: { accuracy: 1, "stats.answered": -1 } },
-        { $limit: 10 },
-        {
-          $lookup: {
-            from: "categories",
-            localField: "categoryId",
-            foreignField: "_id",
-            as: "category",
-            pipeline: [{ $project: { name: 1 } }],
-          },
-        },
-        { $project: { prompt: 1, stats: 1, category: 1, accuracy: 1 } },
-      ])
-      .toArray(),
+    getQuestionsToFix(),
     countOpenReports(),
+    countPendingSubmissions(),
   ]);
   const questions = { draft: 0, published: 0, archived: 0 };
 
   for (const row of byStatus) questions[row._id] += row.n;
 
   return {
-    users: { total: users, newThisWeek: newUsers, admins, banned },
+    users: { total: users, newThisWeek: newUsers, admins, contributors, banned },
     quizzes: { finished, thisWeek: finishedThisWeek, byGuests: guestFinished },
     questions,
     categories: { total: categories, published: publishedCategories },
     openReports,
-    questionsToFix: toFix.map((q): QuestionToFix => ({
-      id: q._id.toHexString(),
-      prompt: q.prompt,
-      category: q.category[0]?.name ?? "—",
-      answered: q.stats.answered,
-      correct: q.stats.correct,
-      accuracy: Math.round(q.accuracy * 100),
-    })),
+    pendingReviews,
+    questionsToFix,
   };
 }
 

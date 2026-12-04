@@ -2,7 +2,7 @@ import { TRPCClientError } from "@trpc/client";
 
 import { toast } from "@/components/ui/toast";
 
-/** The message a failed admin call shows: Zod field errors first, then the server's text. */
+/** The message a failed tRPC call shows: Zod field errors first, then the server's text. */
 export function errorMessage(error: unknown) {
   if (error instanceof TRPCClientError) {
     const fieldErrors = (error.data as { zodError?: { fieldErrors?: Record<string, string[]> } })

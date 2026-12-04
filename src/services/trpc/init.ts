@@ -8,6 +8,7 @@ import { ZodError, z } from "zod";
 import { auth } from "@/lib/auth";
 
 import { claimGuestAttempts } from "@/features/core/server/user-stats.service";
+import { hasRole } from "@/features/core/types/user.types";
 import type { Player } from "@/features/quiz/types/attempt.types";
 import { GUEST_COOKIE } from "@/features/quiz/types/quiz.constants";
 
@@ -56,6 +57,13 @@ export const protectedProcedure = t.procedure.use(({ ctx, next }) => {
   if (!ctx.session) throw new TRPCError({ code: "UNAUTHORIZED" });
 
   return next({ ctx: { ...ctx, session: ctx.session } });
+});
+
+/** Contributors and admins. */
+export const contributorProcedure = protectedProcedure.use(({ ctx, next }) => {
+  if (!hasRole(ctx.session.user.role, "contributor")) throw new TRPCError({ code: "FORBIDDEN" });
+
+  return next({ ctx });
 });
 
 /** Admins only. */

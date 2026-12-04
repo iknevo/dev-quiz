@@ -24,6 +24,7 @@ export { CircleQuestion as QuestionIcon } from "pixelarticons/react/CircleQuesti
 export { Clock as ClockIcon } from "pixelarticons/react/Clock.js";
 export { Close as CloseIcon } from "pixelarticons/react/Close.js";
 export { Code as CodeIcon } from "pixelarticons/react/Code.js";
+export { CornerUpLeft as SendBackIcon } from "pixelarticons/react/CornerUpLeft.js";
 export { Crown as CrownIcon } from "pixelarticons/react/Crown.js";
 export { Database as DatabaseIcon } from "pixelarticons/react/Database.js";
 export { Download as DownloadIcon } from "pixelarticons/react/Download.js";

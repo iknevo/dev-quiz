@@ -57,7 +57,19 @@ export async function signIn(page: Page, email: string, next = "/profile") {
   await page.click('form button[type="submit"]');
 }
 
-export async function setRole(email: string, role: "admin" | "user") {
+/**
+ * Pick a role from a user's actions menu (Role submenu). Retried: a click
+ * that lands before the users table hydrates opens nothing.
+ */
+export async function pickRole(page: Page, userName: string, label: string) {
+  await expect(async () => {
+    await page.getByRole("button", { name: `Actions for ${userName}` }).click({ timeout: 2000 });
+    await page.getByRole("menuitem", { name: "Role" }).hover({ timeout: 2000 });
+    await page.getByRole("menuitemradio", { name: label, exact: true }).click({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+}
+
+export async function setRole(email: string, role: "admin" | "contributor" | "user") {
   await db().collection("user").updateOne({ email }, { $set: { role } });
 }
 

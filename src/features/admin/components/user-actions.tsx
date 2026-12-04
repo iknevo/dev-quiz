@@ -2,23 +2,36 @@
 
 import { useUserMutations } from "../hooks/use-admin-users";
 import type { AdminUser } from "../server/users.service";
-import { toastError } from "../utils/toast-error";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { LockIcon, LogoutIcon, MenuIcon, ShieldIcon, UserIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/toast";
 
 import { BanDialog } from "./ban-dialog";
-import { ConfirmDialog } from "./confirm-dialog";
+import { ROLES, ROLE_LABELS, type Role } from "@/features/core/types/user.types";
+import { toastError } from "@/utils/toast-error";
+
+const ROLE_CHANGED: Record<Role, string> = {
+  user: "Now a player",
+  contributor: "Now a contributor",
+  admin: "Now an admin",
+};
 
 /**
  * Role, ban and session actions for one user. Hidden for yourself: admins
@@ -74,31 +87,37 @@ export function UserActions({
               <DropdownMenuSeparator />
             </>
           )}
-          {user.role === "admin" ? (
-            <DropdownMenuItem
-              onClick={() =>
-                run(
-                  "Couldn't change the role",
-                  () => setRole.mutateAsync({ userId: user.id, role: "user" }),
-                  "Admin role removed"
-                )
-              }
-            >
-              <ShieldIcon /> Remove admin
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem
-              onClick={() =>
-                run(
-                  "Couldn't change the role",
-                  () => setRole.mutateAsync({ userId: user.id, role: "admin" }),
-                  "Now an admin"
-                )
-              }
-            >
-              <ShieldIcon /> Make admin
-            </DropdownMenuItem>
-          )}
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <ShieldIcon /> Role
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="w-44">
+              <DropdownMenuGroup>
+                <DropdownMenuRadioGroup
+                  value={user.role}
+                  onValueChange={(value: Role) => {
+                    if (value === user.role) return;
+                    void run(
+                      "Couldn't change the role",
+                      () => setRole.mutateAsync({ userId: user.id, role: value }),
+                      ROLE_CHANGED[value]
+                    );
+                  }}
+                >
+                  {ROLES.map((role) => (
+                    <DropdownMenuRadioItem
+                      key={role}
+                      value={role}
+                      closeOnClick
+                      disabled={setRole.isPending}
+                    >
+                      {ROLE_LABELS[role]}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
           <DropdownMenuItem onClick={() => setSignOutOpen(true)}>
             <LogoutIcon /> Sign out everywhere
           </DropdownMenuItem>
