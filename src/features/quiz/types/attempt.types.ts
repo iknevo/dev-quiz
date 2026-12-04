@@ -59,6 +59,8 @@ export type AttemptState = {
   score: number;
   maxScore: number;
   finished: boolean;
+  /** Guests can't save or report questions. */
+  isGuest: boolean;
   /** The served item still waiting for an answer, or the last answered one with its result. */
   current: (PlayItem & { result: ItemResult | null }) | null;
   /** Server clock (epoch ms) so the client can correct the timer for clock skew. */

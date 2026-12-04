@@ -25,6 +25,7 @@ import type { z } from "zod";
 
 import {
   attemptsCollection,
+  bookmarksCollection,
   categoriesCollection,
   oid,
   questionsCollection,
@@ -81,6 +82,7 @@ function replayFor(attempt: AttemptDoc, label: PlayCategory): QuizReplay | null 
       input: {
         categorySlug: label.slug || null,
         count,
+        source: attempt.reviewSource ?? "mistakes",
       },
     };
   }
@@ -235,8 +237,9 @@ async function insertAttempt(
 }
 
 /**
- * A review quiz: up to `count` of the user's flagged questions that are still
- * published in a published category, optionally limited to one category.
+ * A review quiz: up to `count` of the user's flagged questions (or, for
+ * source "bookmarks", saved ones) that are still published in a published
+ * category, optionally limited to one category.
  */
 export async function startReview(userId: string, setup: z.output<typeof reviewSetupSchema>) {
   const category = setup.categorySlug
@@ -247,13 +250,15 @@ export async function startReview(userId: string, setup: z.output<typeof reviewS
     throw new TRPCError({ code: "NOT_FOUND", message: "Category not found" });
   }
 
-  const [flagged, published] = await Promise.all([
-    userQuestionStatsCollection()
-      .find(
-        { userId, needsReview: true, ...(category ? { categoryId: category._id } : {}) },
-        { projection: { questionId: 1 } }
-      )
-      .toArray(),
+  const inCategory = category ? { categoryId: category._id } : {};
+  const [candidates, published] = await Promise.all([
+    setup.source === "bookmarks"
+      ? bookmarksCollection()
+          .find({ userId, ...inCategory }, { projection: { questionId: 1 } })
+          .toArray()
+      : userQuestionStatsCollection()
+          .find({ userId, needsReview: true, ...inCategory }, { projection: { questionId: 1 } })
+          .toArray(),
     categoriesCollection()
       .find({ isPublished: true }, { projection: { _id: 1 } })
       .toArray(),
@@ -262,7 +267,7 @@ export async function startReview(userId: string, setup: z.output<typeof reviewS
     .aggregate<PickedQuestion>([
       {
         $match: {
-          _id: { $in: flagged.map((f) => f.questionId) },
+          _id: { $in: candidates.map((c) => c.questionId) },
           status: "published",
           categoryId: { $in: published.map((c) => c._id) },
         },
@@ -273,7 +278,11 @@ export async function startReview(userId: string, setup: z.output<typeof reviewS
     .toArray();
 
   if (picked.length === 0) {
-    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Nothing to review right now" });
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message:
+        setup.source === "bookmarks" ? "No saved questions to play" : "Nothing to review right now",
+    });
   }
 
   return insertAttempt({ userId, guestId: null }, picked, {
@@ -281,7 +290,7 @@ export async function startReview(userId: string, setup: z.output<typeof reviewS
     categoryId: category?._id ?? null,
     difficulty: null,
     tag: null,
-    reviewSource: "mistakes",
+    reviewSource: setup.source,
     timed: false,
   });
 }
@@ -324,6 +333,7 @@ export async function getAttemptState(
     score: attempt.score,
     maxScore: attempt.maxScore,
     finished: attempt.status === "finished",
+    isGuest: attempt.userId === null,
     current,
     serverNow: Date.now(),
   };
@@ -532,6 +542,7 @@ export async function getResults(player: Player | null, attemptId: string) {
   return {
     id: attempt._id.toHexString(),
     mode: attempt.mode,
+    reviewSource: attempt.mode === "review" ? (attempt.reviewSource ?? "mistakes") : null,
     category,
     replay: replayFor(attempt, category),
     score: attempt.score,

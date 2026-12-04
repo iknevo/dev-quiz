@@ -27,7 +27,7 @@ afterAll(stopTestDb);
 const count = (name: string, filter: object) => mongo.db.collection(name).countDocuments(filter);
 
 beforeEach(async () => {
-  for (const name of ["attempts", "userQuestionStats", "questions"]) {
+  for (const name of ["attempts", "userQuestionStats", "questions", "bookmarks"]) {
     await mongo.db.collection(name).deleteMany({});
   }
 
@@ -42,6 +42,10 @@ beforeEach(async () => {
     { userId: USER, questionId },
     { userId: OTHER, questionId },
   ]);
+  await mongo.db.collection("bookmarks").insertMany([
+    { userId: USER, questionId },
+    { userId: OTHER, questionId },
+  ]);
   await mongo.db.collection("questions").insertMany([
     { _id: questionId, prompt: "Mine", authorId: USER },
     { prompt: "Theirs", authorId: OTHER },
@@ -49,13 +53,15 @@ beforeEach(async () => {
 });
 
 describe("account deletion", () => {
-  it("removes the user's attempts and stats and keeps their questions without an author", async () => {
+  it("removes the user's attempts, stats and bookmarks and keeps their questions without an author", async () => {
     await beforeDelete({ id: USER, role: "user" });
 
     expect(await count("attempts", {})).toBe(1);
     expect(await count("attempts", { userId: OTHER })).toBe(1);
     expect(await count("userQuestionStats", { userId: USER })).toBe(0);
     expect(await count("userQuestionStats", { userId: OTHER })).toBe(1);
+    expect(await count("bookmarks", { userId: USER })).toBe(0);
+    expect(await count("bookmarks", { userId: OTHER })).toBe(1);
     expect(await count("questions", { prompt: "Mine", authorId: null })).toBe(1);
     expect(await count("questions", { authorId: OTHER })).toBe(1);
   });

@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 
 import { PlayAgainButton } from "./play-again-button";
+import { BookmarkToggle } from "@/features/core/components/bookmark-toggle";
 import { CategoryIcon } from "@/features/core/components/category-icon";
 import { ExplanationPanel } from "@/features/core/components/explanation-panel";
 import { OptionRow } from "@/features/core/components/option-row";
@@ -43,6 +44,7 @@ export function ResultsView({ results }: { results: AttemptResults }) {
   const missed = results.items.filter(
     (i) => i.outcome === "wrong" || i.outcome === "timed_out"
   ).length;
+  const reviewingMistakes = results.reviewSource === "mistakes";
 
   return (
     <div className="flex flex-col gap-6">
@@ -87,9 +89,9 @@ export function ResultsView({ results }: { results: AttemptResults }) {
             </Link>
           </div>
 
-          {!results.isGuest && (missed > 0 || results.mode === "review") && (
+          {!results.isGuest && (missed > 0 || reviewingMistakes) && (
             <p className="border-accent bg-accent/10 border-2 border-dashed p-3 text-sm">
-              {results.mode === "review"
+              {reviewingMistakes
                 ? `Cleared ${results.correct} of ${results.total} from your review list. `
                 : `${missed} question${missed === 1 ? "" : "s"} added to your review list. `}
               <Link href="/review" className="underline underline-offset-4">
@@ -118,21 +120,26 @@ export function ResultsView({ results }: { results: AttemptResults }) {
           </span>
         </h2>
         {results.items.map((item) => (
-          <ResultCard key={item.index} item={item} />
+          <ResultCard key={item.index} item={item} canSave={!results.isGuest} />
         ))}
       </section>
     </div>
   );
 }
 
-function ResultCard({ item }: { item: ResultItem }) {
+function ResultCard({ item, canSave }: { item: ResultItem; canSave: boolean }) {
   const outcome = OUTCOME[item.outcome];
   const multiple = item.question.type === "multiple";
 
   return (
     <PixelFrame
       title={`q.${String(item.index + 1).padStart(2, "0")}`}
-      actions={<Badge variant={outcome.variant}>{outcome.label}</Badge>}
+      actions={
+        <>
+          {canSave && <BookmarkToggle questionId={item.question.id} />}
+          <Badge variant={outcome.variant}>{outcome.label}</Badge>
+        </>
+      }
     >
       <div className="flex flex-col gap-4">
         <QuestionHeader

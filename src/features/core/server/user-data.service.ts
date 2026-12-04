@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   attemptsCollection,
+  bookmarksCollection,
   questionsCollection,
   userQuestionStatsCollection,
 } from "./collections";
@@ -18,6 +19,7 @@ export async function deleteUserData(userId: string) {
   await Promise.all([
     attemptsCollection().deleteMany({ $or: [{ userId }, { "claimLock.userId": userId }] }),
     userQuestionStatsCollection().deleteMany({ userId }),
+    bookmarksCollection().deleteMany({ userId }),
     questionsCollection().updateMany({ authorId: userId }, { $set: { authorId: null } }),
   ]);
 }

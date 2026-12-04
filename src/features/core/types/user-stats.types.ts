@@ -22,3 +22,15 @@ export const WEAK_TOPIC_BELOW = 80;
 
 /** A tag the player often gets wrong (see getWeakTopics). */
 export type WeakTopic = { tag: string; answered: number; accuracy: number };
+
+/** A question the user saved for later. */
+export type BookmarkDoc = {
+  _id: ObjectId;
+  userId: string;
+  questionId: ObjectId;
+  categoryId: ObjectId;
+  createdAt: Date;
+};
+
+/** A user can save at most this many questions. */
+export const MAX_BOOKMARKS = 500;

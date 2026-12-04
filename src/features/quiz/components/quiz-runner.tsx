@@ -25,6 +25,7 @@ import {
 import { toast } from "@/components/ui/toast";
 
 import { CountdownBar } from "./countdown-bar";
+import { BookmarkToggle } from "@/features/core/components/bookmark-toggle";
 import { CategoryIcon } from "@/features/core/components/category-icon";
 import { ExplanationPanel } from "@/features/core/components/explanation-panel";
 import { OptionRow, type OptionState } from "@/features/core/components/option-row";
@@ -245,7 +246,10 @@ export function QuizRunner({ initial }: { initial: AttemptState }) {
           <p className="pixel-label animate-blink py-10 text-center text-sm">Loading…</p>
         </PixelFrame>
       ) : (
-        <PixelFrame title={`q.${String(item.index + 1).padStart(2, "0")}`}>
+        <PixelFrame
+          title={`q.${String(item.index + 1).padStart(2, "0")}`}
+          actions={!initial.isGuest && <BookmarkToggle questionId={question.id} />}
+        >
           <div
             ref={questionRef}
             tabIndex={-1}

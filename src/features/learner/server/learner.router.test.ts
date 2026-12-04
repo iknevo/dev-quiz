@@ -77,7 +77,7 @@ beforeAll(async () => {
 afterAll(stopTestDb);
 
 beforeEach(async () => {
-  for (const name of ["questions", "categories", "attempts", "userQuestionStats"]) {
+  for (const name of ["questions", "categories", "attempts", "userQuestionStats", "bookmarks"]) {
     await mongo.db.collection(name).deleteMany({});
   }
 
@@ -276,6 +276,78 @@ describe("weak topics", () => {
       { tag: "jsx", answered: 3, accuracy: 67 },
       { tag: "state", answered: 3, accuracy: 67 },
     ]);
+  });
+});
+
+describe("bookmarks", () => {
+  const idOf = async (prompt: string) =>
+    (await mongo.db.collection("questions").findOne({ prompt }))!._id.toHexString();
+
+  it("toggles, lists playable questions without answers, and is per user", async () => {
+    const api = as({ user: "u1" });
+    const [q0, q1] = await Promise.all([
+      idOf("Learner question react 0?"),
+      idOf("Learner question css 1?"),
+    ]);
+
+    expect(await api.learner.bookmarks.toggle({ questionId: q0 })).toEqual({ bookmarked: true });
+    await api.learner.bookmarks.toggle({ questionId: q1 });
+    expect((await api.learner.bookmarks.ids()).sort()).toEqual([q0, q1].sort());
+    expect(await as({ user: "u2" }).learner.bookmarks.ids()).toEqual([]);
+
+    // An archived question stays saved but isn't listed.
+    const { ObjectId } = await import("mongodb");
+
+    await mongo.db
+      .collection("questions")
+      .updateOne({ _id: new ObjectId(q1) }, { $set: { status: "archived" } });
+    const list = await api.learner.bookmarks.list();
+
+    expect(list.map((q) => q.id)).toEqual([q0]);
+    expect(list[0]).toMatchObject({
+      prompt: "Learner question react 0?",
+      category: { name: "React" },
+    });
+    expect(JSON.stringify(list)).not.toMatch(/correctOptionIds|explanation/);
+
+    expect(await api.learner.bookmarks.toggle({ questionId: q0 })).toEqual({ bookmarked: false });
+    expect(await api.learner.bookmarks.ids()).toEqual([q1]);
+  });
+
+  it("refuses unknown questions and guests", async () => {
+    await expect(
+      as({ user: "u1" }).learner.bookmarks.toggle({ questionId: "65a000000000000000000001" })
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(as({ guest: GUEST }).learner.bookmarks.ids()).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+  });
+
+  it("plays a quiz of saved questions, replayable as one", async () => {
+    const who = { user: "u1" };
+    const api = as(who);
+    const saved = [await idOf("Learner question react 1?"), await idOf("Learner question css 0?")];
+
+    await expect(api.quiz.startReview({ source: "bookmarks", count: 5 })).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+    });
+    for (const questionId of saved) await api.learner.bookmarks.toggle({ questionId });
+
+    const { attemptId } = await api.quiz.startReview({ source: "bookmarks", count: 5 });
+    const outcome = await play(who, attemptId, () => false);
+    const results = await api.quiz.results({ attemptId });
+
+    expect([...outcome.wrong].sort()).toEqual([...saved].sort());
+    expect(results.category.name).toBe("Saved questions");
+    expect(results.reviewSource).toBe("bookmarks");
+    expect(results.replay).toEqual({
+      kind: "review",
+      input: { categorySlug: null, count: 5, source: "bookmarks" },
+    });
+
+    const css = await api.quiz.startReview({ source: "bookmarks", categorySlug: "css", count: 5 });
+
+    expect((await api.quiz.state({ attemptId: css.attemptId })).total).toBe(1);
   });
 });
 
