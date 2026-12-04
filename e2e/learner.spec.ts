@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { playThrough, setRole, signIn, signUp, startReactQuiz } from "./helpers";
+import { db, playThrough, setRole, signIn, signUp, startReactQuiz } from "./helpers";
 
 test("missed questions go to review, a review clears them, the profile counts it all", async ({
   page,
@@ -30,7 +30,13 @@ test("missed questions go to review, a review clears them, the profile counts it
 
   await expect(profile).toContainText(/quizzes\s*2/i);
   await expect(profile).toContainText(/answered\s*7/i);
-  await expect(profile).toContainText("seen 5 of 15");
+  // However many published React questions the seed has.
+  const react = await db().collection("categories").findOne({ slug: "react" });
+  const reactTotal = await db()
+    .collection("questions")
+    .countDocuments({ categoryId: react!._id, status: "published" });
+
+  await expect(profile).toContainText(`seen 5 of ${reactTotal}`);
   await expect(profile.locator("tbody tr")).toHaveCount(2);
 });
 

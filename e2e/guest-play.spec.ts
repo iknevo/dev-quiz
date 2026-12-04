@@ -17,7 +17,7 @@ test("a guest plays a quiz, sees every explanation and the results", async ({ pa
   await page.goto("/");
   await page.getByRole("link", { name: "Press start" }).click();
   await expect(page).toHaveURL("/play");
-  await expect(page.getByRole("link", { name: /React/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^React(?! Native)/ })).toBeVisible();
 
   await startReactQuiz(page);
 

@@ -18,7 +18,7 @@ test("a slow navigation shows the progress bar until the page arrives", async ({
   const bar = page.locator("[data-slot=nav-progress]");
 
   await expect(async () => {
-    await page.getByRole("link", { name: /^React/ }).click({ timeout: 1000 });
+    await page.getByRole("link", { name: /^React(?! Native)/ }).click({ timeout: 1000 });
     await expect(bar).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15_000 });
   await page.waitForURL("/play/react");
