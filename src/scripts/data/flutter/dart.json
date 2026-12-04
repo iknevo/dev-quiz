@@ -1,0 +1,976 @@
+{
+  "version": 1,
+  "category": "dart",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "dart",
+        "source": "int nameLength(String? name) => name?.length ?? 0;\n\nvoid main() {\n  print(nameLength(null));\n  print(nameLength('Dart'));\n}"
+      },
+      "options": [
+        "null, then 4",
+        "0, then 4",
+        "It throws a NoSuchMethodError on the first call",
+        "It fails to compile, because length can't be read on a String?"
+      ],
+      "correct": [1],
+      "explanation": "`?.` is **conditional member access**: when the receiver is null, `name?.length` evaluates to null instead of throwing. The if-null operator `??` then returns its right operand whenever the left one is null, so the first call prints 0 and the second prints 4. null is what `name?.length` alone gives, but that expression is an `int?`, so without the `??` this function, declared to return `int`, wouldn't compile. It's a plain `name.length` (no `?.`) that the compiler rejects on a `String?`.",
+      "difficulty": "easy",
+      "tags": ["null-safety"],
+      "references": [
+        {
+          "title": "Operators",
+          "url": "https://dart.dev/language/operators#other-operators"
+        },
+        {
+          "title": "Operators: conditional expressions",
+          "url": "https://dart.dev/language/operators#conditional-expressions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`readName()` returns null here. What happens when this program runs?",
+      "code": {
+        "lang": "dart",
+        "source": "String? readName() => null;\n\nvoid main() {\n  String name = readName()!;\n  print(name.length);\n}"
+      },
+      "options": [
+        "It fails to compile, because a String? can't be assigned to a String",
+        "name becomes an empty string, and the program prints 0",
+        "It throws a runtime error at the !, because the value is null",
+        "name holds null, and the program prints null"
+      ],
+      "correct": [2],
+      "explanation": "A postfix `!` is the **not-null assertion operator**: it casts the expression to its non-nullable type, which satisfies the compiler, and checks the value at runtime. If the value is null, the cast fails and throws, so execution never reaches `print`. The `!` is a promise you make to the compiler, not a conversion: it never substitutes a default value, and it's exactly what lets the assignment compile.",
+      "difficulty": "easy",
+      "tags": ["null-safety"],
+      "references": [
+        {
+          "title": "Understanding null safety: not-null assertion operator",
+          "url": "https://dart.dev/null-safety/understanding-null-safety#not-null-assertion-operator"
+        },
+        {
+          "title": "Operators",
+          "url": "https://dart.dev/language/operators#other-operators"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "dart",
+        "source": "class Report {\n  late final String text = _build();\n\n  String _build() {\n    print('building');\n    return 'done';\n  }\n}\n\nvoid main() {\n  final report = Report();\n  print('created');\n  print(report.text);\n  print(report.text);\n}"
+      },
+      "options": [
+        "building, created, done, done",
+        "created, building, done, building, done",
+        "It fails to compile, because a field initializer can't call an instance method",
+        "created, building, done, done"
+      ],
+      "correct": [3],
+      "explanation": "A `late` field with an initializer is **lazily initialized**: the initializer runs the first time the field is read, not when the object is constructed, and a `late final` field keeps that first value. So `building` prints once, after `created`. `late` also lets the initializer use `this` (here, calling `_build()`); without `late`, a field initializer can't access the instance, and this class wouldn't compile.",
+      "difficulty": "medium",
+      "tags": ["null-safety", "classes"],
+      "references": [
+        {
+          "title": "Variables: late variables",
+          "url": "https://dart.dev/language/variables#late-variables"
+        },
+        {
+          "title": "Understanding null safety: lazy initialization",
+          "url": "https://dart.dev/null-safety/understanding-null-safety#lazy-initialization"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Dart 3.2 or later, why does `user.nickname.length` fail to compile, even inside the null check?",
+      "code": {
+        "lang": "dart",
+        "source": "class User {\n  final String? nickname;\n\n  User(this.nickname);\n}\n\nvoid greet(User user) {\n  if (user.nickname != null) {\n    print(user.nickname.length);\n  }\n}"
+      },
+      "options": [
+        "Public fields aren't promoted, since another library could override them with a getter",
+        "Dart only promotes local variables, so a field of any kind is never promoted",
+        "A != null check never promotes; only a type test like is String does",
+        "Final fields can't be promoted, because a constructor may assign them again"
+      ],
+      "correct": [0],
+      "explanation": "Since Dart 3.2, flow analysis can promote **private final fields**, but not public ones: another library could override `nickname` with a getter that returns a different value on each read, so the null check proves nothing about the second read. Copy the field into a local (`final nickname = user.nickname;`), make it private, or use a pattern such as `if (user.nickname case final n?)`. \"Only local variables are promoted\" was the rule before Dart 3.2.",
+      "difficulty": "hard",
+      "tags": ["null-safety", "classes"],
+      "references": [
+        {
+          "title": "Fixing type promotion failures: only private fields can be promoted",
+          "url": "https://dart.dev/tools/non-promotion-reasons#private"
+        },
+        {
+          "title": "Understanding null safety: type promotion on null checks",
+          "url": "https://dart.dev/null-safety/understanding-null-safety#type-promotion-on-null-checks"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Reading a `late` variable that has no initializer, before anything has been assigned to it, returns `null`.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "A `late` variable tells the compiler \"trust me, I'll assign this before it's read\". If you break that promise, reading it throws a **LateInitializationError** at runtime; it never quietly yields null. A null default applies only to variables with a nullable type, such as `String? name;`. Use `late` when you're sure of the order, and a nullable type when \"not set yet\" is a state you need to check.",
+      "difficulty": "easy",
+      "tags": ["null-safety"],
+      "references": [
+        {
+          "title": "Variables: late variables",
+          "url": "https://dart.dev/language/variables#late-variables"
+        },
+        {
+          "title": "Variables: default value",
+          "url": "https://dart.dev/language/variables#default-value"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Under Dart 3's sound null safety, which of these top-level declarations compile? Select all that apply.",
+      "options": [
+        "int? a;",
+        "int b;",
+        "late int c;",
+        "void f({int x}) {}",
+        "void g({required int x}) {}"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "A nullable variable like `int? a;` starts as null, and `late int c;` defers the check to runtime. `int b;` fails because a non-nullable top-level variable needs an initializer. `void f({int x})` fails because an optional named parameter without a default would be null, which `int` can't hold: give it a **default value**, make it `int?`, or mark it **required**, as `g` does.",
+      "difficulty": "medium",
+      "tags": ["null-safety", "functions"],
+      "references": [
+        {
+          "title": "Variables: default value",
+          "url": "https://dart.dev/language/variables#default-value"
+        },
+        {
+          "title": "Functions: named parameters",
+          "url": "https://dart.dev/language/functions#named-parameters"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which of these two declarations fails to compile?",
+      "code": {
+        "lang": "dart",
+        "source": "final a = DateTime.now();\nconst b = DateTime.now();"
+      },
+      "options": [
+        "The final one, because a final value must be known at compile time",
+        "The const one, because DateTime.now() isn't a compile-time constant",
+        "Both, because DateTime.now() returns a different value on each call",
+        "Neither, because final and const mean the same for top-level variables"
+      ],
+      "correct": [1],
+      "explanation": "A **final** variable is set once, and its value can be computed at runtime, so `final a = DateTime.now();` is fine. A **const** variable must be a compile-time constant (literals, other constants, const constructors), and `DateTime.now()` is an ordinary runtime call. The first option describes const, not final.",
+      "difficulty": "easy",
+      "tags": ["types"],
+      "references": [
+        {
+          "title": "Variables: final and const",
+          "url": "https://dart.dev/language/variables#final-and-const"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which line fails to compile?",
+      "code": {
+        "lang": "dart",
+        "source": "void main() {\n  dynamic a = 'hi';\n  Object? b = 'hi';\n  print(a.length);\n  print(b.length);\n}"
+      },
+      "options": [
+        "print(a.length), because dynamic values must be cast before use",
+        "Both lines, because neither variable is declared as a String",
+        "Neither line; both print 2, since both values are strings",
+        "print(b.length), because Object? has no length getter"
+      ],
+      "correct": [3],
+      "explanation": "Both types accept any value, but they mean different things. **dynamic** turns off static checking: any member access compiles and is checked at runtime, so `a.length` compiles (and prints 2). **Object?** keeps checking on, so only members of `Object` are allowed, and `b.length` is a compile error until you test the type (`if (b is String)`) and let promotion do the rest. Prefer `Object?` unless you really want unchecked dynamic calls.",
+      "difficulty": "medium",
+      "tags": ["types"],
+      "references": [
+        {
+          "title": "Effective Dart: Design (avoid using dynamic unless you want to disable static checking)",
+          "url": "https://dart.dev/effective-dart/design#avoid-using-dynamic-unless-you-want-to-disable-static-checking"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "dart",
+        "source": "void main() {\n  Object items = <int>[1, 2, 3];\n  print(items is List<int>);\n  print(items is List<String>);\n}"
+      },
+      "options": [
+        "true, then true",
+        "false, then false",
+        "true, then false",
+        "It fails to compile, because is can't test a generic type"
+      ],
+      "correct": [2],
+      "explanation": "Dart generics are **reified**: a list keeps its type argument at runtime, so the object knows it's a `List<int>`, and `is List<String>` is false. Java uses erasure instead, where only `List` survives at runtime, which is the habit behind \"true, then true\". Type tests on parameterized types are allowed and reliable in Dart.",
+      "difficulty": "medium",
+      "tags": ["types"],
+      "references": [
+        {
+          "title": "Generics: generic collections and the types they contain",
+          "url": "https://dart.dev/language/generics#generic-collections-and-the-types-they-contain"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this program runs?",
+      "code": {
+        "lang": "dart",
+        "source": "void main() {\n  List<Object> items = <String>['a'];\n  items.add(1);\n  print(items);\n}"
+      },
+      "options": [
+        "It fails to compile, because a List<String> isn't a List<Object>",
+        "It fails to compile at items.add(1), because 1 isn't a String",
+        "It compiles, then items.add(1) throws a TypeError at runtime",
+        "It prints [a, 1], because the variable's type is List<Object>"
+      ],
+      "correct": [2],
+      "explanation": "Dart's generic classes are **covariant**: `List<String>` is a subtype of `List<Object>`, so the assignment compiles, and the static type lets you call `add` with any `Object`. The object is still a `List<String>`, though, so its `add` checks the argument at runtime and throws a TypeError for an `int`. The type system stays sound by adding that runtime check rather than rejecting the assignment.",
+      "difficulty": "hard",
+      "tags": ["types", "collections"],
+      "references": [
+        {
+          "title": "The Dart type system: generic type assignment",
+          "url": "https://dart.dev/language/type-system#generic-type-assignment"
+        },
+        {
+          "title": "The Dart type system: runtime checks",
+          "url": "https://dart.dev/language/type-system#runtime-checks"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Given this function, which calls compile? Select all that apply.",
+      "code": {
+        "lang": "dart",
+        "source": "void greet(String name, {String greeting = 'Hello'}) {\n  print('$greeting, $name');\n}"
+      },
+      "options": [
+        "greet('Ann', 'Hi')",
+        "greet('Ann')",
+        "greet(name: 'Ann')",
+        "greet(greeting: 'Hi', 'Ann')",
+        "greet('Ann', greeting: 'Hi')"
+      ],
+      "correct": [1, 3, 4],
+      "explanation": "`name` is a required **positional** parameter and `greeting` is an optional **named** one with a default, so it can be left out or passed as `greeting: 'Hi'`. Since Dart 2.17, named arguments may appear anywhere in the argument list, even before positional ones. A named parameter can't be passed by position (`greet('Ann', 'Hi')`), and a positional one can't be passed by name (`greet(name: 'Ann')`).",
+      "difficulty": "medium",
+      "tags": ["functions"],
+      "references": [
+        {
+          "title": "Functions: named parameters",
+          "url": "https://dart.dev/language/functions#named-parameters"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "dart",
+        "source": "void main() {\n  final callbacks = <void Function()>[];\n  var total = 0;\n  for (var i = 0; i < 3; i++) {\n    total += i;\n    callbacks.add(() => print('$i $total'));\n  }\n  for (final callback in callbacks) {\n    callback();\n  }\n}"
+      },
+      "options": [
+        "0 0, then 1 1, then 2 3",
+        "3 3, then 3 3, then 3 3",
+        "2 3, then 2 3, then 2 3",
+        "0 3, then 1 3, then 2 3"
+      ],
+      "correct": [3],
+      "explanation": "**Closures capture variables, not values.** A Dart `for` loop gives each iteration a fresh `i`, so each closure sees its own `i` (unlike `var` in JavaScript, which would print 3 three times). `total` is a single variable declared outside the loop, shared by every closure, so when they finally run, they all read its last value, 3. \"0 0, 1 1\" would require copying values when the closure is created, which Dart doesn't do.",
+      "difficulty": "hard",
+      "tags": ["functions"],
+      "references": [
+        {
+          "title": "Loops: for loops",
+          "url": "https://dart.dev/language/loops#for-loops"
+        },
+        {
+          "title": "Functions: lexical closures",
+          "url": "https://dart.dev/language/functions#lexical-closures"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is passed to `forEach` here?",
+      "code": {
+        "lang": "dart",
+        "source": "void main() {\n  final names = ['Ada', 'Grace'];\n  names.forEach(print);\n}"
+      },
+      "options": [
+        "A tear-off: the print function itself, which forEach calls with each element",
+        "The result of calling print once, before forEach starts iterating",
+        "The name of the function, which forEach looks up when it runs",
+        "Nothing valid; forEach needs a function literal such as (n) => print(n)"
+      ],
+      "correct": [0],
+      "explanation": "Naming a function without parentheses creates a **tear-off**, a function object that calls the original with the same arguments. So `forEach(print)` hands over `print` itself, and `forEach` calls it once per element. Effective Dart prefers the tear-off to wrapping the call in a lambda like `(n) => print(n)`, which does the same thing with more code.",
+      "difficulty": "easy",
+      "tags": ["functions"],
+      "references": [
+        {
+          "title": "Functions: tear-offs",
+          "url": "https://dart.dev/language/functions#tear-offs"
+        },
+        {
+          "title": "Effective Dart: Usage (don't create a lambda when a tear-off will do)",
+          "url": "https://dart.dev/effective-dart/usage#dont-create-a-lambda-when-a-tear-off-will-do"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Only an expression can follow `=>`, so a function written as `void save() => if (ok) write();` doesn't compile.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "**Arrow syntax** `=> expr` is shorthand for `{ return expr; }`, so only an expression may follow it, not a statement such as `if`. Use a conditional expression (`ok ? a() : b()`) or a block body instead. Arrow syntax isn't limited to anonymous functions: named functions, methods and getters can all use it.",
+      "difficulty": "easy",
+      "tags": ["functions"],
+      "references": [
+        {
+          "title": "Functions",
+          "url": "https://dart.dev/language/functions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does this class fail to compile?",
+      "code": {
+        "lang": "dart",
+        "source": "class Circle {\n  final double radius;\n  final double area;\n\n  Circle(this.radius) {\n    area = 3.14 * radius * radius;\n  }\n}"
+      },
+      "options": [
+        "An initializing formal like this.radius can't be read in the constructor body",
+        "A final field must be initialized before the constructor body runs",
+        "No field may be assigned in a constructor body; only the initializer list can",
+        "A final field can only hold a compile-time constant, and this product isn't one"
+      ],
+      "correct": [1],
+      "explanation": "By the time a Dart constructor body runs, the object is already fully initialized, so a **final field** must get its value earlier: at its declaration, through an initializing formal, or in the **initializer list**, as in `Circle(this.radius) : area = 3.14 * radius * radius;`. Java lets a constructor body assign a final field once; Dart doesn't. Non-final fields can still be assigned in the body, and a final value may be computed at runtime; only const demands a compile-time constant.",
+      "difficulty": "medium",
+      "tags": ["classes"],
+      "references": [
+        {
+          "title": "Constructors: use an initializer list",
+          "url": "https://dart.dev/language/constructors#use-an-initializer-list"
+        },
+        {
+          "title": "Variables: final and const",
+          "url": "https://dart.dev/language/variables#final-and-const"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "What can a factory constructor do that a generative constructor can't? Select all that apply.",
+      "options": [
+        "Return an existing instance, such as one kept in a cache",
+        "Use an initializer list to set final fields before its body runs",
+        "Return an instance of a subtype instead of its own class",
+        "Use this to set up the new object's fields in its body",
+        "Return null when its arguments are invalid"
+      ],
+      "correct": [0, 2],
+      "explanation": "A **factory constructor** isn't tied to creating a fresh instance of its class: it returns any value of the class's type, such as a cached instance or an instance of a subtype. Initializer lists and access to `this` belong to generative constructors, since a factory has no new object of its own to set up. Under null safety, a factory can't return null either.",
+      "difficulty": "medium",
+      "tags": ["classes"],
+      "references": [
+        {
+          "title": "Constructors: factory constructors",
+          "url": "https://dart.dev/language/constructors#factory-constructors"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "dart",
+        "source": "class Color {\n  final int value;\n\n  const Color(this.value);\n}\n\nvoid main() {\n  const a = Color(1);\n  const b = Color(1);\n  final c = Color(1);\n  print(identical(a, c));\n  print(identical(a, b));\n}"
+      },
+      "options": ["true, then true", "false, then false", "true, then false", "false, then true"],
+      "correct": [3],
+      "explanation": "Const expressions with the same arguments are **canonicalized**: `const Color(1)` evaluates to one shared instance, so `a` and `b` are identical. Calling a const constructor without `const`, outside a const context, creates an ordinary new object, so `c` is a different instance. Writing `const` at the call site is what makes Flutter's `const` widgets free to reuse.",
+      "difficulty": "hard",
+      "tags": ["classes"],
+      "references": [
+        {
+          "title": "Classes: using constructors",
+          "url": "https://dart.dev/language/classes#using-constructors"
+        },
+        {
+          "title": "Constructors: constant constructors",
+          "url": "https://dart.dev/language/constructors#constant-constructors"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What kind of constructor is `Temperature.fahrenheit`?",
+      "code": {
+        "lang": "dart",
+        "source": "class Temperature {\n  final double celsius;\n\n  Temperature(this.celsius);\n\n  Temperature.fahrenheit(double f) : this((f - 32) * 5 / 9);\n}"
+      },
+      "options": [
+        "A factory constructor that returns a converted Temperature",
+        "A named constructor that calls the superclass constructor",
+        "A named constructor that redirects to the unnamed constructor",
+        "A static method that happens to share the class's name"
+      ],
+      "correct": [2],
+      "explanation": "`: this(...)` after a constructor's parameters makes it a **redirecting constructor**: it forwards to another constructor of the same class and has no body. Here the named constructor converts Fahrenheit and lets `Temperature(this.celsius)` do the work. A call to the superclass would be written `: super(...)`, and a factory would use the `factory` keyword.",
+      "difficulty": "easy",
+      "tags": ["classes"],
+      "references": [
+        {
+          "title": "Constructors: redirecting constructors",
+          "url": "https://dart.dev/language/constructors#redirecting-constructors"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "dart",
+        "source": "class Rect {\n  int width;\n  int height;\n\n  Rect(this.width, this.height);\n\n  int get area => width * height;\n\n  set side(int value) {\n    width = value;\n    height = value;\n  }\n}\n\nvoid main() {\n  final rect = Rect(2, 3);\n  rect.side = 4;\n  print(rect.area);\n}"
+      },
+      "options": [
+        "16",
+        "6",
+        "It fails to compile, because side isn't a field of Rect",
+        "It fails to compile, because a getter must be called as area()"
+      ],
+      "correct": [0],
+      "explanation": "**Getters and setters** are methods that read and write like fields: `rect.side = 4` calls the `side` setter, which sets both dimensions, and `rect.area` calls the getter without parentheses. A setter needn't have a matching field, so callers can't tell computed properties from stored ones. Java-style `getArea()` methods aren't needed in Dart.",
+      "difficulty": "easy",
+      "tags": ["classes"],
+      "references": [
+        {
+          "title": "Methods: getters and setters",
+          "url": "https://dart.dev/language/methods#getters-and-setters"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "dart",
+        "source": "class Counter {\n  static int total = 0;\n  int count = 0;\n\n  void increment() {\n    count++;\n    total++;\n  }\n}\n\nvoid main() {\n  final a = Counter()..increment();\n  final b = Counter()..increment();\n  print('${a.count} ${b.count} ${Counter.total}');\n}"
+      },
+      "options": ["1 1 1", "2 2 2", "1 2 2", "1 1 2"],
+      "correct": [3],
+      "explanation": "A **static** field belongs to the class, so there is one `total` shared by every instance, while each object gets its own `count`. Each counter is incremented once, so both counts are 1 and the shared total is 2. The cascade `..increment()` calls the method and evaluates to the object itself, which is why `a` and `b` hold the counters.",
+      "difficulty": "easy",
+      "tags": ["classes"],
+      "references": [
+        {
+          "title": "Classes: static variables",
+          "url": "https://dart.dev/language/classes#static-variables"
+        },
+        {
+          "title": "Operators: cascade notation",
+          "url": "https://dart.dev/language/operators#cascade-notation"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does this code fail to compile?",
+      "code": {
+        "lang": "dart",
+        "source": "class Animal {\n  String sound() => '...';\n}\n\nclass Dog implements Animal {}"
+      },
+      "options": [
+        "implements inherits no code, so Dog must provide its own sound()",
+        "Only abstract classes can be implemented, and Animal is concrete",
+        "A class has to extend another class before it can implement it",
+        "Animal must be declared an interface class before it can be implemented"
+      ],
+      "correct": [0],
+      "explanation": "Every Dart class defines an **implicit interface** made of its instance members. `implements` takes on that API but none of the code, so `Dog` must implement `sound()` itself; `extends` is what inherits the implementation. The `interface` modifier isn't required for implementing: it restricts what other libraries may do (implement but not extend).",
+      "difficulty": "medium",
+      "tags": ["inheritance"],
+      "references": [
+        {
+          "title": "Classes: implicit interfaces",
+          "url": "https://dart.dev/language/classes#implicit-interfaces"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which class declaration fails to compile?",
+      "code": {
+        "lang": "dart",
+        "source": "class Engine {\n  void start() => print('engine on');\n}\n\nmixin Turbo on Engine {\n  @override\n  void start() {\n    super.start();\n    print('turbo on');\n  }\n}\n\nclass Car extends Engine with Turbo {}\n\nclass Kart with Turbo {}"
+      },
+      "options": [
+        "Car, because a class can't extend a class and use a mixin at once",
+        "Neither; the on clause only documents the intended superclass",
+        "Kart, because Turbo can only be mixed into a subclass of Engine",
+        "Both, because a mixin can't call super.start()"
+      ],
+      "correct": [2],
+      "explanation": "`mixin Turbo on Engine` lets the mixin make `super` calls against `Engine`, and in exchange, any class that uses `Turbo` must be a subtype of `Engine`. `Car extends Engine with Turbo` qualifies, and `Car().start()` prints \"engine on\" and then \"turbo on\". `Kart`'s superclass is `Object`, so mixing in `Turbo` is a compile error. The `on` clause is a real constraint, not documentation.",
+      "difficulty": "medium",
+      "tags": ["inheritance"],
+      "references": [
+        {
+          "title": "Mixins: use the on clause to declare a superclass",
+          "url": "https://dart.dev/language/mixins#use-the-on-clause-to-declare-a-superclass"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In Dart 3, which statements about class modifiers hold for code in a different library from the class? Select all that apply.",
+      "options": [
+        "A final class can be neither extended nor implemented",
+        "An interface class can be implemented but not extended",
+        "A base class can be implemented if every member is overridden",
+        "A sealed class can be neither extended nor implemented",
+        "A subclass of a base class can be declared without base, final or sealed"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "Outside its library, a **final** class can't be subtyped at all, an **interface** class can only be implemented, and a **sealed** class can't be extended or implemented (which is what makes its subtypes known for exhaustive switches). A **base** class is the reverse of interface: it can be extended but never implemented outside its library, however many members you override, and any class that extends it must itself be marked `base`, `final` or `sealed`, so the guarantee can't be broken further down.",
+      "difficulty": "hard",
+      "tags": ["inheritance"],
+      "references": [
+        {
+          "title": "Class modifiers",
+          "url": "https://dart.dev/language/class-modifiers"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this program runs?",
+      "code": {
+        "lang": "dart",
+        "source": "extension Shout on String {\n  String shout() => '${toUpperCase()}!';\n}\n\nvoid main() {\n  dynamic d = 'hi';\n  print('hi'.shout());\n  print(d.shout());\n}"
+      },
+      "options": [
+        "It prints HI! twice",
+        "It prints HI!, then throws a NoSuchMethodError",
+        "It fails to compile at d.shout()",
+        "It fails to compile, because String can't be given new methods"
+      ],
+      "correct": [1],
+      "explanation": "**Extension methods are resolved statically**, against the receiver's static type. `'hi'.shout()` works because the literal's type is `String`. On a `dynamic` receiver, the call is looked up at runtime on the object's class, which has no `shout` method, so it throws a NoSuchMethodError. The compiler doesn't reject it, because member access on `dynamic` is never checked statically.",
+      "difficulty": "hard",
+      "tags": ["inheritance", "types"],
+      "references": [
+        {
+          "title": "Extension methods: static types and dynamic",
+          "url": "https://dart.dev/language/extension-methods#static-types-and-dynamic"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In Dart 3, this program prints `a shape`, because `Shape` has no abstract methods left to implement.",
+      "code": {
+        "lang": "dart",
+        "source": "abstract class Shape {\n  String describe() => 'a shape';\n}\n\nvoid main() {\n  print(Shape().describe());\n}"
+      },
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "An **abstract** class can't be constructed from any library, even when every method has a body: `Shape()` is a compile error. You use it by extending or implementing it. If you want an abstract class to look instantiable, give it a factory constructor that returns an instance of a concrete subtype.",
+      "difficulty": "easy",
+      "tags": ["inheritance"],
+      "references": [
+        {
+          "title": "Class modifiers: abstract",
+          "url": "https://dart.dev/language/class-modifiers#abstract"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about Dart 3 records are true? Select all that apply.",
+      "options": [
+        "Two records with the same shape and equal field values are ==",
+        "A record type must be declared, like a class, before it can be used",
+        "Records are immutable: their fields have getters but no setters",
+        "The order of named fields doesn't affect equality",
+        "Names on positional fields, as in (int x, int y), are part of the shape"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "Records are **structurally typed**: there's no declaration, and a record's shape is the set of its fields, their types and the names of its named fields. Equality compares shape and values, and since named fields are unordered, `(a: 1, b: 2) == (b: 2, a: 1)`. Fields are read-only. Names written on positional fields are only documentation, so `(int x, int y)` and `(int r, int g)` are the same type.",
+      "difficulty": "medium",
+      "tags": ["records-patterns"],
+      "references": [
+        {
+          "title": "Records: record types",
+          "url": "https://dart.dev/language/records#record-types"
+        },
+        {
+          "title": "Records: record equality",
+          "url": "https://dart.dev/language/records#record-equality"
+        },
+        {
+          "title": "Records: record fields",
+          "url": "https://dart.dev/language/records#record-fields"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "dart",
+        "source": "void main() {\n  final user = ('Ada', admin: true, 36);\n  print(user.$2);\n}"
+      },
+      "options": ["true", "null", "It fails to compile, because user has no $2 getter", "36"],
+      "correct": [3],
+      "explanation": "Positional record fields are read with `$1`, `$2` and so on, numbered **among the positional fields only**, skipping named ones. `'Ada'` is `$1`, `36` is `$2`, and the named field is read as `user.admin`. Counting the named field as the second position is the mistake behind \"true\".",
+      "difficulty": "medium",
+      "tags": ["records-patterns"],
+      "references": [
+        {
+          "title": "Records: record fields",
+          "url": "https://dart.dev/language/records#record-fields"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Pending` was just added to this library. What does the compiler now do with `describe`?",
+      "code": {
+        "lang": "dart",
+        "source": "sealed class Result {}\n\nclass Success extends Result {\n  final String data;\n\n  Success(this.data);\n}\n\nclass Failure extends Result {\n  final Object error;\n\n  Failure(this.error);\n}\n\nclass Pending extends Result {}\n\nString describe(Result result) => switch (result) {\n  Success(:final data) => 'got $data',\n  Failure(:final error) => 'failed: $error',\n};"
+      },
+      "options": [
+        "It reports an error: the switch no longer covers every subtype of Result",
+        "Nothing; describe throws a StateError at runtime if it receives a Pending",
+        "It reports an error on Pending, since a sealed class can't gain subclasses",
+        "Nothing; the switch expression returns null when no case matches"
+      ],
+      "correct": [0],
+      "explanation": "A **sealed** class can only be subtyped in its own library, so the compiler knows every direct subtype and checks switches for **exhaustiveness**. A switch expression must always produce a value, so once `Pending` exists, `describe` is a compile error naming the missing case. Adding subclasses in the same library is allowed; that's the point. A `_` case would silence the error, but also give up this check.",
+      "difficulty": "hard",
+      "tags": ["records-patterns", "inheritance"],
+      "references": [
+        {
+          "title": "Branches: exhaustiveness checking",
+          "url": "https://dart.dev/language/branches#exhaustiveness-checking"
+        },
+        {
+          "title": "Class modifiers: sealed",
+          "url": "https://dart.dev/language/class-modifiers#sealed"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "dart",
+        "source": "String label((int, int) point) => switch (point) {\n  (0, 0) => 'origin',\n  (var x, var y) when x == y => 'diagonal',\n  (var x, _) when x > 0 => 'right',\n  _ => 'elsewhere',\n};\n\nvoid main() {\n  print(label((3, 3)));\n  print(label((-2, 5)));\n}"
+      },
+      "options": [
+        "diagonal, then right",
+        "diagonal, then elsewhere",
+        "diagonal, then a runtime error, because the x > 0 guard failed",
+        "right, then elsewhere"
+      ],
+      "correct": [1],
+      "explanation": "A **guard clause** (`when`) is checked after its pattern matches, and if it's false, matching **continues with the next case** instead of leaving the switch. `(3, 3)` passes the `x == y` guard. For `(-2, 5)`, both record patterns match but their guards are false, so the wildcard `_` produces \"elsewhere\". The first case whose pattern and guard both succeed wins.",
+      "difficulty": "medium",
+      "tags": ["records-patterns"],
+      "references": [
+        {
+          "title": "Branches: guard clause",
+          "url": "https://dart.dev/language/branches#guard-clause"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "dart",
+        "source": "void main() {\n  var a = 1;\n  var b = 2;\n  (a, b) = (b, a);\n  print('$a $b');\n}"
+      },
+      "options": ["1 2", "2 2", "2 1", "It fails to compile, because a and b are already declared"],
+      "correct": [2],
+      "explanation": "`(a, b) = (b, a);` is a **pattern assignment**: the right side builds the record `(2, 1)` first, then the pattern destructures it into the existing variables. That swaps the values without a temporary variable. It isn't a redeclaration, since there's no `var` or `final` before the pattern.",
+      "difficulty": "easy",
+      "tags": ["records-patterns"],
+      "references": [
+        {
+          "title": "Patterns: variable assignment",
+          "url": "https://dart.dev/language/patterns#variable-assignment"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these list literals produce a list holding exactly 1, 2 and 3, in that order? Select all that apply.",
+      "options": [
+        "[1, ...[2, 3]]",
+        "[1, if (false) 2, 3]",
+        "[for (var i = 1; i < 4; i++) i]",
+        "[1, [2, 3]]"
+      ],
+      "correct": [0, 2],
+      "explanation": "The **spread** `...` inserts every element of another collection, and a collection **for** adds one element per iteration, so both build `[1, 2, 3]`. A collection **if** with a false condition adds nothing, giving `[1, 3]`. Writing `[2, 3]` without the spread nests the whole list as a single element.",
+      "difficulty": "easy",
+      "tags": ["collections"],
+      "references": [
+        {
+          "title": "Collections: spread element",
+          "url": "https://dart.dev/language/collections#spread-element"
+        },
+        {
+          "title": "Collections: if element",
+          "url": "https://dart.dev/language/collections#if-element"
+        },
+        {
+          "title": "Collections: for element",
+          "url": "https://dart.dev/language/collections#for-element"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What do the first and the last `print` calls output?",
+      "code": {
+        "lang": "dart",
+        "source": "void main() {\n  var calls = 0;\n  final doubled = [1, 2, 3].map((n) {\n    calls++;\n    return n * 2;\n  });\n  print(calls);\n  print(doubled.toList());\n  print(doubled.toList());\n  print(calls);\n}"
+      },
+      "options": ["0 and 6", "3 and 3", "0 and 3", "3 and 6"],
+      "correct": [0],
+      "explanation": "`Iterable.map` is **lazy**: it returns a view that doesn't call the function until something iterates it, so `calls` is still 0 at the first print. The mapped values aren't cached either: each `toList()` iterates again and calls the function once per element, giving 6 calls in all. If you need the results more than once, call `toList()` once and reuse the list.",
+      "difficulty": "hard",
+      "tags": ["collections"],
+      "references": [
+        {
+          "title": "map method - Iterable class - dart:core",
+          "url": "https://api.dart.dev/dart-core/Iterable/map.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens with this code?",
+      "code": {
+        "lang": "dart",
+        "source": "void main() {\n  final ages = {'ada': 36};\n  int age = ages['bob'];\n  print(age);\n}"
+      },
+      "options": [
+        "It compiles, but throws at runtime because 'bob' isn't a key",
+        "It fails to compile: the map's [] operator returns int?, not int",
+        "It compiles, and age is 0, the default value for an int",
+        "It compiles, and age stays null until something assigns it"
+      ],
+      "correct": [1],
+      "explanation": "A **Map lookup returns a nullable value**: `[]` gives null when the key is missing, so its return type is `int?` here, and assigning it to an `int` is a compile error. Handle the missing case explicitly, for example `ages['bob'] ?? 0`, or use `!` if you know the key exists. Dart maps don't throw for missing keys the way Python dictionaries do.",
+      "difficulty": "medium",
+      "tags": ["collections", "null-safety"],
+      "references": [
+        {
+          "title": "Understanding null safety: the Map index operator is nullable",
+          "url": "https://dart.dev/null-safety/understanding-null-safety#the-map-index-operator-is-nullable"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `var items = {};` create?",
+      "options": [
+        "A Set<dynamic>, because braces hold unique values",
+        "A Set<Object?>, inferred from the empty braces",
+        "Nothing; the compiler rejects {} without a type argument",
+        "A Map<dynamic, dynamic>, because {} defaults to a map literal"
+      ],
+      "correct": [3],
+      "explanation": "Set and map literals both use braces, and because map literals came first, an empty `{}` with no type context is a **map**: `Map<dynamic, dynamic>` here. To get an empty set, give a type argument (`<String>{}`) or a declared type (`Set<String> items = {};`). A non-empty literal like `{'a', 'b'}` is unambiguous and is a set.",
+      "difficulty": "easy",
+      "tags": ["collections"],
+      "references": [
+        {
+          "title": "Collections: sets",
+          "url": "https://dart.dev/language/collections#sets"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In what order are the letters printed?",
+      "code": {
+        "lang": "dart",
+        "source": "import 'dart:async';\n\nvoid main() {\n  print('A');\n  Future(() => print('B'));\n  scheduleMicrotask(() => print('C'));\n  print('D');\n}"
+      },
+      "options": ["A, B, C, D", "A, C, B, D", "A, D, C, B", "A, D, B, C"],
+      "correct": [2],
+      "explanation": "Synchronous code runs to completion first, so A and D print before anything queued. Then the **event loop** empties the **microtask queue** before handling the next event, so the `scheduleMicrotask` callback (C) runs next. The `Future(...)` constructor schedules its computation with `Timer.run`, which is an event, so B prints last.",
+      "difficulty": "hard",
+      "tags": ["async"],
+      "references": [
+        {
+          "title": "scheduleMicrotask function - dart:async",
+          "url": "https://api.dart.dev/dart-async/scheduleMicrotask.html"
+        },
+        {
+          "title": "Future.new constructor - dart:async",
+          "url": "https://api.dart.dev/dart-async/Future/Future.html"
+        },
+        {
+          "title": "Concurrency in Dart: event loop",
+          "url": "https://dart.dev/language/concurrency#event-loop"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "dart",
+        "source": "Future<void> load() async {\n  print('1');\n  await Future.delayed(Duration.zero);\n  print('2');\n}\n\nvoid main() {\n  load();\n  print('3');\n}"
+      },
+      "options": ["1, 3, 2", "3, 1, 2", "1, 2, 3", "3, 2, 1"],
+      "correct": [0],
+      "explanation": "**An async function runs synchronously until its first await.** Calling `load()` prints 1 right away; the `await` then suspends it and hands a Future back to `main`, which prints 3. When the delayed future completes, `load` resumes and prints 2. Marking a function `async` doesn't defer its start.",
+      "difficulty": "medium",
+      "tags": ["async"],
+      "references": [
+        {
+          "title": "Asynchronous programming: execution flow with async and await",
+          "url": "https://dart.dev/libraries/async/async-await#execution-flow-with-async-and-await"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this program runs?",
+      "code": {
+        "lang": "dart",
+        "source": "import 'dart:async';\n\nvoid main() {\n  final controller = StreamController<int>();\n  controller.stream.listen((n) => print('first $n'));\n  controller.stream.listen((n) => print('second $n'));\n  controller.add(1);\n}"
+      },
+      "options": [
+        "Both listeners get the event: first 1, then second 1",
+        "The second listen call throws a StateError",
+        "The second listener replaces the first, so only second 1 prints",
+        "The listeners take turns, each receiving every other event"
+      ],
+      "correct": [1],
+      "explanation": "A plain `StreamController()` creates a **single-subscription stream**, which allows only one listener for its whole lifetime. The second `listen` throws a StateError (\"Stream has already been listened to\"). For several listeners, use `StreamController.broadcast()` or `asBroadcastStream()`, which create **broadcast streams**.",
+      "difficulty": "medium",
+      "tags": ["async"],
+      "references": [
+        {
+          "title": "Asynchronous programming: Streams (two kinds of streams)",
+          "url": "https://dart.dev/libraries/async/using-streams#two-kinds-of-streams"
+        },
+        {
+          "title": "Stream class - dart:async",
+          "url": "https://api.dart.dev/dart-async/Stream-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program do when it runs?",
+      "code": {
+        "lang": "dart",
+        "source": "Future<void> save() async {\n  throw StateError('disk full');\n}\n\nFuture<void> main() async {\n  try {\n    save();\n  } catch (e) {\n    print('caught');\n  }\n  print('done');\n}"
+      },
+      "options": [
+        "It prints caught, then done",
+        "It prints only caught, since the error ends main",
+        "It prints done, and the error is silently discarded",
+        "It prints done, then reports an unhandled StateError"
+      ],
+      "correct": [3],
+      "explanation": "A `throw` inside an async function doesn't escape the call: it **completes the returned Future with an error**. Because `save()` isn't awaited, the `try` block finishes normally and `done` prints; nothing handles the failed future, so the error is reported as unhandled. Write `await save();` so the error is rethrown inside the `try`, and enable the `unawaited_futures` lint to catch this mistake.",
+      "difficulty": "hard",
+      "tags": ["async", "errors"],
+      "references": [
+        {
+          "title": "Asynchronous programming: handling errors",
+          "url": "https://dart.dev/libraries/async/async-await#handling-errors"
+        },
+        {
+          "title": "Futures and error handling",
+          "url": "https://dart.dev/libraries/async/futures-error-handling"
+        },
+        {
+          "title": "unawaited_futures",
+          "url": "https://dart.dev/tools/linter-rules/unawaited_futures"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Subclasses of Dart's `Error`, such as `RangeError` and `StateError`, signal programming bugs to fix, not conditions callers are expected to catch.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "An **Error** represents a program failure the programmer should have avoided, such as a bad index or calling a method at the wrong time, and Effective Dart says not to catch `Error` or its subtypes explicitly. An **Exception**, such as `FormatException`, describes an expected runtime failure that callers should handle. Dart can throw any non-null object, but production code usually throws one of these two kinds.",
+      "difficulty": "easy",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "Error class - dart:core",
+          "url": "https://api.dart.dev/dart-core/Error-class.html"
+        },
+        {
+          "title": "Effective Dart: Usage (don't explicitly catch Error)",
+          "url": "https://dart.dev/effective-dart/usage#dont-explicitly-catch-error-or-types-that-implement-it"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "dart",
+        "source": "void parse(String input) {\n  try {\n    print(int.parse(input));\n  } on FormatException {\n    print('bad number');\n    rethrow;\n  } finally {\n    print('cleanup');\n  }\n}\n\nvoid main() {\n  try {\n    parse('abc');\n  } catch (e) {\n    print('main caught');\n  }\n}"
+      },
+      "options": [
+        "bad number, main caught, cleanup",
+        "bad number, cleanup",
+        "bad number, cleanup, main caught",
+        "cleanup, bad number, main caught"
+      ],
+      "correct": [2],
+      "explanation": "`on FormatException` catches by type, and **rethrow** passes the same exception (with its original stack trace) on to the caller. Before control leaves `parse`, its **finally** clause runs, so `cleanup` prints before `main`'s catch. Leaving out `rethrow` would end the exception in `parse`, and `main caught` wouldn't print.",
+      "difficulty": "medium",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "Error handling: catch",
+          "url": "https://dart.dev/language/error-handling#catch"
+        },
+        {
+          "title": "Error handling: finally",
+          "url": "https://dart.dev/language/error-handling#finally"
+        }
+      ]
+    }
+  ]
+}

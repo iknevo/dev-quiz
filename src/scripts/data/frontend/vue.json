@@ -1,0 +1,955 @@
+{
+  "version": 1,
+  "category": "vue",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "In this component, how should `increment` add one to `count`?",
+      "code": {
+        "lang": "vue",
+        "source": "<script setup>\nimport { ref } from \"vue\";\n\nconst count = ref(0);\n\nfunction increment() {\n  // ?\n}\n</script>\n\n<template>\n  <button @click=\"increment\">{{ count }}</button>\n</template>"
+      },
+      "options": [
+        "count++, because script setup unwraps refs the same way templates do",
+        "count.set(count.get() + 1), using the ref's getter and setter methods",
+        "count.value++, because a ref keeps its value in the .value property",
+        "count = count + 1, which the compiler turns into a reactive assignment"
+      ],
+      "correct": [2],
+      "explanation": "`ref()` returns an object whose **`.value`** property holds the value, and Vue tracks reads and writes of `.value`. Templates unwrap top-level refs, which is why `{{ count }}` needs no `.value`, but JavaScript in `<script setup>` doesn't: `count++` would try to increment the ref object itself, and `count` is a `const` anyway. Vue never makes plain variable assignments reactive.",
+      "difficulty": "easy",
+      "tags": ["reactivity", "composition"],
+      "references": [
+        {
+          "title": "Reactivity Fundamentals: Declaring Reactive State",
+          "url": "https://vuejs.org/guide/essentials/reactivity-fundamentals.html#declaring-reactive-state-1"
+        },
+        {
+          "title": "Reactivity API: Core: ref()",
+          "url": "https://vuejs.org/api/reactivity-core.html#ref"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this code log?",
+      "code": {
+        "lang": "js",
+        "source": "import { reactive } from \"vue\";\n\nconst state = reactive({ count: 0 });\nlet { count } = state;\n\ncount++;\nconsole.log(state.count, count);"
+      },
+      "options": [
+        "1 1, because count stays linked to the reactive proxy",
+        "0 1, because count is a plain number copied out of the proxy",
+        "1 0, because the proxy intercepts the increment of count",
+        "It throws, because properties of a reactive object are read-only"
+      ],
+      "correct": [1],
+      "explanation": "`reactive()` works by intercepting property access **on the proxy**. Destructuring a primitive property copies its current value into a local variable, so `count++` changes only that variable and `state.count` stays `0`. To destructure and keep the connection, use `toRefs(state)`, which turns each property into a ref linked to the source object.",
+      "difficulty": "medium",
+      "tags": ["reactivity"],
+      "references": [
+        {
+          "title": "Reactivity Fundamentals: Limitations of reactive()",
+          "url": "https://vuejs.org/guide/essentials/reactivity-fundamentals.html#limitations-of-reactive"
+        },
+        {
+          "title": "Reactivity API: Utilities: toRefs()",
+          "url": "https://vuejs.org/api/reactivity-utilities.html#torefs"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A template shows `{{ total }}`, a `computed`, and `{{ getTotal() }}`, a plain function with the same body. When the component re-renders for an unrelated reason, what differs?",
+      "options": [
+        "Both run again on every render; computed is shorter syntax for the same function",
+        "getTotal() is cached by the template compiler, while total is evaluated again",
+        "total is evaluated again only after an explicit call to its refresh() method",
+        "total returns its cached value; getTotal() runs again on every render"
+      ],
+      "correct": [3],
+      "explanation": "A **computed** caches its result and re-evaluates only when one of its reactive dependencies changes, so an unrelated re-render reads the cached value. A function called in the template has no cache: it runs on every render. Prefer `computed` for derived values, and a function when you need to pass arguments or really want it to run each time.",
+      "difficulty": "easy",
+      "tags": ["reactivity", "templates"],
+      "references": [
+        {
+          "title": "Computed Properties: Computed Caching vs. Methods",
+          "url": "https://vuejs.org/guide/essentials/computed.html#computed-caching-vs-methods"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these are real limitations of `reactive()` in Vue 3? Select all that apply.",
+      "options": [
+        "It works only with object types, so it can't hold a string or number on its own",
+        "Replacing the whole object (state = reactive({ ... })) loses the reactive connection",
+        "Nested objects aren't reactive unless each one is wrapped in reactive() again",
+        "Properties added after creation aren't detected, so you need a special set() call"
+      ],
+      "correct": [0, 1],
+      "explanation": "`reactive()` only accepts objects, arrays and collections such as `Map` and `Set`, and Vue tracks the proxy itself, so reassigning the variable to a new reactive object leaves earlier references on the old one. It is **deep** by default, though: nested objects are proxied as you access them. Because it is a JavaScript **Proxy**, added properties are detected too; `Vue.set` was a Vue 2 workaround for `Object.defineProperty`. These limits are why the docs recommend `ref()` as the main API.",
+      "difficulty": "medium",
+      "tags": ["reactivity"],
+      "references": [
+        {
+          "title": "Reactivity Fundamentals: Limitations of reactive()",
+          "url": "https://vuejs.org/guide/essentials/reactivity-fundamentals.html#limitations-of-reactive"
+        },
+        {
+          "title": "Reactivity Fundamentals: Deep Reactivity",
+          "url": "https://vuejs.org/guide/essentials/reactivity-fundamentals.html#deep-reactivity"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this component render inside the `<p>`?",
+      "code": {
+        "lang": "vue",
+        "source": "<script setup>\nimport { ref } from \"vue\";\n\nconst object = { id: ref(1) };\n</script>\n\n<template>\n  <p>{{ object.id + 1 }}</p>\n</template>"
+      },
+      "options": [
+        "2, because the template unwraps object.id before adding",
+        "11, because the ref's value is turned into a string first",
+        "[object Object]1, because object.id is still a ref object",
+        "NaN, because a ref object can't be added to a number"
+      ],
+      "correct": [2],
+      "explanation": "Templates **unwrap refs only at the top level** of the render context. `object` is top level, but `object.id` is a ref nested in a plain object, so the expression adds `1` to the ref object itself and string concatenation gives `[object Object]1`. Destructure it (`const { id } = object`) and `{{ id + 1 }}` renders `2`. A lone `{{ object.id }}` would render `1`, because a ref that is the final value of an interpolation is unwrapped as a convenience.",
+      "difficulty": "hard",
+      "tags": ["reactivity", "templates"],
+      "references": [
+        {
+          "title": "Reactivity Fundamentals: Caveat when Unwrapping in Templates",
+          "url": "https://vuejs.org/guide/essentials/reactivity-fundamentals.html#caveat-when-unwrapping-in-templates"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In Vue 3, `reactive(raw)` returns a Proxy, so `reactive(raw) === raw` is `false`.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "Vue 3's `reactive()` returns a **Proxy** wrapping the original object, which stays untouched: mutating `raw` directly bypasses tracking and triggers no updates, so only use the proxy. Calling `reactive()` again on the same object returns the same proxy. The belief that the object becomes reactive in place comes from Vue 2, which rewrote the object's properties with `Object.defineProperty`.",
+      "difficulty": "medium",
+      "tags": ["reactivity"],
+      "references": [
+        {
+          "title": "Reactivity Fundamentals: Reactive Proxy vs. Original",
+          "url": "https://vuejs.org/guide/essentials/reactivity-fundamentals.html#reactive-proxy-vs-original-1"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `watchEffect()` are true? Select all that apply.",
+      "options": [
+        "It runs its function once right away, with no immediate option needed",
+        "It tracks the reactive values its function reads while running synchronously",
+        "It can be stopped by calling the function that watchEffect returns",
+        "It also tracks reactive values that are first read after an await",
+        "Its function receives the new and old values of every dependency"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "`watchEffect()` runs eagerly and **tracks dependencies automatically** while its function executes, like a computed. Tracking happens only during the synchronous part: with an async function, values read after the first `await` are not dependencies. It has no explicit source, so it gets no new and old values; that is what `watch()` is for. Both return a stop handle.",
+      "difficulty": "medium",
+      "tags": ["watchers"],
+      "references": [
+        {
+          "title": "Watchers: watchEffect()",
+          "url": "https://vuejs.org/guide/essentials/watchers.html#watcheffect"
+        },
+        {
+          "title": "Watchers: Stopping a Watcher",
+          "url": "https://vuejs.org/guide/essentials/watchers.html#stopping-a-watcher"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This watcher never logs when `state.count` changes. Why?",
+      "code": {
+        "lang": "js",
+        "source": "import { reactive, watch } from \"vue\";\n\nconst state = reactive({ count: 0 });\n\nwatch(state.count, (count) => {\n  console.log(`count is ${count}`);\n});"
+      },
+      "options": [
+        "state.count passes the number 0, not a reactive source; pass () => state.count",
+        "watch only accepts refs, so state has to be created with ref() instead",
+        "The watcher is lazy and needs { immediate: true } before it observes changes",
+        "Primitive properties need { deep: true } before watch can see them change"
+      ],
+      "correct": [0],
+      "explanation": "Arguments are evaluated before `watch()` runs, so `state.count` hands it the plain number `0`, which Vue can't observe (it warns \"Invalid watch source\"). A **watch source** must be a ref, a reactive object, a **getter function** or an array of these, so the fix is `watch(() => state.count, ...)`. `immediate` only adds a first run, and `deep` is about nested objects.",
+      "difficulty": "medium",
+      "tags": ["watchers", "reactivity"],
+      "references": [
+        {
+          "title": "Watchers: Watch Source Types",
+          "url": "https://vuejs.org/guide/essentials/watchers.html#watch-source-types"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Does this watcher log after the last line runs?",
+      "code": {
+        "lang": "js",
+        "source": "const state = reactive({ user: { name: \"Ada\" } });\n\nwatch(\n  () => state.user,\n  () => console.log(\"changed\"),\n);\n\nstate.user.name = \"Grace\";"
+      },
+      "options": [
+        "Yes, because every watcher on reactive state is deep by default in Vue 3",
+        "No: the getter keeps returning the same object, so nothing fires",
+        "Yes, but only after the component re-renders and flushes its watchers",
+        "No, because watch never sees nested mutations, even with deep: true"
+      ],
+      "correct": [1],
+      "explanation": "A getter source is compared by the **value it returns**. Mutating `name` doesn't change which object `() => state.user` returns, so the callback doesn't fire; it would if `state.user` were replaced. Passing the reactive object itself, `watch(state.user, ...)`, creates an implicitly **deep watcher**, and `{ deep: true }` makes the getter version deep too.",
+      "difficulty": "hard",
+      "tags": ["watchers", "reactivity"],
+      "references": [
+        {
+          "title": "Watchers: Deep Watchers",
+          "url": "https://vuejs.org/guide/essentials/watchers.html#deep-watchers"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Vue 3.5, this watcher should abort the previous request when `id` changes, but it never does. Why?",
+      "code": {
+        "lang": "js",
+        "source": "watch(id, async (newId) => {\n  const controller = new AbortController();\n  const res = await fetch(`/api/items/${newId}`, { signal: controller.signal });\n  onWatcherCleanup(() => controller.abort());\n  data.value = await res.json();\n});"
+      },
+      "options": [
+        "Cleanup functions run only when the component unmounts, never between runs",
+        "AbortController can't cancel a fetch that was started inside a Vue watcher",
+        "onWatcherCleanup works only in watchEffect, not in a watch callback",
+        "onWatcherCleanup is called after an await, when no watcher is active"
+      ],
+      "correct": [3],
+      "explanation": "**`onWatcherCleanup()`** (Vue 3.5+) registers with the watcher that is currently running, so it must be called during the synchronous part of the callback. After the `await`, no watcher is active: Vue warns and the cleanup is never registered. Call it right after creating the controller, or use the `onCleanup` function passed as the callback's third argument, which is bound to the watcher and has no such limit. Cleanups run before each re-run and when the watcher stops.",
+      "difficulty": "hard",
+      "tags": ["watchers"],
+      "references": [
+        {
+          "title": "Watchers: Side Effect Cleanup",
+          "url": "https://vuejs.org/guide/essentials/watchers.html#side-effect-cleanup"
+        },
+        {
+          "title": "Reactivity API: Core: onWatcherCleanup()",
+          "url": "https://vuejs.org/api/reactivity-core.html#onwatchercleanup"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens to an element when its condition becomes false, with `v-if` and with `v-show`?",
+      "options": [
+        "v-show removes it from the DOM; v-if hides it with display: none",
+        "v-if removes it and destroys its children; v-show only sets display: none",
+        "Both remove it, but v-show keeps its child components' state in a cache",
+        "Both hide it with CSS; v-if also skips compiling it in production builds"
+      ],
+      "correct": [1],
+      "explanation": "**`v-if`** is real conditional rendering: the block, its listeners and its child components are destroyed and re-created on toggle, and nothing renders while the condition starts false. **`v-show`** always renders the element and toggles its CSS `display`. So `v-if` costs more to toggle and `v-show` more up front: use `v-show` for things that toggle often.",
+      "difficulty": "easy",
+      "tags": ["templates"],
+      "references": [
+        {
+          "title": "Conditional Rendering: v-if vs. v-show",
+          "url": "https://vuejs.org/guide/essentials/conditional.html#v-if-vs-v-show"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A user types a note into the first row's input, then the `todos` array is reversed. With no `key` on the `<li>`, what happens?",
+      "code": {
+        "lang": "vue",
+        "source": "<template>\n  <ul>\n    <li v-for=\"todo in todos\">\n      {{ todo.text }}\n      <input placeholder=\"Note\" />\n    </li>\n  </ul>\n</template>"
+      },
+      "options": [
+        "The texts swap rows, but the typed note stays in the first row's input",
+        "Vue moves the li elements, so the note moves along with its todo",
+        "Vue throws an error, because v-for requires a key on every element",
+        "Vue re-creates every li from scratch, so the typed note is cleared"
+      ],
+      "correct": [0],
+      "explanation": "Without a key, Vue uses an **in-place patch**: it keeps the existing elements and updates each one to show the item now at its index. The text nodes change, but DOM state that Vue doesn't control, such as an input's typed value (or a child component's state), stays where it was. A unique `:key=\"todo.id\"` lets Vue track identity and move elements instead. A missing key is flagged by eslint-plugin-vue, but Vue itself renders the list without an error.",
+      "difficulty": "medium",
+      "tags": ["templates", "rendering"],
+      "references": [
+        {
+          "title": "List Rendering: Maintaining State with key",
+          "url": "https://vuejs.org/guide/essentials/list.html#maintaining-state-with-key"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Vue 3, what happens when this template renders?",
+      "code": {
+        "lang": "vue",
+        "source": "<template>\n  <ul>\n    <li v-for=\"todo in todos\" v-if=\"!todo.done\" :key=\"todo.id\">\n      {{ todo.text }}\n    </li>\n  </ul>\n</template>"
+      },
+      "options": [
+        "It renders only the todos that aren't done, as intended",
+        "It renders every todo, because v-for ignores a v-if on the same element",
+        "It throws, because v-if is evaluated first and todo isn't defined yet",
+        "It renders nothing, because v-if checks the todos array instead of each todo"
+      ],
+      "correct": [2],
+      "explanation": "In Vue 3, **`v-if` has higher priority than `v-for`** on the same element, so the condition runs outside the loop, where `todo` doesn't exist, and rendering fails. Vue 2 had the opposite precedence, which is where this filtering habit comes from. Filter with a computed (`activeTodos`) instead, or move `v-for` to a wrapping `<template>`.",
+      "difficulty": "hard",
+      "tags": ["templates"],
+      "references": [
+        {
+          "title": "List Rendering: v-for with v-if",
+          "url": "https://vuejs.org/guide/essentials/list.html#v-for-with-v-if"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the paragraph show?",
+      "code": {
+        "lang": "vue",
+        "source": "<script setup>\nconst message = \"<strong>Hello</strong>\";\n</script>\n\n<template>\n  <p>{{ message }}</p>\n</template>"
+      },
+      "options": [
+        "Hello in bold, because interpolation parses the string as HTML",
+        "Hello in plain text, because Vue strips tags from interpolated strings",
+        "Nothing, because Vue refuses to interpolate strings that contain tags",
+        "The literal text <strong>Hello</strong>, because interpolation escapes HTML"
+      ],
+      "correct": [3],
+      "explanation": "**Text interpolation** (`{{ }}`) always inserts plain text, so the tags appear as written. To render a string as HTML you need the `v-html` directive, which should only ever be used with trusted content: rendering user-provided HTML opens the page to XSS.",
+      "difficulty": "easy",
+      "tags": ["templates"],
+      "references": [
+        {
+          "title": "Template Syntax: Raw HTML",
+          "url": "https://vuejs.org/guide/essentials/template-syntax.html#raw-html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these are built-in `v-model` modifiers for native inputs? Select all that apply.",
+      "options": [
+        "lazy, which syncs on the change event instead of input",
+        "number, which casts the value with parseFloat when it can",
+        "trim, which strips leading and trailing whitespace",
+        "debounce, which waits until typing pauses before syncing",
+        "prevent, which stops the input's default browser behavior"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "`v-model` supports **`.lazy`**, **`.number`** and **`.trim`**. There is no `.debounce`: debounce the handler or a watcher yourself. `.prevent` is an **event modifier** for `v-on` (`@submit.prevent`), not a `v-model` modifier.",
+      "difficulty": "easy",
+      "tags": ["templates"],
+      "references": [
+        {
+          "title": "Form Input Bindings: Modifiers",
+          "url": "https://vuejs.org/guide/essentials/forms.html#modifiers"
+        },
+        {
+          "title": "Event Handling: Event Modifiers",
+          "url": "https://vuejs.org/guide/essentials/event-handling.html#event-modifiers"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Inside `<script setup>`, which of these can you use without importing them? Select all that apply.",
+      "options": ["defineProps", "defineEmits", "defineModel", "onMounted", "useSlots"],
+      "correct": [0, 1, 2],
+      "explanation": "`defineProps`, `defineEmits` and `defineModel` are **compiler macros**: the SFC compiler replaces them with component options, so they need no import and only work in `<script setup>`. `onMounted` and `useSlots` are ordinary runtime functions and must be imported from `vue`.",
+      "difficulty": "easy",
+      "tags": ["components", "composition"],
+      "references": [
+        {
+          "title": "<script setup>: defineProps() & defineEmits()",
+          "url": "https://vuejs.org/api/sfc-script-setup.html#defineprops-defineemits"
+        },
+        {
+          "title": "<script setup>: useSlots() & useAttrs()",
+          "url": "https://vuejs.org/api/sfc-script-setup.html#useslots-useattrs"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when `increment` runs in this child component?",
+      "code": {
+        "lang": "vue",
+        "source": "<script setup>\nconst props = defineProps({ count: Number });\n\nfunction increment() {\n  props.count++;\n}\n</script>"
+      },
+      "options": [
+        "The prop changes, and the parent's value is updated along with it",
+        "The prop changes locally until the parent re-renders the child",
+        "Vue warns that the props object is read-only, and count stays the same",
+        "The compiler rejects it, because props can't be read inside functions"
+      ],
+      "correct": [2],
+      "explanation": "Props follow a **one-way data flow**: the parent owns the value and it only flows down. The `props` object is a read-only proxy, so the write fails with a warning. (Changing a prop locally until the parent re-renders was Vue 2 behavior.) To change it, emit an event and let the parent update its state (or use `defineModel` for two-way binding), or copy the prop into a local ref if the child only needs an initial value.",
+      "difficulty": "medium",
+      "tags": ["components"],
+      "references": [
+        {
+          "title": "Props: One-Way Data Flow",
+          "url": "https://vuejs.org/guide/components/props.html#one-way-data-flow"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: An event emitted with `emit()` bubbles up the component tree, so a grandparent can listen for it with `@close`.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "**Component events don't bubble.** Unlike native DOM events, an emitted event can only be heard on the direct child, through the listener the parent puts on it. To reach a grandparent, re-emit from the middle component, or share state with `provide`/`inject` or a store such as Pinia.",
+      "difficulty": "easy",
+      "tags": ["components"],
+      "references": [
+        {
+          "title": "Component Events: Emitting and Listening to Events",
+          "url": "https://vuejs.org/guide/components/events.html#emitting-and-listening-to-events"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`TodoList` renders this template. How does a parent show each `todo.text` in the slot content?",
+      "code": {
+        "lang": "vue",
+        "source": "<template>\n  <ul>\n    <li v-for=\"todo in todos\" :key=\"todo.id\">\n      <slot :todo=\"todo\" />\n    </li>\n  </ul>\n</template>"
+      },
+      "options": [
+        "Receive the slot props: <TodoList v-slot=\"{ todo }\">{{ todo.text }}</TodoList>",
+        "Use {{ todo.text }} directly, since slot content runs in the child's scope",
+        "Bind it back as a prop with :todo=\"todo\" and then use {{ todo.text }}",
+        "Read it from $slots.todo, which holds the current slot's props"
+      ],
+      "correct": [0],
+      "explanation": "Slot content is compiled in the **parent's scope**, so it can't see the child's `todo` variable on its own. Attributes on `<slot>` become **slot props**, which the parent receives through `v-slot` (or `#default`) and can destructure. This is a **scoped slot**: the child supplies the data, the parent decides how to render it.",
+      "difficulty": "medium",
+      "tags": ["components"],
+      "references": [
+        {
+          "title": "Slots: Scoped Slots",
+          "url": "https://vuejs.org/guide/components/slots.html#scoped-slots"
+        },
+        {
+          "title": "Slots: Render Scope",
+          "url": "https://vuejs.org/guide/components/slots.html#render-scope"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Counter` declares `const model = defineModel({ default: 1 })` and renders `{{ model }}`. What does the page show on first render?",
+      "code": {
+        "lang": "vue",
+        "source": "<script setup>\nimport { ref } from \"vue\";\nimport Counter from \"./Counter.vue\";\n\nconst count = ref();\n</script>\n\n<template>\n  <Counter v-model=\"count\" />\n  <p>{{ count }}</p>\n</template>"
+      },
+      "options": [
+        "Both show 1, because defineModel emits update:modelValue with its default",
+        "Counter shows 1 and the p is empty: the default never reaches the parent",
+        "Both are empty, because the parent's undefined overrides the default",
+        "Counter shows 1, and count becomes 1 as soon as the child mounts"
+      ],
+      "correct": [1],
+      "explanation": "**`defineModel()`** declares a `modelValue` prop plus an `update:modelValue` event. A prop default applies only inside the child when the parent passes `undefined`; nothing is emitted, so the parent's `count` stays `undefined` and the two **fall out of sync** until the child writes to `model`. The docs warn about exactly this: give the parent's ref the initial value instead.",
+      "difficulty": "hard",
+      "tags": ["components", "templates"],
+      "references": [
+        {
+          "title": "<script setup>: defineModel()",
+          "url": "https://vuejs.org/api/sfc-script-setup.html#definemodel"
+        },
+        {
+          "title": "Component v-model",
+          "url": "https://vuejs.org/guide/components/v-model.html#basic-usage"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Vue 3.5, what happens with this component?",
+      "code": {
+        "lang": "vue",
+        "source": "<script setup>\nimport { watch } from \"vue\";\n\nconst { userId } = defineProps({ userId: Number });\n\nwatch(userId, (id) => {\n  console.log(\"load user\", id);\n});\n</script>"
+      },
+      "options": [
+        "It works, because the compiler turns userId into a ref that watch observes",
+        "It compiles, but userId is a constant copy, so the watcher never fires",
+        "It compiles, and Vue warns at runtime that userId is an invalid watch source",
+        "The SFC compiler flags it and asks for a getter instead: () => userId"
+      ],
+      "correct": [3],
+      "explanation": "Since Vue 3.5, **reactive props destructure** compiles every use of `userId` into `props.userId`. Passing it to `watch()` would therefore pass the current number, not a reactive source, and the SFC compiler catches this case: it stops with an error asking for a getter (the guide calls it a warning, but the build fails). Wrap it in a getter, `watch(() => userId, ...)`, which is also how to hand a destructured prop to a composable.",
+      "difficulty": "hard",
+      "tags": ["components", "watchers"],
+      "references": [
+        {
+          "title": "Props: Passing Destructured Props into Functions",
+          "url": "https://vuejs.org/guide/components/props.html#passing-destructured-props-into-functions"
+        },
+        {
+          "title": "<script setup>: Reactive Props Destructure",
+          "url": "https://vuejs.org/api/sfc-script-setup.html#reactive-props-destructure"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In `<script setup>`, which top-level declarations can the template use directly?",
+      "options": [
+        "Only the bindings listed in a return statement at the end of the block",
+        "Only refs and reactive objects; functions need to go through defineExpose",
+        "Every top-level variable, function and import, with no return needed",
+        "Only the declarations marked with export const inside the block"
+      ],
+      "correct": [2],
+      "explanation": "In **`<script setup>`**, every top-level binding, including variables, functions and imports (components and helpers alike), is available to the template. That is the main difference from a plain `setup()` function, which must return what the template uses. `defineExpose` is unrelated: it controls what a **parent** sees through a template ref.",
+      "difficulty": "easy",
+      "tags": ["composition"],
+      "references": [
+        {
+          "title": "<script setup>: Top-level bindings are exposed to template",
+          "url": "https://vuejs.org/api/sfc-script-setup.html#top-level-bindings-are-exposed-to-template"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A component calls `useFetch(() => \"/api/posts/\" + props.id)`. Why does this composable fetch again when `props.id` changes?",
+      "code": {
+        "lang": "js",
+        "source": "import { ref, watchEffect, toValue } from \"vue\";\n\nexport function useFetch(url) {\n  const data = ref(null);\n\n  watchEffect(async () => {\n    const res = await fetch(toValue(url));\n    data.value = await res.json();\n  });\n\n  return { data };\n}"
+      },
+      "options": [
+        "toValue calls the getter inside watchEffect, so props.id becomes a dependency",
+        "toValue turns the getter into a ref, which the composable watches by itself",
+        "A composable's whole body runs again whenever the caller's props change",
+        "watchEffect runs again on every re-render of the component that called it"
+      ],
+      "correct": [0],
+      "explanation": "**`toValue()`** (Vue 3.3+) normalizes an argument: it reads a ref's value, calls a getter, or returns a plain value as is. Because it is called inside `watchEffect`, before the first `await`, the reads of `props.id` that the getter makes are **tracked**, and a change re-runs the effect. A composable's body runs only once, during setup; it isn't re-run on every render like a React hook.",
+      "difficulty": "medium",
+      "tags": ["composition", "watchers"],
+      "references": [
+        {
+          "title": "Composables: Accepting Reactive State",
+          "url": "https://vuejs.org/guide/reusability/composables.html#accepting-reactive-state"
+        },
+        {
+          "title": "Reactivity API: Utilities: toValue()",
+          "url": "https://vuejs.org/api/reactivity-utilities.html#tovalue"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This component (rendered inside `<Suspense>`) registers `onMounted` after a top-level `await`. What happens?",
+      "code": {
+        "lang": "vue",
+        "source": "<script setup>\nimport { onMounted } from \"vue\";\n\nconst config = await fetch(\"/api/config\").then((r) => r.json());\n\nonMounted(() => {\n  console.log(\"mounted with\", config);\n});\n</script>"
+      },
+      "options": [
+        "Vue warns that no instance is active, since hooks must come before any await",
+        "It works, because the compiler restores the active instance after the await",
+        "It works, because onMounted looks up the component lazily when it mounts",
+        "The compiler rejects it, because top-level await isn't allowed in script setup"
+      ],
+      "correct": [1],
+      "explanation": "Lifecycle hooks attach to the **current component instance**, which normally exists only during the synchronous part of setup. In a hand-written `async setup()`, a hook registered after `await` fails with a warning. `<script setup>` is the exception: the compiler rewrites each top-level `await` to **restore the instance** afterwards, so hooks and composables keep working. Async setup needs a `<Suspense>` ancestor.",
+      "difficulty": "hard",
+      "tags": ["composition"],
+      "references": [
+        {
+          "title": "<script setup>: Top-level await",
+          "url": "https://vuejs.org/api/sfc-script-setup.html#top-level-await"
+        },
+        {
+          "title": "Composables: Usage Restrictions",
+          "url": "https://vuejs.org/guide/reusability/composables.html#usage-restrictions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Descendants read the theme with `inject(\"theme\")`. After `toggle()` runs, what do they see?",
+      "code": {
+        "lang": "vue",
+        "source": "<script setup>\nimport { ref, provide } from \"vue\";\n\nconst theme = ref(\"light\");\nprovide(\"theme\", theme.value);\n\nfunction toggle() {\n  theme.value = theme.value === \"light\" ? \"dark\" : \"light\";\n}\n</script>"
+      },
+      "options": [
+        "\"dark\", because inject subscribes to the provider's reactive state",
+        "\"dark\", but only in descendants that mount after the toggle",
+        "undefined, because provide only accepts refs and reactive objects",
+        "Still \"light\", because theme.value provided a plain string, not the ref"
+      ],
+      "correct": [3],
+      "explanation": "`provide()` hands down whatever value it gets. `theme.value` is the string `\"light\"`, so there is nothing to track. **Provide the ref itself** (`provide(\"theme\", theme)`): it is injected as is, without unwrapping, and keeps the reactive link. Wrap it in `readonly()` if descendants shouldn't change it, and provide a function for updates.",
+      "difficulty": "medium",
+      "tags": ["composition", "reactivity"],
+      "references": [
+        {
+          "title": "Provide / Inject: Provide",
+          "url": "https://vuejs.org/guide/components/provide-inject.html#provide"
+        },
+        {
+          "title": "Provide / Inject: Working with Reactivity",
+          "url": "https://vuejs.org/guide/components/provide-inject.html#working-with-reactivity"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Vue 3.5, what does the `console.log` in this component print?",
+      "code": {
+        "lang": "vue",
+        "source": "<script setup>\nimport { useTemplateRef, onMounted } from \"vue\";\n\nconst input = useTemplateRef(\"search\");\nconsole.log(input.value);\n\nonMounted(() => {\n  input.value.focus();\n});\n</script>\n\n<template>\n  <input ref=\"search\" />\n</template>"
+      },
+      "options": [
+        "The input element, because refs are resolved when the template compiles",
+        "The string \"search\", until the ref is bound in onMounted",
+        "null, because the element doesn't exist until the component mounts",
+        "undefined, because useTemplateRef can only be called inside onMounted"
+      ],
+      "correct": [2],
+      "explanation": "**`useTemplateRef()`** (Vue 3.5+) returns a ref that Vue fills with the element whose `ref` attribute matches. Setup runs before the first render, so at that point the value is `null`; it holds the `<input>` once the component is mounted, which is why the focus call lives in `onMounted`.",
+      "difficulty": "medium",
+      "tags": ["composition", "rendering"],
+      "references": [
+        {
+          "title": "Template Refs: Accessing the Refs",
+          "url": "https://vuejs.org/guide/essentials/template-refs.html#accessing-the-refs"
+        },
+        {
+          "title": "Composition API: Helpers: useTemplateRef()",
+          "url": "https://vuejs.org/api/composition-api-helpers.html#usetemplateref"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A parent holds this `Dialog` in a template ref and calls `dialog.value.open()`. What happens?",
+      "code": {
+        "lang": "vue",
+        "source": "<script setup>\nimport { ref } from \"vue\";\n\nconst isOpen = ref(false);\n\nfunction open() {\n  isOpen.value = true;\n}\n</script>"
+      },
+      "options": [
+        "It fails: script setup components expose nothing unless they call defineExpose",
+        "It opens, because a template ref exposes the child's whole setup scope",
+        "It fails, because a template ref on a component holds its root DOM element",
+        "It opens, but only if open is also listed in defineEmits"
+      ],
+      "correct": [0],
+      "explanation": "Components using `<script setup>` are **closed by default**: the instance a parent gets through a template ref exposes none of their bindings, so `open` is `undefined`. (Options API components and a plain `setup()` that returns bindings are open, which is where the whole-scope belief comes from.) Add `defineExpose({ open })` to make it part of the public instance. Often a prop or `v-model` is the cleaner way to control a child, but exposing a method is fine for imperative actions like focusing or opening.",
+      "difficulty": "medium",
+      "tags": ["composition", "components"],
+      "references": [
+        {
+          "title": "<script setup>: defineExpose()",
+          "url": "https://vuejs.org/api/sfc-script-setup.html#defineexpose"
+        },
+        {
+          "title": "Template Refs: Ref on Component",
+          "url": "https://vuejs.org/guide/essentials/template-refs.html#ref-on-component"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On the first click, what do the two `console.log` calls print?",
+      "code": {
+        "lang": "vue",
+        "source": "<script setup>\nimport { ref, nextTick, useTemplateRef } from \"vue\";\n\nconst count = ref(0);\nconst el = useTemplateRef(\"el\");\n\nasync function increment() {\n  count.value++;\n  console.log(el.value.textContent);\n  await nextTick();\n  console.log(el.value.textContent);\n}\n</script>\n\n<template>\n  <span ref=\"el\">{{ count }}</span>\n  <button @click=\"increment\">+1</button>\n</template>"
+      },
+      "options": ["1, then 1", "0, then 1", "0, then 0", "1, then 2"],
+      "correct": [1],
+      "explanation": "State changes take effect immediately, but **DOM updates are batched**: Vue buffers them until the next tick so each component re-renders once however many changes you make. The first log still reads the old DOM. **`await nextTick()`** waits for that flush, so the second log sees `1`.",
+      "difficulty": "medium",
+      "tags": ["rendering", "reactivity"],
+      "references": [
+        {
+          "title": "Reactivity Fundamentals: DOM Update Timing",
+          "url": "https://vuejs.org/guide/essentials/reactivity-fundamentals.html#dom-update-timing"
+        },
+        {
+          "title": "Global API: General: nextTick()",
+          "url": "https://vuejs.org/api/general.html#nexttick"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Tabs switch between components with `<component :is=\"current\" />`. What does wrapping it in `<KeepAlive>` change?",
+      "options": [
+        "The rendered HTML of each tab is cached, but its component state is reset",
+        "Every tab mounts up front and stays hidden with display: none until shown",
+        "Components skip re-rendering until their props change, like a memo wrapper",
+        "Inactive components are cached instead of unmounted, so their state survives"
+      ],
+      "correct": [3],
+      "explanation": "Normally, switching a dynamic component unmounts the old one and loses its state. **`<KeepAlive>`** caches the instance instead: it is **deactivated** when removed and **activated** when shown again, with `onDeactivated` and `onActivated` hooks for those moments. Tabs mount lazily, the first time they are shown, and `include`, `exclude` and `max` limit what is cached.",
+      "difficulty": "easy",
+      "tags": ["rendering", "components"],
+      "references": [
+        {
+          "title": "KeepAlive: Basic Usage",
+          "url": "https://vuejs.org/guide/built-ins/keep-alive.html#basic-usage"
+        },
+        {
+          "title": "KeepAlive: Lifecycle of Cached Instance",
+          "url": "https://vuejs.org/guide/built-ins/keep-alive.html#lifecycle-of-cached-instance"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A component renders `<Teleport to=\"body\"><Modal :msg=\"msg\" /></Teleport>`. Which statements are true? Select all that apply.",
+      "options": [
+        "Modal's DOM is placed in body instead of inside the component's element",
+        "Modal is still a logical child, so props and emitted events work as usual",
+        "Values provided by the component's ancestors still reach Modal through inject",
+        "Modal becomes a separate app root that can't read the parent's reactive state",
+        "Teleport copies the content, so Modal renders in both places"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**`<Teleport>`** changes only where the DOM is rendered, which helps modals escape `overflow` and `z-index` traps. The **logical component tree** stays the same: Modal is still the child of the component that renders it, so props, emits and `provide`/`inject` behave as usual, and Devtools shows it in its original place.",
+      "difficulty": "medium",
+      "tags": ["rendering", "components"],
+      "references": [
+        {
+          "title": "Teleport: Using with Components",
+          "url": "https://vuejs.org/guide/built-ins/teleport.html#using-with-components"
+        },
+        {
+          "title": "Teleport: Basic Usage",
+          "url": "https://vuejs.org/guide/built-ins/teleport.html#basic-usage"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With this route, how does `UserProfile` (a `<script setup>` component) read the `id` of `/users/42`?",
+      "code": {
+        "lang": "js",
+        "source": "const routes = [{ path: \"/users/:id\", component: UserProfile }];"
+      },
+      "options": [
+        "useRoute().params.id, which holds the string \"42\"",
+        "useRouter().params.id, which holds the number 42",
+        "defineProps([\"id\"]), since params become props by default",
+        "useRoute().query.id, since dynamic segments are query values"
+      ],
+      "correct": [0],
+      "explanation": "A **dynamic segment** (`:id`) is exposed on the current route as `route.params.id`, and `useRoute()` returns that route in `<script setup>`. Params are strings. `useRouter()` returns the router itself, for navigating. Params become props only if the route sets `props: true`, and `query` holds the `?key=value` part.",
+      "difficulty": "easy",
+      "tags": ["router"],
+      "references": [
+        {
+          "title": "Dynamic Route Matching with Params",
+          "url": "https://router.vuejs.org/guide/essentials/dynamic-matching.html"
+        },
+        {
+          "title": "Vue Router and the Composition API",
+          "url": "https://router.vuejs.org/guide/advanced/composition-api.html#Accessing-the-Router-and-current-Route-inside-setup"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This `/users/:id` page shows the right user at first, but following a link from `/users/1` to `/users/2` changes the URL and keeps showing user 1. Why?",
+      "code": {
+        "lang": "vue",
+        "source": "<script setup>\nimport { ref, onMounted } from \"vue\";\nimport { useRoute } from \"vue-router\";\n\nconst route = useRoute();\nconst user = ref(null);\n\nonMounted(async () => {\n  user.value = await fetchUser(route.params.id);\n});\n</script>"
+      },
+      "options": [
+        "Vue Router caches each route's data, so it loads only once per path pattern",
+        "route is a snapshot taken during setup, so route.params.id never changes",
+        "The router reuses the same component instance, so onMounted doesn't run again",
+        "Links between URLs that match the same route are ignored by default"
+      ],
+      "correct": [2],
+      "explanation": "When only the params change, Vue Router **reuses the component instance**: that is cheaper than destroying and re-creating it, but mount hooks don't fire again. The `route` object is reactive, so watch it, `watch(() => route.params.id, load, { immediate: true })`, or use the `onBeforeRouteUpdate` guard.",
+      "difficulty": "hard",
+      "tags": ["router", "composition"],
+      "references": [
+        {
+          "title": "Dynamic Route Matching with Params: Reacting to Params Changes",
+          "url": "https://router.vuejs.org/guide/essentials/dynamic-matching.html#Reacting-to-Params-Changes"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In a Vue Router `beforeEach` guard declared as `(to, from) => { ... }`, which return values are valid? Select all that apply.",
+      "options": [
+        "false, to cancel the navigation",
+        "A route location such as { name: \"Login\" }, to redirect",
+        "undefined or true, to let the navigation continue",
+        "Nothing useful: the return value is ignored, so next() must be called"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "Guards control navigation with their **return value**: `false` cancels it, a route location (string or object) redirects, and `undefined` or `true` lets it continue. An `async` guard works the same way. The optional third `next` argument is the old style, deprecated in Vue Router 5: a guard that declares it must call `next` exactly once, even if it also returns a value.",
+      "difficulty": "medium",
+      "tags": ["router"],
+      "references": [
+        {
+          "title": "Navigation Guards: Global Before Guards",
+          "url": "https://router.vuejs.org/guide/advanced/navigation-guards.html#Global-Before-Guards"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the recommended way to lazy-load a route's component with Vue Router?",
+      "options": [
+        "component: defineAsyncComponent(() => import(\"./views/UserDetails.vue\"))",
+        "component: () => import(\"./views/UserDetails.vue\")",
+        "component: \"./views/UserDetails.vue\", resolved by the router at runtime",
+        "lazy: true on the route, next to a static import of the component"
+      ],
+      "correct": [1],
+      "explanation": "A route's `component` can be a **function that returns a Promise** of a component. The router calls it the first time the route is entered and caches the result, and bundlers such as Vite split each dynamic `import()` into its own chunk. Don't wrap route components in `defineAsyncComponent`: the docs say route lazy loading and async components are distinct features.",
+      "difficulty": "easy",
+      "tags": ["router"],
+      "references": [
+        {
+          "title": "Lazy Loading Routes",
+          "url": "https://router.vuejs.org/guide/advanced/lazy-loading.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: With `createWebHistory()`, opening `https://example.com/users/42` directly gets a 404 unless the server falls back to `index.html` for unknown paths.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "HTML5 history mode gives clean URLs, but a direct visit or a refresh asks the **server** for `/users/42`, and a static host has no such file. Add a catch-all fallback that serves `index.html` and the router takes over in the browser. Hash mode (`createWebHashHistory()`) doesn't need this, because the part after `#` is never sent to the server.",
+      "difficulty": "easy",
+      "tags": ["router"],
+      "references": [
+        {
+          "title": "Different History modes: HTML5 Mode",
+          "url": "https://router.vuejs.org/guide/essentials/history-mode.html#HTML5-Mode"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a Pinia setup store, `defineStore(\"cart\", () => { ... })`, what do the returned `ref()`s, `computed()`s and functions become?",
+      "options": [
+        "ref() becomes state, computed() a getter, and a function a mutation",
+        "ref() becomes a getter, computed() becomes state, and a function an action",
+        "Only ref() is picked up; getters and actions need the options syntax",
+        "ref() becomes state, computed() a getter, and a function an action"
+      ],
+      "correct": [3],
+      "explanation": "A **setup store** works like a component's setup: returned **`ref()`s are state**, **`computed()`s are getters** and **functions are actions**. Pinia has no mutations; that was Vuex. Return every state ref, since Pinia can't see unreturned ones, and leaving them out breaks SSR, Devtools and plugins.",
+      "difficulty": "easy",
+      "tags": ["state"],
+      "references": [
+        {
+          "title": "Defining a Store: Setup Stores",
+          "url": "https://pinia.vuejs.org/core-concepts/#Setup-Stores"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Clicking the button runs `addItem`, which increments `count` in the store, but the label never changes. What is the fix?",
+      "code": {
+        "lang": "vue",
+        "source": "<script setup>\nimport { useCartStore } from \"@/stores/cart\";\n\nconst cart = useCartStore();\nconst { count, addItem } = cart;\n</script>\n\n<template>\n  <button @click=\"addItem\">Items: {{ count }}</button>\n</template>"
+      },
+      "options": [
+        "Wrap the store in reactive() before destructuring count and addItem",
+        "Make addItem call cart.$patch(), since direct writes don't notify components",
+        "Take count from storeToRefs(cart), and keep taking addItem from the store",
+        "Destructure inside onMounted, after the store has finished initializing"
+      ],
+      "correct": [2],
+      "explanation": "A store is a `reactive` object, so destructuring copies `count`'s current value and loses the link. **`storeToRefs()`** creates refs for the store's state and getters that stay connected. Actions are bound to the store, so they can be destructured directly. Wrapping it in `reactive()` changes nothing, since it is already reactive.",
+      "difficulty": "medium",
+      "tags": ["state", "reactivity"],
+      "references": [
+        {
+          "title": "Defining a Store: Destructuring from a Store",
+          "url": "https://pinia.vuejs.org/core-concepts/#Destructuring-from-a-Store"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is true about calling `store.byId(42)` twice in a row on this Pinia store?",
+      "code": {
+        "lang": "js",
+        "source": "export const useUsersStore = defineStore(\"users\", {\n  state: () => ({ users: [] }),\n  getters: {\n    byId: (state) => (id) => state.users.find((u) => u.id === id),\n  },\n});"
+      },
+      "options": [
+        "find runs both times: a getter that returns a function isn't cached",
+        "The result is cached per id, because Pinia memoizes getter arguments",
+        "It throws, because getters are computed properties and take no arguments",
+        "The result stays cached until any store in the app changes its state"
+      ],
+      "correct": [0],
+      "explanation": "Getters are **computed properties** under the hood, so they can't take arguments, but a getter can return a function that does. Only that returned function is cached; calling it is an ordinary call, so `find` runs every time. For an expensive lookup, compute the reusable part in the getter itself (for example a map by id) and return a function that reads from it.",
+      "difficulty": "hard",
+      "tags": ["state"],
+      "references": [
+        {
+          "title": "Getters: Passing arguments to getters",
+          "url": "https://pinia.vuejs.org/core-concepts/getters.html#Passing-arguments-to-getters"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Like Vuex, Pinia requires state changes to go through mutations, so a component can't write `store.count++` directly.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "**Pinia has no mutations.** You can write to state directly (`store.count++`), apply several changes at once with `store.$patch()`, or call actions, which may be synchronous or `async`. Mutations were a Vuex concept that Pinia dropped as needlessly verbose.",
+      "difficulty": "easy",
+      "tags": ["state"],
+      "references": [
+        {
+          "title": "State: Mutating the state",
+          "url": "https://pinia.vuejs.org/core-concepts/state.html#Mutating-the-state"
+        },
+        {
+          "title": "Introduction: Comparison with Vuex 3.x/4.x",
+          "url": "https://pinia.vuejs.org/introduction.html#Comparison-with-Vuex-3-x-4-x"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "When `main.js` imports this router module, it throws \"getActivePinia() was called but there was no active Pinia\". What is the fix?",
+      "code": {
+        "lang": "js",
+        "source": "import { createRouter, createWebHistory } from \"vue-router\";\nimport { useAuthStore } from \"@/stores/auth\";\n\nconst auth = useAuthStore();\n\nexport const router = createRouter({ history: createWebHistory(), routes });\n\nrouter.beforeEach((to) => {\n  if (to.meta.requiresAuth && !auth.isLoggedIn) return \"/login\";\n});"
+      },
+      "options": [
+        "Import pinia before vue-router so the store module is evaluated first",
+        "Call useAuthStore() inside the guard, which runs after app.use(pinia)",
+        "Create the store with { global: true } so it works outside components",
+        "Replace useAuthStore() with inject(\"auth\"), since stores need a component"
+      ],
+      "correct": [1],
+      "explanation": "`useAuthStore()` needs an **active Pinia**, which exists once `app.use(pinia)` has run. Calling it at module top level runs it when the file is imported, and imports are evaluated before `main.js` reaches `app.use(pinia)`. Move the call **inside the guard**: navigation starts only after the router is installed, by which time Pinia is too. Import order alone can't create a Pinia instance.",
+      "difficulty": "hard",
+      "tags": ["state", "router"],
+      "references": [
+        {
+          "title": "Using a store outside of a component",
+          "url": "https://pinia.vuejs.org/core-concepts/outside-component-usage.html#Single-Page-Applications"
+        }
+      ]
+    }
+  ]
+}

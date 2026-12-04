@@ -1,0 +1,923 @@
+{
+  "version": 1,
+  "category": "rn-core",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "How does React Native lay out this nested text?",
+      "code": {
+        "lang": "tsx",
+        "source": "<Text style={{ fontSize: 18 }}>\n  Order <Text style={{ fontWeight: \"bold\" }}>#1042</Text> has shipped\n</Text>"
+      },
+      "options": [
+        "As one run of text that wraps like a paragraph, with #1042 bold and everything at size 18",
+        "As three blocks stacked in a column, because each Text is a separate flex item",
+        "As one run of text, but #1042 loses the size 18, because styles never cascade in React Native",
+        "As an error, because a Text component can't have another Text as a child"
+      ],
+      "correct": [0],
+      "explanation": "**Nested `Text`** is turned into a single attributed string (`NSAttributedString` on iOS, `SpannableString` on Android), so the inner part flows inline and wraps with the rest instead of being laid out with Flexbox. Style inheritance does exist in React Native, but only inside a text subtree: the inner `Text` keeps the parent's `fontSize` and adds its own `fontWeight`. What doesn't cascade is a style from a `View` down to the text inside it.",
+      "difficulty": "easy",
+      "tags": ["components", "styling"],
+      "references": [
+        {
+          "title": "Text: Nested text",
+          "url": "https://reactnative.dev/docs/text#nested-text"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a development build, what happens when this renders?",
+      "code": {
+        "lang": "tsx",
+        "source": "<ScrollView style={{ flex: 1, justifyContent: \"center\" }}>\n  <Text>Nothing here yet</Text>\n</ScrollView>"
+      },
+      "options": [
+        "The text is centered vertically inside the scroll view",
+        "It throws an error saying justifyContent must be set through contentContainerStyle",
+        "justifyContent is silently ignored, so the text stays at the top",
+        "The text is centered horizontally, since a ScrollView's main axis is a row"
+      ],
+      "correct": [1],
+      "explanation": "A `ScrollView` is two views: the scrolling viewport, styled by `style`, and an inner **content container** that holds the children, styled by `contentContainerStyle`. Aligning children is the content container's job, so in development React Native throws an invariant error when `style` contains `justifyContent` or `alignItems`. To center short content, use `contentContainerStyle={{ flexGrow: 1, justifyContent: \"center\" }}`.",
+      "difficulty": "hard",
+      "tags": ["components", "flexbox"],
+      "references": [
+        {
+          "title": "ScrollView: contentContainerStyle",
+          "url": "https://reactnative.dev/docs/scrollview#contentcontainerstyle"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A `Modal` is open on Android and the user presses the hardware back button. Which `Modal` prop does React Native call so you can close it?",
+      "options": ["onDismiss", "onRequestClose", "onShow", "onBackButtonPress"],
+      "correct": [1],
+      "explanation": "**`onRequestClose`** runs when the user presses the hardware back button on Android, and it's a required prop there. While a modal is open, `BackHandler` events aren't emitted, so this callback is the only place to react to back. Your handler usually sets the state that drives `visible` to `false`. `onDismiss` is iOS only and fires after the modal has already been dismissed, and the core `Modal` has no `onBackButtonPress` prop at all.",
+      "difficulty": "easy",
+      "tags": ["components", "platform"],
+      "references": [
+        {
+          "title": "Modal: onRequestClose",
+          "url": "https://reactnative.dev/docs/modal#onrequestclose"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `Pressable` pass to the function given as its `style` prop?",
+      "code": {
+        "lang": "tsx",
+        "source": "<Pressable\n  onPress={save}\n  style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}\n>\n  <Text style={styles.label}>Save</Text>\n</Pressable>"
+      },
+      "options": [
+        "The PressEvent from the latest onPressIn, with the touch coordinates",
+        "The style it rendered with last time, so the function can return a modified copy",
+        "An object whose pressed field says whether the element is currently being pressed",
+        "An object with a pressed field that only updates after onPress has finished"
+      ],
+      "correct": [2],
+      "explanation": "`Pressable`'s `style` (and its `children`) can be a function that receives **`{ pressed }`**, and `Pressable` re-renders with the new value as soon as a press starts and ends. That's how you give pressed feedback, since `Pressable` adds no visual feedback of its own. The `pressed && styles.buttonPressed` entry works because style arrays skip falsy values.",
+      "difficulty": "easy",
+      "tags": ["components", "input"],
+      "references": [
+        {
+          "title": "Pressable: style",
+          "url": "https://reactnative.dev/docs/pressable#style"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `View` in React Native are true? Select all that apply.",
+      "options": [
+        "It's backed by the platform's own view, such as UIView on iOS and ViewGroup on Android",
+        "Content taller than a View doesn't scroll; scrolling needs a ScrollView or a list",
+        "A raw string can be its direct child, as with a div on the web",
+        "It lays out its children in a row unless you set flexDirection",
+        "Its onLayout prop reports its size and position once layout has been calculated"
+      ],
+      "correct": [0, 1, 4],
+      "explanation": "**`View`** maps to the native view of the platform (`UIView`, `android.view.ViewGroup`), and its web analog is a *non-scrolling* `<div>`: overflowing content is not scrollable until you use `ScrollView` or `FlatList`. `onLayout` fires on mount and whenever its layout changes. Text, however, must always be inside a `Text` component, never directly under a `View`, and children are laid out in a column by default.",
+      "difficulty": "medium",
+      "tags": ["components"],
+      "references": [
+        {
+          "title": "View",
+          "url": "https://reactnative.dev/docs/view"
+        },
+        {
+          "title": "Core Components and Native Components",
+          "url": "https://reactnative.dev/docs/intro-react-native-components"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which `width` values are valid in a React Native style? Select all that apply.",
+      "options": ["100", "\"50%\"", "\"100px\"", "\"auto\"", "\"2rem\""],
+      "correct": [0, 1, 3],
+      "explanation": "Dimensions in React Native are **unitless numbers of density-independent pixels**, so `width: 100` is about the same physical size on any screen density. The strings you'll use are percentages of the parent (`\"50%\"`) and `\"auto\"`, the default, where the size comes from the content. CSS units such as `px` or `rem` aren't supported.",
+      "difficulty": "easy",
+      "tags": ["styling"],
+      "references": [
+        {
+          "title": "Height and Width",
+          "url": "https://reactnative.dev/docs/height-and-width"
+        },
+        {
+          "title": "Layout with Flexbox: Width and Height",
+          "url": "https://reactnative.dev/docs/flexbox#width-and-height"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With `hasError` set to `true` and `isDisabled` set to `false`, what color is the text?",
+      "code": {
+        "lang": "tsx",
+        "source": "const styles = StyleSheet.create({\n  base: { color: \"gray\", fontSize: 16 },\n  error: { color: \"red\" },\n  muted: { color: \"silver\" },\n});\n\n<Text\n  style={[styles.base, hasError && styles.error, isDisabled && styles.muted]}\n>\n  Check your email\n</Text>;"
+      },
+      "options": [
+        "Red, because false entries are skipped and later entries override earlier ones",
+        "Gray, because the first entry in the array that sets a property wins",
+        "Silver, because the last style declared in StyleSheet.create sets the color",
+        "It throws in development, because false isn't a valid entry in a style array"
+      ],
+      "correct": [0],
+      "explanation": "When `style` is an **array**, React Native merges the entries in order and **the last one wins** for each property, so `error` overrides `base`. Falsy entries such as `false`, `null` or `undefined` are ignored, which is what makes the `condition && style` pattern safe. The order of keys in `StyleSheet.create` plays no part: only the order in the array matters.",
+      "difficulty": "medium",
+      "tags": ["styling"],
+      "references": [
+        {
+          "title": "Style",
+          "url": "https://reactnative.dev/docs/style"
+        },
+        {
+          "title": "StyleSheet: flatten",
+          "url": "https://reactnative.dev/docs/stylesheet#flatten"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You want every piece of text in your app to use the same font family and size. What does the React Native documentation recommend?",
+      "options": [
+        "Set fontFamily and fontSize on the root View, so every Text below it inherits them",
+        "Wrap the whole app in one Text with those styles, so they cascade to every screen",
+        "Create an AppText component that renders Text with those styles, and use it everywhere",
+        "Register the styles as global defaults with StyleSheet.setStyleAttributePreprocessor"
+      ],
+      "correct": [2],
+      "explanation": "React Native has **no style cascade from `View`s**, and you can't set a default font for a whole subtree. The docs recommend a small component such as `MyAppText` that wraps `Text` with your base styles, which you can then specialize (`MyAppHeaderText`) and override per use. Wrapping the app in one `Text` would switch everything inside it to text layout, and `setStyleAttributePreprocessor` is an experimental hook for processing values, not a theming API.",
+      "difficulty": "medium",
+      "tags": ["styling", "components"],
+      "references": [
+        {
+          "title": "Text: Limited Style Inheritance",
+          "url": "https://reactnative.dev/docs/text#limited-style-inheritance"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What's the React Native way to give a view 10 points of vertical margin and 20 points of horizontal margin?",
+      "options": [
+        "margin: \"10px 20px\"",
+        "margin: [10, 20]",
+        "marginVertical: 10, marginHorizontal: 20",
+        "margin: \"10 20\""
+      ],
+      "correct": [2],
+      "explanation": "React Native has no multi-value shorthand strings like CSS's `margin: 10px 20px`. Instead it adds **`marginVertical`** (top and bottom) and **`marginHorizontal`** (left and right), and the same pairs exist for padding (`paddingVertical`, `paddingHorizontal`). Without a shorthand, a string such as `\"10px 20px\"` is simply invalid.",
+      "difficulty": "easy",
+      "tags": ["styling"],
+      "references": [
+        {
+          "title": "Layout Props: marginHorizontal",
+          "url": "https://reactnative.dev/docs/layout-props#marginhorizontal"
+        },
+        {
+          "title": "Layout Props: marginVertical",
+          "url": "https://reactnative.dev/docs/layout-props#marginvertical"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In React Native 0.8x, `StyleSheet.create` sends the styles to the native side once and returns numeric IDs that stand in for them.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. `StyleSheet.create` is essentially an **identity function**: it returns the object you passed in (frozen in development so mistakes surface early), and the styles are sent with each component's props like inline styles. Its main benefit is static type checking of style properties, plus keeping styles named and out of the render function. Very old versions did register styles and hand back numbers, which is where the belief comes from.",
+      "difficulty": "hard",
+      "tags": ["styling"],
+      "references": [
+        {
+          "title": "StyleSheet: create",
+          "url": "https://reactnative.dev/docs/stylesheet#create"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How are the three boxes arranged on screen?",
+      "code": {
+        "lang": "tsx",
+        "source": "<View style={{ flex: 1 }}>\n  <View style={{ height: 50, backgroundColor: \"red\" }} />\n  <View style={{ height: 50, backgroundColor: \"green\" }} />\n  <View style={{ height: 50, backgroundColor: \"blue\" }} />\n</View>"
+      },
+      "options": [
+        "Side by side in a row, each only as wide as its content",
+        "Side by side in a row, sharing the width equally because the parent has flex: 1",
+        "Stacked top to bottom, each with zero width because none of them sets one",
+        "Stacked top to bottom, each stretched to the full width of the parent"
+      ],
+      "correct": [3],
+      "explanation": "In React Native **`flexDirection` defaults to `column`**, not `row` as on the web, so children stack vertically. `alignItems` defaults to `stretch`, so a child without its own `width` is stretched across the cross axis, here the full width of the parent.",
+      "difficulty": "easy",
+      "tags": ["flexbox"],
+      "references": [
+        {
+          "title": "Layout with Flexbox: Flex Direction",
+          "url": "https://reactnative.dev/docs/flexbox#flex-direction"
+        },
+        {
+          "title": "Layout with Flexbox: Align Items",
+          "url": "https://reactnative.dev/docs/flexbox#align-items"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On a narrow screen, the end of each line of the bio is cut off past the right edge. Why?",
+      "code": {
+        "lang": "tsx",
+        "source": "<View style={{ flexDirection: \"row\", alignItems: \"center\" }}>\n  <Image source={avatar} style={{ width: 40, height: 40 }} />\n  <Text>{longBio}</Text>\n</View>"
+      },
+      "options": [
+        "flexShrink defaults to 0 in React Native, so the Text keeps its full width instead of shrinking",
+        "Text can't wrap inside a row; text only breaks into lines in a column layout",
+        "The row needs flexWrap: \"wrap\" before any child Text can break into lines",
+        "alignItems: \"center\" stops the row's children from shrinking along the main axis"
+      ],
+      "correct": [0],
+      "explanation": "Yoga measures the `Text` with the whole row's width as its limit, so a long bio wraps at the full row width. On the web `flex-shrink` defaults to `1`, but in React Native **`flexShrink` defaults to `0`**, so the `Text` keeps that full width, and placed after the 40-point avatar it sticks 40 points out past the edge. Give the `Text` `flexShrink: 1` (or `flex: 1`) and it shrinks to the space that's left and wraps within it. `flexWrap` would move whole children onto new lines; it doesn't make text wrap.",
+      "difficulty": "medium",
+      "tags": ["flexbox"],
+      "references": [
+        {
+          "title": "Layout with Flexbox: Flex Basis, Grow, and Shrink",
+          "url": "https://reactnative.dev/docs/flexbox#flex-basis-grow-and-shrink"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How tall is the last child?",
+      "code": {
+        "lang": "tsx",
+        "source": "<View style={{ height: 600 }}>\n  <View style={{ height: 100 }} />\n  <View style={{ flex: 1 }} />\n  <View style={{ flex: 3 }} />\n</View>"
+      },
+      "options": ["450", "375", "300", "500"],
+      "correct": [1],
+      "explanation": "A positive **`flex: n`** makes a child grow with weight `n` from a **flex basis of 0**, so the flexible children share only the space left after the fixed child: 600 − 100 = 500. That space is split 1 : 3, giving 125 and **375**. Taking 3/4 of the full 600 (450) forgets that the fixed-height child is laid out first.",
+      "difficulty": "hard",
+      "tags": ["flexbox"],
+      "references": [
+        {
+          "title": "Layout Props: flex",
+          "url": "https://reactnative.dev/docs/layout-props#flex"
+        },
+        {
+          "title": "Layout with Flexbox: Flex",
+          "url": "https://reactnative.dev/docs/flexbox#flex"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This is the app's root component. Why is no tomato color visible?",
+      "code": {
+        "lang": "tsx",
+        "source": "export default function App() {\n  return (\n    <View>\n      <View style={{ flex: 1, backgroundColor: \"tomato\" }} />\n    </View>\n  );\n}"
+      },
+      "options": [
+        "flex: 1 only works on views that are direct children of the app's root view",
+        "A View without children collapses to zero size, even when it has flex: 1",
+        "backgroundColor isn't drawn until the View also sets an explicit width",
+        "The outer View has no height or flex, so it's 0 tall and the flex: 1 child gets no space"
+      ],
+      "correct": [3],
+      "explanation": "**`flex` only distributes space the parent has.** The outer `View` sets neither a `height` nor `flex`, so its height comes from its content, and its only child asks for a share of free space that doesn't exist, ending up 0 points tall. Adding `flex: 1` to the outer `View` makes it fill the screen, and the child then fills it. Empty views do render with `flex: 1` when the parent has a size.",
+      "difficulty": "hard",
+      "tags": ["flexbox"],
+      "references": [
+        {
+          "title": "Height and Width: Flex Dimensions",
+          "url": "https://reactnative.dev/docs/height-and-width#flex-dimensions"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which Flexbox defaults in React Native differ from CSS on the web? Select all that apply.",
+      "options": [
+        "flexDirection defaults to column instead of row",
+        "flexShrink defaults to 0 instead of 1",
+        "alignContent defaults to flex-start instead of stretch",
+        "flexWrap defaults to wrap instead of nowrap",
+        "alignItems defaults to center instead of stretch"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "The React Native docs list the differences: **`flexDirection: column`**, **`flexShrink: 0`** and **`alignContent: flex-start`** (which only matters when lines wrap), plus `flex` accepting a single number. `flexWrap` is `nowrap` on both, and `alignItems` is `stretch` on both, which is why children fill the cross axis by default.",
+      "difficulty": "medium",
+      "tags": ["flexbox"],
+      "references": [
+        {
+          "title": "Layout with Flexbox",
+          "url": "https://reactnative.dev/docs/flexbox"
+        },
+        {
+          "title": "Layout with Flexbox: Align Content",
+          "url": "https://reactnative.dev/docs/flexbox#align-content"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Because views default to `position: \"relative\"`, a child with `position: \"absolute\"` and `top: 0` is placed at the top of its direct parent, not of a distant ancestor.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. In React Native every element is **`position: relative` by default**, so its parent forms the containing block for an absolutely positioned child. On the web the default is `static`, which is why `absolute` there climbs to the nearest positioned ancestor. You only get that climbing in React Native if you set the parent to `position: \"static\"`.",
+      "difficulty": "medium",
+      "tags": ["flexbox", "styling"],
+      "references": [
+        {
+          "title": "Layout with Flexbox: Position",
+          "url": "https://reactnative.dev/docs/flexbox#position"
+        },
+        {
+          "title": "Layout with Flexbox: The Containing Block",
+          "url": "https://reactnative.dev/docs/flexbox#the-containing-block"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is `padding` when this runs on an Android phone?",
+      "code": {
+        "lang": "tsx",
+        "source": "const padding = Platform.select({\n  ios: 12,\n  native: 8,\n  default: 4,\n});"
+      },
+      "options": [
+        "8, from the native key",
+        "4, from the default key",
+        "undefined, because there's no android key",
+        "12, because ios is the fallback for any phone"
+      ],
+      "correct": [0],
+      "explanation": "**`Platform.select`** picks the most specific key for where the code runs: `ios` or `android` first, then `native` (any mobile platform), then `default`. On Android there's no `android` key, so `native` wins and the value is 8. `default` is reached only on platforms that match nothing else, such as the web.",
+      "difficulty": "medium",
+      "tags": ["platform"],
+      "references": [
+        {
+          "title": "Platform-Specific Code: Platform module",
+          "url": "https://reactnative.dev/docs/platform-specific-code#platform-module"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A folder has `Banner.ios.tsx` and `Banner.android.tsx`. How should other files import the component?",
+      "options": [
+        "import Banner from \"./Banner.native\", which forwards to the right platform file",
+        "List both files under a platforms map in metro.config.js, then import \"./Banner\"",
+        "require(\"./Banner.\" + Platform.OS), so the path is built at runtime",
+        "import Banner from \"./Banner\", and the bundler picks the file for the platform"
+      ],
+      "correct": [3],
+      "explanation": "Metro understands **platform-specific extensions**: when you import `./Banner`, it resolves `Banner.ios.tsx` in the iOS bundle and `Banner.android.tsx` in the Android one, with no configuration. `.native.tsx` is a different convention, for a file shared by both mobile platforms but not the web. A runtime-built `require` path fails because the bundler resolves modules at build time.",
+      "difficulty": "easy",
+      "tags": ["platform"],
+      "references": [
+        {
+          "title": "Platform-Specific Code: Platform-specific extensions",
+          "url": "https://reactnative.dev/docs/platform-specific-code#platform-specific-extensions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In React Native 0.8x, what's the recommended way to keep content clear of the notch, the status bar and the home indicator?",
+      "options": [
+        "The SafeAreaView exported by react-native, which pads content on iOS and Android",
+        "SafeAreaView or useSafeAreaInsets from react-native-safe-area-context",
+        "A fixed paddingTop of 44 on iOS and of StatusBar.currentHeight on Android",
+        "useWindowDimensions, subtracting the window height from the screen height"
+      ],
+      "correct": [1],
+      "explanation": "React Native's own **`SafeAreaView` is deprecated** and only ever worked on iOS; its docs point to **react-native-safe-area-context**, whose `SafeAreaView` and `useSafeAreaInsets` report insets on both platforms (wrap the app in `SafeAreaProvider` unless your router does it for you). Hard-coded paddings break on devices with different notches, cutouts or orientations.",
+      "difficulty": "medium",
+      "tags": ["platform", "components"],
+      "references": [
+        {
+          "title": "SafeAreaView",
+          "url": "https://reactnative.dev/docs/safeareaview"
+        },
+        {
+          "title": "react-native-safe-area-context",
+          "url": "https://docs.expo.dev/versions/latest/sdk/safe-area-context/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On a tablet, this card keeps its portrait width after the user rotates to landscape. What's the fix?",
+      "code": {
+        "lang": "tsx",
+        "source": "const { width } = Dimensions.get(\"window\");\n\nconst styles = StyleSheet.create({\n  card: { width: width - 32 },\n});"
+      },
+      "options": [
+        "Use Dimensions.get(\"screen\") instead, which is updated on rotation",
+        "Wrap the StyleSheet.create call in useMemo with an empty dependency list",
+        "Read width from useWindowDimensions in the component and compute the width on render",
+        "Call StyleSheet.flatten(styles.card) on each render to refresh the value"
+      ],
+      "correct": [2],
+      "explanation": "`Dimensions.get` returns a snapshot, and this module-level code runs once, so the style is frozen at the launch size. **`useWindowDimensions`** is a hook that re-renders the component when the window size or font scale changes, so a width computed from it (in an inline style or a memo keyed on `width`) stays correct. The docs warn against caching dimension values in a `StyleSheet` for exactly this reason.",
+      "difficulty": "medium",
+      "tags": ["platform", "styling"],
+      "references": [
+        {
+          "title": "useWindowDimensions",
+          "url": "https://reactnative.dev/docs/usewindowdimensions"
+        },
+        {
+          "title": "Dimensions",
+          "url": "https://reactnative.dev/docs/dimensions"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: On Android, `Platform.Version` holds the operating system version as a string, such as `\"14\"`.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. On Android **`Platform.Version` is the API level**, a number such as `34`, not the marketing version. On iOS it is a string like `\"17.4\"`, so code that compares versions has to handle each platform separately (for example with `parseInt` on iOS).",
+      "difficulty": "easy",
+      "tags": ["platform"],
+      "references": [
+        {
+          "title": "Platform-Specific Code: Detecting the Android version",
+          "url": "https://reactnative.dev/docs/platform-specific-code#detecting-the-android-version"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This field was written out of web habit and doesn't work. What's the idiomatic React Native fix?",
+      "code": {
+        "lang": "tsx",
+        "source": "function NameField() {\n  const [name, setName] = useState(\"\");\n\n  return <TextInput value={name} onChange={(e) => setName(e.target.value)} />;\n}"
+      },
+      "options": [
+        "Replace onChange with onInput, React Native's equivalent of the input event",
+        "Read e.nativeEvent.value, which is where React Native puts the field's value",
+        "Remove value, because a TextInput can't be controlled from React state",
+        "Use onChangeText={setName}, which receives the new text as a plain string"
+      ],
+      "correct": [3],
+      "explanation": "There's no DOM input, so `e.target.value` doesn't exist. **`onChangeText`** is called with the changed text as a single string, which makes it a drop-in partner for a state setter in a controlled `TextInput`. `onChange` does exist, but its event carries the text in `nativeEvent.text`, not `nativeEvent.value`.",
+      "difficulty": "medium",
+      "tags": ["input", "components"],
+      "references": [
+        {
+          "title": "TextInput: onChangeText",
+          "url": "https://reactnative.dev/docs/textinput#onchangetext"
+        },
+        {
+          "title": "TextInput: value",
+          "url": "https://reactnative.dev/docs/textinput#value"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `KeyboardAvoidingView` do?",
+      "options": [
+        "Adjusts its height, position or bottom padding so its content stays visible above the keyboard",
+        "Dismisses the keyboard when the user taps anywhere outside the focused TextInput",
+        "Keeps the keyboard from opening until the focused TextInput is fully on screen",
+        "Scrolls the focused TextInput to the middle of the screen on both platforms"
+      ],
+      "correct": [0],
+      "explanation": "**`KeyboardAvoidingView`** reacts to the on-screen keyboard by changing its height, position or bottom padding, chosen with the `behavior` prop (`\"height\"`, `\"position\"` or `\"padding\"`), which the docs recommend setting on both platforms. It doesn't dismiss the keyboard or scroll anything: dismissing is `Keyboard.dismiss()` or a `ScrollView`'s `keyboardShouldPersistTaps` and `keyboardDismissMode`.",
+      "difficulty": "easy",
+      "tags": ["input"],
+      "references": [
+        {
+          "title": "KeyboardAvoidingView",
+          "url": "https://reactnative.dev/docs/keyboardavoidingview"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With the keyboard open, the first tap on Search only closes the keyboard, and a second tap is needed to search. Which change fixes it?",
+      "code": {
+        "lang": "tsx",
+        "source": "<ScrollView>\n  <TextInput value={query} onChangeText={setQuery} />\n  <Pressable onPress={search}>\n    <Text>Search</Text>\n  </Pressable>\n</ScrollView>"
+      },
+      "options": [
+        "Wrap the ScrollView in a KeyboardAvoidingView",
+        "Add keyboardShouldPersistTaps=\"handled\" to the ScrollView",
+        "Call Keyboard.dismiss() at the start of search",
+        "Add hitSlop to the Pressable so the first tap reaches it"
+      ],
+      "correct": [1],
+      "explanation": "A `ScrollView`'s **`keyboardShouldPersistTaps`** defaults to `\"never\"`: a tap outside the focused input while the keyboard is up dismisses the keyboard, and the children don't receive that tap. With `\"handled\"`, a tap that a child handles (like the `Pressable`) goes through and the keyboard stays open; you can still call `Keyboard.dismiss()` inside `search`. Calling `Keyboard.dismiss()` alone can't help, because `search` never runs on the first tap.",
+      "difficulty": "hard",
+      "tags": ["input", "components"],
+      "references": [
+        {
+          "title": "ScrollView: keyboardShouldPersistTaps",
+          "url": "https://reactnative.dev/docs/scrollview#keyboardshouldpersisttaps"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A 24×24 close icon inside a `Pressable` is hard to tap. How do you enlarge its touch area without changing the layout?",
+      "options": [
+        "Set pressRetentionOffset, which widens the area where a press can start",
+        "Add padding to the icon, which grows the touch area but not the layout box",
+        "Set hitSlop, which extends the area around the element where a press can start",
+        "Switch to TouchableOpacity, whose touch area is larger than its view by default"
+      ],
+      "correct": [2],
+      "explanation": "**`hitSlop`** adds distance outside the element in which a press can begin, without affecting layout. `pressRetentionOffset` is about the opposite moment: how far a finger already pressing can slide away before the press is cancelled. Either way, the touch area never extends past the parent view's bounds, so a tiny parent can still clip it.",
+      "difficulty": "medium",
+      "tags": ["input", "components"],
+      "references": [
+        {
+          "title": "Pressable: How it works",
+          "url": "https://reactnative.dev/docs/pressable#how-it-works"
+        },
+        {
+          "title": "Pressable: hitSlop",
+          "url": "https://reactnative.dev/docs/pressable#hitslop"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `Pressable` and the `Touchable` components are true in React Native 0.8x? Select all that apply.",
+      "options": [
+        "The docs point to Pressable as the more extensive and future-proof way to handle touches",
+        "TouchableOpacity wraps its child in an Animated.View, which can affect layout",
+        "Pressable dims its children while pressed by default, just like TouchableOpacity",
+        "The Touchable components were removed from react-native in 0.80",
+        "Pressable calls onLongPress once a press has been held for 500 ms, by default"
+      ],
+      "correct": [0, 1, 4],
+      "explanation": "The `Touchable*` components still ship, but each one's docs page points to **`Pressable`** as the more extensive, future-proof API. `TouchableOpacity` implements its fade by wrapping children in an `Animated.View`, which adds a view to the hierarchy. `Pressable` gives no feedback of its own (you style it from `pressed`), and its `delayLongPress` defaults to 500 ms.",
+      "difficulty": "hard",
+      "tags": ["input", "components"],
+      "references": [
+        {
+          "title": "Pressable",
+          "url": "https://reactnative.dev/docs/pressable"
+        },
+        {
+          "title": "TouchableOpacity",
+          "url": "https://reactnative.dev/docs/touchableopacity"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In React Native's threading model, which thread is the only one that can manipulate native host views?",
+      "options": [
+        "The JavaScript thread, where React's render phase runs",
+        "A dedicated layout thread, where Yoga runs",
+        "Whichever thread committed the latest shadow tree",
+        "The UI thread, often called the main thread"
+      ],
+      "correct": [3],
+      "explanation": "The renderer uses two threads: the **UI (main) thread**, the only one allowed to create and change host views, and the **JavaScript thread**, where React's render phase runs. The work to change native views is computed elsewhere and then mounted on the UI thread. That split is why heavy JavaScript can stall React updates while native scrolling keeps going.",
+      "difficulty": "easy",
+      "tags": ["architecture"],
+      "references": [
+        {
+          "title": "Threading Model",
+          "url": "https://reactnative.dev/architecture/threading-model"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which JavaScript engine runs your app's code in a default React Native 0.8x app?",
+      "options": [
+        "JavaScriptCore, the engine behind Safari, on both platforms",
+        "Hermes, an engine built and optimized for React Native",
+        "V8, the engine behind Chrome and Node.js",
+        "None: the build compiles your JavaScript to Swift and Kotlin"
+      ],
+      "correct": [1],
+      "explanation": "**Hermes** is the default engine, bundled with each React Native release and enabled with no configuration; `global.HermesInternal` is defined when it's in use. Your JavaScript is never translated into Swift or Kotlin: it runs in the engine and drives native views through React Native's renderer. JavaScriptCore runs only if you opt out of Hermes, through a community package.",
+      "difficulty": "easy",
+      "tags": ["architecture"],
+      "references": [
+        {
+          "title": "Using Hermes",
+          "url": "https://reactnative.dev/docs/hermes"
+        },
+        {
+          "title": "JavaScript Environment",
+          "url": "https://reactnative.dev/docs/javascript-environment"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "When `<Badge label=\"New\" />` renders, which elements get a React Shadow Node, the C++ node that can become a native view?",
+      "code": {
+        "lang": "tsx",
+        "source": "function Badge({ label }: { label: string }) {\n  return (\n    <View style={styles.badge}>\n      <Text>{label}</Text>\n    </View>\n  );\n}"
+      },
+      "options": [
+        "Only the View and the Text, because Badge is a composite component",
+        "Badge, the View and the Text, each with its own node and native view",
+        "Only Badge, which becomes one native view that contains everything",
+        "None of them until the Text has been measured, then a single node"
+      ],
+      "correct": [0],
+      "explanation": "React reduces `<Badge>` by calling it until only **host components** (`View`, `Text`) remain, and the renderer creates shadow nodes only for those. A **composite component** like `Badge` exists in React's tree but never gets a shadow node or a native view. The shadow nodes are then laid out by Yoga and mounted as views such as `ViewGroup`/`UIView` and `TextView`.",
+      "difficulty": "hard",
+      "tags": ["architecture", "components"],
+      "references": [
+        {
+          "title": "Render, Commit, and Mount",
+          "url": "https://reactnative.dev/architecture/render-pipeline"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: React Native's renderer can merge a `View` that only affects layout (for example, one that only sets `margin`) into its parent, so no native view is created for it.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. **View Flattening** is part of the renderer's diffing step: \"layout-only\" views are folded into their ancestors so the native hierarchy is shallower, with no visible difference on screen. It's why a deep React tree of wrapper `View`s costs less than one native view per element.",
+      "difficulty": "hard",
+      "tags": ["architecture"],
+      "references": [
+        {
+          "title": "View Flattening",
+          "url": "https://reactnative.dev/architecture/view-flattening"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In React Native, what calculates each component's size and position from its Flexbox styles?",
+      "options": [
+        "A hidden WebView whose CSS engine lays out the page behind the native views",
+        "Auto Layout on iOS and ConstraintLayout on Android, from the converted styles",
+        "Yoga, a C++ layout engine, with text measured by the platform",
+        "React itself, which computes layout in JavaScript during the render phase"
+      ],
+      "correct": [2],
+      "explanation": "During the commit phase the renderer runs **Yoga**, a cross-platform C++ Flexbox engine, over the shadow tree. Only components whose size depends on the platform, such as `Text` and `TextInput`, call back into native code to be measured. No browser engine is involved: the result is applied to real native views.",
+      "difficulty": "medium",
+      "tags": ["architecture", "flexbox"],
+      "references": [
+        {
+          "title": "Render, Commit, and Mount",
+          "url": "https://reactnative.dev/architecture/render-pipeline"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does this component fail to bundle?",
+      "code": {
+        "lang": "tsx",
+        "source": "function Flag({ country }: { country: string }) {\n  return <Image source={require(`./flags/${country}.png`)} />;\n}"
+      },
+      "options": [
+        "require can't load PNG files; local images need source={{ uri }} with a file path",
+        "Template literals aren't allowed in JSX attributes",
+        "Images in subfolders must be listed in app.json before they can be required",
+        "The bundler resolves require at build time, so the image path must be a static string"
+      ],
+      "correct": [3],
+      "explanation": "Metro finds static images by reading **`require` calls with literal paths** at build time, then bundles the files. A path built at runtime can't be resolved. Map each value to its own static `require` instead, for example `const flags = { fr: require(\"./flags/fr.png\") }`, and pick from that object.",
+      "difficulty": "medium",
+      "tags": ["assets"],
+      "references": [
+        {
+          "title": "Images: Static Image Resources",
+          "url": "https://reactnative.dev/docs/images#static-image-resources"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A folder holds `check.png`, `check@2x.png` and `check@3x.png`, and the code uses `require(\"./check.png\")`. Which file does a device with a pixel ratio of 3 show?",
+      "options": [
+        "check@3x.png, because the bundler serves the file that matches the screen density",
+        "check.png scaled up three times, because that's the file named in require",
+        "check@2x.png, because @3x files are only used on tablets",
+        "None: the build fails, because suffixed files have to be required by their full names"
+      ],
+      "correct": [0],
+      "explanation": "The **`@2x` and `@3x` suffixes** mark density variants of one image. You `require` the base name, and the bundler serves the variant that matches the device's screen density, or the closest one if there's no exact match. This keeps images sharp without any per-device code.",
+      "difficulty": "easy",
+      "tags": ["assets"],
+      "references": [
+        {
+          "title": "Images: Static Image Resources",
+          "url": "https://reactnative.dev/docs/images#static-image-resources"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these `Image` sources need an explicit width and height in the style before anything shows up? Select all that apply.",
+      "options": [
+        "source={{ uri: \"https://example.com/photo.jpg\" }}",
+        "source={require(\"./logo.png\")}",
+        "source={{ uri: \"data:image/png;base64,iVBORw0...\" }}",
+        "source={{ uri: \"app_icon\" }}, for an image in the Android drawable folder"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "React Native deliberately **doesn't auto-size images it can't measure up front**, to avoid layout jumps as they load. Network images, `data:` URIs and images referenced by name from the native app's resources all need a width and height. A static `require` is the exception: the bundler knows the file's dimensions at build time and passes them along.",
+      "difficulty": "hard",
+      "tags": ["assets", "components"],
+      "references": [
+        {
+          "title": "Images: URI Data Images",
+          "url": "https://reactnative.dev/docs/images#uri-data-images"
+        },
+        {
+          "title": "Images: Images From Hybrid App's Resources",
+          "url": "https://reactnative.dev/docs/images#images-from-hybrid-apps-resources"
+        },
+        {
+          "title": "Images: Why Not Automatically Size Everything?",
+          "url": "https://reactnative.dev/docs/images#why-not-automatically-size-everything"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An avatar is shown at 100×100 in layout on a device where `PixelRatio.get()` returns 3. What size should you request from an image CDN so it looks sharp without wasting bandwidth?",
+      "options": [
+        "100×100 pixels, because layout sizes are already physical pixels",
+        "300×300 pixels, the value of PixelRatio.getPixelSizeForLayoutSize(100)",
+        "33×33 pixels, because the device divides the layout size by its ratio",
+        "900×900 pixels, the layout size multiplied by the pixel ratio squared"
+      ],
+      "correct": [1],
+      "explanation": "Layout sizes are density-independent, and the **pixel ratio** says how many physical pixels each one covers. The docs' rule of thumb is to multiply the displayed size by `PixelRatio.get()`, which `PixelRatio.getPixelSizeForLayoutSize` does for you (rounded to an integer): 100 × 3 = 300 pixels per side. Squaring the ratio confuses a side's length with the total pixel count.",
+      "difficulty": "medium",
+      "tags": ["assets", "platform"],
+      "references": [
+        {
+          "title": "PixelRatio",
+          "url": "https://reactnative.dev/docs/pixelratio"
+        },
+        {
+          "title": "PixelRatio: getPixelSizeForLayoutSize()",
+          "url": "https://reactnative.dev/docs/pixelratio#getpixelsizeforlayoutsize"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On the web you might write `font-family: Inter, Helvetica, sans-serif`. What does React Native's `fontFamily` style accept?",
+      "options": [
+        "A comma-separated list, tried in order as in CSS",
+        "An array of names, tried in order until one is installed",
+        "A single font name, with no fallback list",
+        "A font file URL, downloaded the first time it's used"
+      ],
+      "correct": [2],
+      "explanation": "In React Native **`fontFamily` takes exactly one font name**, unlike CSS's `font-family`, which takes a fallback stack. A custom font has to be loaded or embedded in the app first (for example with `expo-font`), and its name must match how it was registered.",
+      "difficulty": "easy",
+      "tags": ["assets", "styling"],
+      "references": [
+        {
+          "title": "Text: Limited Style Inheritance",
+          "url": "https://reactnative.dev/docs/text#limited-style-inheritance"
+        },
+        {
+          "title": "Fonts",
+          "url": "https://docs.expo.dev/develop/user-interface/fonts/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This icon-only button has no text inside it. What should you add so screen readers announce what it does?",
+      "code": {
+        "lang": "tsx",
+        "source": "<Pressable onPress={onClose}>\n  <CloseIcon />\n</Pressable>"
+      },
+      "options": [
+        "accessibilityHint=\"Close\", which screen readers read as the element's name",
+        "testID=\"close\", which screen readers read aloud for unlabeled elements",
+        "accessible={true}, which makes the icon's file name available to screen readers",
+        "accessibilityLabel=\"Close\", which screen readers read as the element's name"
+      ],
+      "correct": [3],
+      "explanation": "By default a screen reader builds an element's label from the `Text` inside it, so an icon-only control has nothing to announce. An **`accessibilityLabel`** (or the equivalent `aria-label`) supplies the name, and adding `role=\"button\"` tells the user it's actionable. A hint describes the *result* of the action and is read after the label, not instead of it; `testID` is for tests only.",
+      "difficulty": "easy",
+      "tags": ["accessibility"],
+      "references": [
+        {
+          "title": "Accessibility: accessibilityLabel",
+          "url": "https://reactnative.dev/docs/accessibility#accessibilitylabel"
+        },
+        {
+          "title": "Accessibility: role",
+          "url": "https://reactnative.dev/docs/accessibility#role"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How does a screen reader treat this view?",
+      "code": {
+        "lang": "tsx",
+        "source": "<View accessible={true}>\n  <Text>Balance</Text>\n  <Text>$1,204.50</Text>\n</View>"
+      },
+      "options": [
+        "As one focusable element whose label joins both texts",
+        "As two focusable elements, one per Text, because the View has no label",
+        "It skips both texts, because accessible hides a view's children",
+        "As three focusable elements: the View, then each Text in order"
+      ],
+      "correct": [0],
+      "explanation": "**`accessible={true}`** makes the `View` one accessibility element (`isAccessibilityElement` on iOS, `focusable` on Android), so the user focuses \"Balance $1,204.50\" in one swipe instead of hunting for related pieces. Without an explicit `accessibilityLabel`, the label is built from the `Text` children, in order. Grouping like this is how you keep a label and its value together; set `accessibilityLabel` when the joined text doesn't read well.",
+      "difficulty": "medium",
+      "tags": ["accessibility"],
+      "references": [
+        {
+          "title": "Accessibility: accessible",
+          "url": "https://reactnative.dev/docs/accessibility#accessible"
+        },
+        {
+          "title": "View: accessibilityLabel",
+          "url": "https://reactnative.dev/docs/view#accessibilitylabel"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "You build a custom checkbox from a `Pressable`. Which props tell screen readers what it is or whether it's checked? Select all that apply.",
+      "options": [
+        "role=\"checkbox\"",
+        "accessibilityState={{ checked }}",
+        "aria-checked={checked}",
+        "accessibilityHint=\"checked\"",
+        "accessibilityLiveRegion=\"polite\""
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**`role`** (or the older `accessibilityRole`) says what the control is, and the **checked state** comes from `accessibilityState={{ checked }}` or the equivalent `aria-checked`, both of which accept `true`, `false` or `\"mixed\"`. A hint describes what an action will do, not the current state, and `accessibilityLiveRegion` is an Android-only way to announce changes to a view's content.",
+      "difficulty": "medium",
+      "tags": ["accessibility", "components"],
+      "references": [
+        {
+          "title": "Accessibility: accessibilityState",
+          "url": "https://reactnative.dev/docs/accessibility#accessibilitystate"
+        },
+        {
+          "title": "Accessibility: role",
+          "url": "https://reactnative.dev/docs/accessibility#role"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A decorative overlay sits on top of a form. Which single prop hides it, and everything inside it, from both VoiceOver and TalkBack?",
+      "options": [
+        "importantForAccessibility=\"no-hide-descendants\"",
+        "accessibilityElementsHidden={true}",
+        "accessible={false}",
+        "aria-hidden={true}"
+      ],
+      "correct": [3],
+      "explanation": "**`aria-hidden`** works on both platforms: React Native maps it to `accessibilityElementsHidden` on iOS and to `importantForAccessibility=\"no-hide-descendants\"` on Android. Each of those two is single-platform on its own. `accessible={false}` only stops the view from being one grouped element, so its children can still be focused.",
+      "difficulty": "hard",
+      "tags": ["accessibility", "platform"],
+      "references": [
+        {
+          "title": "Accessibility: aria-hidden",
+          "url": "https://reactnative.dev/docs/accessibility#aria-hidden"
+        }
+      ]
+    }
+  ]
+}

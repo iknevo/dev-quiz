@@ -81,6 +81,32 @@ export async function startReactQuiz(page: Page) {
   await page.waitForURL(/\/quiz\/[a-f0-9]{24}$/);
 }
 
+type StoredQuestion = {
+  prompt: string;
+  options: { id: string; text: string }[];
+  correctOptionIds: string[];
+};
+
+/** Markdown marks don't survive rendering, so compare prompts without them. */
+const plain = (text: string) => text.replace(/[`*_]/g, "").replace(/\s+/g, " ").trim();
+
+/**
+ * The stored question behind what's on screen. Prompts are stored as markdown
+ * but read back rendered, so match the options exactly (they're plain text)
+ * and the prompt without its markdown.
+ */
+async function findShownQuestion(prompt: string, options: string[]) {
+  const candidates = await db()
+    .collection<StoredQuestion>("questions")
+    .find({ "options.text": { $all: options }, options: { $size: options.length } })
+    .toArray();
+  const question = candidates.find((q) => plain(q.prompt) === plain(prompt));
+
+  if (!question) throw new Error(`No stored question matches "${prompt}"`);
+
+  return question;
+}
+
 /**
  * Answer every question on screen, right or wrong per `right(index)`, using
  * the answer key from the database, then open the results.
@@ -96,11 +122,11 @@ export async function playThrough(page: Page, right: (index: number) => boolean)
       '[role=radiogroup] button, [role=group][aria-label^="Pick"] button'
     );
     const prompt = (await page.locator('main [data-slot="markdown"]').first().innerText()).trim();
-    const question = await db().collection("questions").findOne({ prompt });
-    const correct = question!.options
-      .filter((o: { id: string }) => question!.correctOptionIds.includes(o.id))
-      .map((o: { text: string }) => o.text as string);
     const texts = (await buttons.allInnerTexts()).map((t) => t.slice(1).trim());
+    const question = await findShownQuestion(prompt, texts);
+    const correct = question.options
+      .filter((o) => question.correctOptionIds.includes(o.id))
+      .map((o) => o.text);
     const picks = right(i) ? correct : [texts.find((t) => !correct.includes(t))!];
 
     for (const text of picks) await buttons.filter({ hasText: text }).first().click();

@@ -16,6 +16,8 @@
     "db:seed": "bun --env-file=.env.local src/scripts/seed.ts",
     "db:indexes": "bun --env-file=.env.local src/scripts/ensure-indexes.ts",
     "db:migrate:tracks": "bun --env-file=.env.local src/scripts/migrate-tracks.ts",
+    "seed:check": "bun src/scripts/check-seed-file.ts",
+    "seed:links": "bun src/scripts/check-links.ts",
     "admin:promote": "bun --env-file=.env.local src/scripts/promote-admin.ts",
     "prepare": "husky"
   },

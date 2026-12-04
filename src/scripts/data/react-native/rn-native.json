@@ -1,0 +1,947 @@
+{
+  "version": 1,
+  "category": "rn-native",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "In React Native's New Architecture, what does **JSI** (the JavaScript Interface) let JavaScript do?",
+      "explanation": "**JSI** is a C++ interface that lets the JavaScript runtime hold references to C++ objects (and C++ hold JavaScript values), so a call goes straight through memory without being serialized. It replaced the legacy **bridge**, which turned every call into a JSON message processed asynchronously; a faster queue would still pay that serialization cost. Precompiling is Hermes's job, it yields bytecode rather than machine code, and it's unrelated to how JavaScript talks to native code.",
+      "difficulty": "easy",
+      "tags": ["new-architecture"],
+      "references": [
+        {
+          "title": "About the New Architecture: Fast JavaScript/Native Interfacing",
+          "url": "https://reactnative.dev/architecture/landing-page#fast-javascriptnative-interfacing"
+        },
+        {
+          "title": "New Architecture is here",
+          "url": "https://reactnative.dev/blog/2024/10/23/the-new-architecture-is-here"
+        }
+      ],
+      "options": [
+        "Send batched JSON messages to native code over a faster asynchronous queue than before",
+        "Compile JavaScript ahead of time into native machine code for each target platform",
+        "Hold references to C++ objects and call their methods directly, with no message serialization",
+        "Run the whole React tree on the UI thread, so that no work has to hop between threads"
+      ],
+      "correct": [2]
+    },
+    {
+      "type": "single",
+      "prompt": "In React Native 0.8x, why does measuring the target in `useLayoutEffect`, as below, place the tooltip without the visible jump you'd get by measuring in `onLayout`?",
+      "code": {
+        "lang": "tsx",
+        "source": "function ViewWithTooltip() {\n  // targetRef, rect and setRect are declared here\n\n  useLayoutEffect(() => {\n    targetRef.current?.measureInWindow((x, y, width, height) => {\n      setRect({ x, y, width, height });\n    });\n  }, []);\n\n  return (\n    <>\n      <View ref={targetRef}>\n        <Text>Some content</Text>\n      </View>\n      <Tooltip targetRect={rect} />\n    </>\n  );\n}"
+      },
+      "explanation": "The New Architecture's renderer can **read layout synchronously**, and React Native added proper `useLayoutEffect` support on top of it: the effect runs after layout but before the frame is shown, and the state update it makes is applied in the same commit. With the asynchronous `onLayout` event, at least one frame paints the tooltip in the wrong place before the measured position arrives. The effect still runs on the JavaScript thread; what changed is that layout can be read synchronously.",
+      "difficulty": "hard",
+      "tags": ["new-architecture"],
+      "references": [
+        {
+          "title": "About the New Architecture: Synchronous Layout and Effects",
+          "url": "https://reactnative.dev/architecture/landing-page#synchronous-layout-and-effects"
+        },
+        {
+          "title": "New Architecture is here",
+          "url": "https://reactnative.dev/blog/2024/10/23/the-new-architecture-is-here"
+        }
+      ],
+      "options": [
+        "useLayoutEffect runs on the UI thread, so measureInWindow never has to call back into JavaScript",
+        "Layout is read synchronously, so measuring and the state update land in one commit before paint",
+        "measureInWindow is batched with the next frame, so the tooltip is drawn one frame later but faster",
+        "useLayoutEffect holds back painting the whole screen until every onLayout event has fired"
+      ],
+      "correct": [1]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In React Native 0.82 and later, setting `newArchEnabled=false` in `android/gradle.properties` switches the Android app back to the legacy architecture.",
+      "explanation": "Since **React Native 0.82** the New Architecture is the only architecture: `newArchEnabled=false` on Android and `RCT_NEW_ARCH_ENABLED=0` on iOS are ignored, and the app still runs on the New Architecture. React Native 0.81 (Expo SDK 54) was the last version that could opt out, and later releases have been removing the legacy code. Libraries written for the old architecture keep working through the interop layer, not through a flag.",
+      "difficulty": "easy",
+      "tags": ["new-architecture"],
+      "references": [
+        {
+          "title": "React Native 0.82 - A New Era",
+          "url": "https://reactnative.dev/blog/2025/10/08/react-native-0.82"
+        },
+        {
+          "title": "React Native's New Architecture",
+          "url": "https://docs.expo.dev/guides/new-architecture/"
+        }
+      ],
+      "options": ["True", "False"],
+      "correct": [1]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these work in React Native only on the New Architecture, not on the legacy architecture? Select all that apply.",
+      "options": [
+        "Marking a state update as interruptible with useTransition",
+        "Calling a native module method that returns a Promise",
+        "Automatic batching of state updates fired from native event handlers",
+        "Seeing edited components update in place with Fast Refresh",
+        "Full Suspense support, including Suspense for data fetching"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "The New Architecture runs React's **concurrent renderer**, so concurrent features work: Transitions with `useTransition` or `startTransition`, full Suspense support, and automatic batching, which now also batches updates fired from native events such as a slider. Promise-returning native methods and Fast Refresh already worked on the legacy architecture.",
+      "difficulty": "medium",
+      "tags": ["new-architecture"],
+      "references": [
+        {
+          "title": "About the New Architecture: Support for Concurrent Renderer and Features",
+          "url": "https://reactnative.dev/architecture/landing-page#support-for-concurrent-renderer-and-features"
+        },
+        {
+          "title": "New Architecture is here",
+          "url": "https://reactnative.dev/blog/2024/10/23/the-new-architecture-is-here"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Under the New Architecture, what does JavaScript get back from `NativeLocalStorage.getItem(\"token\")`, given this Turbo Native Module spec?",
+      "code": {
+        "lang": "ts",
+        "source": "import type { TurboModule } from \"react-native\";\nimport { TurboModuleRegistry } from \"react-native\";\n\nexport interface Spec extends TurboModule {\n  getItem(key: string): string | null;\n  removeItem(key: string): void;\n}\n\nexport default TurboModuleRegistry.getEnforcing<Spec>(\"NativeLocalStorage\");"
+      },
+      "explanation": "A Turbo Native Module method whose spec returns a plain type is **synchronous**: JavaScript calls straight into native code through JSI and gets the `string | null` back as the return value. Only methods declared as returning `Promise<T>` give back a Promise. The legacy bridge processed calls as asynchronous messages, which is why older modules usually returned results through callbacks or Promises.",
+      "difficulty": "medium",
+      "tags": ["new-architecture", "native-modules"],
+      "references": [
+        {
+          "title": "New Architecture is here",
+          "url": "https://reactnative.dev/blog/2024/10/23/the-new-architecture-is-here"
+        },
+        {
+          "title": "Native Modules: Introduction",
+          "url": "https://reactnative.dev/docs/turbo-native-modules-introduction"
+        }
+      ],
+      "options": [
+        "A Promise for the value, since every call into native code is asynchronous",
+        "undefined, because the value arrives in a callback passed as the last argument",
+        "undefined, because the value is emitted later as an event on DeviceEventEmitter",
+        "The string or null itself, returned synchronously by the native code through JSI"
+      ],
+      "correct": [3]
+    },
+    {
+      "type": "single",
+      "prompt": "A React Native 0.8x app still renders a third-party native view written for the legacy architecture, through the **interop layer**. What is a known limitation of that setup?",
+      "explanation": "The **interop layer** lets most libraries written for the old architecture run unchanged on the New Architecture, and React Native keeps it even though 0.82 and later can't turn the New Architecture off. Its known limits are that it doesn't support custom Shadow Nodes or concurrent features: a native component has to be migrated to a Fabric Native Component before it can join concurrent rendering. Setting `newArchEnabled=false` stopped having any effect in 0.82.",
+      "difficulty": "hard",
+      "tags": ["new-architecture"],
+      "references": [
+        {
+          "title": "New Architecture is here",
+          "url": "https://reactnative.dev/blog/2024/10/23/the-new-architecture-is-here"
+        },
+        {
+          "title": "React Native 0.82 - A New Era",
+          "url": "https://reactnative.dev/blog/2025/10/08/react-native-0.82"
+        }
+      ],
+      "options": [
+        "The view can't take part in concurrent features such as Transitions until it's migrated to Fabric",
+        "The app has to be built with newArchEnabled=false so that the legacy view can still render",
+        "The view only renders in debug builds, since the interop layer is compiled out of release builds",
+        "Each prop update to the view becomes a blocking JSI call that freezes the UI thread until done"
+      ],
+      "correct": [0]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about React Native's **Codegen** are true? Select all that apply.",
+      "options": [
+        "It reads typed TypeScript or Flow spec files and generates native interface code from them",
+        "It runs inside Metro, regenerating native files each time the JavaScript bundle changes",
+        "It runs automatically as part of every Android and iOS build of the app",
+        "It is mandatory: the code it generates can't be written by hand",
+        "Its output includes C++ glue code plus Java for Android and Objective-C++ for iOS"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "**Codegen** crawls the folder named in `codegenConfig`, finds spec files written in TypeScript or Flow, and generates C++ glue code plus platform code (Java on Android, Objective-C++ on iOS). React Native invokes it automatically during each native build (a Gradle task on Android, a CocoaPods script phase on iOS), not from Metro. It isn't mandatory: you could write the scaffolding yourself, it just saves you a lot of it.",
+      "difficulty": "medium",
+      "tags": ["new-architecture", "native-modules"],
+      "references": [
+        {
+          "title": "What is Codegen?",
+          "url": "https://reactnative.dev/docs/the-new-architecture/what-is-codegen"
+        },
+        {
+          "title": "Using Codegen",
+          "url": "https://reactnative.dev/docs/the-new-architecture/using-codegen"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The app's `codegenConfig` has `\"jsSrcsDir\": \"specs\"`. Codegen runs during the build but never generates an interface for this Turbo Native Module spec. What is wrong?",
+      "code": {
+        "lang": "ts",
+        "source": "// specs/LocalStorage.ts\nimport type { TurboModule } from \"react-native\";\nimport { TurboModuleRegistry } from \"react-native\";\n\nexport interface Spec extends TurboModule {\n  setItem(value: string, key: string): void;\n  getItem(key: string): string | null;\n}\n\nexport default TurboModuleRegistry.getEnforcing<Spec>(\"LocalStorage\");"
+      },
+      "explanation": "When Codegen crawls `jsSrcsDir`, it recognizes Turbo Native Module specs by the **`Native` prefix** of the file name (for example `NativeLocalStorage.ts`), and the docs use the same prefix for the module name. The `NativeComponent` suffix is the rule for Fabric Native Component specs, and TypeScript and Flow are both supported. `getEnforcing` vs. `get` only decides whether a missing module throws or returns null at runtime.",
+      "difficulty": "medium",
+      "tags": ["native-modules", "new-architecture"],
+      "references": [
+        {
+          "title": "Using Codegen",
+          "url": "https://reactnative.dev/docs/the-new-architecture/using-codegen"
+        },
+        {
+          "title": "Native Modules: Introduction",
+          "url": "https://reactnative.dev/docs/turbo-native-modules-introduction"
+        }
+      ],
+      "options": [
+        "Spec files must end with NativeComponent, as in LocalStorageNativeComponent.ts, to be found",
+        "Codegen only reads Flow specs, so a TypeScript spec file has to be rewritten in Flow first",
+        "Module spec files must start with Native, as in NativeLocalStorage.ts, for Codegen to find them",
+        "The spec must call TurboModuleRegistry.get, because getEnforcing hides it from Codegen"
+      ],
+      "correct": [2]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `\"type\": \"modules\"` tell Codegen in this `package.json` config?",
+      "code": {
+        "lang": "json",
+        "source": "{\n  \"codegenConfig\": {\n    \"name\": \"AppSpecs\",\n    \"type\": \"modules\",\n    \"jsSrcsDir\": \"specs\",\n    \"android\": {\n      \"javaPackageName\": \"com.example.appspecs\"\n    }\n  }\n}"
+      },
+      "explanation": "`type` chooses what Codegen generates: `modules` for Turbo Native Modules only, `components` for Fabric Native Components only, and `all` for both. `jsSrcsDir` is the folder where the specs live, and `name` customizes the generated file names and code. The setting has nothing to do with ES modules vs. CommonJS.",
+      "difficulty": "easy",
+      "tags": ["native-modules", "new-architecture"],
+      "references": [
+        {
+          "title": "Using Codegen",
+          "url": "https://reactnative.dev/docs/the-new-architecture/using-codegen"
+        }
+      ],
+      "options": [
+        "Treat every file in specs as an ES module rather than as a CommonJS file",
+        "Look for spec files in node_modules instead of in the app's own source folders",
+        "Generate only JavaScript wrapper modules, leaving the native interfaces to you",
+        "Generate code for Turbo Native Modules only, not for Fabric Native Components"
+      ],
+      "correct": [3]
+    },
+    {
+      "type": "single",
+      "prompt": "You're writing a native module for an Expo app. According to the Expo docs, when is a Turbo Native Module a better choice than the Expo Modules API?",
+      "explanation": "Expo's guidance, paraphrasing the React Native team, is to use **Turbo Modules if you plan to write C++**, since they give easier access to lower-level mechanisms, and the **Expo Modules API** for a better developer experience in Swift and Kotlin if you're willing to depend on the `expo` package. Expo modules support the New Architecture by default, and both APIs are built on JSI. Neither kind of custom native code can run in Expo Go.",
+      "difficulty": "medium",
+      "tags": ["native-modules"],
+      "references": [
+        {
+          "title": "Expo Modules API: Overview",
+          "url": "https://docs.expo.dev/modules/overview/"
+        }
+      ],
+      "options": [
+        "When the module must support the New Architecture, which Expo modules still don't support",
+        "When you want to write the native side in Swift and Kotlin with as little boilerplate as possible",
+        "When you intend to write the module in C++ and need easier access to lower-level mechanisms",
+        "When the app runs in Expo Go, since Expo modules always need a development build to load"
+      ],
+      "correct": [2]
+    },
+    {
+      "type": "single",
+      "prompt": "An Expo module defines `Function(\"hashFile\")`, which reads and hashes a 200 MB file. What happens when JavaScript calls `MyModule.hashFile(path)`?",
+      "explanation": "In the Expo Modules API, **`Function`** defines a synchronous function: its native code runs on the same thread as the JavaScript call and blocks the script until it returns. **`AsyncFunction`** always returns a Promise and by default dispatches its native code to a different thread, and the docs recommend it for I/O-bound or long-running work. Hashing a 200 MB file is exactly that kind of work.",
+      "difficulty": "hard",
+      "tags": ["native-modules"],
+      "references": [
+        {
+          "title": "Module API Reference",
+          "url": "https://docs.expo.dev/modules/module-api/"
+        }
+      ],
+      "options": [
+        "It returns a Promise right away, and the hashing runs on a background native thread",
+        "JavaScript waits until the native code returns, so the app's JS stops responding meanwhile",
+        "The call is rejected at runtime, because Function bodies aren't allowed to do file I/O",
+        "The UI thread runs the hashing, so animations freeze while JavaScript keeps running"
+      ],
+      "correct": [1]
+    },
+    {
+      "type": "single",
+      "prompt": "You install a library with native code into an Expo project with `npx expo install`. What adds its native code to the Android and iOS builds?",
+      "explanation": "**Autolinking** (Expo Autolinking, which hooks into Gradle and CocoaPods) resolves your app's dependencies when you build and adds the ones with native code to the build, so installing a library usually means the install plus a rebuild. Metro only bundles JavaScript, which is why a new native library always needs a new native build. Registering packages by hand in `MainApplication` is how libraries were linked before autolinking existed.",
+      "difficulty": "easy",
+      "tags": ["native-modules"],
+      "references": [
+        {
+          "title": "Autolinking",
+          "url": "https://docs.expo.dev/modules/autolinking/"
+        }
+      ],
+      "options": [
+        "Autolinking, which finds the native modules among your dependencies at build time",
+        "Metro, which bundles the library's native sources into the JavaScript bundle",
+        "You, by registering the package in MainApplication and AppDelegate by hand",
+        "Expo Go, which downloads the library's native code the first time the app loads"
+      ],
+      "correct": [0]
+    },
+    {
+      "type": "single",
+      "prompt": "An app that runs in Expo Go adds `@react-native-firebase/app`. The JavaScript bundles fine, but the app errors as soon as it calls Firebase. Why?",
+      "explanation": "**Expo Go** is a prebuilt app from the stores with a fixed set of native libraries. Installing a package puts its native code in `node_modules`, but only the JavaScript reaches Expo Go, so calls into native code that isn't in the binary fail. A **development build**, your own app with `expo-dev-client`, includes whatever native libraries you add. Expo Go does include some packages without the `expo-` prefix, such as `react-native-webview`.",
+      "difficulty": "easy",
+      "tags": ["expo"],
+      "references": [
+        {
+          "title": "Development builds FAQ",
+          "url": "https://docs.expo.dev/develop/development-builds/faq/"
+        },
+        {
+          "title": "Introduction to development builds",
+          "url": "https://docs.expo.dev/develop/development-builds/introduction/"
+        }
+      ],
+      "options": [
+        "Firebase needs the legacy architecture, which Expo Go no longer includes in its binary",
+        "Expo Go only loads packages from npm whose names start with the expo- prefix",
+        "Metro strips native imports from the bundle unless the app is built in release mode",
+        "Expo Go ships with a fixed set of native libraries, and native code can't be added to it"
+      ],
+      "correct": [3]
+    },
+    {
+      "type": "multiple",
+      "prompt": "According to the Expo docs, which of these can't you test in Expo Go, so that you need a development build? Select all that apply.",
+      "options": [
+        "Rendering a web page with react-native-webview",
+        "Receiving a remote push notification sent from your server",
+        "Showing your own app name and icon on the home screen",
+        "Seeing JavaScript edits appear instantly with Fast Refresh",
+        "Testing an animated splash screen with SplashScreen.setOptions"
+      ],
+      "correct": [1, 2, 4],
+      "explanation": "Expo Go is the same prebuilt native app for everyone, so anything that lives in your own native binary is out of reach: your app name and icon, the real splash screen (Expo Go only emulates it, so `SplashScreen.setOptions` animations can't be tested), and **remote push notifications**, which depend on your own push credentials (in-app notifications do work). `react-native-webview` is bundled into Expo Go, and Fast Refresh only needs new JavaScript, so both work there.",
+      "difficulty": "medium",
+      "tags": ["expo"],
+      "references": [
+        {
+          "title": "Development builds FAQ",
+          "url": "https://docs.expo.dev/develop/development-builds/faq/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `npx expo prebuild` do in an Expo project?",
+      "explanation": "**Prebuild** is how Expo implements **Continuous Native Generation**: it creates the native `android` and `ios` projects from a template plus your app config, config plugins and autolinked modules. Compiling and signing in the cloud is Expo Build (`eas build`), which runs prebuild for you when the native folders aren't committed. Publishing JavaScript to existing builds is Expo Update.",
+      "difficulty": "easy",
+      "tags": ["expo"],
+      "references": [
+        {
+          "title": "Continuous Native Generation (CNG)",
+          "url": "https://docs.expo.dev/workflow/continuous-native-generation/"
+        }
+      ],
+      "options": [
+        "Bundles the JavaScript and uploads it as an over-the-air update for existing builds",
+        "Generates the android and ios directories from the app config, a template and config plugins",
+        "Compiles and signs store-ready binaries for both platforms on Expo's cloud servers",
+        "Downloads the precompiled Expo Go binary so the project can run without native tools"
+      ],
+      "correct": [1]
+    },
+    {
+      "type": "single",
+      "prompt": "A project uses Continuous Native Generation, and its `android` and `ios` folders are git-ignored. A teammate adds a permission by editing `android/app/src/main/AndroidManifest.xml` by hand. What goes wrong?",
+      "explanation": "With **CNG**, the native folders are disposable output: `npx expo prebuild --clean` regenerates them, and Expo Build runs prebuild itself when the folders aren't in the repository, so the hand edit never reaches that build. Native changes go in the app config (here `android.permissions`) or in a **config plugin**, which prebuild applies every time. Prebuild never writes native edits back into the app config.",
+      "difficulty": "hard",
+      "tags": ["expo", "permissions"],
+      "references": [
+        {
+          "title": "Continuous Native Generation (CNG)",
+          "url": "https://docs.expo.dev/workflow/continuous-native-generation/"
+        },
+        {
+          "title": "Introduction to config plugins",
+          "url": "https://docs.expo.dev/config-plugins/introduction/"
+        }
+      ],
+      "options": [
+        "Nothing, because prebuild copies manual native edits back into app.json on its next run",
+        "Gradle refuses to build, since CNG marks every generated native file as read-only",
+        "It's lost whenever the folders are regenerated, as on Expo Build; it belongs in the app config",
+        "It applies only to debug builds, since release builds take their permissions from eas.json"
+      ],
+      "correct": [2]
+    },
+    {
+      "type": "single",
+      "prompt": "When does the callback passed to `withInfoPlist` in this config plugin run?",
+      "code": {
+        "lang": "ts",
+        "source": "import { ConfigPlugin, withInfoPlist } from \"expo/config-plugins\";\n\nconst withApiHost: ConfigPlugin<{ host: string }> = (config, { host }) => {\n  return withInfoPlist(config, (config) => {\n    config.modResults.ApiHost = host;\n    return config;\n  });\n};\n\nexport default withApiHost;"
+      },
+      "explanation": "The outer plugin runs whenever the app config is evaluated, but the callback is a **mod**: mods run only in the syncing phase of `npx expo prebuild`, when native files such as `Info.plist` are generated. That's why the docs say changes to the app config itself belong outside any mod, so they also apply when the config is read without prebuild. Nothing in a config plugin runs on the device.",
+      "difficulty": "hard",
+      "tags": ["expo"],
+      "references": [
+        {
+          "title": "Introduction to config plugins",
+          "url": "https://docs.expo.dev/config-plugins/introduction/"
+        }
+      ],
+      "options": [
+        "Each time the app launches on a device, before the first screen renders",
+        "Whenever Metro rebuilds the JavaScript bundle after a change to the code",
+        "Once, when the package that contains the plugin is installed from npm",
+        "Only during prebuild's syncing phase, when the native Info.plist file is written"
+      ],
+      "correct": [3]
+    },
+    {
+      "type": "single",
+      "prompt": "A project has both `app.json` and this `app.config.ts`. What does `config` hold when Expo CLI calls the exported function?",
+      "code": {
+        "lang": "ts",
+        "source": "import { ConfigContext, ExpoConfig } from \"expo/config\";\n\nexport default ({ config }: ConfigContext): ExpoConfig => ({\n  ...config,\n  slug: \"my-app\",\n  name: process.env.APP_NAME ?? \"My App\",\n});"
+      },
+      "explanation": "When both files exist, Expo CLI reads **app.json first** and passes the normalized result to the exported function as `config`, so a dynamic config usually spreads it and overrides a few fields. A dynamic config can also read `process.env`, which is how app variants and environment-specific values are set. It doesn't receive eas.json, although Expo Build sets a profile's `env` variables before evaluating it.",
+      "difficulty": "medium",
+      "tags": ["expo", "env"],
+      "references": [
+        {
+          "title": "Configure with app config",
+          "url": "https://docs.expo.dev/workflow/configuration/"
+        }
+      ],
+      "options": [
+        "The normalized values read from app.json, which the function can then extend",
+        "An empty object, because app.json is ignored as soon as an app.config file exists",
+        "The settings from eas.json for the build profile that is currently being used",
+        "The config returned by the previous run of the function, cached by Metro"
+      ],
+      "correct": [0]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about build profiles in `eas.json` are true? Select all that apply.",
+      "options": [
+        "Every profile must set developmentClient, either to true or to false",
+        "Profile names are arbitrary; development, preview and production are only the defaults",
+        "Each profile builds one platform, so you need separate Android and iOS profiles",
+        "Running eas build without --profile uses the profile named production",
+        "A profile can inherit another profile's settings with extends"
+      ],
+      "correct": [1, 3, 4],
+      "explanation": "A **build profile** is a named group of build settings under `build` in eas.json. The three generated ones could just as well be called foo, bar and baz; `eas build` without `--profile` picks `production` if it exists, and `extends` chains profiles (up to 5 deep). `developmentClient` is optional, and one profile covers both platforms, with optional `android` and `ios` objects for platform-specific options.",
+      "difficulty": "easy",
+      "tags": ["eas"],
+      "references": [
+        {
+          "title": "Configure Expo Build with eas.json",
+          "url": "https://docs.expo.dev/build/eas-json/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In this default `eas.json`, what does `\"developmentClient\": true` make the `development` profile build?",
+      "code": {
+        "lang": "json",
+        "source": "{\n  \"build\": {\n    \"development\": {\n      \"developmentClient\": true,\n      \"distribution\": \"internal\"\n    },\n    \"preview\": {\n      \"distribution\": \"internal\"\n    },\n    \"production\": {}\n  }\n}"
+      },
+      "explanation": "`developmentClient: true` means the build depends on **`expo-dev-client`**: it includes developer tools and a launcher for choosing a development server, and it's never submitted to a store. With `distribution: internal` it can be installed straight onto test devices. The `preview` profile, by contrast, has no developer tools and is for testing production-like behavior.",
+      "difficulty": "easy",
+      "tags": ["eas", "expo"],
+      "references": [
+        {
+          "title": "Configure Expo Build with eas.json",
+          "url": "https://docs.expo.dev/build/eas-json/"
+        },
+        {
+          "title": "Introduction to development builds",
+          "url": "https://docs.expo.dev/develop/development-builds/introduction/"
+        }
+      ],
+      "options": [
+        "A store-signed release build that also connects to your local Metro server",
+        "An app with expo-dev-client and developer tools, never meant for a store",
+        "A debug build that only loads JavaScript from updates published with Expo Update",
+        "A JavaScript bundle on its own, packaged to run inside the Expo Go app"
+      ],
+      "correct": [1]
+    },
+    {
+      "type": "single",
+      "prompt": "A tester wants to install the Android build from the `production` profile below straight onto their phone, without the Play Store. Why doesn't that work by default?",
+      "code": {
+        "lang": "json",
+        "source": "{\n  \"build\": {\n    \"preview\": {\n      \"distribution\": \"internal\"\n    },\n    \"production\": {}\n  }\n}"
+      },
+      "explanation": "Android **production** builds come out as an **.aab** (Android App Bundle) by default, the format Google Play expects, and an .aab can't be installed directly on a device or emulator. For sideloading, use a profile with `distribution: internal`, such as `preview`, which builds an installable .apk, or set `buildType: apk`. Expo Build signs the production build itself; Expo Submit only uploads it.",
+      "difficulty": "medium",
+      "tags": ["eas"],
+      "references": [
+        {
+          "title": "Configure Expo Build with eas.json",
+          "url": "https://docs.expo.dev/build/eas-json/"
+        },
+        {
+          "title": "Internal distribution",
+          "url": "https://docs.expo.dev/build/internal-distribution/"
+        }
+      ],
+      "options": [
+        "Production builds default to an .aab, a format made for Google Play rather than direct installs",
+        "Production builds stay unsigned until Expo Submit uploads them to the Google Play Console",
+        "Production builds only run on devices that are registered in the project's Expo account",
+        "Production builds need the Expo Go app on the phone to load their JavaScript bundle"
+      ],
+      "correct": [0]
+    },
+    {
+      "type": "single",
+      "prompt": "You run `eas submit` for an iOS build. Where does the build end up?",
+      "explanation": "**Expo Submit** (formerly EAS Submit, still run with `eas submit`) uploads a signed binary to the store: the .ipa goes to App Store Connect, where it shows up in **TestFlight** after processing. It isn't released automatically; you still complete the metadata, select the build and submit it for App Review. Over-the-air changes are Expo Update's job and only cover JavaScript and assets.",
+      "difficulty": "easy",
+      "tags": ["eas"],
+      "references": [
+        {
+          "title": "Submit to app stores",
+          "url": "https://docs.expo.dev/deploy/submit-to-app-stores/"
+        }
+      ],
+      "options": [
+        "Live on the App Store as soon as Apple finishes processing the upload",
+        "On the devices of existing users, delivered as an over-the-air update",
+        "In App Store Connect and TestFlight, until you submit it for App Review",
+        "In the Expo dashboard only, until you upload it yourself with Xcode"
+      ],
+      "correct": [2]
+    },
+    {
+      "type": "single",
+      "prompt": "Expo Build manages your iOS credentials, and the distribution certificate and provisioning profile already exist. A new teammate has an Expo account in your organization but no access to your Apple Developer team. What happens when they run `eas build -p ios`?",
+      "explanation": "With **automatically managed credentials**, Expo Build stores the distribution certificate and provisioning profile on Expo's servers and reuses them for later builds. Once they exist, collaborators with enough permissions in the Expo organization can start iOS builds with only their Expo account; EAS CLI still offers an Apple login, but it's optional. Generating the credentials the first time is the step that needs an Apple Developer Program membership.",
+      "difficulty": "hard",
+      "tags": ["eas"],
+      "references": [
+        {
+          "title": "Using automatically managed credentials",
+          "url": "https://docs.expo.dev/app-signing/managed-credentials/"
+        }
+      ],
+      "options": [
+        "The build fails until they join the Apple Developer team, since each build signs in to Apple",
+        "Expo Build generates a second distribution certificate for them, which revokes the existing one",
+        "They first need the certificate exported as a .p12 from the original developer's Mac",
+        "The build can use the stored credentials, and signing in to Apple is optional for them"
+      ],
+      "correct": [3]
+    },
+    {
+      "type": "single",
+      "prompt": "With the default `expo-updates` settings, what happens when a user opens the app after you publish a compatible update?",
+      "explanation": "By default expo-updates **checks for an update at launch**, and `fallbackToCacheTimeout` defaults to 0, so the app doesn't wait: it starts with the update it already has (or the one embedded in the build), downloads the new one, and runs it on the next launch. To apply updates sooner, raise that timeout or call `checkForUpdateAsync`, `fetchUpdateAsync` and `reloadAsync` from your own code. Nothing is pushed to the device; the app asks for updates.",
+      "difficulty": "medium",
+      "tags": ["updates"],
+      "references": [
+        {
+          "title": "Updates",
+          "url": "https://docs.expo.dev/versions/latest/sdk/updates/"
+        },
+        {
+          "title": "How Expo Update works",
+          "url": "https://docs.expo.dev/eas-update/how-it-works/"
+        }
+      ],
+      "options": [
+        "A push message tells the app about the update, and it reloads itself with it right away",
+        "It downloads the update in the background and runs it the next time the app is launched",
+        "expo-updates shows a system dialog asking the user to install the update now or later",
+        "It keeps the splash screen up until the update has downloaded, then starts the new code"
+      ],
+      "correct": [1]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these changes need a new native build instead of an Expo Update? Select all that apply.",
+      "options": [
+        "Fixing a crash in a screen's event handler",
+        "Installing a library that contains native code",
+        "Upgrading the project to a new Expo SDK version",
+        "Replacing a PNG that the app imports with require",
+        "Adding a config plugin that edits AndroidManifest.xml"
+      ],
+      "correct": [1, 2, 4],
+      "explanation": "An update can only replace JavaScript and assets, and it runs on the native code already inside the build. A new native library, an SDK upgrade (which changes React Native and the Expo native modules) and anything a config plugin writes into the native project all change the native layer, so they need a new build, normally with a new **runtime version**. A JavaScript bug fix and a replaced imported image are part of the update layer.",
+      "difficulty": "easy",
+      "tags": ["updates", "expo"],
+      "references": [
+        {
+          "title": "How Expo Update works",
+          "url": "https://docs.expo.dev/eas-update/how-it-works/"
+        },
+        {
+          "title": "Runtime versions and updates",
+          "url": "https://docs.expo.dev/eas-update/runtime-versions/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The production builds were made with the app config below. You then change `runtimeVersion` to `\"1.1.0\"` and run `eas update --channel production`. Do those builds get the update?",
+      "code": {
+        "lang": "json",
+        "source": "{\n  \"expo\": {\n    \"version\": \"1.0.0\",\n    \"runtimeVersion\": \"1.0.0\"\n  }\n}"
+      },
+      "explanation": "Expo's update policy requires the platform and the **runtime version** of a build and an update to **match exactly**; there's no notion of newer. The 1.0.0 builds ignore an update that targets 1.1.0, even though their production channel is linked to the production branch by default. That strictness is the point: a runtime version stands for the native interface the update's JavaScript expects.",
+      "difficulty": "medium",
+      "tags": ["updates"],
+      "references": [
+        {
+          "title": "How Expo Update works",
+          "url": "https://docs.expo.dev/eas-update/how-it-works/"
+        },
+        {
+          "title": "Runtime versions and updates",
+          "url": "https://docs.expo.dev/eas-update/runtime-versions/"
+        }
+      ],
+      "options": [
+        "Yes, because a newer runtime version is treated as an upgrade for the older builds",
+        "Yes, as long as the build's channel and the update's branch are both named production",
+        "No, a build's runtime version must match the update's exactly, and 1.0.0 isn't 1.1.0",
+        "No, because updates only go to builds whose app version is lower than the update's"
+      ],
+      "correct": [2]
+    },
+    {
+      "type": "single",
+      "prompt": "A project uses `\"runtimeVersion\": { \"policy\": \"appVersion\" }` with version 2.1.0. A developer adds a library with native code, forgets to bump the version, and publishes an update. What is the risk?",
+      "explanation": "With **appVersion**, the runtime version is just the app's `version`, so it changes only when you bump it. Forgetting to bump after a native change leaves the old builds and the new update with the same runtime version: the builds accept the update, and calls into the missing native code can crash (expo-updates may detect the error and roll back to the previous update). The **fingerprint** policy avoids this by hashing everything that affects the native runtime, at the cost of more frequent builds.",
+      "difficulty": "hard",
+      "tags": ["updates"],
+      "references": [
+        {
+          "title": "Runtime versions and updates",
+          "url": "https://docs.expo.dev/eas-update/runtime-versions/"
+        },
+        {
+          "title": "Updates",
+          "url": "https://docs.expo.dev/versions/latest/sdk/updates/"
+        }
+      ],
+      "options": [
+        "Builds of 2.1.0 made before the change accept the update and call native code they don't have",
+        "None, because Expo Update rejects updates that import native code missing from the build",
+        "The update is held back until the store approves a new binary that includes the library",
+        "Only new installs receive the update, since the appVersion policy compares install dates"
+      ],
+      "correct": [0]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Apple's developer agreement lets an app download interpreted code, such as a JavaScript update, if that code doesn't change the app's primary purpose, doesn't create a store for other code and doesn't bypass the OS's security features.",
+      "explanation": "Section 3.3.1(B) of Apple's Developer Program License Agreement allows downloaded **interpreted code** if it doesn't change the app's primary purpose, doesn't create a store for other code and doesn't bypass signing, the sandbox or other OS security. Google Play has a similar rule for code run by an interpreter. That's why over-the-air updates are accepted for fixes but not for turning an app into something it wasn't reviewed as.",
+      "difficulty": "medium",
+      "tags": ["updates"],
+      "references": [
+        {
+          "title": "FAQ: What are the store policies regarding interpreted code?",
+          "url": "https://docs.expo.dev/faq/#what-are-the-store-policies-regarding-interpreted-code"
+        }
+      ],
+      "options": ["True", "False"],
+      "correct": [0]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this entry in an Expo app config do?",
+      "code": {
+        "lang": "json",
+        "source": "{\n  \"expo\": {\n    \"ios\": {\n      \"infoPlist\": {\n        \"NSCameraUsageDescription\": \"This app uses the camera to scan tickets.\"\n      }\n    }\n  }\n}"
+      },
+      "explanation": "`ios.infoPlist` adds keys to the generated **Info.plist**, and `NSCameraUsageDescription` is the explanation iOS shows when the app requests camera access. Apple requires a reason before an app can ask, and a missing or poorly explained one can get the app rejected. The permission itself is still requested at runtime from JavaScript, for example with a library's `requestPermissionsAsync`, and the user can still refuse.",
+      "difficulty": "easy",
+      "tags": ["permissions"],
+      "references": [
+        {
+          "title": "Permissions",
+          "url": "https://docs.expo.dev/guides/permissions/"
+        }
+      ],
+      "options": [
+        "Grants camera access at install time, so the app never has to ask the user for it",
+        "Sets the text of a fallback alert that appears after the user denies camera access",
+        "Makes iOS request camera permission automatically the first time the app launches",
+        "Sets the reason shown in the iOS camera permission prompt, written to Info.plist"
+      ],
+      "correct": [3]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does this screen switch to `Linking.openSettings()` when `canAskAgain` is false?",
+      "code": {
+        "lang": "tsx",
+        "source": "import { useCameraPermissions } from \"expo-camera\";\nimport { Button, Linking, Text, View } from \"react-native\";\n\nexport function CameraGate() {\n  const [permission, requestPermission] = useCameraPermissions();\n\n  if (!permission) return null;\n  if (permission.granted) return <Text>Camera ready</Text>;\n\n  return (\n    <View>\n      {permission.canAskAgain ? (\n        <Button title=\"Allow camera\" onPress={requestPermission} />\n      ) : (\n        <Button title=\"Open settings\" onPress={() => Linking.openSettings()} />\n      )}\n    </View>\n  );\n}"
+      },
+      "explanation": "A permission response has `status`, `granted` and **`canAskAgain`**. Android and iOS both refuse to keep prompting for a permission the user has turned down, so when `canAskAgain` is false, calling `requestPermission` just resolves with the denied status and no dialog. Sending the user to your app's page in Settings with `Linking.openSettings()` is the only way left for them to enable it.",
+      "difficulty": "medium",
+      "tags": ["permissions"],
+      "references": [
+        {
+          "title": "Permissions",
+          "url": "https://docs.expo.dev/guides/permissions/"
+        },
+        {
+          "title": "Camera",
+          "url": "https://docs.expo.dev/versions/latest/sdk/camera/"
+        },
+        {
+          "title": "Linking",
+          "url": "https://reactnative.dev/docs/linking"
+        }
+      ],
+      "options": [
+        "canAskAgain is only ever false on Android, where permissions are granted in Settings",
+        "The OS won't show the permission prompt again, so only the Settings app can grant it now",
+        "requestPermission would throw, since a permission hook may request only once per launch",
+        "canAskAgain is false while the first prompt is still open, so the screen waits for it"
+      ],
+      "correct": [1]
+    },
+    {
+      "type": "single",
+      "prompt": "`expo-camera` adds `android.permission.RECORD_AUDIO` to the Android manifest, but your app never records sound. What does this app config do?",
+      "code": {
+        "lang": "json",
+        "source": "{\n  \"expo\": {\n    \"android\": {\n      \"blockedPermissions\": [\"android.permission.RECORD_AUDIO\"]\n    }\n  }\n}"
+      },
+      "explanation": "Libraries add permissions through their config plugins or their own package-level `AndroidManifest.xml`, and those entries are merged into your app. **`android.blockedPermissions`** removes them in an Expo project: the full permission name you list is stripped from the final manifest, whichever library declared it (for this one, `expo-camera` also offers its own `recordAudioAndroid: false` plugin option). Google may reject apps that declare dangerous permissions without a valid reason, so trimming unused ones is worth it.",
+      "difficulty": "medium",
+      "tags": ["permissions"],
+      "references": [
+        {
+          "title": "Permissions",
+          "url": "https://docs.expo.dev/guides/permissions/"
+        }
+      ],
+      "options": [
+        "Removes the permission from the final manifest, even though a library declares it",
+        "Denies the permission at runtime, but leaves it declared in the merged manifest",
+        "Hides the permission prompt, while the library can still record audio silently",
+        "Turns the permission into a runtime request instead of an install-time grant"
+      ],
+      "correct": [0]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Before an app running in Expo Go can request camera access, you must add `NSCameraUsageDescription` to the app config and rebuild.",
+      "explanation": "Expo Go is a prebuilt app whose native configuration already declares the permissions its bundled libraries use, so you can request them from JavaScript right away. Your own **development and production builds** are different: there the permissions need build-time native configuration (Info.plist usage descriptions, Android manifest entries), usually added by the library's config plugin, and changing it takes a new build.",
+      "difficulty": "medium",
+      "tags": ["permissions", "expo"],
+      "references": [
+        {
+          "title": "Permissions",
+          "url": "https://docs.expo.dev/guides/permissions/"
+        }
+      ],
+      "options": ["True", "False"],
+      "correct": [1]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these should be stored with `expo-secure-store` rather than AsyncStorage? Select all that apply.",
+      "options": [
+        "The user's preferred color theme",
+        "An OAuth refresh token that keeps the user signed in",
+        "A cached copy of a 5,000-product catalog for offline use",
+        "A private key the app generated for signing requests"
+      ],
+      "correct": [1, 3],
+      "explanation": "**AsyncStorage** is asynchronous, unencrypted key-value storage: fine for non-sensitive data such as preferences, and React Native's security guide says not to use it for tokens or secrets. **`expo-secure-store`** encrypts values with the iOS Keychain and the Android Keystore, so tokens and keys go there. It's meant for small values (some iOS releases have rejected values above about 2 KB), so a large catalog belongs in a database such as `expo-sqlite`.",
+      "difficulty": "easy",
+      "tags": ["storage"],
+      "references": [
+        {
+          "title": "Security: Storing Sensitive Info",
+          "url": "https://reactnative.dev/docs/security#storing-sensitive-info"
+        },
+        {
+          "title": "SecureStore",
+          "url": "https://docs.expo.dev/versions/latest/sdk/securestore/"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: On iOS, a value saved with `expo-secure-store` can still be there after the user deletes the app and reinstalls it with the same bundle ID.",
+      "explanation": "SecureStore keeps iOS values in the **Keychain**, which can persist across uninstalls when the app is reinstalled with the same bundle identifier; the docs add that this isn't guaranteed, so don't rely on it either way. On Android, values live in SharedPreferences encrypted with the Keystore and are removed on uninstall. Sign-out and first-launch logic should allow for that difference.",
+      "difficulty": "hard",
+      "tags": ["storage"],
+      "references": [
+        {
+          "title": "SecureStore",
+          "url": "https://docs.expo.dev/versions/latest/sdk/securestore/"
+        }
+      ],
+      "options": ["True", "False"],
+      "correct": [0]
+    },
+    {
+      "type": "single",
+      "prompt": "What is wrong with how this function saves user input with `expo-sqlite`?",
+      "code": {
+        "lang": "tsx",
+        "source": "import * as SQLite from \"expo-sqlite\";\n\nexport async function addNote(text: string) {\n  const db = await SQLite.openDatabaseAsync(\"notes.db\");\n\n  await db.execAsync(`INSERT INTO notes (text) VALUES ('${text}');`);\n}"
+      },
+      "explanation": "`execAsync()` runs raw SQL and, as the expo-sqlite docs warn, **doesn't escape parameters**: a note containing `'); DROP TABLE notes; --` would run as SQL. For user input, use `runAsync()` with `?` (or named `$value`) placeholders, or a prepared statement, which bind values safely. `execAsync()` is fine for fixed statements such as creating tables.",
+      "difficulty": "hard",
+      "tags": ["storage"],
+      "references": [
+        {
+          "title": "SQLite",
+          "url": "https://docs.expo.dev/versions/latest/sdk/sqlite/"
+        }
+      ],
+      "options": [
+        "execAsync is meant for read queries only, so it silently ignores INSERT statements",
+        "openDatabaseAsync wipes the database file whenever it's opened a second time in a session",
+        "The text goes into the SQL unescaped, allowing SQL injection; use runAsync with ? parameters",
+        "execAsync runs on the UI thread, so a large INSERT freezes the screen until it finishes"
+      ],
+      "correct": [2]
+    },
+    {
+      "type": "single",
+      "prompt": "This function always returns `\"light\"`, even after `\"dark\"` was saved under the `\"theme\"` key. Why?",
+      "code": {
+        "lang": "js",
+        "source": "import AsyncStorage from \"@react-native-async-storage/async-storage\";\n\nexport function getInitialTheme() {\n  const saved = AsyncStorage.getItem(\"theme\");\n\n  return saved === \"dark\" ? \"dark\" : \"light\";\n}"
+      },
+      "explanation": "AsyncStorage is **asynchronous**: `getItem` returns a `Promise<string | null>`, so comparing it with a string is always false. The function has to be `async` and `await` the call, and its callers then have to handle a Promise too. The data itself does persist across restarts; it just can't be read synchronously with this API.",
+      "difficulty": "easy",
+      "tags": ["storage"],
+      "references": [
+        {
+          "title": "@react-native-async-storage/async-storage",
+          "url": "https://docs.expo.dev/versions/latest/sdk/async-storage/"
+        },
+        {
+          "title": "Security: Storing Sensitive Info",
+          "url": "https://reactnative.dev/docs/security#storing-sensitive-info"
+        }
+      ],
+      "options": [
+        "AsyncStorage clears every key each time the app is restarted from scratch",
+        "getItem returns an object such as { value: dark } instead of a plain string",
+        "getItem only works inside a component, so out here it reads an empty store",
+        "getItem returns a Promise, so saved is never equal to the string dark"
+      ],
+      "correct": [3]
+    },
+    {
+      "type": "single",
+      "prompt": "With the `.env` file shown in the comment, what are `a` and `b` in the app when it runs from `npx expo start`?",
+      "code": {
+        "lang": "tsx",
+        "source": "// .env:\n// API_URL=https://api.example.com\n// EXPO_PUBLIC_API_URL=https://api.example.com\n\nexport const a = process.env.API_URL;\nexport const b = process.env.EXPO_PUBLIC_API_URL;"
+      },
+      "explanation": "Expo CLI loads `.env` files, but it only replaces references to variables with the **`EXPO_PUBLIC_` prefix** in your app code; other variables stay out of the bundle, so `process.env.API_URL` is undefined on the device. The prefixed value is inlined when Metro bundles, and a full reload picks up a change without a native rebuild. Unprefixed variables are still available to Node-side code such as `app.config.ts`.",
+      "difficulty": "easy",
+      "tags": ["env"],
+      "references": [
+        {
+          "title": "Environment variables in Expo",
+          "url": "https://docs.expo.dev/guides/environment-variables/"
+        }
+      ],
+      "options": [
+        "Both are the URL, since Expo CLI loads every variable in .env",
+        "a is undefined, and b is the URL, inlined into the bundle",
+        "Both are undefined, since only Expo Build reads .env files",
+        "a is the URL, and b is undefined until a native rebuild"
+      ],
+      "correct": [1]
+    },
+    {
+      "type": "single",
+      "prompt": "`EXPO_PUBLIC_API_URL` is set in `.env`. In a production build of the app, made with `eas build`, which of these three constants get its value?",
+      "code": {
+        "lang": "tsx",
+        "source": "const name = \"EXPO_PUBLIC_API_URL\";\n\nexport const one = process.env.EXPO_PUBLIC_API_URL;\nexport const two = process.env[name];\nexport const { EXPO_PUBLIC_API_URL: three } = process.env;"
+      },
+      "explanation": "Expo inlines a variable by finding the literal expression `process.env.EXPO_PUBLIC_NAME` in your code and replacing it with the value at bundle time. The docs list bracket access such as `process.env['EXPO_PUBLIC_KEY']` and destructuring from `process.env` as unsupported, and in a production bundle `process.env` doesn't hold your `.env` values, so `two` and `three` are undefined. In development, Expo CLI also defines the `EXPO_PUBLIC_` values on `process.env` to support Fast Refresh, which is how such code can seem to work with `npx expo start` and then break in a release; always use **dot notation**.",
+      "difficulty": "hard",
+      "tags": ["env"],
+      "references": [
+        {
+          "title": "Environment variables in Expo: How to read from environment variables",
+          "url": "https://docs.expo.dev/guides/environment-variables/#how-to-read-from-environment-variables"
+        }
+      ],
+      "options": [
+        "Only one, since only a static process.env.EXPO_PUBLIC_ property read is inlined",
+        "All three, since they all read the same property of the same process.env object",
+        "one and three, since only computed keys such as process.env[name] can't be inlined",
+        "two and three, since dot access is resolved before the .env files are loaded"
+      ],
+      "correct": [0]
+    },
+    {
+      "type": "single",
+      "prompt": "Your app calls a paid third-party API that requires a secret key. Where should that key live?",
+      "explanation": "Anything that ships in the app can be read by someone who inspects it: `EXPO_PUBLIC_` values are inlined in plain text (keeping `.env.local` out of git doesn't change that), and `extra` in the app config is readable at runtime through `Constants.expoConfig`. Copying the key into SecureStore doesn't help either, since it starts out in the bundle. React Native's security guide recommends an **orchestration layer**, such as a serverless function, that holds the secret and forwards the request.",
+      "difficulty": "medium",
+      "tags": ["env", "storage"],
+      "references": [
+        {
+          "title": "Security: Storing Sensitive Info",
+          "url": "https://reactnative.dev/docs/security#storing-sensitive-info"
+        },
+        {
+          "title": "Environment variables in Expo",
+          "url": "https://docs.expo.dev/guides/environment-variables/"
+        },
+        {
+          "title": "Configure with app config",
+          "url": "https://docs.expo.dev/workflow/configuration/"
+        }
+      ],
+      "options": [
+        "In an EXPO_PUBLIC_ variable in .env.local, which is git-ignored and never committed",
+        "In expo-secure-store, written there on first launch from a constant in the bundle",
+        "On your own server or serverless function, which adds the key and forwards the request",
+        "In the app config's extra field, since the app config is only read at build time"
+      ],
+      "correct": [2]
+    },
+    {
+      "type": "single",
+      "prompt": "This `app.config.ts` lets a development build and the production app sit side by side on one phone. Which part makes that possible?",
+      "code": {
+        "lang": "ts",
+        "source": "const IS_DEV = process.env.APP_VARIANT === \"development\";\n\nexport default {\n  name: IS_DEV ? \"MyApp (Dev)\" : \"MyApp\",\n  slug: \"my-app\",\n  ios: {\n    bundleIdentifier: IS_DEV ? \"com.myapp.dev\" : \"com.myapp\",\n  },\n  android: {\n    package: IS_DEV ? \"com.myapp.dev\" : \"com.myapp\",\n  },\n};"
+      },
+      "explanation": "iOS and Android identify an installed app by its **bundle identifier** (iOS) or **application ID** (`android.package`), and a build with the same ID counts as the same app, so installing it replaces the one already there (or fails, if it's signed with a different key). Giving the development variant `com.myapp.dev` makes it a separate app; the different name only helps you tell the icons apart. With Expo Build, set `APP_VARIANT` in the development profile's `env` so it's defined when the config is evaluated.",
+      "difficulty": "medium",
+      "tags": ["env", "eas"],
+      "references": [
+        {
+          "title": "Install app variants on the same device",
+          "url": "https://docs.expo.dev/build-reference/variants/"
+        }
+      ],
+      "options": [
+        "The different name, since the OS tells installed apps apart by their display names",
+        "The shared slug, which tells the OS that both builds belong to the same Expo project",
+        "Nothing in it: development builds always install in a sandbox beside store apps",
+        "The different bundle identifier and package, since each installed app needs a unique ID"
+      ],
+      "correct": [3]
+    }
+  ]
+}

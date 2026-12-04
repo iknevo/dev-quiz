@@ -1,0 +1,908 @@
+{
+  "version": 1,
+  "category": "rn-navigation",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "In React Navigation 7, `Details` is the focused screen of a native stack. Which call puts a second `Details` screen on top, so that going back returns to the first one?",
+      "options": [
+        "navigation.navigate(\"Details\")",
+        "navigation.replace(\"Details\")",
+        "navigation.push(\"Details\")",
+        "navigation.popTo(\"Details\")"
+      ],
+      "correct": [2],
+      "explanation": "**`push`** always adds a new route on top of the stack, so the same screen can appear several times, each with its own params. `navigate` to the screen you're already on doesn't add anything: it stays on that screen and updates its params. `replace` swaps the current route out, so back would skip it, and `popTo` goes back to an existing screen instead of adding one.",
+      "difficulty": "easy",
+      "tags": ["stack"],
+      "references": [
+        {
+          "title": "Moving between screens",
+          "url": "https://reactnavigation.org/docs/navigating/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In React Navigation 7, a native stack holds `Home → Details → Profile`, and the user presses this button on `Profile`. What does the stack hold afterwards?",
+      "code": {
+        "lang": "tsx",
+        "source": "function ProfileScreen() {\n  const navigation = useNavigation();\n\n  return <Button onPress={() => navigation.navigate(\"Home\")}>Home</Button>;\n}"
+      },
+      "options": [
+        "Only Home, because navigate pops back to the Home screen already in the stack",
+        "Home → Details → Profile → Home, with a new Home screen pushed on top",
+        "Home → Details → Home, because Profile is replaced by the new Home screen",
+        "It's unchanged, because navigate ignores a screen that's already in the stack"
+      ],
+      "correct": [1],
+      "explanation": "In React Navigation 7, **`navigate` no longer goes back**: in a stack it stays put if the target is the focused screen, and otherwise pushes a new one, even when a route with that name sits lower in the stack. Going back to the existing `Home` was the behavior of version 6. To get it now, call `popTo(\"Home\")` (or `navigate(\"Home\", undefined, { pop: true })`); `navigateDeprecated` keeps the old behavior only as a migration aid.",
+      "difficulty": "medium",
+      "tags": ["stack"],
+      "references": [
+        {
+          "title": "Upgrading from 6.x: navigate no longer goes back",
+          "url": "https://reactnavigation.org/docs/upgrading-from-6.x/#the-navigate-method-no-longer-goes-back-use-popto-instead"
+        },
+        {
+          "title": "Navigation object reference: navigate",
+          "url": "https://reactnavigation.org/docs/navigation-object/#navigate"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In React Navigation 7, a push notification opened `Order` directly, so the stack is `Home → Order`. What does `navigation.popTo(\"Cart\", { refresh: true })` do, given that no `Cart` screen is in the stack?",
+      "options": [
+        "It throws in development, because popTo needs a matching screen in the stack",
+        "It does nothing, because there is no Cart screen to go back to",
+        "It removes Order and adds Cart with the params, much like replace",
+        "It pushes Cart on top, so the stack becomes Home → Order → Cart"
+      ],
+      "correct": [2],
+      "explanation": "**`popTo`** goes back to the named screen if it's in the stack. If it isn't, it pops the current screen and adds the named one with the given params, behaving like `replace`, so the stack becomes `Home → Cart`. The docs explain why: a screen opened from a deep link, a notification or the web may not have its usual predecessors, and the app shouldn't break. It never pushes on top of `Order`, and it doesn't throw or silently do nothing.",
+      "difficulty": "hard",
+      "tags": ["stack", "deep-links"],
+      "references": [
+        {
+          "title": "StackActions reference: popTo",
+          "url": "https://reactnavigation.org/docs/stack-actions/#popto"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In React Navigation 7, `createNativeStackNavigator` animates its screen transitions in JavaScript, just like `createStackNavigator`.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "The **native stack** uses the platform's own navigation primitives, `UINavigationController` on iOS and `Fragment` on Android (through `react-native-screens`), so animations and gestures are handled natively. It's the separate `@react-navigation/stack` navigator that animates in JavaScript, which makes it more customizable but usually less smooth.",
+      "difficulty": "easy",
+      "tags": ["stack"],
+      "references": [
+        {
+          "title": "Native Stack Navigator",
+          "url": "https://reactnavigation.org/docs/native-stack-navigator/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This screen sets its header title from data it loads. According to the React Navigation 7 docs, what's wrong with it?",
+      "code": {
+        "lang": "tsx",
+        "source": "function ProductScreen({ route }: Props) {\n  const navigation = useNavigation();\n  const product = useProduct(route.params.id);\n\n  navigation.setOptions({ title: product?.name ?? \"Loading\" });\n\n  return <ProductDetails product={product} />;\n}"
+      },
+      "options": [
+        "setOptions runs during render; call it from an effect such as useLayoutEffect",
+        "setOptions only works in the navigator's screenOptions, never inside a screen",
+        "The title option is read once at mount, so later setOptions calls are ignored",
+        "setOptions needs the screen's route key as its first argument to find the header"
+      ],
+      "correct": [0],
+      "explanation": "`navigation.setOptions` updates the screen's options from inside the screen, but the docs warn that it (like `setParams`) must only be called **in event listeners or effects**, never during render. Wrap it in `useLayoutEffect` (or `useEffect`) with `product` as a dependency. If the title came straight from params instead, an `options` function receiving `route` would do the job without any effect.",
+      "difficulty": "medium",
+      "tags": ["stack"],
+      "references": [
+        {
+          "title": "Navigation object reference",
+          "url": "https://reactnavigation.org/docs/navigation-object/"
+        },
+        {
+          "title": "Configuring the header bar",
+          "url": "https://reactnavigation.org/docs/headers/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In React Navigation 7's native stack, `EditProfile` uses `presentation: \"modal\"` and pushes `PickAvatar`, which sets no `presentation`. How is `PickAvatar` shown?",
+      "options": [
+        "As a regular card screen, which appears behind the modal on the native stack",
+        "As a modal as well, unless you set its presentation option to card",
+        "As a full-screen modal that closes EditProfile underneath it",
+        "It isn't shown, because a modal screen can't push other screens"
+      ],
+      "correct": [1],
+      "explanation": "Since React Navigation 7, **screens pushed on top of a modal are shown as modals** in both the Stack and Native Stack navigators. Before, they were shown as regular screens, which glitched on Stack and could appear *behind* the modal on Native Stack. If you really want a card there, set `presentation: \"card\"` on that screen explicitly.",
+      "difficulty": "medium",
+      "tags": ["stack"],
+      "references": [
+        {
+          "title": "Upgrading from 6.x: screens pushed on top of modals",
+          "url": "https://reactnavigation.org/docs/upgrading-from-6.x/#screens-pushed-on-top-of-modals-are-now-shown-as-modals-in-the-stack-and-native-stack-navigators"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a React Navigation 7 stack navigator (`createStackNavigator`) with this screen, the stack holds `Home → Profile (u1) → Profile (u2)`. What does `navigation.navigate(\"Profile\", { userId: \"u1\" })` do?",
+      "code": {
+        "lang": "tsx",
+        "source": "<Stack.Screen\n  name=\"Profile\"\n  component={ProfileScreen}\n  getId={({ params }) => params.userId}\n/>"
+      },
+      "options": [
+        "It pushes a third Profile screen for u1 on top of the stack",
+        "It pops the u2 screen to go back to the u1 screen below it",
+        "It updates the focused u2 screen's params to userId u1",
+        "It brings the existing u1 screen to the top and focuses it"
+      ],
+      "correct": [3],
+      "explanation": "**`getId`** gives each route an identity beyond its name, so a screen with a given ID appears only once in the stack. When `navigate` targets a name and ID that already exist, React Navigation brings that route to focus and updates its params instead of pushing a duplicate: the existing u1 route (with its state) moves to the top, leaving `Home → Profile (u2) → Profile (u1)`. Nothing pops u2. Without `getId`, it would see that a `Profile` screen is already focused and just replace u2's params with u1's. The docs warn that the native stack doesn't handle `getId` correctly, which is why this uses the JS stack.",
+      "difficulty": "hard",
+      "tags": ["stack", "params"],
+      "references": [
+        {
+          "title": "Navigation object reference: navigate",
+          "url": "https://reactnavigation.org/docs/navigation-object/#navigate"
+        },
+        {
+          "title": "Screen: id",
+          "url": "https://reactnavigation.org/docs/screen/#id"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`HomeScreen` opens details with `navigation.navigate(\"Details\", { itemId: 86 })`. In React Navigation 7, how does `DetailsScreen` read `itemId`?",
+      "options": [
+        "From route.params.itemId, on the route object the screen receives",
+        "With navigation.getParam(\"itemId\"), on the navigation object",
+        "From props.itemId, since params are spread onto the screen's props",
+        "With useParams().itemId, the hook that reads the active route"
+      ],
+      "correct": [0],
+      "explanation": "Params passed to `navigate` end up in **`route.params`**, available from the screen's `route` prop or the `useRoute` hook. `navigation.getParam` is the React Navigation 4 API and no longer exists, params are never spread onto props, and `useParams` belongs to React Router.",
+      "difficulty": "easy",
+      "tags": ["params"],
+      "references": [
+        {
+          "title": "Passing parameters to routes",
+          "url": "https://reactnavigation.org/docs/params/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In React Navigation 7, the `Feed` screen's params are `{ sort: \"top\", page: 2 }`. What are its params after the user presses this button?",
+      "code": {
+        "lang": "tsx",
+        "source": "function FeedScreen() {\n  const navigation = useNavigation();\n\n  return (\n    <Button onPress={() => navigation.setParams({ page: 3 })}>Next page</Button>\n  );\n}"
+      },
+      "options": [
+        "{ page: 3 }, because setParams replaces the whole params object",
+        "{ sort: \"top\", page: 2 }, because a screen can't change its own params",
+        "Unchanged, and a new Feed screen with { page: 3 } is pushed on top",
+        "{ sort: \"top\", page: 3 }, because setParams merges into the old params"
+      ],
+      "correct": [3],
+      "explanation": "**`setParams` merges** the new params into the existing ones, so `sort` survives. To replace them entirely, React Navigation 7 has `replaceParams`. Note the contrast with `navigate`: navigating to an existing screen *replaces* its params unless you pass `{ merge: true }` as the options.",
+      "difficulty": "medium",
+      "tags": ["params"],
+      "references": [
+        {
+          "title": "Passing parameters to routes: updating params",
+          "url": "https://reactnavigation.org/docs/params/#updating-params"
+        },
+        {
+          "title": "Navigation object reference: setParams",
+          "url": "https://reactnavigation.org/docs/navigation-object/#setparams"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "According to React Navigation's guide on params, which of these belong in a screen's route params? Select all that apply.",
+      "options": [
+        "The id of the item the screen displays",
+        "The full user object the previous screen already fetched",
+        "The current sort order or filter of a list screen",
+        "A callback the next screen calls when it's done",
+        "The page number of a paginated list"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "The docs say to treat params **like URL query parameters**: identifiers and screen state (an id, a sort order, a page number), not the data itself, which should come from a store or cache. A copied user object goes stale when the data changes elsewhere. Params should also be **JSON-serializable** so that state persistence and deep linking work, which rules out callbacks.",
+      "difficulty": "easy",
+      "tags": ["params"],
+      "references": [
+        {
+          "title": "Passing parameters to routes: what should be in params",
+          "url": "https://reactnavigation.org/docs/params/#what-should-be-in-params"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With React Navigation 7's dynamic API and this param list, which call inside `HomeScreen` fails to type-check?",
+      "code": {
+        "lang": "tsx",
+        "source": "type RootStackParamList = {\n  Home: undefined;\n  Profile: { userId: string };\n  Feed: { sort: \"latest\" | \"top\" } | undefined;\n};\n\ntype Props = NativeStackScreenProps<RootStackParamList, \"Home\">;"
+      },
+      "options": [
+        "navigation.navigate(\"Feed\")",
+        "navigation.navigate(\"Profile\")",
+        "navigation.navigate(\"Home\")",
+        "navigation.navigate(\"Feed\", { sort: \"top\" })"
+      ],
+      "correct": [1],
+      "explanation": "In a param list, **`undefined` means the route takes no params**, and a union with `undefined` makes them optional, so both `Feed` calls and `Home` compile. `Profile`'s params are a required object with a required `userId`, so calling `navigate(\"Profile\")` without them is a type error. The param list must be a `type` alias, not an `interface`, for these checks to work.",
+      "difficulty": "medium",
+      "tags": ["params"],
+      "references": [
+        {
+          "title": "Type checking with TypeScript",
+          "url": "https://reactnavigation.org/docs/typescript/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which param names does React Navigation 7 reserve for its nested-navigator APIs, so you shouldn't use them for your own data? Select all that apply.",
+      "options": ["screen", "params", "initial", "id", "name"],
+      "correct": [0, 1, 2],
+      "explanation": "`screen`, `params`, `initial` and `state` are **reserved**: `navigate(\"Parent\", { screen, params, initial })` is how you target a screen inside a nested navigator, so a param with one of those names would be read as navigation instructions. `id` and `name` are ordinary param names (a route's `name` lives on the route object, not in its params).",
+      "difficulty": "medium",
+      "tags": ["params", "tabs-drawer"],
+      "references": [
+        {
+          "title": "Passing parameters to routes: reserved param names",
+          "url": "https://reactnavigation.org/docs/params/#reserved-param-names"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In React Navigation 7, `HomeScreen` must open the `Messages` tab and pass it `{ threadId: 7 }`. Which call does that?",
+      "code": {
+        "lang": "tsx",
+        "source": "const MoreTabs = createBottomTabNavigator({\n  screens: {\n    Feed: FeedScreen,\n    Messages: MessagesScreen,\n  },\n});\n\nconst RootStack = createNativeStackNavigator({\n  screens: {\n    Home: HomeScreen,\n    More: MoreTabs,\n  },\n});"
+      },
+      "options": [
+        "navigation.navigate(\"Messages\", { threadId: 7 })",
+        "navigation.navigate(\"More\", { screen: \"Messages\", threadId: 7 })",
+        "navigation.navigate(\"More\", { screen: \"Messages\", params: { threadId: 7 } })",
+        "navigation.jumpTo(\"Messages\", { threadId: 7 })"
+      ],
+      "correct": [2],
+      "explanation": "To reach a screen in a **nested navigator**, navigate to the parent screen and name the child in `screen`, with its params under `params`. React Navigation 7 no longer finds a screen in a nested child navigator by its bare name (versions 5 and 6 did, but only once that navigator was mounted); `navigationInChildEnabled` brings it back temporarily. Putting `threadId` next to `screen` instead of under `params` hands it to `More`, not to `Messages`, and `jumpTo` is a tab navigator method that `Home`, in the root stack, doesn't have.",
+      "difficulty": "medium",
+      "tags": ["tabs-drawer", "params"],
+      "references": [
+        {
+          "title": "Nesting navigators: navigating to a screen in a nested navigator",
+          "url": "https://reactnavigation.org/docs/nesting-navigators/#navigating-to-a-screen-in-a-nested-navigator"
+        },
+        {
+          "title": "Upgrading from 6.x: navigate no longer navigates to nested screens",
+          "url": "https://reactnavigation.org/docs/upgrading-from-6.x/#the-navigate-method-no-longer-navigates-to-screen-in-a-nested-child-navigator"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Each tab of your bottom tab navigator holds a stack, so the tab bar stays visible on detail screens such as `Settings` and `Profile`. To hide it there, what structure do the React Navigation docs recommend?",
+      "options": [
+        "Keep the stacks in the tabs and set tabBarStyle to display none from each detail screen",
+        "Render Settings and Profile as extra tabs whose tabBarButton returns null",
+        "Wrap Settings and Profile in a drawer navigator placed above the tab navigator",
+        "Nest the tabs in the first screen of a stack that also holds Settings and Profile"
+      ],
+      "correct": [3],
+      "explanation": "A parent navigator's UI is drawn around its children, so a tab bar is visible on every screen inside the tabs. The docs' answer is to **invert the nesting**: put the tabs in the first screen of a stack and the detail screens in that stack, so pushing them covers the tab bar. Toggling `tabBarStyle` per screen fights the structure instead of fixing it.",
+      "difficulty": "medium",
+      "tags": ["tabs-drawer"],
+      "references": [
+        {
+          "title": "Hiding tab bar in specific screens",
+          "url": "https://reactnavigation.org/docs/hiding-tabbar-in-screens/"
+        },
+        {
+          "title": "Nesting navigators",
+          "url": "https://reactnavigation.org/docs/nesting-navigators/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In React Navigation 7, a native stack is nested inside a screen of a drawer navigator. Which statements are true? Select all that apply.",
+      "options": [
+        "The stack keeps its own history, so going back first pops screens within the stack",
+        "Screens inside the stack can call navigation.openDrawer()",
+        "A title option set on a stack screen also changes the drawer's own header title",
+        "Params passed to a stack screen are readable from the drawer screen containing the stack"
+      ],
+      "correct": [0, 1],
+      "explanation": "**Each navigator keeps its own history**, and actions bubble up: back pops within the stack first, then goes to the parent. **Navigator-specific methods** like the drawer's `openDrawer` are available to screens nested inside it. But each navigator has its **own options** (a child's `title` doesn't touch the parent's header) and each screen has its **own params**, which parents and children can't read.",
+      "difficulty": "medium",
+      "tags": ["tabs-drawer"],
+      "references": [
+        {
+          "title": "Nesting navigators: how nesting affects the behaviour",
+          "url": "https://reactnavigation.org/docs/nesting-navigators/#how-nesting-navigators-affects-the-behaviour"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In React Navigation 7, each bottom tab holds a stack. When the user leaves the `Shop` tab, its stack should go back to its first screen. Which option on the `Shop` tab does that?",
+      "options": [
+        "unmountOnBlur: true",
+        "lazy: false",
+        "freezeOnBlur: true",
+        "popToTopOnBlur: true"
+      ],
+      "correct": [3],
+      "explanation": "**`popToTopOnBlur`** pops the stack nested in a tab (or drawer screen) back to its first screen when the user navigates away. It replaced `unmountOnBlur`, which React Navigation 7 removed because it destroyed the screens' local state and was slow to remount. `lazy` only controls whether a tab renders before its first visit, and `freezeOnBlur` stops inactive screens from re-rendering.",
+      "difficulty": "medium",
+      "tags": ["tabs-drawer", "lifecycle"],
+      "references": [
+        {
+          "title": "Bottom Tabs Navigator: popToTopOnBlur",
+          "url": "https://reactnavigation.org/docs/bottom-tab-navigator/#poptotoponblur"
+        },
+        {
+          "title": "Upgrading from 6.x: unmountOnBlur is removed",
+          "url": "https://reactnavigation.org/docs/upgrading-from-6.x/#the-unmountonblur-option-is-removed-in-favor-of-poptotoponblur-in-bottom-tab-navigator-and-drawer-navigator"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A React Navigation 7 bottom tab navigator has the tabs `Home`, `Search` and `Profile`, in that order, with default options. The user taps `Search`, then `Profile`, then presses Android's back button. Where do they land?",
+      "options": [
+        "On Search, because tabs go back through the visit history by default",
+        "On Home, because tabs go back to the first route by default",
+        "Nowhere: the app closes, because tab navigators don't handle back",
+        "On Search, because back moves to the tab left of the focused one"
+      ],
+      "correct": [1],
+      "explanation": "A tab navigator's **`backBehavior`** defaults to `firstRoute`: back returns to the first screen defined (`Home`), and pressing it again on `Home` leaves the navigator. Going back through visited tabs is `history` (or `fullHistory`), and stepping to the previous tab in order is `order`; both must be set explicitly.",
+      "difficulty": "hard",
+      "tags": ["tabs-drawer"],
+      "references": [
+        {
+          "title": "Bottom Tabs Navigator: backBehavior",
+          "url": "https://reactnavigation.org/docs/bottom-tab-navigator/#backbehavior"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In React Navigation 7, the user goes from `Home` to `Profile` in a native stack, then back to `Home`. How many times in total does `HomeScreen` log `mounted`?",
+      "code": {
+        "lang": "tsx",
+        "source": "function HomeScreen() {\n  useEffect(() => {\n    console.log(\"mounted\");\n  }, []);\n\n  return <Feed />;\n}"
+      },
+      "options": [
+        "Twice: once at startup and again when the user comes back",
+        "Once: Home stays mounted while Profile is on top of it",
+        "Three times: at startup, when it's covered, and when it's shown again",
+        "Never, because effects of stack screens wait until the first blur"
+      ],
+      "correct": [1],
+      "explanation": "Unlike a web page, a stack screen **stays mounted** when another screen is pushed over it. Going back unmounts `Profile` and shows the existing `Home` instance again, so the mount effect ran only once. That's why reacting to the user's return needs focus events or `useFocusEffect`, not a mount effect.",
+      "difficulty": "easy",
+      "tags": ["lifecycle", "stack"],
+      "references": [
+        {
+          "title": "Navigation lifecycle",
+          "url": "https://reactnavigation.org/docs/navigation-lifecycle/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`InboxScreen` lives in a stack and should reload the unread count every time the user comes back to it, not only the first time. Which approach does that in React Navigation 7?",
+      "options": [
+        "useEffect(() => { load(); }, []), since effects run each time a screen appears",
+        "useLayoutEffect(() => { load(); }, []), since layout effects rerun on navigation",
+        "Calling load() in the component body whenever useIsFocused() returns true",
+        "useFocusEffect(useCallback(() => { load(); }, [])), which runs on every focus"
+      ],
+      "correct": [3],
+      "explanation": "**`useFocusEffect`** runs its effect when the screen gains focus and cleans it up when it loses focus, so it fires on every return. A mount effect runs once because the screen stays mounted under the screens pushed over it. Calling `load()` during render (even guarded by `useIsFocused`) is a side effect in render and would repeat on every re-render while focused.",
+      "difficulty": "medium",
+      "tags": ["lifecycle"],
+      "references": [
+        {
+          "title": "useFocusEffect",
+          "url": "https://reactnavigation.org/docs/use-focus-effect/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This focused screen re-renders every time a message arrives. What happens to the subscription in React Navigation 7?",
+      "code": {
+        "lang": "tsx",
+        "source": "function ChatScreen({ route }: Props) {\n  const [messages, setMessages] = useState<Message[]>([]);\n\n  useFocusEffect(() => {\n    const unsubscribe = subscribe(route.params.roomId, (message) =>\n      setMessages((prev) => [...prev, message]),\n    );\n    return unsubscribe;\n  });\n\n  return <MessageList messages={messages} />;\n}"
+      },
+      "options": [
+        "It subscribes once on focus and unsubscribes on blur, as intended",
+        "It subscribes on every render but only unsubscribes when the screen unmounts",
+        "It never runs, because useFocusEffect requires a dependency array",
+        "It's torn down and recreated after every render while the screen is focused"
+      ],
+      "correct": [3],
+      "explanation": "`useFocusEffect` re-runs whenever the callback it receives changes. An inline function is new on every render, so **without `useCallback`** the effect is cleaned up and run again after each render while the screen is focused: here, an unsubscribe and resubscribe for every message. Wrap it as `useFocusEffect(useCallback(() => …, [route.params.roomId]))`. The hook takes no dependency array of its own; the dependencies go to `useCallback`.",
+      "difficulty": "hard",
+      "tags": ["lifecycle"],
+      "references": [
+        {
+          "title": "useFocusEffect",
+          "url": "https://reactnavigation.org/docs/use-focus-effect/"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In React Navigation 7, calling `navigation.isFocused()` during render makes the component re-render when its screen gains or loses focus.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "`navigation.isFocused()` only **reads** the current focus state; it doesn't subscribe to changes, so it suits event listeners and callbacks. To render different things based on focus, use the **`useIsFocused`** hook, which re-renders the component whenever the screen's focus changes.",
+      "difficulty": "easy",
+      "tags": ["lifecycle"],
+      "references": [
+        {
+          "title": "Navigation lifecycle",
+          "url": "https://reactnavigation.org/docs/navigation-lifecycle/"
+        },
+        {
+          "title": "useIsFocused",
+          "url": "https://reactnavigation.org/docs/use-is-focused/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In React Navigation 7, when does the cleanup function returned by this effect run? Select all that apply.",
+      "code": {
+        "lang": "tsx",
+        "source": "useFocusEffect(\n  useCallback(() => {\n    const task = startPolling(userId);\n    return () => task.stop();\n  }, [userId]),\n);"
+      },
+      "options": [
+        "When another screen is pushed on top and this screen loses focus",
+        "When the screen unmounts",
+        "When userId changes while the screen is focused",
+        "On every re-render of the screen while userId stays the same"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "Like `useEffect`, the cleanup runs whenever the effect has to be undone: on **blur**, on **unmount**, and when a **dependency changes** and a new effect is scheduled. Because the callback is memoized with `useCallback`, re-renders with the same `userId` leave it alone. Since cleanup also fires for reasons other than blur, the docs say to use a `blur` event listener for work that must happen only when the user leaves.",
+      "difficulty": "hard",
+      "tags": ["lifecycle"],
+      "references": [
+        {
+          "title": "useFocusEffect",
+          "url": "https://reactnavigation.org/docs/use-focus-effect/"
+        },
+        {
+          "title": "Navigation events",
+          "url": "https://reactnavigation.org/docs/navigation-events/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Expo Router, what URL does the file `src/app/(tabs)/settings.tsx` get?",
+      "options": [
+        "/(tabs)/settings",
+        "/tabs/settings",
+        "/settings",
+        "/settings on web only, since native screens have no URL"
+      ],
+      "correct": [2],
+      "explanation": "A directory whose name is wrapped in parentheses is a **route group**: it organizes files and can have its own layout, but adds nothing to the URL. Every page has a URL that matches its file path on every platform, not just on web; in a native app that URL is what deep links use.",
+      "difficulty": "easy",
+      "tags": ["expo-router"],
+      "references": [
+        {
+          "title": "Expo Router notation: parentheses",
+          "url": "https://docs.expo.dev/router/basics/notation/#parentheses"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Expo Router, what is a `_layout.tsx` file inside a directory of `src/app`?",
+      "options": [
+        "A page shown at the directory's own URL, like an index.tsx file",
+        "The route that wraps the directory's pages, such as a Stack or Tabs navigator",
+        "A config file read at build time that lists the directory's routes in order",
+        "A private file that Expo Router skips when it builds the route tree"
+      ],
+      "correct": [1],
+      "explanation": "A **layout route** isn't a page: it's rendered before the pages in its directory and defines how they relate, usually by returning a `Stack`, `Tabs` or `Slot`. The root `src/app/_layout.tsx` replaces `App.tsx` as the place for fonts, providers and splash screen logic. The page at a directory's URL is its `index.tsx`.",
+      "difficulty": "easy",
+      "tags": ["expo-router"],
+      "references": [
+        {
+          "title": "Expo Router notation: _layout files",
+          "url": "https://docs.expo.dev/router/basics/notation/#_layouttsx-files"
+        },
+        {
+          "title": "Navigation layouts in Expo Router",
+          "url": "https://docs.expo.dev/router/basics/navigation-layouts/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Expo Router, how does the page in `src/app/user/[id].tsx` read the `id` from a URL such as `/user/42`?",
+      "options": [
+        "With useLocalSearchParams(), which returns the page's route and query params",
+        "From props.params.id, as Next.js passes params to a page component",
+        "With useParams().id, the way React Router reads path segments",
+        "With Linking.parse(url).id, after reading the URL from the Linking module"
+      ],
+      "correct": [0],
+      "explanation": "Square brackets make a **dynamic route**, and the page reads its segment with **`useLocalSearchParams`**, which returns route params and query params together (typed with a generic, e.g. `useLocalSearchParams<{ id: string }>()`). Expo Router pages don't receive params as props, and `useParams` is React Router's hook.",
+      "difficulty": "easy",
+      "tags": ["expo-router", "params"],
+      "references": [
+        {
+          "title": "Expo Router notation: square brackets",
+          "url": "https://docs.expo.dev/router/basics/notation/#square-brackets"
+        },
+        {
+          "title": "Using URL parameters",
+          "url": "https://docs.expo.dev/router/reference/url-parameters/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Expo Router, `src/app/[user].tsx` is in a stack. The app opens `/evanbacon`, which then pushes `/charlie`. What does the `/evanbacon` screen, still mounted underneath, log when it re-renders?",
+      "code": {
+        "lang": "tsx",
+        "source": "export default function UserScreen() {\n  const local = useLocalSearchParams();\n  const global = useGlobalSearchParams();\n\n  console.log(\"local:\", local.user, \"global:\", global.user);\n\n  return <Text>{local.user}</Text>;\n}"
+      },
+      "options": [
+        "local: charlie global: charlie",
+        "local: evanbacon global: evanbacon",
+        "Nothing, because a screen underneath in the stack never re-renders",
+        "local: evanbacon global: charlie"
+      ],
+      "correct": [3],
+      "explanation": "**`useLocalSearchParams`** returns the params of the route the component belongs to, so the screen underneath keeps `evanbacon`. **`useGlobalSearchParams`** follows the current URL, so it changes to `charlie` and re-renders background screens on every URL change, which can hurt performance. Prefer the local hook, which also keeps the previous screen's data intact for when the user goes back.",
+      "difficulty": "hard",
+      "tags": ["expo-router", "params"],
+      "references": [
+        {
+          "title": "Using URL parameters: local versus global",
+          "url": "https://docs.expo.dev/router/reference/url-parameters/#local-versus-global-url-parameters"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Expo Router, this card should be one big tappable area, but its layout comes out wrong. What's the fix?",
+      "code": {
+        "lang": "tsx",
+        "source": "<Link href=\"/about\">\n  <Pressable style={styles.card}>\n    <Image source={cover} style={styles.cover} />\n    <Text>About us</Text>\n  </Pressable>\n</Link>"
+      },
+      "options": [
+        "Add asChild to Link, so it hands its press handler to the Pressable",
+        "Replace Link with a Pressable that calls router.push, since Link takes text only",
+        "Wrap Link in a View, because Link renders nothing that can take a style",
+        "Move the style prop onto Link, because Link drops its children's styles"
+      ],
+      "correct": [0],
+      "explanation": "By default **`Link` renders its children inside a `Text`**, which is why non-text children such as a `Pressable` with an image lay out unexpectedly. With **`asChild`**, `Link` renders no wrapper and passes its `onPress` (and `href` on web) to its single child. A hand-rolled `router.push` would work too, but you'd lose the link semantics on web.",
+      "difficulty": "medium",
+      "tags": ["expo-router"],
+      "references": [
+        {
+          "title": "Navigating between pages: links and buttons",
+          "url": "https://docs.expo.dev/router/basics/navigation/#links-and-buttons"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An Expo Router app has typed routes enabled and pages at `src/app/index.tsx`, `src/app/about.tsx` and `src/app/user/[id].tsx`. Which `href` is a TypeScript error?",
+      "options": [
+        "href=\"/about?ref=home\"",
+        "href={{ pathname: \"/user/[id]\", params: { id: 42 } }}",
+        "href={{ pathname: \"/user/[id]\", params: { userId: \"42\" } }}",
+        "href=\"/user/42\""
+      ],
+      "correct": [2],
+      "explanation": "With **typed routes**, Expo Router generates an `Href` type from the files in `src/app`. A dynamic route written as an object must carry **params named after its segments**, so `params: { userId: \"42\" }` fails: the required `id` is missing. Param values may be strings or numbers, a concrete path such as `/user/42` matches the dynamic route, and static routes accept a query string or hash, so the other three compile. A string that matches no route at all, such as `/abuot`, is also an error.",
+      "difficulty": "hard",
+      "tags": ["expo-router"],
+      "references": [
+        {
+          "title": "Typed routes",
+          "url": "https://docs.expo.dev/router/reference/typed-routes/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about Expo Router file names under `src/app` are true? Select all that apply.",
+      "options": [
+        "A file named [userName].tsx matches /evanbacon and exposes userName as a param",
+        "A directory named (home) groups routes without adding a segment to the URL",
+        "A file named +not-found.tsx is shown when no route matches the URL",
+        "A file at profile/index.tsx matches /profile/index but not /profile",
+        "A file named _layout.tsx is a page whose URL is its directory's name"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "Brackets make a **dynamic segment**, parentheses a **route group** that's invisible in the URL, and the `+` prefix marks special files such as **`+not-found`**. Like on the web, `index.tsx` is the default route of its directory, so `profile/index.tsx` matches `/profile`. A `_layout.tsx` isn't a page at all; it wraps the pages in its directory.",
+      "difficulty": "medium",
+      "tags": ["expo-router"],
+      "references": [
+        {
+          "title": "Expo Router notation",
+          "url": "https://docs.expo.dev/router/basics/notation/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Expo Router, a deep link opens `/stack/second` directly and the screen shows no back button. Adding this setting to `src/app/stack/_layout.tsx` fixes it. What does the setting do?",
+      "code": {
+        "lang": "tsx",
+        "source": "import { Stack } from \"expo-router\";\n\nexport const unstable_settings = {\n  anchor: \"index\",\n};\n\nexport default function StackLayout() {\n  return <Stack />;\n}"
+      },
+      "options": [
+        "It puts stack/index beneath a deep-linked page, so back leads to it",
+        "It redirects every deep link into this stack to stack/index instead",
+        "It makes stack/index the only page in this stack a deep link may open",
+        "It adds stack/index under every in-app navigation into the stack as well"
+      ],
+      "correct": [0],
+      "explanation": "The **`anchor`** names the route a layout always loads first, so a deep link to `/stack/second` gets `index` underneath it and a working back button. By default it applies only to deep links, not to navigation inside the app; to get the same behavior from an in-app `Link`, add its `withAnchor` prop.",
+      "difficulty": "hard",
+      "tags": ["expo-router", "deep-links"],
+      "references": [
+        {
+          "title": "Navigating between pages: anchor routes",
+          "url": "https://docs.expo.dev/router/basics/navigation/#anchor-routes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How do iOS Universal Links and Android App Links differ from a custom-scheme deep link such as `myapp://product/42`?",
+      "options": [
+        "They use https URLs on a verified domain, and open the site if the app isn't installed",
+        "They only work while the app is running, whereas a custom scheme can also launch it",
+        "They need no files on a web server, because the app store registers the domain",
+        "The OS handles them itself, so the app gets no URL and can't choose a screen"
+      ],
+      "correct": [0],
+      "explanation": "**Universal Links** (iOS) and **App Links** (Android) are ordinary `https` URLs. A file hosted on your domain proves you own it, so the OS opens your app directly, without a chooser, and falls back to the website when the app isn't installed. A custom scheme like `myapp://` needs no domain, but nothing verifies it and it does nothing without the app.",
+      "difficulty": "easy",
+      "tags": ["deep-links"],
+      "references": [
+        {
+          "title": "Overview of linking",
+          "url": "https://docs.expo.dev/linking/overview/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With this React Navigation 7 linking config, the app opens `example://user/42?tab=posts`. What is `route.params` in the `Profile` screen?",
+      "code": {
+        "lang": "tsx",
+        "source": "const linking = {\n  prefixes: [\"example://\"],\n  config: {\n    screens: {\n      Profile: \"user/:id\",\n    },\n  },\n};"
+      },
+      "options": [
+        "{ id: 42 }, with the path segment parsed as a number",
+        "{ id: \"42\" }, because query strings need a parse function",
+        "{ id: \"42\", tab: \"posts\" }, with both values as strings",
+        "{ id: 42, tab: \"posts\" }, with numbers detected automatically"
+      ],
+      "correct": [2],
+      "explanation": "A path segment starting with `:` becomes a param, and **query params are parsed into params too**. URLs are strings, so **every param is a string** by default: add a `parse` function to the screen's config (and `stringify` for the reverse) if `id` should be a number.",
+      "difficulty": "medium",
+      "tags": ["deep-links", "params"],
+      "references": [
+        {
+          "title": "Configuring links: passing params",
+          "url": "https://reactnavigation.org/docs/configuring-links/#passing-params"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "You're adding iOS Universal Links and Android App Links for `app.example.com` to an Expo app. Which steps are part of the setup? Select all that apply.",
+      "options": [
+        "Host an apple-app-site-association file under /.well-known on app.example.com",
+        "Host an assetlinks.json file under /.well-known on app.example.com",
+        "Add applinks:app.example.com to ios.associatedDomains in the app config",
+        "Set the app config's scheme field to app.example.com",
+        "Register the domain with Expo so that Expo Go verifies it on install"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "Both systems need a **two-way association**: the website hosts a verification file (**`apple-app-site-association`** for iOS, **`assetlinks.json`** for Android, both under `/.well-known`), and the app declares the domain (`ios.associatedDomains`, and Android `intentFilters` with `autoVerify`). The `scheme` field is for custom schemes like `myapp://`, not https domains, and Expo Go's linking support is limited, so test these links in a development build.",
+      "difficulty": "medium",
+      "tags": ["deep-links"],
+      "references": [
+        {
+          "title": "iOS Universal Links",
+          "url": "https://docs.expo.dev/linking/ios-universal-links/"
+        },
+        {
+          "title": "Android App Links",
+          "url": "https://docs.expo.dev/linking/android-app-links/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Home` holds a native stack of `Feed` and `Profile`. With this React Navigation 7 linking config, a user cold-starts the app from `example://users/42`. What does the `Home` stack start with?",
+      "code": {
+        "lang": "tsx",
+        "source": "const config = {\n  screens: {\n    Home: {\n      initialRouteName: \"Feed\",\n      screens: {\n        Feed: \"feed\",\n        Profile: \"users/:id\",\n      },\n    },\n  },\n};"
+      },
+      "options": [
+        "Only Profile with { id: \"42\" }, so there is no screen to go back to",
+        "Feed, then Profile with { id: \"42\" }, so back goes to Feed",
+        "Only Feed, because initialRouteName takes precedence over the URL",
+        "Feed, then Profile, with both screens receiving { id: \"42\" }"
+      ],
+      "correct": [1],
+      "explanation": "**`initialRouteName`** in a linking config makes sure that screen is always first in the navigator's state, so the deep-linked `Profile` lands on top of `Feed` and back works. Without it, the stack would hold only `Profile`. The URL's params go only to the matched screen; the initial screen gets none, so it shouldn't need params (or should get `initialParams`).",
+      "difficulty": "hard",
+      "tags": ["deep-links", "stack"],
+      "references": [
+        {
+          "title": "Configuring links: rendering an initial route",
+          "url": "https://reactnavigation.org/docs/configuring-links/#rendering-an-initial-route"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Without React Navigation's `linking` prop, how does a React Native app read the URL that launched it from a closed state?",
+      "options": [
+        "Linking.getInitialURL(), which resolves to the launch URL or null",
+        "Linking.addEventListener(\"url\", handler), which also fires for the launch URL",
+        "Linking.openURL(), which resolves to the URL the app was opened with",
+        "Linking.canOpenURL(), which returns the deep link waiting to be handled"
+      ],
+      "correct": [0],
+      "explanation": "React Native's `Linking` covers two cases. If the app wasn't running, the link starts it and **`getInitialURL()`** resolves to that URL (or `null`). If it was already open, the app is foregrounded and a **`url` event** fires, so you need both. `openURL` and `canOpenURL` are for opening *other* apps' URLs. React Navigation's `linking` prop handles both cases for you.",
+      "difficulty": "easy",
+      "tags": ["deep-links"],
+      "references": [
+        {
+          "title": "Linking: handling deep links",
+          "url": "https://reactnative.dev/docs/linking#handling-deep-links"
+        },
+        {
+          "title": "Deep linking",
+          "url": "https://reactnavigation.org/docs/deep-linking/"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In Expo Router, once a `scheme` is set in the app config, every page can be opened by a deep link such as `myapp://users/evanbacon`, with no linking config to write.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "In Expo Router **every page has a URL** that matches its file path, so deep links work for all routes without a separate linking config, unlike React Navigation's `linking` prop. The `scheme` only sets the custom prefix; `https` links additionally need Universal Links or App Links set up.",
+      "difficulty": "easy",
+      "tags": ["deep-links", "expo-router"],
+      "references": [
+        {
+          "title": "Navigating between pages: deep links",
+          "url": "https://docs.expo.dev/router/basics/navigation/#deep-links"
+        },
+        {
+          "title": "Core concepts of file-based routing",
+          "url": "https://docs.expo.dev/router/basics/core-concepts/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This app renders `Home` or `SignIn` depending on `isSignedIn`, as in React Navigation 7's authentication guide. What's wrong with `SignInScreen`?",
+      "code": {
+        "lang": "tsx",
+        "source": "function SignInScreen() {\n  const navigation = useNavigation();\n  const { signIn } = useAuth();\n\n  const onSubmit = async (form: Credentials) => {\n    await signIn(form);\n    navigation.navigate(\"Home\");\n  };\n\n  return <SignInForm onSubmit={onSubmit} />;\n}"
+      },
+      "options": [
+        "Nothing: navigating after signIn is what moves the user to Home",
+        "It should call replace instead, so back can't return to SignIn",
+        "It shouldn't navigate: when isSignedIn changes, Home appears by itself",
+        "It should call reset first, to clear SignIn from the history"
+      ],
+      "correct": [2],
+      "explanation": "With **conditionally defined screens**, the auth state decides which screens exist. When `isSignedIn` becomes true, `SignIn` is removed and the first signed-in screen is shown, with no history to go back to. The guide says **not to navigate manually** here: React Navigation switches to the right screen by itself, and a manual `navigate` call gives an error. `replace` and `reset` are the same mistake, because which screens exist is decided by `isSignedIn`, not by the call.",
+      "difficulty": "medium",
+      "tags": ["auth-flow"],
+      "references": [
+        {
+          "title": "Authentication flows: don't manually navigate",
+          "url": "https://reactnavigation.org/docs/auth-flow/#dont-manually-navigate-when-conditionally-rendering-screens"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In React Navigation 7's static API, when a user signs out and every screen in the stack has an `if` hook that now returns `false`, the navigator removes them and shows the first screen whose `if` hook returns `true`, with no manual navigation.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "The **`if`** property takes a hook, and a screen exists only while its hook returns `true`. When the sign-in state flips, the screens that no longer match are removed; with none of the old routes left, the navigator shows the first screen that now matches, which is how the static API implements an auth flow without any manual navigation. Order matters: with several matching screens, the first one wins. Routes that are still defined would stay, which is why a shared screen like `Help` needs extra care.",
+      "difficulty": "easy",
+      "tags": ["auth-flow"],
+      "references": [
+        {
+          "title": "Authentication flows",
+          "url": "https://reactnavigation.org/docs/auth-flow/"
+        },
+        {
+          "title": "Static configuration: if",
+          "url": "https://reactnavigation.org/docs/static-configuration/#if"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In React Navigation 7, a `Help` screen is defined outside the signed-in and signed-out screen groups, so it exists in both states. A user signs out while viewing `Help`. Where do they end up?",
+      "options": [
+        "On SignIn, because any auth change resets the navigator to its first screen",
+        "On Help, because the screen is still defined after the change",
+        "On a blank screen, until they press the back button",
+        "On Home, because Help returns to the screen that opened it"
+      ],
+      "correct": [1],
+      "explanation": "Only screens that **stop being defined** are removed, so a screen shared by both states survives the auth change and the user stays on it. To send them to `SignIn` instead, the docs put `Help` in *both* groups (static API) or give the groups a **`navigationKey`** that changes with the auth state (dynamic API); when the key changes, those screens are removed.",
+      "difficulty": "hard",
+      "tags": ["auth-flow"],
+      "references": [
+        {
+          "title": "Authentication flows: removing shared screens",
+          "url": "https://reactnavigation.org/docs/auth-flow/#removing-shared-screens-when-auth-state-changes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In this Expo Router root layout, `isLoggedIn` is `false` and the user taps a link to `/private`. What happens?",
+      "code": {
+        "lang": "tsx",
+        "source": "export default function RootLayout() {\n  const { isLoggedIn } = useSession();\n\n  return (\n    <Stack>\n      <Stack.Screen name=\"index\" />\n      <Stack.Protected guard={isLoggedIn}>\n        <Stack.Screen name=\"private\" />\n      </Stack.Protected>\n      <Stack.Protected guard={!isLoggedIn}>\n        <Stack.Screen name=\"login\" />\n      </Stack.Protected>\n    </Stack>\n  );\n}"
+      },
+      "options": [
+        "The private page renders, because a guard only blocks deep links from outside",
+        "Expo Router throws, because the route exists but has no reachable screen",
+        "The router redirects to login, because it's the guarded alternative",
+        "The router redirects to the anchor route, which here is the index screen"
+      ],
+      "correct": [3],
+      "explanation": "A **protected screen** whose `guard` is false can't be reached by client-side navigation: the router sends the user to the navigator's **anchor route** (usually `index`) or its first available screen. It doesn't infer a login page from the other guard; to choose the destination, SDK 58 added a `redirectTo` prop on `Stack.Protected`. Protection is client-side only, so it doesn't replace server-side access control.",
+      "difficulty": "medium",
+      "tags": ["auth-flow", "expo-router"],
+      "references": [
+        {
+          "title": "Protected routes",
+          "url": "https://docs.expo.dev/router/advanced/protected/"
+        }
+      ]
+    }
+  ]
+}

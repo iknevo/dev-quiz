@@ -1,0 +1,979 @@
+{
+  "version": 1,
+  "category": "flutter-async",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "What does `Navigator.push` return?",
+      "options": [
+        "The Route object it pushed, so you can pass it to pop later",
+        "Nothing; a result comes back through a callback on the route",
+        "A Future that completes with the value passed to pop when that route is popped",
+        "A Future that completes as soon as the push transition has finished"
+      ],
+      "correct": [2],
+      "explanation": "`Navigator.push` returns a **`Future<T?>`** that completes when the pushed route is popped, with whatever value was passed to `Navigator.pop(context, result)`. That is how a screen returns data: `await` the push, then read the result. It doesn't wait for the transition animation; the future stays pending for as long as the user remains on the new screen.",
+      "difficulty": "easy",
+      "tags": ["navigator"],
+      "references": [
+        {
+          "title": "Return data from a screen",
+          "url": "https://docs.flutter.dev/cookbook/navigation/returning-data"
+        },
+        {
+          "title": "Navigator.push method",
+          "url": "https://api.flutter.dev/flutter/widgets/Navigator/push.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`ConfirmScreen` only ever calls `Navigator.pop(context, true)` or `Navigator.pop(context, false)`. Why is the awaited result still typed `bool?`?",
+      "code": {
+        "lang": "dart",
+        "source": "final bool? confirmed = await Navigator.push<bool>(\n  context,\n  MaterialPageRoute<bool>(builder: (context) => const ConfirmScreen()),\n);"
+      },
+      "options": [
+        "The user can also leave with the back button or gesture, which pops without a result",
+        "Every Future returned by a Flutter framework API is nullable, whatever the route returns",
+        "The future first completes with null when the route appears, then with the popped value",
+        "Navigator.pop turns false into null on the way back, so only true arrives unchanged"
+      ],
+      "correct": [0],
+      "explanation": "`push<T>` returns **`Future<T?>`** because a route can be popped without a result: the system back button, the back gesture and the app bar's back arrow all pop with `null`. Your code must handle that case, usually by treating `null` as a cancel. A future completes only once, and `pop` passes `false` through unchanged.",
+      "difficulty": "medium",
+      "tags": ["navigator"],
+      "references": [
+        {
+          "title": "Navigator.push method",
+          "url": "https://api.flutter.dev/flutter/widgets/Navigator/push.html"
+        },
+        {
+          "title": "Return data from a screen",
+          "url": "https://docs.flutter.dev/cookbook/navigation/returning-data"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The stack is `[SplashScreen, LoginScreen]` when this runs after a successful sign-in. What does the stack hold afterwards?",
+      "code": {
+        "lang": "dart",
+        "source": "Navigator.of(context).pushAndRemoveUntil(\n  MaterialPageRoute<void>(builder: (context) => const HomeScreen()),\n  (Route<dynamic> route) => false,\n);"
+      },
+      "options": [
+        "SplashScreen and HomeScreen, because the root route is never removed",
+        "SplashScreen, LoginScreen and HomeScreen, since a predicate of false removes nothing",
+        "LoginScreen and HomeScreen, because only the oldest route is removed",
+        "Only HomeScreen, because every route below it was removed"
+      ],
+      "correct": [3],
+      "explanation": "`pushAndRemoveUntil` pushes the new route, then removes the routes below it, starting from the top, **until the predicate returns true**. A predicate that always returns `false` never stops it, so every earlier route goes and back can't return to the login screen. To keep a route, return true for it, for example with `ModalRoute.withName('/')`.",
+      "difficulty": "medium",
+      "tags": ["navigator"],
+      "references": [
+        {
+          "title": "Navigator.pushAndRemoveUntil method",
+          "url": "https://api.flutter.dev/flutter/widgets/Navigator/pushAndRemoveUntil.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In a go_router app with separate top-level routes `/settings` and `/home`, a screen opened from the settings page with `Navigator.of(context).push` stays on the stack after `context.go('/home')`.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "Routes pushed with `Navigator.push` are **pageless**: they aren't part of the router's list of pages, so they aren't deep-linkable. When a page-backed route is removed, here the settings page that `context.go('/home')` replaces, the pageless routes above it are removed with it. Use go_router's own navigation when a screen should be part of the router's state.",
+      "difficulty": "medium",
+      "tags": ["navigator", "router"],
+      "references": [
+        {
+          "title": "Navigation and routing: using Router and Navigator together",
+          "url": "https://docs.flutter.dev/ui/navigation#using-router-and-navigator-together"
+        },
+        {
+          "title": "go_router: Navigation topic",
+          "url": "https://pub.dev/documentation/go_router/latest/topics/Navigation-topic.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Flutter 3, `PopScope` replaces the deprecated `WillPopScope`. Why does `PopScope` take a `canPop` value up front instead of an async `onWillPop` callback?",
+      "options": [
+        "Async callbacks can't run while a route is building, so the answer had to be synchronous",
+        "canPop can also block the iOS swipe-back gesture, which onWillPop never intercepted",
+        "Android's predictive back previews the previous route mid-gesture, so it must be known in advance",
+        "An async onWillPop kept its route in memory after dispose until its Future completed"
+      ],
+      "correct": [2],
+      "explanation": "Android 14's **predictive back** lets the user peek at the previous route while the gesture is still in progress, so whether a pop is allowed must be known before the gesture starts; an async `onWillPop` answered too late. `PopScope` therefore takes a boolean `canPop` that you keep up to date with state, and `onPopInvokedWithResult` only reports a pop after it was handled. Blocking the iOS swipe-back isn't new: a route with an `onWillPop` callback already disabled that gesture.",
+      "difficulty": "hard",
+      "tags": ["navigator"],
+      "references": [
+        {
+          "title": "Android predictive back",
+          "url": "https://docs.flutter.dev/release/breaking-changes/android-predictive-back"
+        },
+        {
+          "title": "PopScope class",
+          "url": "https://api.flutter.dev/flutter/widgets/PopScope-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`EditorScreen` was pushed on top of a list screen and wraps its body in this `PopScope`. What happens when the user presses the Android back button?",
+      "code": {
+        "lang": "dart",
+        "source": "PopScope<Object?>(\n  canPop: false,\n  onPopInvokedWithResult: (bool didPop, Object? result) {\n    debugPrint('didPop: $didPop');\n  },\n  child: const EditorBody(),\n)"
+      },
+      "options": [
+        "The route pops, then the callback runs with didPop set to true",
+        "The route stays, and the callback runs with didPop set to false",
+        "The route stays, and the callback doesn't run because the pop was blocked",
+        "The back press goes to the operating system, which closes the app"
+      ],
+      "correct": [1],
+      "explanation": "With `canPop: false` the route isn't popped, but **`onPopInvokedWithResult` still runs**, with `didPop` set to `false`. That is the place to react to a blocked pop, for example by asking whether to discard changes and calling `Navigator.pop` yourself if the user agrees (`canPop` doesn't block that call, which runs the callback again with `didPop` true, so return early when `didPop` is true). When `canPop` is true, the callback runs after the route has popped, with `didPop` true.",
+      "difficulty": "medium",
+      "tags": ["navigator"],
+      "references": [
+        {
+          "title": "PopScope class",
+          "url": "https://api.flutter.dev/flutter/widgets/PopScope-class.html"
+        },
+        {
+          "title": "Android predictive back",
+          "url": "https://docs.flutter.dev/release/breaking-changes/android-predictive-back"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In go_router, how does `context.go('/settings')` differ from `context.push('/settings')`?",
+      "options": [
+        "go animates the change, while push swaps the screens with no transition",
+        "go keeps the current screens and adds settings, while push clears them first",
+        "go can only reach top-level routes, while push can also reach sub-routes",
+        "go replaces the stack with the screens for /settings, while push adds one on top"
+      ],
+      "correct": [3],
+      "explanation": "**`go`** is declarative: it replaces the current stack with whatever the route configuration builds for that location (the route and its parents). **`push`** adds the destination on top of the current stack, so back returns to where you were. Both work with any route; the difference is what happens to the screens already shown.",
+      "difficulty": "easy",
+      "tags": ["router"],
+      "references": [
+        {
+          "title": "go_router: Navigation topic",
+          "url": "https://pub.dev/documentation/go_router/latest/topics/Navigation-topic.html"
+        },
+        {
+          "title": "GoRouter class",
+          "url": "https://pub.dev/documentation/go_router/latest/go_router/GoRouter-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With this configuration, the app is cold-started from a deep link to `/users/42`. What is on the navigation stack?",
+      "code": {
+        "lang": "dart",
+        "source": "final router = GoRouter(\n  routes: [\n    GoRoute(\n      path: '/',\n      builder: (context, state) => const HomeScreen(),\n      routes: [\n        GoRoute(\n          path: 'users/:id',\n          builder: (context, state) =>\n              UserScreen(id: state.pathParameters['id']!),\n        ),\n      ],\n    ),\n  ],\n);"
+      },
+      "options": [
+        "HomeScreen with UserScreen for 42 on top, so back returns to HomeScreen",
+        "Only UserScreen for 42, because a deep link builds just the matched route",
+        "Only HomeScreen, because sub-routes can be reached only by pushing them",
+        "UserScreen on top of whichever screen the app showed when it last ran"
+      ],
+      "correct": [0],
+      "explanation": "go_router builds the whole matched chain: a **sub-route** is shown on top of its parent, so `/users/42` produces `HomeScreen` with `UserScreen` above it, and back pops to `HomeScreen`. That is why nesting routes to mirror the screen hierarchy matters: a deep link gets a sensible back stack with no extra code.",
+      "difficulty": "medium",
+      "tags": ["router", "deep-links"],
+      "references": [
+        {
+          "title": "go_router: Configuration topic",
+          "url": "https://pub.dev/documentation/go_router/latest/topics/Configuration-topic.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In go_router, which statements about passing data to and from routes are true? Select all that apply.",
+      "options": [
+        "A path parameter such as :id in users/:id is read from state.pathParameters",
+        "Query parameters are read from state.uri.queryParameters",
+        "A value passed as extra is encoded into the URL, so a deep link can restore it",
+        "context.push returns a Future that completes with the value passed to context.pop",
+        "Query parameters must be declared in the route's path, as in /search?q"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "Path parameters come from the `:name` segments, in `state.pathParameters`, and query parameters need no declaration: read any of them from **`state.uri.queryParameters`**. `await context.push<T>(…)` gets the value passed to `context.pop(value)`. `extra` travels alongside the location but isn't part of the URL (on the web it's kept in browser history state), so a deep link can't supply it; keep whatever a link must restore in the path or the query.",
+      "difficulty": "medium",
+      "tags": ["router"],
+      "references": [
+        {
+          "title": "go_router: Configuration topic",
+          "url": "https://pub.dev/documentation/go_router/latest/topics/Configuration-topic.html"
+        },
+        {
+          "title": "go_router: Navigation topic",
+          "url": "https://pub.dev/documentation/go_router/latest/topics/Navigation-topic.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does it mean when a go_router `redirect` callback returns `null`?",
+      "options": [
+        "Cancel the navigation and stay on the current screen",
+        "Show the requested location without redirecting",
+        "Show the error screen, since no location was given",
+        "Redirect to the initialLocation set on the GoRouter"
+      ],
+      "correct": [1],
+      "explanation": "A redirect returns either a new location or **`null`, meaning no redirect**: the location that was requested is shown. The callback's type is `FutureOr<String?>`, so it can also be async, for example to read a stored session. Returning `null` doesn't cancel anything; to send the user somewhere else, return that location instead.",
+      "difficulty": "easy",
+      "tags": ["router"],
+      "references": [
+        {
+          "title": "go_router: Redirection topic",
+          "url": "https://pub.dev/documentation/go_router/latest/topics/Redirection-topic.html"
+        },
+        {
+          "title": "GoRouterRedirect typedef",
+          "url": "https://pub.dev/documentation/go_router/latest/go_router/GoRouterRedirect.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This top-level redirect sends signed-out users to `/sign-in`, which is one of `appRoutes`. In current go_router, what happens when a signed-out user opens the app?",
+      "code": {
+        "lang": "dart",
+        "source": "final router = GoRouter(\n  redirect: (BuildContext context, GoRouterState state) {\n    if (!AuthScope.of(context).isSignedIn) return '/sign-in';\n    return null;\n  },\n  routes: appRoutes,\n);"
+      },
+      "options": [
+        "They see the screen they asked for, since redirects don't run for the app's first location",
+        "The app freezes, because go_router re-runs the redirect forever on the UI isolate",
+        "They see sign-in: the redirect runs again for /sign-in, and returning the current location ends it",
+        "The redirect keeps sending /sign-in back to itself until go_router reports a redirect loop"
+      ],
+      "correct": [2],
+      "explanation": "A top-level redirect runs **before every navigation, including the one to its own result**: going to `/sign-in` runs the callback again, and it returns `/sign-in` once more. go_router treats a redirect to **the location being matched** like `null` (the docs: return `null` or the original path to skip redirecting), so the chain ends and the sign-in screen shows. A real cycle between different locations (`/a` to `/b` and back) is reported as a redirect loop, and chains are capped by `redirectLimit` (5 by default); both end on the error screen.",
+      "difficulty": "hard",
+      "tags": ["router"],
+      "references": [
+        {
+          "title": "go_router: Redirection topic",
+          "url": "https://pub.dev/documentation/go_router/latest/topics/Redirection-topic.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An app has a bottom navigation bar with three tabs, and each tab must keep its own back stack when the user switches tabs. Which go_router route fits?",
+      "options": [
+        "StatefulShellRoute.indexedStack with one StatefulShellBranch per tab",
+        "A ShellRoute whose sub-routes are listed in the order of the tabs",
+        "Three top-level GoRoutes, switched with context.go from the bar",
+        "One GoRoute per tab, each one built with its own PageStorageKey"
+      ],
+      "correct": [0],
+      "explanation": "**`StatefulShellRoute`** gives each branch its own `Navigator`, so every tab keeps its history and state while it's hidden; `indexedStack` keeps the branches in an `IndexedStack`, and `navigationShell.goBranch(index)` switches tabs. A plain `ShellRoute` keeps the bar on screen but has one shared `Navigator`, so switching tabs loses each tab's stack.",
+      "difficulty": "medium",
+      "tags": ["router"],
+      "references": [
+        {
+          "title": "StatefulShellRoute class",
+          "url": "https://pub.dev/documentation/go_router/latest/go_router/StatefulShellRoute-class.html"
+        },
+        {
+          "title": "go_router: Configuration topic",
+          "url": "https://pub.dev/documentation/go_router/latest/topics/Configuration-topic.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Android App Links for `example.com` use an intent filter with `android:autoVerify=\"true\"`. What lets Android verify that the app may open those links?",
+      "options": [
+        "An apple-app-site-association file at the domain root, listing the package name",
+        "A meta tag on the site's home page that holds the app's signing fingerprint",
+        "An assetlinks.json file in /.well-known/ naming the package and its signing SHA-256",
+        "An assetlinks.json file in the APK's assets folder that lists the allowed hosts"
+      ],
+      "correct": [2],
+      "explanation": "Android fetches **`https://example.com/.well-known/assetlinks.json`** and checks that it names the app's package and the SHA-256 fingerprint of its signing certificate (with Play App Signing, the one shown in the Play Console). The file must live on the web domain, not in the app, because it proves that the domain's owner trusts the app. `apple-app-site-association` plays the same role for iOS universal links.",
+      "difficulty": "medium",
+      "tags": ["deep-links"],
+      "references": [
+        {
+          "title": "Set up app links for Android",
+          "url": "https://docs.flutter.dev/cookbook/navigation/set-up-app-links"
+        },
+        {
+          "title": "Set up universal links for iOS",
+          "url": "https://docs.flutter.dev/cookbook/navigation/set-up-universal-links"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A Flutter web app's URLs look like `example.com/#/profile`. What changes them to `example.com/profile`?",
+      "options": [
+        "Switch to go_router, which removes the hash from URLs on its own",
+        "Call usePathUrlStrategy() before runApp and have the server serve index.html for every path",
+        "Set the base href in web/index.html to / so the hash is no longer needed",
+        "Pass a useHash: false option to MaterialApp.router"
+      ],
+      "correct": [1],
+      "explanation": "Flutter web uses the **hash URL strategy** by default. `usePathUrlStrategy()` from `flutter_web_plugins` switches to path URLs built on the History API, and the server must then rewrite unknown paths to `index.html`, or a refresh on `/profile` returns a 404. The routing package doesn't decide this, and `base href` only sets the path the app is hosted at.",
+      "difficulty": "medium",
+      "tags": ["deep-links"],
+      "references": [
+        {
+          "title": "Configuring the URL strategy on the web",
+          "url": "https://docs.flutter.dev/ui/navigation/url-strategies"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A deep link arrives while the app is already running. How does the handling differ between an app on the Router API (for example go_router) and one using named routes?",
+      "options": [
+        "Router parses the path and gives the Navigator a new set of pages; named routes push a route on top",
+        "Both push a new route on top of the current one; Router also adds a browser history entry",
+        "Router pushes the new screen on top; named routes replace the whole stack with the linked route",
+        "Router ignores links while running and handles them at the next launch; named routes push one"
+      ],
+      "correct": [0],
+      "explanation": "With the **Router API**, the link goes through the route information parser and the router delegate, and the `Navigator` is configured with the pages for that location, so the app shows the same screens however the user got there. With **named routes**, Flutter calls `pushRoute`, which pushes the linked route on top of whatever is shown, and that behavior can't be customized. This is one reason the docs no longer recommend named routes for most apps.",
+      "difficulty": "hard",
+      "tags": ["deep-links", "navigator", "router"],
+      "references": [
+        {
+          "title": "Deep linking",
+          "url": "https://docs.flutter.dev/ui/navigation/deep-linking"
+        },
+        {
+          "title": "Navigation and routing: limitations of named routes",
+          "url": "https://docs.flutter.dev/ui/navigation#limitations"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is wrong with this `build` method?",
+      "code": {
+        "lang": "dart",
+        "source": "@override\nWidget build(BuildContext context) {\n  return FutureBuilder<User>(\n    future: api.fetchUser(userId),\n    builder: (context, snapshot) {\n      if (snapshot.hasData) return UserCard(user: snapshot.data!);\n      return const CircularProgressIndicator();\n    },\n  );\n}"
+      },
+      "options": [
+        "fetchUser runs synchronously during build, blocking the frame until it returns",
+        "FutureBuilder caches the first future, so a later userId is never fetched",
+        "The future argument must be a late final field; a method call doesn't compile",
+        "Every rebuild calls fetchUser again, restarting the request and the spinner"
+      ],
+      "correct": [3],
+      "explanation": "`build` can run whenever anything above this widget changes, so creating the future there **starts a new request on each rebuild**, and `FutureBuilder` goes back to `waiting` for each new future. Create the future once, in `initState` (or `didUpdateWidget` when `userId` changes), keep it in a field, and pass the field. Calling an `async` method doesn't block `build`; the problem is how often it starts.",
+      "difficulty": "easy",
+      "tags": ["future-builder"],
+      "references": [
+        {
+          "title": "FutureBuilder class",
+          "url": "https://api.flutter.dev/flutter/widgets/FutureBuilder-class.html"
+        },
+        {
+          "title": "Fetch data from the internet",
+          "url": "https://docs.flutter.dev/cookbook/networking/fetch-data"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This `StreamBuilder`'s stream has emitted two events and hasn't closed yet. Which `ConnectionState` does the builder see?",
+      "code": {
+        "lang": "dart",
+        "source": "StreamBuilder<int>(\n  stream: _ticks,\n  builder: (context, snapshot) {\n    return switch (snapshot.connectionState) {\n      ConnectionState.none => const Text('No stream'),\n      ConnectionState.waiting => const Text('Waiting...'),\n      ConnectionState.active => Text('Tick ${snapshot.data}'),\n      ConnectionState.done => const Text('Finished'),\n    };\n  },\n)"
+      },
+      "options": [
+        "ConnectionState.waiting",
+        "ConnectionState.done",
+        "ConnectionState.none",
+        "ConnectionState.active"
+      ],
+      "correct": [3],
+      "explanation": "**`active`** means connected to a stream that has delivered at least one event and hasn't finished. `waiting` is the state before the first event, `done` comes after the stream closes, and `none` means no stream is attached (for example `stream: null`). A `FutureBuilder` normally goes from `waiting` straight to `done`, since a future produces a single value.",
+      "difficulty": "easy",
+      "tags": ["future-builder"],
+      "references": [
+        {
+          "title": "ConnectionState enum",
+          "url": "https://api.flutter.dev/flutter/widgets/ConnectionState.html"
+        },
+        {
+          "title": "StreamBuilder class",
+          "url": "https://api.flutter.dev/flutter/widgets/StreamBuilder-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`_saveFuture` is a `Future<void>` that completes successfully. What does this builder show afterwards?",
+      "code": {
+        "lang": "dart",
+        "source": "FutureBuilder<void>(\n  future: _saveFuture,\n  builder: (context, snapshot) {\n    if (snapshot.hasData) return const Text('Saved');\n    if (snapshot.hasError) return const Text('Failed');\n    return const CircularProgressIndicator();\n  },\n)"
+      },
+      "options": [
+        "Saved, because hasData becomes true when the future completes without error",
+        "Failed, because a void future reports its missing value as an error",
+        "The spinner, because the future completed with null and hasData is false",
+        "Nothing new, because the builder isn't called again for void futures"
+      ],
+      "correct": [2],
+      "explanation": "**`hasData` is true only for a non-null value**, and a `Future<void>` completes with `null`, so neither branch matches and the spinner stays forever. Check `snapshot.connectionState == ConnectionState.done` (and then `hasError`) to know the work finished. The same trap applies to any future whose successful result can be null.",
+      "difficulty": "hard",
+      "tags": ["future-builder"],
+      "references": [
+        {
+          "title": "AsyncSnapshot.hasData property",
+          "url": "https://api.flutter.dev/flutter/widgets/AsyncSnapshot/hasData.html"
+        },
+        {
+          "title": "FutureBuilder class",
+          "url": "https://api.flutter.dev/flutter/widgets/FutureBuilder-class.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: A `StreamBuilder` may skip some of a stream's events when several arrive between two frames, so it shouldn't be used to count events.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "The builder runs when Flutter builds a frame and sees only the **latest snapshot**, a timing-dependent subset of the events. If a stream emits three values before the next frame, the builder may see only the last one. To act on every event (counting, logging, showing each message), listen to the stream yourself, for example from `initState`, and keep the results in state.",
+      "difficulty": "medium",
+      "tags": ["future-builder"],
+      "references": [
+        {
+          "title": "StreamBuilder class",
+          "url": "https://api.flutter.dev/flutter/widgets/StreamBuilder-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A `FutureBuilder` with no `initialData` is first built with a `Future` that has already completed, such as a cached one. What does the builder see on the first frame?",
+      "options": [
+        "A waiting snapshot with no data, then done on the next frame",
+        "A done snapshot with the value, since the result is already known",
+        "A none snapshot, since there is nothing left to wait for",
+        "An active snapshot with the value, followed by a done one"
+      ],
+      "correct": [0],
+      "explanation": "Flutter **can't check synchronously whether a future has completed**, so a new future always produces one frame in `waiting`, and the value arrives on the next frame. With cached data, that shows up as a one-frame flash of the loading UI. Passing the known value as `initialData` avoids it, because the `waiting` snapshot then carries that data.",
+      "difficulty": "hard",
+      "tags": ["future-builder"],
+      "references": [
+        {
+          "title": "FutureBuilder class",
+          "url": "https://api.flutter.dev/flutter/widgets/FutureBuilder-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The server answers this request with `404 Not Found`. What does the `await` do?",
+      "code": {
+        "lang": "dart",
+        "source": "final response = await http.get(Uri.parse('https://api.example.com/users/7'));"
+      },
+      "options": [
+        "It throws an HttpException that carries the 404 status code",
+        "It completes with null, because the response holds no data",
+        "It retries three times, then throws a ClientException",
+        "It completes normally with a Response whose statusCode is 404"
+      ],
+      "correct": [3],
+      "explanation": "An HTTP error status is still a valid response, so **`http.get` completes normally** and you must check `response.statusCode` yourself, usually throwing for anything but success so that `FutureBuilder` or a `try`/`catch` sees an error. The package throws for transport failures, such as a lost connection, not for status codes. Retrying needs a `RetryClient`, which isn't the default.",
+      "difficulty": "easy",
+      "tags": ["networking"],
+      "references": [
+        {
+          "title": "Fetch data from the internet",
+          "url": "https://docs.flutter.dev/cookbook/networking/fetch-data"
+        },
+        {
+          "title": "http package",
+          "url": "https://pub.dev/packages/http"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does this code cast the result of `jsonDecode`?",
+      "code": {
+        "lang": "dart",
+        "source": "final json = jsonDecode(response.body) as Map<String, dynamic>;\nfinal album = Album.fromJson(json);"
+      },
+      "options": [
+        "jsonDecode returns dynamic, which may be a map, list, string, number, bool or null",
+        "jsonDecode returns a String, and the cast parses that string into a map",
+        "jsonDecode returns Map<String, Object>, which can't hold any null values",
+        "jsonDecode returns a typed Album whenever the target class has fromJson"
+      ],
+      "correct": [0],
+      "explanation": "`jsonDecode` returns **`dynamic`**: the top-level JSON value could be an object, an array or a primitive, so Dart can't know its type. The `as Map<String, dynamic>` cast states what the code expects and fails fast if the server sends something else. Turning the map into a typed object is your job, here in `Album.fromJson`; nothing is mapped automatically.",
+      "difficulty": "easy",
+      "tags": ["networking"],
+      "references": [
+        {
+          "title": "JSON and serialization",
+          "url": "https://docs.flutter.dev/data-and-backend/serialization/json"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Flutter has no reflection-based JSON mapper like Java's Gson because runtime reflection (`dart:mirrors`) is unavailable in Flutter apps, so libraries such as json_serializable generate code instead.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "Reflection would keep every class's members reachable at runtime, which defeats **tree shaking**, the removal of unused code that keeps release builds small. Flutter therefore disables `dart:mirrors`, and JSON libraries generate `fromJson` and `toJson` at build time with `build_runner`. The generated code is checked by the compiler, so a mistyped field name fails the build instead of failing at runtime.",
+      "difficulty": "easy",
+      "tags": ["networking"],
+      "references": [
+        {
+          "title": "JSON and serialization",
+          "url": "https://docs.flutter.dev/data-and-backend/serialization/json"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Address` is also annotated with `@JsonSerializable()`. Why does `print(user.toJson())` show `{name: Ada, address: Instance of 'Address'}`?",
+      "code": {
+        "lang": "dart",
+        "source": "@JsonSerializable()\nclass User {\n  User(this.name, this.address);\n\n  final String name;\n  final Address address;\n\n  factory User.fromJson(Map<String, dynamic> json) => _$UserFromJson(json);\n\n  Map<String, dynamic> toJson() => _$UserToJson(this);\n}"
+      },
+      "options": [
+        "Address has no part directive, so its toJson was never generated",
+        "Generated code skips nested classes unless they're listed in build.yaml",
+        "The generated toJson keeps the Address object as is unless explicitToJson is true",
+        "Final fields are serialized by reference unless the class has a const constructor"
+      ],
+      "correct": [2],
+      "explanation": "By default the generated `_$UserToJson` puts the nested **`Address` object itself** into the map and relies on `jsonEncode` to call its `toJson` later. So `jsonEncode(user)` still works, but the map from `toJson()` isn't plain JSON data. With **`@JsonSerializable(explicitToJson: true)`** the generated code calls `address.toJson()`, which you need whenever the map itself is used, for example stored in a database or compared in a test.",
+      "difficulty": "hard",
+      "tags": ["networking"],
+      "references": [
+        {
+          "title": "JSON and serialization: generating code for nested classes",
+          "url": "https://docs.flutter.dev/data-and-backend/serialization/json#generating-code-for-nested-classes"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about the http package are true? Select all that apply.",
+      "options": [
+        "Each top-level call such as http.get creates a Client for that request and closes it afterwards",
+        "For several requests to the same server, reusing one Client lets it keep connections open",
+        "A Client you create yourself should be closed with close() when you're done with it",
+        "A Client is closed after each request, so you need a new one for every call",
+        "On Android and iOS, the default client uses the platform's native networking stack"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "The **top-level functions** create and close a `Client` per call, which suits one-off requests. Reusing one `Client` keeps a persistent connection to the server, and you call `close()` when you're done (often in a `finally`). Outside the web, the default client is built on `dart:io`; the native stacks come from opting into `cronet_http` on Android or `cupertino_http` on Apple platforms.",
+      "difficulty": "medium",
+      "tags": ["networking"],
+      "references": [
+        {
+          "title": "http package",
+          "url": "https://pub.dev/packages/http"
+        },
+        {
+          "title": "get function (http)",
+          "url": "https://pub.dev/documentation/http/latest/http/get.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An Android app loads data fine from `flutter run` in debug mode, but every request fails in the release build. What is the most likely cause?",
+      "options": [
+        "Release builds block HTTPS requests until a certificate is pinned",
+        "The main AndroidManifest.xml doesn't declare the INTERNET permission",
+        "The http package works only in debug mode; release builds need dio",
+        "Release builds strip dart:convert unless pubspec.yaml lists it"
+      ],
+      "correct": [1],
+      "explanation": "The standard Flutter template declares **`android.permission.INTERNET`** only in its debug and profile manifests (`android/app/src/debug` and `src/profile`), because the Flutter tools need it to talk to the running app. The main manifest, which is all a release build gets, doesn't declare it, so requests work while developing and fail in release until you add `<uses-permission android:name=\"android.permission.INTERNET\" />` to `android/app/src/main/AndroidManifest.xml`. Release builds don't demand certificate pinning or a different HTTP package.",
+      "difficulty": "medium",
+      "tags": ["networking"],
+      "references": [
+        {
+          "title": "Build and release an Android app",
+          "url": "https://docs.flutter.dev/deployment/android"
+        },
+        {
+          "title": "Networking",
+          "url": "https://docs.flutter.dev/data-and-backend/networking"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Marking a CPU-heavy function `async` makes it run off the UI isolate, so it can't cause jank.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "`async` and `await` only let code **wait without blocking**; the computation still runs on the same isolate, as events on its event loop between frames. A long synchronous loop or a huge `jsonDecode` inside an `async` function blocks frames just the same. To run CPU-bound work in parallel, move it to another isolate with `Isolate.run` or `compute`.",
+      "difficulty": "easy",
+      "tags": ["isolates"],
+      "references": [
+        {
+          "title": "Concurrency and isolates",
+          "url": "https://docs.flutter.dev/perf/isolates"
+        },
+        {
+          "title": "Parse JSON in the background",
+          "url": "https://docs.flutter.dev/cookbook/networking/background-parsing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `Isolate.run` do in this function?",
+      "code": {
+        "lang": "dart",
+        "source": "Future<List<Photo>> loadPhotos(String json) {\n  return Isolate.run(() => parsePhotos(json));\n}"
+      },
+      "options": [
+        "Spawns an isolate, runs parsePhotos there, returns the result, then shuts the isolate down",
+        "Runs parsePhotos on a thread that shares the caller's memory, so nothing is ever copied",
+        "Schedules parsePhotos on the UI isolate's event loop to run after the current frame",
+        "Starts a long-lived isolate that keeps running until the app calls Isolate.kill on it"
+      ],
+      "correct": [0],
+      "explanation": "**`Isolate.run`** is for short-lived work: it spawns a new isolate, runs the callback there, sends the result back and exits. Isolates don't share memory; the result is handed to the caller with `Isolate.exit`, which transfers it without copying. For a series of repeated jobs, a long-lived isolate with `Isolate.spawn` and ports avoids paying the spawn cost each time.",
+      "difficulty": "easy",
+      "tags": ["isolates"],
+      "references": [
+        {
+          "title": "Concurrency and isolates",
+          "url": "https://docs.flutter.dev/perf/isolates"
+        },
+        {
+          "title": "Isolate.run method",
+          "url": "https://api.dart.dev/dart-isolate/Isolate/run.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On Flutter web, what does `compute(parsePhotos, body)` do?",
+      "options": [
+        "Runs parsePhotos in a Web Worker that Flutter creates for you",
+        "Throws UnsupportedError, so web code must check kIsWeb first",
+        "Compiles parsePhotos to WebAssembly and runs it in parallel",
+        "Runs parsePhotos on the current event loop, as the web has no isolates"
+      ],
+      "correct": [3],
+      "explanation": "Dart on the web **doesn't support isolates**, so `compute` falls back to running the callback on the current event loop. The code compiles and works, but heavy work still blocks the UI there. On mobile and desktop, `compute(fun, message)` is equivalent to `Isolate.run(() => fun(message))`.",
+      "difficulty": "medium",
+      "tags": ["isolates"],
+      "references": [
+        {
+          "title": "compute function",
+          "url": "https://api.flutter.dev/flutter/foundation/compute.html"
+        },
+        {
+          "title": "Concurrency and isolates",
+          "url": "https://docs.flutter.dev/perf/isolates"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why can this `Isolate.run` call be slow, or even fail at runtime?",
+      "code": {
+        "lang": "dart",
+        "source": "class _FeedState extends State<Feed> {\n  String _raw = '';\n  List<Item> _items = [];\n\n  Future<void> _parse() async {\n    final items = await Isolate.run(() => decodeItems(_raw));\n    setState(() => _items = items);\n  }\n\n  // build() omitted\n}"
+      },
+      "options": [
+        "Isolate.run accepts only top-level or static functions, never closures",
+        "Reading _raw makes the closure capture this, so the whole State must be sent over",
+        "setState can't use a value produced on another isolate, so it throws",
+        "_raw is read lazily in the new isolate, after the main isolate may have changed it"
+      ],
+      "correct": [1],
+      "explanation": "Reading the field `_raw` inside the closure means the closure **captures `this`**, so the `State` and everything reachable from it, including its element and the widget tree around it, must be sent to the new isolate. That copies far more than needed and fails if any of it can't be sent. Copy the value into a local first (`final raw = _raw;`) and use only `raw` in the closure. Closures are allowed; what they capture is what matters.",
+      "difficulty": "hard",
+      "tags": ["isolates"],
+      "references": [
+        {
+          "title": "Isolate.run method",
+          "url": "https://api.dart.dev/dart-isolate/Isolate/run.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about code running in a background isolate started with `Isolate.run` are true? Select all that apply.",
+      "options": [
+        "It can't build or update widgets, since UI work belongs to the main isolate",
+        "It can't load assets through rootBundle",
+        "Changing a top-level variable there also changes it in the main isolate",
+        "An exception it throws is rethrown by the awaited Isolate.run future",
+        "It can't call jsonDecode, which needs the main isolate's event loop"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "Background isolates **can't do UI work**: `dart:ui` and `rootBundle` belong to the main isolate, so load assets first and pass the data in. Isolates don't share memory, so a global changed in one keeps its old value in the other. Errors do cross back: if the computation throws, `Isolate.run` throws the same error to the caller. Pure Dart work such as `jsonDecode` is exactly what background isolates are for.",
+      "difficulty": "hard",
+      "tags": ["isolates"],
+      "references": [
+        {
+          "title": "Concurrency and isolates: limitations",
+          "url": "https://docs.flutter.dev/perf/isolates#limitations-of-isolates"
+        },
+        {
+          "title": "Isolate.run method",
+          "url": "https://api.dart.dev/dart-isolate/Isolate/run.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Where should a Flutter app store a signed-in user's refresh token?",
+      "options": [
+        "shared_preferences, under a key name that only the app's code knows",
+        "flutter_secure_storage, which uses the Keychain on iOS and encrypts values on Android",
+        "A file in getTemporaryDirectory, which other apps can't list",
+        "A sqflite database, since its file is private to the app"
+      ],
+      "correct": [1],
+      "explanation": "A token is a credential, so it belongs in **secure storage**: `flutter_secure_storage` keeps values in the iOS and macOS Keychain and encrypts them before storing them on Android. `shared_preferences` writes plain values (`NSUserDefaults`, Android DataStore or SharedPreferences) that can be read from a backup or a rooted device, and an obscure key name doesn't change that. A private file or database is just as unencrypted on disk.",
+      "difficulty": "easy",
+      "tags": ["persistence"],
+      "references": [
+        {
+          "title": "flutter_secure_storage package",
+          "url": "https://pub.dev/packages/flutter_secure_storage"
+        },
+        {
+          "title": "shared_preferences package",
+          "url": "https://pub.dev/packages/shared_preferences"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about the shared_preferences plugin are true? Select all that apply.",
+      "options": [
+        "It stores int, double, bool, String and List<String> values",
+        "It isn't designed for large amounts of data",
+        "It doesn't guarantee that a write reaches disk, so it mustn't hold critical data",
+        "It encrypts the stored values on every platform",
+        "It can query values, such as every key whose value is above 10"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "`shared_preferences` wraps each platform's **key-value store** for small, simple settings: only those five types, no querying and no encryption. The package also warns that a write isn't guaranteed to be persisted after the call returns, so it must not hold critical data. Use SQLite for large or queryable data, and secure storage for secrets.",
+      "difficulty": "easy",
+      "tags": ["persistence"],
+      "references": [
+        {
+          "title": "Store key-value data on disk",
+          "url": "https://docs.flutter.dev/cookbook/persistence/key-value"
+        },
+        {
+          "title": "shared_preferences package",
+          "url": "https://pub.dev/packages/shared_preferences"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Version 2 of an app adds a column to a sqflite table that version 1 created in `onCreate`. How do existing users get the new column?",
+      "options": [
+        "Edit the CREATE TABLE in onCreate; sqflite reruns it when the statement changes",
+        "Nothing extra is needed, because SQLite adds missing columns on insert",
+        "Call deleteDatabase on each launch so that onCreate rebuilds the schema",
+        "Bump version in openDatabase and add the column with ALTER TABLE in onUpgrade"
+      ],
+      "correct": [3],
+      "explanation": "**`onCreate` runs only when the database doesn't exist yet**, so editing it affects new installs only. Existing users get schema changes through `onUpgrade`, which sqflite calls in a transaction when the `version` passed to `openDatabase` is higher than the stored one; that is where the `ALTER TABLE` goes. Update `onCreate` as well, so fresh installs get the same schema. Deleting the database would throw away the users' data.",
+      "difficulty": "hard",
+      "tags": ["persistence"],
+      "references": [
+        {
+          "title": "openDatabase function (sqflite)",
+          "url": "https://pub.dev/documentation/sqflite/latest/sqflite/openDatabase.html"
+        },
+        {
+          "title": "Persist data with SQLite",
+          "url": "https://docs.flutter.dev/cookbook/persistence/sqlite"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is wrong with this sqflite query?",
+      "code": {
+        "lang": "dart",
+        "source": "Future<List<Map<String, Object?>>> findDogs(Database db, String name) {\n  return db.query('dogs', where: \"name = '$name'\");\n}"
+      },
+      "options": [
+        "db.query takes a full SELECT statement, not a table name",
+        "SQLite string literals need double quotes, so the single quotes break it",
+        "query returns a List<Dog>, so the declared return type is wrong",
+        "Interpolating name into where allows SQL injection; use name = ? with whereArgs"
+      ],
+      "correct": [3],
+      "explanation": "Building `where` with string interpolation lets a name such as `x' OR '1'='1` change the query, which is **SQL injection**, and an apostrophe in a real name breaks it too. Write `where: 'name = ?', whereArgs: [name]` so the value is bound as a parameter. `db.query` returns raw rows as `List<Map<String, Object?>>`, which you map to model objects yourself.",
+      "difficulty": "medium",
+      "tags": ["persistence"],
+      "references": [
+        {
+          "title": "Persist data with SQLite",
+          "url": "https://docs.flutter.dev/cookbook/persistence/sqlite"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which pairings of data and local storage are sound choices? Select all that apply.",
+      "options": [
+        "A dark-mode setting, in shared_preferences",
+        "Thousands of products to filter and sort offline, in SQLite",
+        "A PDF the user downloaded to keep, in the app's documents directory",
+        "Thousands of products as one JSON string, in shared_preferences",
+        "Downloads the user expects to keep, in the temporary directory"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "Match the store to the data: **shared_preferences** for small settings, **SQLite** for large structured data you query, and **files** for documents. The documents directory is cleared only when the app is deleted, while the temporary directory is a cache the system may clear at any time. shared_preferences isn't designed for large data, and a JSON blob in it can't be queried.",
+      "difficulty": "easy",
+      "tags": ["persistence"],
+      "references": [
+        {
+          "title": "Read and write files",
+          "url": "https://docs.flutter.dev/cookbook/persistence/reading-writing-files"
+        },
+        {
+          "title": "Store key-value data on disk",
+          "url": "https://docs.flutter.dev/cookbook/persistence/key-value"
+        },
+        {
+          "title": "Persist data with SQLite",
+          "url": "https://docs.flutter.dev/cookbook/persistence/sqlite"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The `use_build_context_synchronously` lint flags this callback in a `StatelessWidget`. What is the right fix?",
+      "code": {
+        "lang": "dart",
+        "source": "onPressed: () async {\n  await repository.save(draft);\n  Navigator.of(context).pop();\n},"
+      },
+      "options": [
+        "Run the pop in Future.microtask so it happens after the current frame",
+        "Store context in a static field before the await and use that copy",
+        "Add if (!context.mounted) return; between the await and the pop",
+        "Wrap the pop in try/catch, since Navigator.of throws once unmounted"
+      ],
+      "correct": [2],
+      "explanation": "After an `await`, the widget may have left the tree, and its **`BuildContext` is no longer valid**. Checking **`context.mounted`** right before using it is the documented fix: if it's false, skip the navigation. Keeping the context somewhere else doesn't make it valid, and catching errors hides the bug instead of avoiding it.",
+      "difficulty": "easy",
+      "tags": ["context-async"],
+      "references": [
+        {
+          "title": "use_build_context_synchronously",
+          "url": "https://dart.dev/tools/linter-rules/use_build_context_synchronously"
+        },
+        {
+          "title": "BuildContext.mounted property",
+          "url": "https://api.flutter.dev/flutter/widgets/BuildContext/mounted.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The lint still flags the `Navigator` call in this `State` method, even after the `mounted` check. Why?",
+      "code": {
+        "lang": "dart",
+        "source": "Future<void> _saveAndClose(BuildContext dialogContext) async {\n  await _save();\n  if (!mounted) return;\n  Navigator.of(dialogContext).pop();\n}"
+      },
+      "options": [
+        "mounted is only updated at the next frame, so it's stale right after an await",
+        "mounted covers this State's own context; dialogContext needs its own check",
+        "Navigator.of can't take a context that was passed in as a parameter",
+        "The mounted check has to come before the await for the lint to count it"
+      ],
+      "correct": [1],
+      "explanation": "**`State.mounted`** says whether this `State`, and so its own `context`, is still in the tree. `dialogContext` belongs to another widget (here a dialog) that can be gone while the `State` is still mounted, so check **`dialogContext.mounted`** before using it. The lint applies the same rule: check the `mounted` of the context you actually use.",
+      "difficulty": "hard",
+      "tags": ["context-async"],
+      "references": [
+        {
+          "title": "use_build_context_synchronously",
+          "url": "https://dart.dev/tools/linter-rules/use_build_context_synchronously"
+        },
+        {
+          "title": "State.mounted property",
+          "url": "https://api.flutter.dev/flutter/widgets/State/mounted.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Inside a `State`'s async method, which uses of `context` around an `await` are safe? Select all that apply.",
+      "options": [
+        "Checking if (!mounted) return; after the await, then calling Navigator.of(context)",
+        "Reading Theme.of(context) into a local before the await and using the local after it",
+        "Calling Navigator.of(context) after the await unchecked, since State.context never changes",
+        "Checking mounted before the await, then using context after it without another check"
+      ],
+      "correct": [0, 1],
+      "explanation": "What matters is whether **the context is still mounted when you use it**. A `mounted` check after the gap guards the code that follows it, and a value read from `context` before the gap, such as a theme, doesn't touch the context afterwards. A check made before the `await` says nothing about what happened during it, and although `State.context` is always the same object, it stops being valid once the `State` is disposed.",
+      "difficulty": "medium",
+      "tags": ["context-async"],
+      "references": [
+        {
+          "title": "use_build_context_synchronously",
+          "url": "https://dart.dev/tools/linter-rules/use_build_context_synchronously"
+        },
+        {
+          "title": "State.mounted property",
+          "url": "https://api.flutter.dev/flutter/widgets/State/mounted.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This screen closes itself, then shows a SnackBar once the delete finishes. Why does it look up the `ScaffoldMessenger` before the `await` instead of after it?",
+      "code": {
+        "lang": "dart",
+        "source": "Future<void> _delete() async {\n  final messenger = ScaffoldMessenger.of(context);\n  Navigator.of(context).pop();\n  await repository.delete(widget.item);\n  messenger.showSnackBar(\n    const SnackBar(content: Text('Item deleted')),\n  );\n}"
+      },
+      "options": [
+        "A lookup after the await would find the previous screen's messenger and show it in the wrong place",
+        "ScaffoldMessenger.of is expensive, so it's read once before the await to avoid a second lookup",
+        "The messenger is above the routes and outlives this screen, whose context is unmounted after the pop",
+        "showSnackBar must be called from the same microtask as the lookup, or the SnackBar is dropped"
+      ],
+      "correct": [2],
+      "explanation": "The root **`ScaffoldMessenger`** comes from `MaterialApp`, above the `Navigator`, so it stays mounted after this route is popped and its SnackBars **persist across routes**, showing on whichever `Scaffold` is current. This screen's `context`, on the other hand, is unmounted once the pop completes, so looking anything up through it after the `await` is unsafe and the lint flags it; it can't find another screen's messenger. Reading the object you need before the gap is the usual fix when the widget itself won't survive it.",
+      "difficulty": "medium",
+      "tags": ["context-async", "navigator"],
+      "references": [
+        {
+          "title": "ScaffoldMessenger: SnackBars persist across routes",
+          "url": "https://docs.flutter.dev/release/breaking-changes/scaffold-messenger"
+        },
+        {
+          "title": "use_build_context_synchronously",
+          "url": "https://dart.dev/tools/linter-rules/use_build_context_synchronously"
+        }
+      ]
+    }
+  ]
+}

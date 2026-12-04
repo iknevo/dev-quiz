@@ -3,15 +3,21 @@ import { cn } from "cn";
 
 import {
   BookOpenIcon,
+  BoxIcon,
   BugIcon,
+  ChartIcon,
+  CloudIcon,
   CodeIcon,
+  CpuIcon,
   DatabaseIcon,
   GamepadIcon,
+  GitBranchIcon,
   GridIcon,
   KeyboardIcon,
   LayoutIcon,
   LightbulbIcon,
   ShieldIcon,
+  SmartphoneIcon,
   TargetIcon,
   ZapIcon,
 } from "@/components/icons";
@@ -29,6 +35,12 @@ export const CATEGORY_ICON_COMPONENTS: Record<CategoryIconKey, typeof CodeIcon> 
   lightbulb: LightbulbIcon,
   target: TargetIcon,
   gamepad: GamepadIcon,
+  phone: SmartphoneIcon,
+  chart: ChartIcon,
+  git: GitBranchIcon,
+  cpu: CpuIcon,
+  cloud: CloudIcon,
+  box: BoxIcon,
 };
 
 /** A category's icon on its color tile. 24px or 48px only, so the pixels stay sharp. */

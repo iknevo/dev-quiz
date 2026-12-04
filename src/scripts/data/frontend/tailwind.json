@@ -1,0 +1,985 @@
+{
+  "version": 1,
+  "category": "tailwind",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "In Tailwind CSS 4, what happens to the underscores in this arbitrary value?",
+      "code": {
+        "lang": "html",
+        "source": "<div class=\"grid grid-cols-[1fr_500px_2fr]\">\n  <!-- ... -->\n</div>"
+      },
+      "options": [
+        "Tailwind replaces them with commas, so the tracks become a comma-separated list",
+        "They become spaces at build time, because a class name can't contain spaces",
+        "They are kept as is, since grid-template-columns accepts underscores as separators",
+        "They mark the 500px track as fixed while the fr tracks stay flexible"
+      ],
+      "correct": [1],
+      "explanation": "Square brackets let you use any value, and since a class name can't contain a space, Tailwind **turns each underscore into a space** at build time: this class sets `grid-template-columns: 1fr 500px 2fr`. Commas don't do this in v4: v3 turned commas into spaces in `grid-cols-*` for compatibility with v2, and v4 dropped that. Where underscores are meaningful, as in URLs, Tailwind keeps them, and `\\_` forces a literal underscore.",
+      "difficulty": "easy",
+      "tags": ["utilities", "layout"],
+      "references": [
+        {
+          "title": "Adding custom styles: Handling whitespace",
+          "url": "https://tailwindcss.com/docs/adding-custom-styles#handling-whitespace"
+        },
+        {
+          "title": "Upgrade guide: Arbitrary values in grid and object-position utilities",
+          "url": "https://tailwindcss.com/docs/upgrade-guide#arbitrary-values-in-grid-and-object-position-utilities"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Tailwind CSS 4 with the default theme, what does the class `mt-17` produce?",
+      "options": [
+        "No CSS at all, because 17 isn't one of the fixed steps of the spacing scale",
+        "margin-top: 17px, because bare numbers in spacing utilities are pixels",
+        "margin-top: calc(var(--spacing) * 17), which is 4.25rem by default",
+        "margin-top: 17rem, because bare numbers in spacing utilities are rems"
+      ],
+      "correct": [2],
+      "explanation": "In v4, spacing utilities are derived from a single **`--spacing`** theme variable (0.25rem by default), so `mt-17` compiles to `calc(var(--spacing) * 17)`, and any multiple of 0.25 works without configuration. The tempting answer is v3 behavior: v3 had a fixed list of steps (16, 20, 24, ...), so `mt-17` generated nothing. Changing `--spacing` in `@theme` rescales every spacing utility at once.",
+      "difficulty": "medium",
+      "tags": ["utilities", "config"],
+      "references": [
+        {
+          "title": "margin",
+          "url": "https://tailwindcss.com/docs/margin"
+        },
+        {
+          "title": "Theme variables: Theme variable namespaces",
+          "url": "https://tailwindcss.com/docs/theme#theme-variable-namespaces"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Tailwind CSS 4, which classes set the custom property `--gutter` to 1rem, then to 2rem from the `lg` breakpoint up?",
+      "options": [
+        "--gutter-[1rem] lg:--gutter-[2rem]",
+        "(--gutter:1rem) lg:(--gutter:2rem)",
+        "var-gutter-[1rem] lg:var-gutter-[2rem]",
+        "[--gutter:1rem] lg:[--gutter:2rem]"
+      ],
+      "correct": [3],
+      "explanation": "An **arbitrary property** is a whole declaration in square brackets, `[property:value]`. It works for any CSS property, custom properties included, and unlike an inline `style` it accepts variants such as `lg:` and `hover:`. The parentheses form, as in `bg-(--gutter)`, does something else: it *reads* a variable as the value of an existing utility, but it can't set one.",
+      "difficulty": "medium",
+      "tags": ["utilities", "responsive"],
+      "references": [
+        {
+          "title": "Adding custom styles: Arbitrary properties",
+          "url": "https://tailwindcss.com/docs/adding-custom-styles#arbitrary-properties"
+        },
+        {
+          "title": "Styling with utility classes: Using arbitrary values",
+          "url": "https://tailwindcss.com/docs/styling-with-utility-classes#using-arbitrary-values"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Tailwind CSS 4, which class sets the background color to the value of the CSS variable `--brand-color`?",
+      "options": [
+        "bg-(--brand-color)",
+        "bg-[--brand-color]",
+        "bg-var(--brand-color)",
+        "bg-{--brand-color}"
+      ],
+      "correct": [0],
+      "explanation": "v4 has a **parentheses shorthand** for CSS variables: `bg-(--brand-color)` is short for `bg-[var(--brand-color)]`, and Tailwind adds the `var()` for you. `bg-[--brand-color]` was the v3 shorthand, but recent CSS made it ambiguous, so v4 treats the brackets' content as a literal value and outputs `background-color: --brand-color`, which the browser rejects.",
+      "difficulty": "medium",
+      "tags": ["utilities"],
+      "references": [
+        {
+          "title": "Upgrade guide: Variables in arbitrary values",
+          "url": "https://tailwindcss.com/docs/upgrade-guide#variables-in-arbitrary-values"
+        },
+        {
+          "title": "Adding custom styles: Using arbitrary values",
+          "url": "https://tailwindcss.com/docs/adding-custom-styles#using-arbitrary-values"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Tailwind CSS 4, which classes give an element a black background at 50% opacity while its text stays fully opaque?",
+      "options": ["bg-black opacity-50", "bg-black bg-opacity-50", "bg-black/50", "bg-black-50"],
+      "correct": [2],
+      "explanation": "The **opacity modifier** after a slash sets the alpha channel of that one color: `bg-black/50` is a half-transparent black background, and the text is untouched. `opacity-50` fades the whole element, text and children included. `bg-opacity-*` was deprecated in v3 and is removed in v4, where the modifier is the only way.",
+      "difficulty": "easy",
+      "tags": ["utilities"],
+      "references": [
+        {
+          "title": "Colors: Adjusting opacity",
+          "url": "https://tailwindcss.com/docs/colors#adjusting-opacity"
+        },
+        {
+          "title": "Upgrade guide: Removed deprecated utilities",
+          "url": "https://tailwindcss.com/docs/upgrade-guide#removed-deprecated-utilities"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these defaults changed between Tailwind CSS 3 and Tailwind CSS 4? Select all that apply.",
+      "options": [
+        "Unprefixed utilities now apply only below the sm breakpoint",
+        "A border class with no color now uses currentColor instead of gray-200",
+        "Spacing utilities are now measured in px instead of rem",
+        "A bare ring class now draws a 1px ring instead of a 3px one",
+        "The shadow that v3 called shadow-sm is now called shadow-xs"
+      ],
+      "correct": [1, 3, 4],
+      "explanation": "v4 made defaults less opinionated and more consistent: `border` and `divide` use **`currentColor`** like the browser does, `ring` is 1px like borders and outlines (use `ring-3` for the old look), and the shadow, radius and blur scales gained an `xs` step, so v3's `shadow-sm` is v4's `shadow-xs`. Breakpoints are still mobile-first (unprefixed means every size), and the spacing scale is still `0.25rem` per step.",
+      "difficulty": "hard",
+      "tags": ["utilities"],
+      "references": [
+        {
+          "title": "Upgrade guide: Default border color",
+          "url": "https://tailwindcss.com/docs/upgrade-guide#default-border-color"
+        },
+        {
+          "title": "Upgrade guide: Default ring width change",
+          "url": "https://tailwindcss.com/docs/upgrade-guide#default-ring-width-change"
+        },
+        {
+          "title": "Upgrade guide: Renamed utilities",
+          "url": "https://tailwindcss.com/docs/upgrade-guide#renamed-utilities"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "When does the text in this card turn white?",
+      "code": {
+        "lang": "html",
+        "source": "<a href=\"#\" class=\"group block rounded-lg p-6 hover:bg-sky-500\">\n  <h3 class=\"text-gray-900 group-hover:text-white\">New project</h3>\n  <p class=\"text-gray-500 group-hover:text-white\">Start from a template.</p>\n</a>"
+      },
+      "options": [
+        "Only while the pointer is over the h3 or the p element itself",
+        "While the pointer is anywhere over the link, because the link has the group class",
+        "When the link receives keyboard focus, as well as on hover",
+        "Only once the link's own hover:bg-sky-500 transition has finished"
+      ],
+      "correct": [1],
+      "explanation": "Marking a parent with **`group`** lets its descendants react to the parent's state: `group-hover:text-white` compiles to a selector like `.group:hover .group-hover\\:text-white`, so hovering any part of the link restyles both children. Focus isn't included; you'd add `group-focus-visible:text-white` for keyboard users. Hovering a child counts, since hovering a child also hovers its parent.",
+      "difficulty": "easy",
+      "tags": ["variants"],
+      "references": [
+        {
+          "title": "Hover, focus, and other states: Styling based on parent state",
+          "url": "https://tailwindcss.com/docs/hover-focus-and-other-states#styling-based-on-parent-state"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A user types `abc` into this email field, which makes it invalid. Why doesn't the \"Email\" text turn red?",
+      "code": {
+        "lang": "html",
+        "source": "<label>\n  <span class=\"peer-invalid:text-red-500\">Email</span>\n  <input type=\"email\" class=\"peer\" />\n</label>"
+      },
+      "options": [
+        "peer-invalid only matches when the input also has the required attribute",
+        "The peer class has to go on the label, the parent of both elements",
+        "peer-* uses the subsequent-sibling combinator (~), so the peer must come before the element it styles",
+        "Variants are ignored on a span, because a span itself can never be invalid"
+      ],
+      "correct": [2],
+      "explanation": "`peer-invalid:text-red-500` compiles to a selector like `.peer:invalid ~ .peer-invalid\\:text-red-500`. The **`~` combinator only matches siblings that come after** the peer, so the input has to come first in the DOM; you can still show the label above it with something like `flex-col-reverse`. Putting a marker on the parent is the `group` pattern, not `peer`, and `abc` is invalid for `type=\"email\"` with or without `required`.",
+      "difficulty": "medium",
+      "tags": ["variants"],
+      "references": [
+        {
+          "title": "Hover, focus, and other states: Styling based on sibling state",
+          "url": "https://tailwindcss.com/docs/hover-focus-and-other-states#styling-based-on-sibling-state"
+        },
+        {
+          "title": "Subsequent-sibling combinator",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/Subsequent-sibling_combinator"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You want a focus ring when a keyboard user tabs to a button, but not when someone clicks it with a mouse. Which variant fits?",
+      "options": ["focus:", "focus-within:", "active:", "focus-visible:"],
+      "correct": [3],
+      "explanation": "`focus-visible:` maps to the **`:focus-visible`** pseudo-class, which matches only when the browser decides a focus indicator is useful, such as keyboard navigation, and usually not after a mouse click on a button. `focus:` matches whenever the element has focus, however it got it. `focus-within:` styles an ancestor of the focused element, and `active:` applies only while the button is being pressed.",
+      "difficulty": "easy",
+      "tags": ["variants"],
+      "references": [
+        {
+          "title": "Hover, focus, and other states: Pseudo-classes",
+          "url": "https://tailwindcss.com/docs/hover-focus-and-other-states#pseudo-classes"
+        },
+        {
+          "title": ":focus-visible",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/:focus-visible"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these classes would take effect on this element in Tailwind CSS 4? Select all that apply.",
+      "code": {
+        "lang": "html",
+        "source": "<div data-state=\"open\" data-active aria-expanded=\"true\" class=\"...\"></div>"
+      },
+      "options": [
+        "data-active:bg-blue-500",
+        "data-state-open:bg-blue-500",
+        "data-[state=open]:bg-blue-500",
+        "aria-expanded:bg-blue-500",
+        "aria-[expanded=false]:bg-blue-500"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "A bare **`data-*` variant checks that the attribute exists**: `data-active:` becomes `[data-active]`. To match a value, use brackets: `data-[state=open]:` becomes `[data-state=\"open\"]`. `data-state-open:` is read as the attribute name `data-state-open`, which this element doesn't have. The built-in `aria-expanded:` variant matches `[aria-expanded=\"true\"]`, so it applies, while `aria-[expanded=false]:` doesn't.",
+      "difficulty": "hard",
+      "tags": ["variants"],
+      "references": [
+        {
+          "title": "Hover, focus, and other states: Data attributes",
+          "url": "https://tailwindcss.com/docs/hover-focus-and-other-states#data-attributes"
+        },
+        {
+          "title": "Hover, focus, and other states: ARIA states",
+          "url": "https://tailwindcss.com/docs/hover-focus-and-other-states#aria-states"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Tailwind CSS 4, which class in place of `???` removes the top padding of only the first `<li>`?",
+      "code": {
+        "lang": "html",
+        "source": "<ul class=\"py-4 ???\">\n  <li>One</li>\n  <li>Two</li>\n  <li>Three</li>\n</ul>"
+      },
+      "options": ["first:*:pt-0", "*:first:pt-0", "first:pt-0", "*:pt-0"],
+      "correct": [1],
+      "explanation": "In v4, **stacked variants apply from left to right**, like nested CSS: `*:first:pt-0` first selects the direct children (`*`), then keeps the one that is `:first-child`, giving `.x > *:first-child`. `first:*:pt-0` means \"the children of this list when the list itself is a first child\", which is how v3 read it, since v3 applied variants right to left. `first:pt-0` styles the `<ul>`, and `*:pt-0` hits every item.",
+      "difficulty": "hard",
+      "tags": ["variants"],
+      "references": [
+        {
+          "title": "Upgrade guide: Variant stacking order",
+          "url": "https://tailwindcss.com/docs/upgrade-guide#variant-stacking-order"
+        },
+        {
+          "title": "Hover, focus, and other states: Styling direct children",
+          "url": "https://tailwindcss.com/docs/hover-focus-and-other-states#styling-direct-children"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In Tailwind CSS 4, `hover:` utilities only apply on devices whose primary input can hover, so tapping on a phone's touchscreen doesn't trigger them.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "v4 wraps every `hover:` rule in **`@media (hover: hover)`**, so it applies only when the primary input device can actually hover. In v3 it was a plain `:hover` rule, which mobile browsers often trigger on tap and then leave \"stuck\". If a design depends on tap-to-hover, you can restore the old behavior with `@custom-variant hover (&:hover);`, but hover is best treated as an enhancement.",
+      "difficulty": "medium",
+      "tags": ["variants"],
+      "references": [
+        {
+          "title": "Upgrade guide: Hover styles on mobile",
+          "url": "https://tailwindcss.com/docs/upgrade-guide#hover-styles-on-mobile"
+        },
+        {
+          "title": "hover",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/hover"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "When does this label get the indigo background?",
+      "code": {
+        "lang": "html",
+        "source": "<label class=\"rounded-lg p-4 has-checked:bg-indigo-50\">\n  <input type=\"radio\" name=\"plan\" value=\"pro\" />\n  Pro plan\n</label>"
+      },
+      "options": [
+        "When the label element itself is in the checked state",
+        "When a previous sibling marked with peer is checked",
+        "When any radio with the same name on the page is checked",
+        "When the radio inside it is checked, through the :has() pseudo-class"
+      ],
+      "correct": [3],
+      "explanation": "The **`has-*` variant** styles an element based on its descendants: `has-checked:bg-indigo-50` compiles to `:has(:checked)`, so the label turns indigo while the radio inside it is checked, and returns to normal when another radio in the group is picked. A label can't be `:checked` itself, and reacting to a previous sibling is the `peer-*` pattern.",
+      "difficulty": "medium",
+      "tags": ["variants"],
+      "references": [
+        {
+          "title": "Hover, focus, and other states: :has()",
+          "url": "https://tailwindcss.com/docs/hover-focus-and-other-states#has"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How is this text aligned on a 375px-wide phone?",
+      "code": {
+        "lang": "html",
+        "source": "<p class=\"sm:text-center\">Welcome back</p>"
+      },
+      "options": [
+        "Left aligned, because sm: only applies from 40rem (640px) up",
+        "Centered, because sm: targets small screens such as phones",
+        "Centered, because unprefixed and sm: styles both apply below 640px",
+        "Left aligned, because sm: applies only between 640px and 768px"
+      ],
+      "correct": [0],
+      "explanation": "Tailwind is **mobile-first**: an unprefixed utility applies at every size, and `sm:` means \"at the `sm` breakpoint (40rem) *and up*\", so this text is centered only from 640px. To center on phones, write `text-center sm:text-left`. A breakpoint variant isn't capped at the next breakpoint either; to limit a range, stack it with a `max-*` variant.",
+      "difficulty": "easy",
+      "tags": ["responsive"],
+      "references": [
+        {
+          "title": "Responsive design: Targeting mobile screens",
+          "url": "https://tailwindcss.com/docs/responsive-design#targeting-mobile-screens"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With the default breakpoints, at which viewport widths is this nav displayed as flex?",
+      "code": {
+        "lang": "html",
+        "source": "<nav class=\"hidden md:max-lg:flex\">\n  <!-- ... -->\n</nav>"
+      },
+      "options": [
+        "At 768px and wider, because max-lg is ignored once md matches",
+        "Below 768px, and again at 1024px and wider",
+        "Only at exactly 768px, the md breakpoint itself",
+        "From 768px up to, but not including, 1024px"
+      ],
+      "correct": [3],
+      "explanation": "Stacked variants must all match. `md:` adds `@media (width >= 48rem)` and **`max-lg:`** adds `@media (width < 64rem)`, so `flex` applies from 768px up to just under 1024px, and `hidden` applies everywhere else. Tailwind generates a `max-*` variant for every breakpoint, which is how you target a range or a single breakpoint.",
+      "difficulty": "medium",
+      "tags": ["responsive", "variants"],
+      "references": [
+        {
+          "title": "Responsive design: Targeting a breakpoint range",
+          "url": "https://tailwindcss.com/docs/responsive-design#targeting-a-breakpoint-range"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What makes the inner element switch to a row?",
+      "code": {
+        "lang": "html",
+        "source": "<div class=\"@container\">\n  <div class=\"flex flex-col @md:flex-row\">\n    <!-- ... -->\n  </div>\n</div>"
+      },
+      "options": [
+        "The viewport reaching the md breakpoint, 48rem (768px)",
+        "The outer element, marked with @container, being at least 28rem (448px) wide",
+        "The inner element's own width reaching 28rem (448px)",
+        "The outer element's height reaching 28rem (448px)"
+      ],
+      "correct": [1],
+      "explanation": "`@container` makes the outer element an inline-size **query container**, and `@md:` is a container query, `@container (width >= 28rem)`, against the nearest such ancestor. Container sizes are their own scale, so `@md` is 28rem, not the 48rem of the viewport `md:` breakpoint. That's what makes the component portable: it adapts to the space it's placed in, whatever the screen size.",
+      "difficulty": "easy",
+      "tags": ["responsive"],
+      "references": [
+        {
+          "title": "Responsive design: Container queries",
+          "url": "https://tailwindcss.com/docs/responsive-design#container-queries"
+        },
+        {
+          "title": "Responsive design: Container size reference",
+          "url": "https://tailwindcss.com/docs/responsive-design#container-size-reference"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With this theme, an element with `class=\"md:block tablet:flex\"` is `display: block` at a 1000px-wide viewport, although both media queries match and `tablet` is the larger breakpoint. What causes this?",
+      "code": {
+        "lang": "css",
+        "source": "@import \"tailwindcss\";\n\n@theme {\n  --breakpoint-tablet: 900px;\n}"
+      },
+      "options": [
+        "Only one breakpoint variant applies at a time, and the browser uses the first media query that matches",
+        "md:block comes first in the class attribute, and the first matching class on an element always wins",
+        "Mixing a px breakpoint with the rem defaults can sort the utilities out of order, so md:block lands later",
+        "Breakpoints added in @theme are always emitted before the defaults, so they can never override them"
+      ],
+      "correct": [2],
+      "explanation": "When two matching rules have the same specificity, the one **later in the stylesheet** wins, whatever the order of the classes. Tailwind normally emits larger breakpoints later, but the docs warn that mixing units can sort the generated utilities in an unexpected order: here the 900px rule comes before the 48rem one, so `md:block` overrides `tablet:flex`. Custom breakpoints aren't second-class; defined in rem like the defaults (`--breakpoint-tablet: 56.25rem`), this one sorts correctly and `tablet:flex` wins.",
+      "difficulty": "hard",
+      "tags": ["responsive", "config"],
+      "references": [
+        {
+          "title": "Responsive design: Using custom breakpoints",
+          "url": "https://tailwindcss.com/docs/responsive-design#using-custom-breakpoints"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In Tailwind CSS 4, the `@container` class creates a size container, so its children can use height-based container units such as `cqb`.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "`@container` sets **`container-type: inline-size`**, so only the inline size (the width, in horizontal writing) can be queried, and units such as `cqb` and `cqh` don't get the container's height. For those, Tailwind CSS 4.3 added `@container-size`, which sets `container-type: size`. Use it only when you need it, since a size container no longer takes its height from its content.",
+      "difficulty": "medium",
+      "tags": ["responsive"],
+      "references": [
+        {
+          "title": "Responsive design: Using size containers",
+          "url": "https://tailwindcss.com/docs/responsive-design#using-size-containers"
+        },
+        {
+          "title": "Responsive design: Using container query units",
+          "url": "https://tailwindcss.com/docs/responsive-design#using-container-query-units"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a Tailwind CSS 4 project with no dark mode configuration, when do `dark:` utilities apply?",
+      "options": [
+        "When the html element has a dark class",
+        "When the operating system or browser prefers a dark color scheme",
+        "When a data-theme=\"dark\" attribute is set on the body",
+        "Never, until darkMode is enabled in tailwind.config.js"
+      ],
+      "correct": [1],
+      "explanation": "By default, `dark:` compiles to the **`prefers-color-scheme: dark`** media query, so it follows the user's system or browser setting with no configuration. A `dark` class or a `data-theme` attribute only works after you override the variant with `@custom-variant dark (...)` in your CSS. The `darkMode` option is part of the legacy JavaScript config that v4 doesn't need.",
+      "difficulty": "easy",
+      "tags": ["dark-mode"],
+      "references": [
+        {
+          "title": "Dark mode",
+          "url": "https://tailwindcss.com/docs/dark-mode"
+        },
+        {
+          "title": "Styling with utility classes: Targeting dark mode",
+          "url": "https://tailwindcss.com/docs/styling-with-utility-classes#targeting-dark-mode"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the `@custom-variant` rule change in this Tailwind CSS 4 stylesheet?",
+      "code": {
+        "lang": "css",
+        "source": "@import \"tailwindcss\";\n\n@custom-variant dark (&:where(.dark, .dark *));"
+      },
+      "options": [
+        "dark: utilities apply when the element or an ancestor has the dark class, and no longer follow prefers-color-scheme",
+        "dark: utilities apply when either the dark class is present or the system prefers a dark scheme",
+        "dark: utilities apply only to elements that carry the dark class themselves",
+        "It adds a second variant for the class strategy and leaves dark: unchanged"
+      ],
+      "correct": [0],
+      "explanation": "Defining a variant named `dark` **replaces** the built-in one, so the media query no longer applies: `dark:bg-black` now compiles to `.dark\\:bg-black:where(.dark, .dark *)`. `.dark *` covers every descendant, so a `dark` class on `<html>` switches the whole page. Wrapping the selector in `:where()` adds no specificity, so dark styles beat their light counterparts by stylesheet order, as other variants do.",
+      "difficulty": "medium",
+      "tags": ["dark-mode", "config"],
+      "references": [
+        {
+          "title": "Dark mode: Toggling dark mode manually",
+          "url": "https://tailwindcss.com/docs/dark-mode#toggling-dark-mode-manually"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A site uses a class-based `dark:` variant and runs this script on load. A visitor's OS is set to dark, but they once picked Light in the site's toggle, which stored `localStorage.theme = \"light\"`. Which theme do they see?",
+      "code": {
+        "lang": "js",
+        "source": "document.documentElement.classList.toggle(\n  \"dark\",\n  localStorage.theme === \"dark\" ||\n    (!(\"theme\" in localStorage) &&\n      window.matchMedia(\"(prefers-color-scheme: dark)\").matches),\n);"
+      },
+      "options": [
+        "Dark, because the operating system preference always takes priority",
+        "Dark, because classList.toggle can add the class but never removes it",
+        "Light at first, then dark once matchMedia reports the system setting",
+        "Light, because a saved choice skips the prefers-color-scheme check"
+      ],
+      "correct": [3],
+      "explanation": "The second argument of `classList.toggle` **forces** the result: `true` adds `dark`, `false` removes it. Here `theme` is in `localStorage` and isn't `\"dark\"`, so both sides of `||` are false and the class is removed: an explicit choice wins over the system. Removing `localStorage.theme` brings back the system setting. The Tailwind docs suggest running this inline in `<head>` so the class is set before the first paint.",
+      "difficulty": "medium",
+      "tags": ["dark-mode"],
+      "references": [
+        {
+          "title": "Dark mode: With system theme support",
+          "url": "https://tailwindcss.com/docs/dark-mode#with-system-theme-support"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Tailwind CSS 4, which line loads Tailwind into your main stylesheet?",
+      "options": [
+        "@tailwind base; @tailwind components; @tailwind utilities;",
+        "@config \"tailwindcss\";",
+        "@import \"tailwindcss\";",
+        "@use \"tailwindcss\";"
+      ],
+      "correct": [2],
+      "explanation": "v4 is loaded with a plain CSS **`@import \"tailwindcss\";`**, which brings in the theme, Preflight and utilities layers. The three `@tailwind` directives were the v3 way and are removed. `@config` loads a legacy JavaScript config file, and `@use` is Sass syntax; v4 isn't designed to be used with Sass, Less or Stylus.",
+      "difficulty": "easy",
+      "tags": ["config"],
+      "references": [
+        {
+          "title": "Upgrade guide: Removed @tailwind directives",
+          "url": "https://tailwindcss.com/docs/upgrade-guide#removed-tailwind-directives"
+        },
+        {
+          "title": "Functions and directives: @import",
+          "url": "https://tailwindcss.com/docs/functions-and-directives#import-directive"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "After adding this theme variable, what can you use in the project? Select all that apply.",
+      "code": {
+        "lang": "css",
+        "source": "@import \"tailwindcss\";\n\n@theme {\n  --color-mint-500: oklch(0.72 0.11 178);\n}"
+      },
+      "options": [
+        "Classes such as bg-mint-500 and text-mint-500 in your markup",
+        "A mint-500 class that sets both the text and background color",
+        "var(--color-mint-500) in your own CSS or in inline styles",
+        "border-mint-500/50 for a half-transparent mint border",
+        "A theme.colors.mint object imported from the config in JavaScript"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "A **theme variable** in the `--color-*` namespace creates every color utility for that name (`bg-`, `text-`, `border-`, `fill-` and so on), and those accept opacity modifiers such as `/50`. Tailwind also emits it as a regular CSS variable, so custom CSS and inline styles can use `var(--color-mint-500)`. There's no bare color class, and v4 has no JavaScript theme object: read the CSS variable instead.",
+      "difficulty": "easy",
+      "tags": ["config", "utilities"],
+      "references": [
+        {
+          "title": "Theme variables: What are theme variables?",
+          "url": "https://tailwindcss.com/docs/theme#what-are-theme-variables"
+        },
+        {
+          "title": "Theme variables: Using your theme variables",
+          "url": "https://tailwindcss.com/docs/theme#using-your-theme-variables"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With this theme, what happens to a `bg-red-500` class in your markup?",
+      "code": {
+        "lang": "css",
+        "source": "@import \"tailwindcss\";\n\n@theme {\n  --color-*: initial;\n  --color-brand: #3f3cbb;\n}"
+      },
+      "options": [
+        "It still works, because @theme can only add to the default palette",
+        "It renders transparent, because --color-red-500 now resolves to initial",
+        "It is no longer generated; only color utilities such as bg-brand exist",
+        "It falls back to the hex value that red-500 had in Tailwind CSS 3"
+      ],
+      "correct": [2],
+      "explanation": "Setting a namespace to `initial` with the **asterisk syntax**, `--color-*: initial`, removes every default theme variable in it, so utilities such as `bg-red-500` are no longer generated and only your own colors (`bg-brand`, `text-brand`, ...) exist. Without that line, `@theme` would extend the defaults. `--*: initial` goes further and removes the entire default theme.",
+      "difficulty": "medium",
+      "tags": ["config"],
+      "references": [
+        {
+          "title": "Theme variables: Overriding the default theme",
+          "url": "https://tailwindcss.com/docs/theme#overriding-the-default-theme"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This v3-style custom class works in Tailwind CSS 4, but `lg:content-auto` generates nothing. What is the v4 way to make it work with variants?",
+      "code": {
+        "lang": "css",
+        "source": "@import \"tailwindcss\";\n\n@layer utilities {\n  .content-auto {\n    content-visibility: auto;\n  }\n}"
+      },
+      "options": [
+        "Move the rule into @layer components, which Tailwind scans for variants",
+        "Register it with @utility content-auto { content-visibility: auto; }",
+        "Add --utility-content-auto: auto to @theme",
+        "List lg:content-auto with @source inline() so it gets generated"
+      ],
+      "correct": [1],
+      "explanation": "v4 uses native **cascade layers** and no longer treats `@layer utilities` or `@layer components` as Tailwind's, so a class there is plain CSS: it's always emitted, and variants can't be applied to it. **`@utility`** registers a real utility: it works with `hover:`, `lg:` and every other variant, goes into the utilities layer, and is only emitted when used. `@source inline()` can only generate utilities that Tailwind knows about.",
+      "difficulty": "hard",
+      "tags": ["config"],
+      "references": [
+        {
+          "title": "Upgrade guide: Adding custom utilities",
+          "url": "https://tailwindcss.com/docs/upgrade-guide#adding-custom-utilities"
+        },
+        {
+          "title": "Adding custom styles: Simple utilities",
+          "url": "https://tailwindcss.com/docs/adding-custom-styles#simple-utilities"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A font loader sets `--font-inter` on `<body>`, not on `:root`. Why does this theme need the `inline` option?",
+      "code": {
+        "lang": "css",
+        "source": "@import \"tailwindcss\";\n\n@theme inline {\n  --font-sans: var(--font-inter);\n}"
+      },
+      "options": [
+        "Without inline, font-sans uses var(--font-sans), which is resolved on :root, where --font-inter isn't defined",
+        "Without inline, theme variables can't reference other variables and the build fails",
+        "inline embeds the Inter font file into the generated CSS as a data URL",
+        "inline makes font-sans apply as an inline style attribute, which beats the body's own rule"
+      ],
+      "correct": [0],
+      "explanation": "Normally a utility points at its theme variable: `.font-sans { font-family: var(--font-sans) }`, and `--font-sans` is computed on `:root`, where `--font-inter` doesn't exist yet, so the font falls back. With **`@theme inline`**, the utility uses the variable's value instead, `font-family: var(--font-inter)`, which is resolved on the element itself, inside `<body>`. Without `inline` the build still succeeds; the font is just wrong.",
+      "difficulty": "hard",
+      "tags": ["config"],
+      "references": [
+        {
+          "title": "Theme variables: Referencing other variables",
+          "url": "https://tailwindcss.com/docs/theme#referencing-other-variables"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Tailwind CSS 4, `bg-brand` is defined with `@theme` in `app.css`, and this CSS module fails with \"Cannot apply unknown utility class\". What fixes it without duplicating Tailwind's CSS in the bundle?",
+      "code": {
+        "lang": "css",
+        "source": "/* Button.module.css */\n.primary {\n  @apply rounded-lg bg-brand px-4 py-2;\n}"
+      },
+      "options": [
+        "Add @reference \"../app.css\"; at the top of the module",
+        "Add @import \"../app.css\"; at the top of the module",
+        "Add @source \"../app.css\"; at the top of the module",
+        "Add @config \"../app.css\"; at the top of the module"
+      ],
+      "correct": [0],
+      "explanation": "Stylesheets bundled separately from your main CSS, such as CSS modules or Vue and Svelte `<style>` blocks, don't see your theme, custom utilities or variants. **`@reference`** imports them for `@apply` and `@variant` without emitting any of their CSS. `@import` would work, but it copies all of Tailwind into the module. `@source` adds files to scan for class names, and `@config` loads a JavaScript config. Using `var(--color-brand)` directly also avoids the problem.",
+      "difficulty": "medium",
+      "tags": ["config", "practices"],
+      "references": [
+        {
+          "title": "Functions and directives: @reference",
+          "url": "https://tailwindcss.com/docs/functions-and-directives#reference-directive"
+        },
+        {
+          "title": "Upgrade guide: Using @apply with Vue, Svelte, or CSS modules",
+          "url": "https://tailwindcss.com/docs/upgrade-guide#using-apply-with-vue-svelte-or-css-modules"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In Tailwind CSS 4, a `tailwind.config.js` file in the project root is still detected and loaded automatically, as it was in v3.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "v4 is configured in CSS (`@theme`, `@utility`, `@custom-variant`, `@source`), and a JavaScript config is **no longer detected automatically**. It's still supported for backward compatibility, but you must load it explicitly with `@config \"../tailwind.config.js\";`. Even then, `corePlugins`, `safelist` and `separator` aren't supported; `@source inline()` replaces `safelist`.",
+      "difficulty": "easy",
+      "tags": ["config"],
+      "references": [
+        {
+          "title": "Upgrade guide: Using a JavaScript config file",
+          "url": "https://tailwindcss.com/docs/upgrade-guide#using-a-javascript-config-file"
+        },
+        {
+          "title": "Functions and directives: @config",
+          "url": "https://tailwindcss.com/docs/functions-and-directives#config-directive"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which changes center the image and the text vertically in this row? Select all that apply.",
+      "code": {
+        "lang": "html",
+        "source": "<div class=\"flex h-24\">\n  <img class=\"size-12\" src=\"/avatar.png\" alt=\"\" />\n  <p>Ada Lovelace</p>\n</div>"
+      },
+      "options": [
+        "Add items-center to the flex container",
+        "Add justify-center to the flex container",
+        "Add self-center to each of the two children",
+        "Add text-center to the flex container",
+        "Add justify-items-center to the flex container"
+      ],
+      "correct": [0, 2],
+      "explanation": "In a row, the cross axis is vertical, and cross-axis alignment is **`align-items`** on the container (`items-center`) or `align-self` on each item (`self-center`). `justify-center` works on the main axis, so it centers the items horizontally. `text-center` aligns inline text, and `justify-items` has no effect in flexbox; it's for grid.",
+      "difficulty": "easy",
+      "tags": ["layout"],
+      "references": [
+        {
+          "title": "align-items",
+          "url": "https://tailwindcss.com/docs/align-items"
+        },
+        {
+          "title": "align-self",
+          "url": "https://tailwindcss.com/docs/align-self"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "When these tags wrap onto a second line, the rows touch. What fix do the Tailwind docs recommend?",
+      "code": {
+        "lang": "html",
+        "source": "<div class=\"flex flex-wrap space-x-2\">\n  <span class=\"rounded bg-sky-100 px-2\">css</span>\n  <span class=\"rounded bg-sky-100 px-2\">html</span>\n  <!-- ...many more tags... -->\n</div>"
+      },
+      "options": [
+        "Add space-y-2 next to space-x-2",
+        "Replace space-x-2 with gap-2",
+        "Replace flex-wrap with flex-nowrap",
+        "Add my-2 to the flex container"
+      ],
+      "correct": [1],
+      "explanation": "`space-x-*` is a shortcut that adds a margin to every child except the last one, and the docs say it **isn't designed for layouts that wrap**, grids or reordered children. **`gap-2`** puts space between items in both directions, on every row, with no margins involved. Adding `space-y-2` stacks a second margin hack on top, and `flex-nowrap` stops the wrapping by squeezing or overflowing the tags.",
+      "difficulty": "medium",
+      "tags": ["layout"],
+      "references": [
+        {
+          "title": "margin: Adding space between children",
+          "url": "https://tailwindcss.com/docs/margin#adding-space-between-children"
+        },
+        {
+          "title": "gap",
+          "url": "https://tailwindcss.com/docs/gap"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Tailwind CSS 4, `grid-cols-3` compiles to `repeat(3, minmax(0, 1fr))` instead of `repeat(3, 1fr)`. What does the `minmax(0, ...)` change here?",
+      "code": {
+        "lang": "html",
+        "source": "<div class=\"grid grid-cols-3 gap-4\">\n  <p>Short</p>\n  <p>https://tailwindcss.com/docs/detecting-classes-in-source-files</p>\n  <p>Short</p>\n</div>"
+      },
+      "options": [
+        "Columns can shrink below their content's minimum width, so the long URL can't make them unequal",
+        "Empty columns collapse to zero width when there are fewer than three items",
+        "The grid stops creating implicit rows when items overflow the three columns",
+        "Nothing visible; it is only a fallback for browsers without fr support"
+      ],
+      "correct": [0],
+      "explanation": "A bare `1fr` track has an **automatic minimum**, so it's really `minmax(auto, 1fr)`: it can't get narrower than its content's minimum width, and an unbreakable URL like this one makes its column wider than the others. `minmax(0, 1fr)` lets each track shrink to zero, so the three columns stay equal and the long content overflows instead. Collapsing empty tracks is what `auto-fit` does.",
+      "difficulty": "hard",
+      "tags": ["layout"],
+      "references": [
+        {
+          "title": "grid-template-columns",
+          "url": "https://tailwindcss.com/docs/grid-template-columns"
+        },
+        {
+          "title": "grid-template-columns",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/grid-template-columns"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Tailwind's `gap-*` utilities work in flex containers as well as in grid containers.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "`gap-4` sets the CSS **`gap`** property, which browsers support in flexbox as well as in grid, so it spaces flex items without any margins. `gap-x-*` and `gap-y-*` set `column-gap` and `row-gap` separately, which is handy in a wrapping flex row. This is why `gap` usually replaces the older `space-x-*` margin trick.",
+      "difficulty": "easy",
+      "tags": ["layout"],
+      "references": [
+        {
+          "title": "gap",
+          "url": "https://tailwindcss.com/docs/gap"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Tailwind CSS 4 scans this file, and no other file mentions these classes. Which classes end up in the generated CSS? Select all that apply.",
+      "code": {
+        "lang": "js",
+        "source": "const sizes = { sm: \"px-2 text-sm\", lg: \"px-6 text-lg\" };\nconst tone = isError ? \"text-red-600\" : \"text-green-600\";\nconst bg = `bg-${color}-500`;"
+      },
+      "options": [
+        "px-6",
+        "bg-blue-500, when color is \"blue\" at runtime",
+        "text-green-600",
+        "bg-red-500, when color is \"red\" at runtime",
+        "text-red-600"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "Tailwind reads source files as **plain text** and generates CSS for every complete class name it finds, whether or not that code path runs, so `px-6`, `text-red-600` and `text-green-600` are all generated. It never runs your code, so `bg-${color}-500` is only the fragments `bg-` and `-500`, and no `bg-blue-500` exists. Map values to complete class names instead, as `sizes` does.",
+      "difficulty": "medium",
+      "tags": ["practices", "performance"],
+      "references": [
+        {
+          "title": "Detecting classes in source files: Dynamic class names",
+          "url": "https://tailwindcss.com/docs/detecting-classes-in-source-files#dynamic-class-names"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An element has `class=\"px-2 p-4\"`, and Tailwind CSS 4 generated its two rules in this order. What padding does the element get?",
+      "code": {
+        "lang": "css",
+        "source": ".p-4 {\n  padding: calc(var(--spacing) * 4);\n}\n.px-2 {\n  padding-inline: calc(var(--spacing) * 2);\n}"
+      },
+      "options": [
+        "1rem on every side, because p-4 comes last in the class attribute",
+        "1rem at the top and bottom, and 0.5rem on the left and right",
+        "0.5rem on the left and right, and no vertical padding",
+        "1rem on every side, because the padding shorthand beats padding-inline"
+      ],
+      "correct": [1],
+      "explanation": "The order of classes in the attribute **doesn't matter**: when two utilities set the same property, the one that appears **later in the stylesheet** wins. Here `.px-2` comes later, and `padding-inline` only sets the left and right (in horizontal writing), so it overrides those sides while `p-4` still sets the top and bottom. A shorthand has no priority over a longhand; only specificity and order count. The docs advise never putting two conflicting classes on one element; apply only the one you want.",
+      "difficulty": "hard",
+      "tags": ["practices", "utilities"],
+      "references": [
+        {
+          "title": "Styling with utility classes: Conflicting utility classes",
+          "url": "https://tailwindcss.com/docs/styling-with-utility-classes#conflicting-utility-classes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A Button component combines its own classes with a caller's `px-8`. What are `a` and `b`?",
+      "code": {
+        "lang": "js",
+        "source": "import { clsx } from \"clsx\";\nimport { twMerge } from \"tailwind-merge\";\n\nconst a = clsx(\"px-4 py-2\", \"px-8\");\nconst b = twMerge(\"px-4 py-2\", \"px-8\");"
+      },
+      "options": [
+        "a is \"px-8 py-2\" and b is \"px-4 py-2 px-8\"",
+        "Both are \"px-4 py-2 px-8\"",
+        "Both are \"py-2 px-8\"",
+        "a is \"px-4 py-2 px-8\" and b is \"py-2 px-8\""
+      ],
+      "correct": [3],
+      "explanation": "`clsx` only joins truthy class names, so `a` keeps both `px-4` and `px-8`. Which one wins is then decided by the order of the rules in Tailwind's stylesheet, not by their order in the string. **`tailwind-merge`** knows which utilities conflict and drops the earlier one, so in `b` the caller's `px-8` reliably wins. Many projects combine the two in a `cn()` helper.",
+      "difficulty": "medium",
+      "tags": ["practices"],
+      "references": [
+        {
+          "title": "Styling with utility classes: Conflicting utility classes",
+          "url": "https://tailwindcss.com/docs/styling-with-utility-classes#conflicting-utility-classes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a React app, the same 12-class button styling is copied into 30 files. What do the Tailwind docs recommend?",
+      "options": [
+        "Define a .btn class with @apply and use it on every button",
+        "Store the class list in a --btn theme variable in @theme",
+        "Keep the copies and update them with multi-cursor editing",
+        "Extract a Button component that owns the class list"
+      ],
+      "correct": [3],
+      "explanation": "When styles repeat across files in a framework like React or Vue, the docs recommend a **component** (or a template partial in Blade or ERB): one source of truth for both markup and classes. A small custom class written with `@apply` is fine when a partial would be heavy-handed, as for a single element in a server-rendered template. Multi-cursor editing suits duplication within one file, and theme variables hold design tokens, not class lists.",
+      "difficulty": "easy",
+      "tags": ["practices"],
+      "references": [
+        {
+          "title": "Styling with utility classes: Using components",
+          "url": "https://tailwindcss.com/docs/styling-with-utility-classes#using-components"
+        },
+        {
+          "title": "Styling with utility classes: Using custom CSS",
+          "url": "https://tailwindcss.com/docs/styling-with-utility-classes#using-custom-css"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With this stylesheet, an element has `class=\"card p-2\"`. What padding does it get in Tailwind CSS 4?",
+      "code": {
+        "lang": "css",
+        "source": "@import \"tailwindcss\";\n\n.card {\n  padding: 2rem;\n}"
+      },
+      "options": [
+        "0.5rem, because utilities always override custom classes",
+        "0.5rem, because p-2 comes after card in the class attribute",
+        "2rem, because unlayered CSS beats everything in Tailwind's utilities layer",
+        "2rem, because the .card rule comes later in the file than the import"
+      ],
+      "correct": [2],
+      "explanation": "v4 puts utilities in a native **cascade layer** (`@layer utilities`), and normal declarations outside any layer beat declarations inside layers, whatever their specificity or order. So the unlayered `.card` wins. Defining it inside `@layer components` lets utilities override it, which is what the docs recommend for classes like `card` or `btn`. Source order only decides between rules in the same layer with equal specificity.",
+      "difficulty": "hard",
+      "tags": ["practices", "config"],
+      "references": [
+        {
+          "title": "Adding custom styles: Adding component classes",
+          "url": "https://tailwindcss.com/docs/adding-custom-styles#adding-component-classes"
+        },
+        {
+          "title": "@layer",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@layer"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How does Tailwind CSS 4 decide which utility classes go into the generated CSS?",
+      "options": [
+        "It reads files as plain text, picks out class-like tokens and generates CSS for those that match utilities",
+        "It parses each file's syntax tree and collects every class and className attribute",
+        "It generates every utility, then a separate PurgeCSS step removes the unused ones",
+        "It ships every utility, and the browser skips the rules that match no element"
+      ],
+      "correct": [0],
+      "explanation": "Tailwind **scans your source files as plain text** for tokens that could be class names, tries to generate CSS for each, and throws away the ones that aren't utilities. Because it doesn't parse code, it finds classes in any language or template, and it can generate arbitrary values like `w-[37px]` on demand. The CSS contains only what you use, with no separate purge step.",
+      "difficulty": "easy",
+      "tags": ["performance"],
+      "references": [
+        {
+          "title": "Detecting classes in source files: How classes are detected",
+          "url": "https://tailwindcss.com/docs/detecting-classes-in-source-files#how-classes-are-detected"
+        },
+        {
+          "title": "Styling with utility classes: How does this even work?",
+          "url": "https://tailwindcss.com/docs/styling-with-utility-classes#how-does-this-even-work"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which files does automatic source detection in Tailwind CSS 4 skip by default? Select all that apply.",
+      "options": [
+        "Files matched by your .gitignore",
+        "Markdown files such as README.md",
+        "CSS files",
+        "Files inside node_modules",
+        "Files outside the folder that holds your main CSS file"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "Tailwind scans every file in the project **except** files in `.gitignore`, `node_modules`, binary files, CSS files and package manager lock files; Markdown is scanned like any other text. The starting point is the current working directory, not the CSS file's folder, and `source(\"../src\")` on the import changes it. To scan an ignored package such as a UI library, register it with `@source`.",
+      "difficulty": "medium",
+      "tags": ["performance"],
+      "references": [
+        {
+          "title": "Detecting classes in source files: Which files are scanned",
+          "url": "https://tailwindcss.com/docs/detecting-classes-in-source-files#which-files-are-scanned"
+        },
+        {
+          "title": "Detecting classes in source files: Setting your base path",
+          "url": "https://tailwindcss.com/docs/detecting-classes-in-source-files#setting-your-base-path"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A CMS stores class names such as `bg-red-100` in a database, so they never appear in your source files. In Tailwind CSS 4, how do you make sure they're generated?",
+      "options": [
+        "Add them to the safelist option in tailwind.config.js",
+        "Use @theme static so that every utility is generated",
+        "List them with @source inline() in your CSS",
+        "Register each of them with its own @utility rule"
+      ],
+      "correct": [2],
+      "explanation": "**`@source inline()`** forces classes to be generated even if no file contains them, and it supports brace expansion, as in `@source inline(\"{hover:,}bg-red-{100..900..100}\")`. The v3 `safelist` option isn't supported in v4, even through `@config`. `@theme static` sounds similar, but it only makes the theme variables in its block always emit as *CSS variables*; it generates no utilities, and `@utility` defines new utilities rather than generating existing ones.",
+      "difficulty": "hard",
+      "tags": ["performance", "config"],
+      "references": [
+        {
+          "title": "Detecting classes in source files: Safelisting specific utilities",
+          "url": "https://tailwindcss.com/docs/detecting-classes-in-source-files#safelisting-specific-utilities"
+        },
+        {
+          "title": "Theme variables: Generating all CSS variables",
+          "url": "https://tailwindcss.com/docs/theme#generating-all-css-variables"
+        }
+      ]
+    }
+  ]
+}

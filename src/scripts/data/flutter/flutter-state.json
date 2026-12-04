@@ -1,0 +1,940 @@
+{
+  "version": 1,
+  "category": "flutter-state",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "Assuming nothing else rebuilds this widget, what does the button show after the user taps it three times?",
+      "code": {
+        "lang": "dart",
+        "source": "class _TapCounterState extends State<TapCounter> {\n  int _count = 0;\n\n  @override\n  Widget build(BuildContext context) {\n    return TextButton(onPressed: () => _count++, child: Text('Taps: $_count'));\n  }\n}"
+      },
+      "options": [
+        "Taps: 3, because Flutter rebuilds a StatefulWidget after each gesture callback",
+        "Taps: 0, because _count is set back to 0 every time build runs",
+        "Nothing: changing a State field outside setState throws an error",
+        "Taps: 0, because the field changed but nothing marked the State for a rebuild"
+      ],
+      "correct": [3],
+      "explanation": "`_count` does go up, but Flutter only rebuilds a `State` that has been marked dirty. **`setState`** runs your callback and then schedules a build, so the fix is `onPressed: () => setState(() => _count++)`. The field is initialized once, when the `State` is created, not on every `build`, and changing it without `setState` is legal: the UI is simply out of date.",
+      "difficulty": "easy",
+      "tags": ["setstate"],
+      "references": [
+        {
+          "title": "setState method - State class - widgets library",
+          "url": "https://api.flutter.dev/flutter/widgets/State/setState.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This method should load items and show them. What is wrong with it?",
+      "code": {
+        "lang": "dart",
+        "source": "Future<void> _reload() async {\n  setState(() async {\n    _items = await repository.fetchItems();\n  });\n}"
+      },
+      "options": [
+        "setState's callback must be synchronous; await first, then assign inside setState",
+        "Nothing: setState awaits the callback's Future and rebuilds once the items arrive",
+        "setState may only be called from build or initState, not from a helper method",
+        "The await is fine, but _items must be declared late for setState to see the change"
+      ],
+      "correct": [0],
+      "explanation": "**`setState` runs its callback synchronously** and then schedules a build, so it can't know when an `async` callback's work finishes; in debug mode it throws when the callback returns a `Future`. Do the slow work first, then assign: `final items = await repository.fetchItems(); setState(() => _items = items);`. Calling `setState` from event handlers and async methods of the `State` is normal.",
+      "difficulty": "medium",
+      "tags": ["setstate"],
+      "references": [
+        {
+          "title": "setState method - State class - widgets library",
+          "url": "https://api.flutter.dev/flutter/widgets/State/setState.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Flutter's docs split state into ephemeral state and app state. Which of these is the clearest example of ephemeral state?",
+      "options": [
+        "The items in a shopping cart that several screens display",
+        "The current page of a PageView that only that widget uses",
+        "The signed-in user's preferences, kept between app launches",
+        "The read or unread status of each article in a news app"
+      ],
+      "correct": [1],
+      "explanation": "**Ephemeral state** (also called UI or local state) fits neatly in one widget: nothing else in the tree needs it, and losing it on restart is fine, so a `StatefulWidget` with `setState` is enough. A cart, preferences and read status are **app state**: shared across screens or kept between sessions. The docs stress that the line can move: the same value becomes app state once other parts of the app need it.",
+      "difficulty": "easy",
+      "tags": ["setstate"],
+      "references": [
+        {
+          "title": "Differentiate between ephemeral state and app state",
+          "url": "https://docs.flutter.dev/data-and-backend/state-mgmt/ephemeral-vs-app"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A `Slider` and a `Text` are siblings, and the `Text` must show the slider's current value. Without any package, what is the idiomatic Flutter approach?",
+      "options": [
+        "Give the Text a GlobalKey and call a method on its State from onChanged",
+        "Keep the value in a static field and call setState in both sibling widgets",
+        "Lift the value into their closest common ancestor's State and pass it down",
+        "Have the Slider call setState on the Text's element through its BuildContext"
+      ],
+      "correct": [2],
+      "explanation": "**Lifting state up** means moving the value to the nearest widget above everything that needs it. That parent keeps it in its `State`, passes it down to the `Text`, and gives the `Slider` an `onChanged` callback that calls `setState`. Reaching into a sibling's `State` through a `GlobalKey` is imperative and couples the two widgets, and a static field gives no way to rebuild the widgets that read it.",
+      "difficulty": "easy",
+      "tags": ["setstate"],
+      "references": [
+        {
+          "title": "Add interactivity to your Flutter app",
+          "url": "https://docs.flutter.dev/ui/interactivity"
+        },
+        {
+          "title": "Simple app state management",
+          "url": "https://docs.flutter.dev/data-and-backend/state-mgmt/simple"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: If one tap handler calls `setState` three times in a row, the widget's `build` method runs three times.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "**`setState` doesn't build anything itself**: it runs the callback and marks the element dirty, and the framework rebuilds each dirty element once, in the next frame. The second and third calls only re-mark an element that is already dirty, so `build` runs once. That's why the docs say one `setState` call per frame per `State` is enough, although grouping the changes in one call reads better.",
+      "difficulty": "medium",
+      "tags": ["setstate"],
+      "references": [
+        {
+          "title": "setState method - State class - widgets library",
+          "url": "https://api.flutter.dev/flutter/widgets/State/setState.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Besides returning the nearest ancestor of type `T`, what does `context.dependOnInheritedWidgetOfExactType<T>()` do?",
+      "options": [
+        "It registers the caller as a dependent, so it rebuilds when that widget changes",
+        "It copies the widget's fields into the caller, so later reads skip the tree lookup",
+        "It also searches descendants when no ancestor of type T can be found",
+        "It inserts a new T above the caller when no matching ancestor is found"
+      ],
+      "correct": [0],
+      "explanation": "The call returns the nearest `T` (or `null`) and **registers a dependency**: the calling element is rebuilt when that inherited widget changes (as decided by its `updateShouldNotify`), or when one is added or removed above it. That's how `Theme.of(context)` keeps a widget in sync with the theme. The lookup only walks up the tree, and it never creates anything.",
+      "difficulty": "easy",
+      "tags": ["inherited-widget"],
+      "references": [
+        {
+          "title": "dependOnInheritedWidgetOfExactType method - BuildContext class",
+          "url": "https://api.flutter.dev/flutter/widgets/BuildContext/dependOnInheritedWidgetOfExactType.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A parent rebuilds `AppTheme` with `dark` changed from `false` to `true`, and nothing else rebuilds the subtree below it. What happens to the widgets that call `AppTheme.of(context)`?",
+      "code": {
+        "lang": "dart",
+        "source": "class AppTheme extends InheritedWidget {\n  const AppTheme({super.key, required this.dark, required super.child});\n\n  final bool dark;\n\n  static AppTheme of(BuildContext context) =>\n      context.dependOnInheritedWidgetOfExactType<AppTheme>()!;\n\n  @override\n  bool updateShouldNotify(AppTheme oldWidget) => false;\n}"
+      },
+      "options": [
+        "They all rebuild, because a changed field on an InheritedWidget always notifies dependents",
+        "Flutter throws, because updateShouldNotify must compare the old and new values",
+        "They aren't notified, so they keep showing the old value until something rebuilds them",
+        "They rebuild, because returning false only skips didChangeDependencies, not build"
+      ],
+      "correct": [2],
+      "explanation": "When an inherited widget is replaced, the framework calls **`updateShouldNotify(oldWidget)`** and notifies dependents only if it returns `true`. Returning `false` unconditionally means they're never told, so they show stale data until something else rebuilds them. The usual implementation compares the data, here `dark != oldWidget.dark`. Flutter never inspects the fields itself; deciding is this method's whole job.",
+      "difficulty": "hard",
+      "tags": ["inherited-widget"],
+      "references": [
+        {
+          "title": "updateShouldNotify method - InheritedWidget class",
+          "url": "https://api.flutter.dev/flutter/widgets/InheritedWidget/updateShouldNotify.html"
+        },
+        {
+          "title": "InheritedWidget class - widgets library",
+          "url": "https://api.flutter.dev/flutter/widgets/InheritedWidget-class.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: `context.getInheritedWidgetOfExactType<T>()` returns the nearest `T` and registers the same rebuild dependency as `dependOnInheritedWidgetOfExactType`.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "**`getInheritedWidgetOfExactType` does not register a dependency**, so the caller isn't rebuilt when that widget changes. It's meant for the uncommon one-off reads where a dependency is unwanted, such as fetching a value once in a gesture callback. To stay in sync, which is what `of(context)` methods normally want, use `dependOnInheritedWidgetOfExactType`.",
+      "difficulty": "medium",
+      "tags": ["inherited-widget"],
+      "references": [
+        {
+          "title": "getInheritedWidgetOfExactType method - BuildContext class",
+          "url": "https://api.flutter.dev/flutter/widgets/BuildContext/getInheritedWidgetOfExactType.html"
+        },
+        {
+          "title": "dependOnInheritedWidgetOfExactType method - BuildContext class",
+          "url": "https://api.flutter.dev/flutter/widgets/BuildContext/dependOnInheritedWidgetOfExactType.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Score` is an `InheritedWidget` whose `of` method returns `context.dependOnInheritedWidgetOfExactType<Score>()!`, and no other `Score` sits higher in the tree. What happens when `ScoreScreen` builds?",
+      "code": {
+        "lang": "dart",
+        "source": "class ScoreScreen extends StatelessWidget {\n  const ScoreScreen({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return Score(value: 42, child: Text('${Score.of(context).value}'));\n  }\n}"
+      },
+      "options": [
+        "It shows 42, because Score is created in the same build method as the Text",
+        "It shows 42 from the second frame on, once Score has been mounted",
+        "It fails to compile, because of can't be called where the widget is created",
+        "It throws: this context belongs to ScoreScreen, which is above Score"
+      ],
+      "correct": [3],
+      "explanation": "A `BuildContext` is the location of the widget whose `build` is running, here **`ScoreScreen`, which is above `Score`**. Lookups only walk up from that location, so no `Score` is found and the `!` throws. The fix is a context below `Score`: wrap the `Text` in a `Builder`, or move it into its own widget. Nothing about this is checked at compile time, and later frames behave the same way.",
+      "difficulty": "hard",
+      "tags": ["inherited-widget"],
+      "references": [
+        {
+          "title": "InheritedWidget class - widgets library",
+          "url": "https://api.flutter.dev/flutter/widgets/InheritedWidget-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A `ListenableBuilder` listens to this `Cart`, but the item count on screen never changes after `add` is called. Why?",
+      "code": {
+        "lang": "dart",
+        "source": "class Cart extends ChangeNotifier {\n  final List<String> _items = [];\n\n  int get count => _items.length;\n\n  void add(String item) {\n    _items.add(item);\n  }\n}"
+      },
+      "options": [
+        "ChangeNotifier only notifies when a field is reassigned, and _items is final",
+        "add never calls notifyListeners, so listeners are never told the cart changed",
+        "ListenableBuilder only works with a ValueNotifier, not a plain ChangeNotifier",
+        "count is a getter, so ListenableBuilder can't detect that its value changed"
+      ],
+      "correct": [1],
+      "explanation": "A **`ChangeNotifier` never detects changes on its own**: its listeners run only when the class calls `notifyListeners()`. Adding that call at the end of `add` makes the `ListenableBuilder` rebuild. The builder accepts any `Listenable`, `ChangeNotifier` included, and nothing watches fields or getters automatically.",
+      "difficulty": "easy",
+      "tags": ["notifiers"],
+      "references": [
+        {
+          "title": "notifyListeners method - ChangeNotifier class",
+          "url": "https://api.flutter.dev/flutter/package-listen_listen/ChangeNotifier/notifyListeners.html"
+        },
+        {
+          "title": "ListenableBuilder class - widgets library",
+          "url": "https://api.flutter.dev/flutter/widgets/ListenableBuilder-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does this model expose its songs as an `UnmodifiableListView` instead of returning `_songs` itself?",
+      "code": {
+        "lang": "dart",
+        "source": "class Playlist extends ChangeNotifier {\n  final List<Song> _songs = [];\n\n  UnmodifiableListView<Song> get songs => UnmodifiableListView(_songs);\n\n  void add(Song song) {\n    _songs.add(song);\n    notifyListeners();\n  }\n}"
+      },
+      "options": [
+        "ChangeNotifier can only track changes to collections that are unmodifiable",
+        "The view is a fresh copy, so listeners can compare the old and new lists",
+        "So callers can't change the list without going through add, which notifies",
+        "A public List getter would stop ChangeNotifier from disposing the list"
+      ],
+      "correct": [2],
+      "explanation": "If widgets could call `playlist.songs.add(...)`, the list would change without **`notifyListeners()`**, and the UI would go stale. A read-only view forces every change through methods like `add`, which notify. `UnmodifiableListView` is a wrapper, not a copy: it reflects the underlying list and throws on any write.",
+      "difficulty": "medium",
+      "tags": ["notifiers"],
+      "references": [
+        {
+          "title": "Simple app state management",
+          "url": "https://docs.flutter.dev/data-and-backend/state-mgmt/simple"
+        },
+        {
+          "title": "ChangeNotifier class - listen library",
+          "url": "https://api.flutter.dev/flutter/package-listen_listen/ChangeNotifier-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`cart` is a long-lived `ChangeNotifier` shared by several screens, and every rebuild passes the same instance. What is this `State` missing?",
+      "code": {
+        "lang": "dart",
+        "source": "class _BadgeState extends State<Badge> {\n  @override\n  void initState() {\n    super.initState();\n    widget.cart.addListener(_onCartChanged);\n  }\n\n  void _onCartChanged() => setState(() {});\n\n  @override\n  Widget build(BuildContext context) => Text('${widget.cart.count}');\n}"
+      },
+      "options": [
+        "A dispose override that calls widget.cart.removeListener(_onCartChanged)",
+        "A dispose override that calls widget.cart.dispose() so the cart is released",
+        "Nothing: a ChangeNotifier drops listeners whose State has been disposed",
+        "A call to notifyListeners in initState so the first build shows the count"
+      ],
+      "correct": [0],
+      "explanation": "A `ChangeNotifier` keeps every listener until it is **removed with `removeListener`**; it knows nothing about widgets. Without it, the cart keeps the disposed `State` alive and calls `setState` on it at the next change, which is an error. Disposing the cart instead would break every other screen: only the object that created a notifier should dispose it. A `ListenableBuilder` does this bookkeeping for you.",
+      "difficulty": "easy",
+      "tags": ["notifiers"],
+      "references": [
+        {
+          "title": "removeListener method - ChangeNotifier class - listen library",
+          "url": "https://api.flutter.dev/flutter/package-listen_listen/ChangeNotifier/removeListener.html"
+        },
+        {
+          "title": "dispose method - State class - widgets library",
+          "url": "https://api.flutter.dev/flutter/widgets/State/dispose.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these can be passed as the `listenable` of a `ListenableBuilder`? Select all that apply.",
+      "options": [
+        "A subclass of ChangeNotifier",
+        "A ValueNotifier<int>",
+        "An Animation, such as an AnimationController",
+        "A Stream<int>",
+        "A Future<int>"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "`ListenableBuilder` accepts any **`Listenable`**, and `ChangeNotifier`, `ValueNotifier` and `Animation` all implement it (for animations, `AnimatedBuilder` is the same widget under a more readable name). A `Stream` or a `Future` isn't a `Listenable`; the widgets for those are `StreamBuilder` and `FutureBuilder`.",
+      "difficulty": "easy",
+      "tags": ["notifiers"],
+      "references": [
+        {
+          "title": "ListenableBuilder class - widgets library",
+          "url": "https://api.flutter.dev/flutter/widgets/ListenableBuilder-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Point` doesn't override `==`. What does this program print?",
+      "code": {
+        "lang": "dart",
+        "source": "import 'package:flutter/foundation.dart';\n\nclass Point {\n  Point(this.x, this.y);\n\n  final int x;\n  final int y;\n}\n\nvoid main() {\n  final a = ValueNotifier((x: 0, y: 0));\n  final b = ValueNotifier(Point(0, 0));\n  a.addListener(() => print('a'));\n  b.addListener(() => print('b'));\n\n  a.value = (x: 0, y: 0);\n  b.value = Point(0, 0);\n}"
+      },
+      "options": [
+        "a and b, because every assignment to value notifies the listeners",
+        "Only b: records compare by fields, while Point compares by identity",
+        "Nothing, because both new values hold the same fields as the old ones",
+        "Only a, because a record literal always creates a distinct new object"
+      ],
+      "correct": [1],
+      "explanation": "A **`ValueNotifier` notifies only when the new value isn't `==` to the old one**. Records have structural equality, so `(x: 0, y: 0) == (x: 0, y: 0)` and `a` stays silent. `Point` inherits `Object.==`, which is identity, so a new `Point(0, 0)` counts as a change and `b` notifies. The same rule explains why the docs recommend immutable values: mutating the current object in place never notifies.",
+      "difficulty": "hard",
+      "tags": ["notifiers"],
+      "references": [
+        {
+          "title": "ValueNotifier class - listen library",
+          "url": "https://api.flutter.dev/flutter/package-listen_listen/ValueNotifier-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With the provider package, how should an `ElevatedButton`'s `onPressed` call `add` on a `Cart` model provided above it?",
+      "options": [
+        "context.watch<Cart>().add(item), so the button rebuilds once the item is added",
+        "Provider.of<Cart>(context).add(item), relying on its default listen: true",
+        "context.select((Cart c) => c).add(item), so only cart changes rebuild it",
+        "context.read<Cart>().add(item), as the callback needs no subscription"
+      ],
+      "correct": [3],
+      "explanation": "**`context.read`** returns the model without subscribing, which is all an event handler needs. `watch` and `select` subscribe the widget and belong in `build`. `Provider.of` with the default `listen: true` asserts when it's called outside the widget tree, as in `onPressed`, and asks you to pass `listen: false`, which is exactly what `read` does.",
+      "difficulty": "easy",
+      "tags": ["provider"],
+      "references": [
+        {
+          "title": "read method - ReadContext extension - provider library",
+          "url": "https://pub.dev/documentation/provider/latest/provider/ReadContext/read.html"
+        },
+        {
+          "title": "provider | Flutter package",
+          "url": "https://pub.dev/packages/provider"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Counter` is a `ChangeNotifier` that starts at 0 and calls `notifyListeners()` on every increment. If nothing else rebuilds `CountLabel`, what does it show after three increments?",
+      "code": {
+        "lang": "dart",
+        "source": "class CountLabel extends StatelessWidget {\n  const CountLabel({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final count = context.read<Counter>().count;\n    return Text('Count: $count');\n  }\n}"
+      },
+      "options": [
+        "Count: 0, because read doesn't subscribe, so nothing schedules a rebuild",
+        "Count: 3, because read always returns the provider's latest value",
+        "Nothing: provider throws when context.read is called inside build",
+        "Count: 3, because notifyListeners rebuilds every widget below the provider"
+      ],
+      "correct": [0],
+      "explanation": "**`context.read` gets the value once, without listening**, so `build` never runs again and the label stays at 0. Use `context.watch<Counter>().count`, or `context.select` to listen to one field. The docs say not to call `read` in `build`, but it doesn't throw there, which is what makes this bug easy to miss. `notifyListeners` only rebuilds widgets that subscribed.",
+      "difficulty": "medium",
+      "tags": ["provider"],
+      "references": [
+        {
+          "title": "read method - ReadContext extension - provider library",
+          "url": "https://pub.dev/documentation/provider/latest/provider/ReadContext/read.html"
+        },
+        {
+          "title": "watch method - WatchContext extension - provider library",
+          "url": "https://pub.dev/documentation/provider/latest/provider/WatchContext/watch.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`User` is a `ChangeNotifier` provided above this widget. A method changes only the user's `age` and calls `notifyListeners()`. Does `UserName` rebuild?",
+      "code": {
+        "lang": "dart",
+        "source": "class UserName extends StatelessWidget {\n  const UserName({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    final name = context.select((User u) => u.name);\n    return Text(name);\n  }\n}"
+      },
+      "options": [
+        "Yes, because select subscribes to every notifyListeners call, like watch",
+        "No, because select reads the value once without subscribing, like read",
+        "Yes, unless the Text is also wrapped in a Selector widget",
+        "No: the selector still returns the same name, so it isn't marked dirty"
+      ],
+      "correct": [3],
+      "explanation": "On every notification, provider reruns each **selector** and marks the widget for rebuild only if the result differs from last time. The name didn't change, so `UserName` is skipped. That's the advantage of `select` over `watch`, which rebuilds on every `notifyListeners()`. The `Selector` widget does the same job as a widget rather than a `BuildContext` call.",
+      "difficulty": "medium",
+      "tags": ["provider", "rebuilds"],
+      "references": [
+        {
+          "title": "select method - SelectContext extension - provider library",
+          "url": "https://pub.dev/documentation/provider/latest/provider/SelectContext/select.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The parent rebuilds `CartScope` with a different `userId`. What happens to the `CartModel`?",
+      "code": {
+        "lang": "dart",
+        "source": "class CartScope extends StatelessWidget {\n  const CartScope({super.key, required this.userId});\n\n  final String userId;\n\n  @override\n  Widget build(BuildContext context) {\n    return ChangeNotifierProvider(\n      create: (_) => CartModel(userId: userId),\n      child: const CartPage(),\n    );\n  }\n}"
+      },
+      "options": [
+        "Provider runs create again and disposes the model built for the old userId",
+        "The same model is kept with the old userId, since create runs once",
+        "Provider throws, because create must not capture values that can change",
+        "Widgets that already read it keep the old model; later readers get one for the new userId"
+      ],
+      "correct": [1],
+      "explanation": "**`create` runs once** for the provider's lifetime (lazily, on the first read), and every reader shares that one model. Rebuilding the parent with new arguments doesn't run it again, which is why the provider docs say not to build the object from variables that can change. Their fix is a proxy provider: `ChangeNotifierProxyProvider0`'s `update` runs again whenever the provider is rebuilt (or a provider it reads changes) and receives the previous model, so it can apply the new `userId`. Alternatively, a `ValueKey(userId)` on the provider makes Flutter dispose the old one and create a fresh model.",
+      "difficulty": "hard",
+      "tags": ["provider"],
+      "references": [
+        {
+          "title": "ChangeNotifierProvider class - provider library",
+          "url": "https://pub.dev/documentation/provider/latest/provider/ChangeNotifierProvider-class.html"
+        },
+        {
+          "title": "provider | Flutter package",
+          "url": "https://pub.dev/packages/provider"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about provider's `ChangeNotifierProvider(create: ...)` constructor are true? Select all that apply.",
+      "options": [
+        "create is lazy: it runs the first time a descendant reads the value",
+        "It calls dispose on the notifier when the provider is removed from the tree",
+        "It rebuilds widgets that watch it whenever notifyListeners is called",
+        "Reading it with context.read makes the reader rebuild on every notification",
+        "Descendants look it up by a string name rather than by its type"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "The default constructor owns its notifier: it **creates it lazily** (pass `lazy: false` to create it up front), rebuilds dependents on `notifyListeners()`, and **calls `dispose()`** when it leaves the tree. `context.read` never subscribes, so it never causes a rebuild. Lookups go by type, and the nearest provider of that type wins.",
+      "difficulty": "medium",
+      "tags": ["provider"],
+      "references": [
+        {
+          "title": "provider | Flutter package",
+          "url": "https://pub.dev/packages/provider"
+        },
+        {
+          "title": "Simple app state management",
+          "url": "https://docs.flutter.dev/data-and-backend/state-mgmt/simple"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In Riverpod 3, which statements about `ProviderScope` are true? Select all that apply.",
+      "options": [
+        "A Flutter app that uses Riverpod needs one at the root of its widget tree",
+        "It is the widget that stores the state of the app's providers",
+        "Its overrides can replace a provider with a fake, for example in tests",
+        "Every provider must be listed in it before widgets can read that provider",
+        "Only one ProviderScope is allowed in an app's widget tree"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**`ProviderScope` holds provider state**, and every Flutter app that uses Riverpod wraps its root in one, usually in `runApp`. Providers are global declarations created on first read, so nothing is registered in the scope. You can nest further `ProviderScope`s with `overrides` to change a provider for one part of the tree, or to swap in a fake repository in a widget test.",
+      "difficulty": "easy",
+      "tags": ["riverpod"],
+      "references": [
+        {
+          "title": "ProviderScope class - flutter_riverpod library",
+          "url": "https://pub.dev/documentation/flutter_riverpod/latest/flutter_riverpod/ProviderScope-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Riverpod 3, a `ConsumerWidget` must show a `SnackBar` whenever `saveProvider` moves to an error state. Which API fits?",
+      "options": [
+        "ref.listen at the root of build, whose callback gets the previous and next values",
+        "ref.watch, then show the SnackBar from inside build whenever the value is an error",
+        "ref.listenManual in build, which removes its listener whenever the widget rebuilds",
+        "ref.invalidate, which rebuilds the provider and displays its error for you"
+      ],
+      "correct": [0],
+      "explanation": "**`ref.listen`** is for side effects: its listener receives `(previous, next)` whenever the state changes, without rebuilding the widget for it. Calling it at the root of `build` is the intended use, and Riverpod removes the listener when the widget stops listening. `listenManual` is the version for `initState` and other life-cycles; it isn't safe in `build` and lives until the widget is disposed. `ref.watch` is for rebuilding UI, and showing a `SnackBar` during `build` would repeat on every rebuild.",
+      "difficulty": "medium",
+      "tags": ["riverpod"],
+      "references": [
+        {
+          "title": "listen method - WidgetRef class - flutter_riverpod library",
+          "url": "https://pub.dev/documentation/flutter_riverpod/latest/flutter_riverpod/WidgetRef/listen.html"
+        },
+        {
+          "title": "listenManual method - WidgetRef class - flutter_riverpod library",
+          "url": "https://pub.dev/documentation/flutter_riverpod/latest/flutter_riverpod/WidgetRef/listenManual.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Riverpod 3, how should a button's `onPressed` call `increment`?",
+      "code": {
+        "lang": "dart",
+        "source": "final counterProvider = NotifierProvider<Counter, int>(Counter.new);\n\nclass Counter extends Notifier<int> {\n  @override\n  int build() => 0;\n\n  void increment() => state++;\n}"
+      },
+      "options": [
+        "ref.read(counterProvider).increment()",
+        "ref.watch(counterProvider.notifier).increment()",
+        "ref.read(counterProvider.notifier).increment()",
+        "Counter().increment()"
+      ],
+      "correct": [2],
+      "explanation": "`counterProvider` exposes the **state** (an `int`), while `counterProvider.notifier` exposes the `Counter` instance and its methods. A callback wants a one-off read, so use **`ref.read`**: `ref.watch` belongs in `build`, and calling it from `onPressed` would still increment, but it subscribes the widget for no reason. A `Counter()` you construct yourself isn't attached to the provider, so it has no state the UI can see.",
+      "difficulty": "easy",
+      "tags": ["riverpod"],
+      "references": [
+        {
+          "title": "Notifier class - flutter_riverpod library",
+          "url": "https://pub.dev/documentation/flutter_riverpod/latest/flutter_riverpod/Notifier-class.html"
+        },
+        {
+          "title": "read method - WidgetRef class - flutter_riverpod library",
+          "url": "https://pub.dev/documentation/flutter_riverpod/latest/flutter_riverpod/WidgetRef/read.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Riverpod 3, why does this `switch` compile without a default case?",
+      "code": {
+        "lang": "dart",
+        "source": "final user = ref.watch(userProvider);\n\nreturn switch (user) {\n  AsyncData(:final value) => Text(value.name),\n  AsyncError(:final error) => Text('Error: $error'),\n  AsyncLoading() => const CircularProgressIndicator(),\n};"
+      },
+      "options": [
+        "Dart 3 switch expressions never require a default case",
+        "AsyncValue is an enum, and the switch lists all three of its values",
+        "riverpod_generator inserts the missing default case at build time",
+        "AsyncValue is sealed, and these three subclasses cover every case"
+      ],
+      "correct": [3],
+      "explanation": "In Riverpod 3, **`AsyncValue` is a sealed class** whose subtypes are `AsyncData`, `AsyncError` and `AsyncLoading`, so the compiler can prove the switch is exhaustive. Dart 3 does require switch expressions to be exhaustive, which is why a switch over an ordinary class needs a wildcard `_` case. The benefit of sealing is that you can't forget the loading or error state.",
+      "difficulty": "medium",
+      "tags": ["riverpod"],
+      "references": [
+        {
+          "title": "AsyncValue class - flutter_riverpod library",
+          "url": "https://pub.dev/documentation/flutter_riverpod/latest/flutter_riverpod/AsyncValue-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Riverpod 3, this widget shows a loading state forever and keeps calling the search API. Why?",
+      "code": {
+        "lang": "dart",
+        "source": "final searchProvider = FutureProvider.autoDispose\n    .family<List<Post>, List<String>>((ref, tags) => api.search(tags));\n\nclass Results extends ConsumerWidget {\n  const Results({super.key, required this.selected});\n\n  final Set<String> selected;\n\n  @override\n  Widget build(BuildContext context, WidgetRef ref) {\n    final posts = ref.watch(searchProvider(selected.toList()));\n    return PostsView(result: posts);\n  }\n}"
+      },
+      "options": [
+        "family parameters must be a String or an int, so the List is rejected on every call",
+        "autoDispose destroys the result as soon as it resolves, before the widget reads it",
+        "toList() makes a new List each build, and List isn't ==, so each is a new key",
+        "FutureProvider can't be watched in build, so each rebuild restarts the Future"
+      ],
+      "correct": [2],
+      "explanation": "A **family is like a `Map` keyed by its parameter**, so parameters need a consistent `==`. `List` compares by identity, so every `build` asks for a brand-new provider, which starts loading; when it resolves, the widget rebuilds, makes another list, and the cycle repeats. Pass a value with real equality instead, such as a sorted, joined `String` or a class that overrides `==`. `riverpod_lint`'s `provider_parameters` rule catches list literals passed this way, but not a `toList()` call.",
+      "difficulty": "hard",
+      "tags": ["riverpod"],
+      "references": [
+        {
+          "title": "family constant - FutureProvider class - flutter_riverpod library",
+          "url": "https://pub.dev/documentation/flutter_riverpod/latest/flutter_riverpod/FutureProvider/family-constant.html"
+        },
+        {
+          "title": "riverpod_lint | Dart package",
+          "url": "https://pub.dev/packages/riverpod_lint"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In Riverpod 3, a provider generated with `@riverpod` is disposed automatically once nothing listens to it, unless it's annotated `@Riverpod(keepAlive: true)`.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "With code generation, **automatic disposal is the default**: `keepAlive` defaults to `false`, so the state is destroyed once the provider has had no listeners for a frame, and the next read computes it again. `@Riverpod(keepAlive: true)` opts out for long-lived state such as the signed-in user. Hand-written providers work the other way around: they stay alive unless you opt in with `.autoDispose` or `isAutoDispose: true`.",
+      "difficulty": "medium",
+      "tags": ["riverpod"],
+      "references": [
+        {
+          "title": "keepAlive property - Riverpod class - riverpod_annotation library",
+          "url": "https://pub.dev/documentation/riverpod_annotation/latest/riverpod_annotation/Riverpod/keepAlive.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Riverpod 3, `profileProvider` is auto-disposed, and the user leaves the screen while `api.rename` is pending, so the provider is disposed. What happens when the line after `await` runs?",
+      "code": {
+        "lang": "dart",
+        "source": "class Profile extends AsyncNotifier<User> {\n  @override\n  Future<User> build() => api.fetchUser();\n\n  Future<void> rename(String name) async {\n    final user = await api.rename(name);\n    state = AsyncData(user);\n  }\n}"
+      },
+      "options": [
+        "The assignment is silently dropped, since a disposed notifier has no listeners",
+        "The provider is recreated, and its new state starts from the renamed user",
+        "The value is cached and shown the next time profileProvider is read",
+        "It throws, because a disposed notifier can't be used; check ref.mounted first"
+      ],
+      "correct": [3],
+      "explanation": "**Riverpod 3 throws when you use a `Ref` or `Notifier` after its provider is disposed**, which surfaces race conditions that used to pass silently. Guard code after an `await` with `if (!ref.mounted) return;`, or cancel the pending work in `ref.onDispose`. A disposed notifier is gone for good: the next read creates a new one and runs `build` again.",
+      "difficulty": "hard",
+      "tags": ["riverpod"],
+      "references": [
+        {
+          "title": "mounted property - Ref class - flutter_riverpod library",
+          "url": "https://pub.dev/documentation/flutter_riverpod/latest/flutter_riverpod/Ref/mounted.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In the bloc library, what is the core difference between a `Cubit` and a `Bloc`?",
+      "options": [
+        "A Cubit can hold only primitive states, while a Bloc can hold any class",
+        "A Cubit has methods that emit states; a Bloc handles events passed to add",
+        "A Cubit must be synchronous, while a Bloc can emit states after an await",
+        "A Cubit works only inside widgets, while a Bloc also runs in pure Dart"
+      ],
+      "correct": [1],
+      "explanation": "Both extend `BlocBase` and expose a stream of states. A **`Cubit`** is driven by plain method calls that `emit` new states, so there's less code. A **`Bloc`** is driven by events: you `add` them, and handlers registered with `on<Event>` emit states, which gives traceability (each transition records its event) and event transformations. Cubit methods can be `async` too, and both are pure Dart.",
+      "difficulty": "easy",
+      "tags": ["bloc"],
+      "references": [
+        {
+          "title": "Bloc Concepts",
+          "url": "https://bloclibrary.dev/bloc-concepts/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A `BlocBuilder` shows this cubit's list. The first todo appears, but after that the list on screen never changes, however many times `add` is called. Why?",
+      "code": {
+        "lang": "dart",
+        "source": "class TodosCubit extends Cubit<List<String>> {\n  TodosCubit() : super([]);\n\n  void add(String todo) {\n    state.add(todo);\n    emit(state);\n  }\n}"
+      },
+      "options": [
+        "emit skips a state == to the current one, and this is the same list",
+        "emit is asynchronous, so it must be awaited before BlocBuilder can rebuild",
+        "Cubit states must extend Equatable, or emits after the first are ignored",
+        "BlocBuilder stops listening after its first rebuild unless buildWhen is set"
+      ],
+      "correct": [0],
+      "explanation": "**Blocs and cubits ignore duplicate states**: if the new state is `==` to the current one, `emit` does nothing. The one exception is the instance's very first emit, which is allowed so listeners can hear about the initial state; that's why the first todo shows up. After that, mutating the list and emitting the same instance compares equal to itself, so nothing is emitted. Emit a new list instead: `emit([...state, todo])`. `Equatable` is optional and only makes value comparison easier.",
+      "difficulty": "medium",
+      "tags": ["bloc"],
+      "references": [
+        {
+          "title": "emit method - BlocBase class - bloc library",
+          "url": "https://pub.dev/documentation/bloc/latest/bloc/BlocBase/emit.html"
+        },
+        {
+          "title": "Bloc Concepts",
+          "url": "https://bloclibrary.dev/bloc-concepts/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With flutter_bloc, which widget should navigate to a new page when a login bloc emits a success state?",
+      "options": [
+        "BlocBuilder, calling Navigator.push from builder when the state is success",
+        "BlocSelector, selecting the success flag and navigating when it turns true",
+        "BlocProvider, navigating from its create callback once the bloc succeeds",
+        "BlocListener, whose listener runs once per state change, for side effects"
+      ],
+      "correct": [3],
+      "explanation": "**`BlocListener`** exists for one-off reactions such as navigation, `SnackBar`s and dialogs: its `listener` runs once per state change (not for the initial state), and `listenWhen` can filter it. `BlocBuilder`'s `builder` may run many times for the same state and should stay a pure function, so navigating from it can push the page more than once.",
+      "difficulty": "easy",
+      "tags": ["bloc"],
+      "references": [
+        {
+          "title": "Flutter Bloc Concepts",
+          "url": "https://bloclibrary.dev/flutter-bloc-concepts/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Screen A created `CartBloc` with `BlocProvider(create: ...)` and opens a checkout page like this; `CheckoutPage` reads the bloc. What goes wrong when the checkout page is popped?",
+      "code": {
+        "lang": "dart",
+        "source": "Navigator.of(context).push(\n  MaterialPageRoute(\n    builder: (_) => BlocProvider(\n      create: (_) => context.read<CartBloc>(),\n      child: const CheckoutPage(),\n    ),\n  ),\n);"
+      },
+      "options": [
+        "A second CartBloc is created, so the two screens show different carts",
+        "Popping closes CartBloc, because this BlocProvider thinks it owns the bloc",
+        "context.read throws, because a new route can't use screen A's context",
+        "Nothing, because BlocProvider never closes a bloc it got from context.read"
+      ],
+      "correct": [1],
+      "explanation": "A `BlocProvider` built with **`create` takes ownership** and closes the bloc when it leaves the tree; it can't tell that `create` returned an existing instance. When checkout pops, `CartBloc` is closed, and screen A can no longer add events to it. To hand an existing bloc to a new route, use **`BlocProvider.value`**, which never closes a bloc it didn't create. No second bloc exists here: `create` returns the same instance.",
+      "difficulty": "hard",
+      "tags": ["bloc"],
+      "references": [
+        {
+          "title": "Flutter Bloc Concepts",
+          "url": "https://bloclibrary.dev/flutter-bloc-concepts/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A search field adds a `QueryChanged` event on every keystroke, and the API call should wait until typing pauses. Why do the bloc docs point to a `Bloc` rather than a `Cubit` here?",
+      "options": [
+        "Only a Bloc can call asynchronous repository methods from its handlers",
+        "Each on<Event> handler can take an EventTransformer to debounce events",
+        "A Cubit rebuilds on every keystroke, while a Bloc batches rebuilds per frame",
+        "Only a Bloc can emit more than one state in response to a single action"
+      ],
+      "correct": [1],
+      "explanation": "A `Bloc` receives its input as a stream of events, and each **`on<E>` handler accepts an `EventTransformer`** that controls how those events are processed: debounced, dropped or restarted, for example. A `Cubit` only has method calls, so there's no event stream to transform. Cubit methods can be `async` and can emit several states, so neither of those is a difference.",
+      "difficulty": "medium",
+      "tags": ["bloc"],
+      "references": [
+        {
+          "title": "Bloc Concepts",
+          "url": "https://bloclibrary.dev/bloc-concepts/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about flutter_bloc widgets are true? Select all that apply.",
+      "options": [
+        "BlocBuilder's builder should be a pure function, since it may run many times",
+        "BlocListener calls its listener for the initial state as well as each change",
+        "buildWhen gets the previous and current states and decides whether builder runs",
+        "BlocConsumer combines a builder and a listener in a single widget",
+        "BlocSelector rebuilds whenever any field of the bloc's state changes"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "`builder` can run often, so it should only turn state into widgets. **`buildWhen`** filters which state changes rebuild it, and `BlocConsumer` pairs a builder with a listener when you need both. A `BlocListener`'s listener runs once per state change and **not for the initial state**. `BlocSelector` rebuilds only when the value its selector returns changes.",
+      "difficulty": "medium",
+      "tags": ["bloc"],
+      "references": [
+        {
+          "title": "Flutter Bloc Concepts",
+          "url": "https://bloclibrary.dev/flutter-bloc-concepts/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "According to the bloc library's architecture guide, how should `FilterBloc` react when `AuthBloc` emits a signed-out state?",
+      "options": [
+        "Inject AuthBloc into FilterBloc's constructor and subscribe to its stream there",
+        "Store a BuildContext in FilterBloc and call context.read<AuthBloc>() when needed",
+        "Use a BlocListener on AuthBloc in the UI that adds an event to FilterBloc",
+        "Make both blocs share one state class, so an emit in either updates the other"
+      ],
+      "correct": [2],
+      "explanation": "The guide says **no bloc should know about any other bloc**, because sibling dependencies within a layer couple them tightly. A bloc should get its input only from events and from repositories passed to its constructor. So connect them in the presentation layer with a `BlocListener` that adds an event, or have both blocs listen to a shared repository's stream. Injecting one bloc into another works, but it's the coupling the guide warns against, and a bloc should never hold a `BuildContext`.",
+      "difficulty": "hard",
+      "tags": ["bloc"],
+      "references": [
+        {
+          "title": "Architecture | Bloc",
+          "url": "https://bloclibrary.dev/architecture/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In Flutter's guide to app architecture, which of these are a repository's responsibilities? Select all that apply.",
+      "options": [
+        "Being the source of truth for one type of model data",
+        "Caching, error handling and retry logic around service calls",
+        "Turning raw service data into domain models for the app",
+        "Holding UI state such as the selected tab or a dialog's visibility",
+        "Calling other repositories directly to combine their data"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**Repositories are the source of truth** for model data: they call services, turn the raw results into domain models, and handle caching, errors, retries and refreshing. UI state belongs in view models. Repositories should never know about each other; logic that merges several of them goes in a view model or an optional use-case.",
+      "difficulty": "medium",
+      "tags": ["architecture"],
+      "references": [
+        {
+          "title": "Guide to app architecture",
+          "url": "https://docs.flutter.dev/app-architecture/guide"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Flutter's recommended app architecture, which statement describes unidirectional data flow?",
+      "options": [
+        "State flows from data through logic to the UI; events flow back the other way",
+        "Widgets write to repositories directly, and repositories push changes back into widgets",
+        "State and events both flow downward, from the root widget into the data layer",
+        "Events travel from parent to child widgets, and state bubbles up through callbacks"
+      ],
+      "correct": [0],
+      "explanation": "With **unidirectional data flow**, state moves one way (data layer, logic layer, UI) and user events move the other (UI, logic, data). Data changes always happen in the single source of truth in the data layer, and the UI only displays the state it receives. Each layer talks only to its neighbors, so widgets never write to repositories directly.",
+      "difficulty": "easy",
+      "tags": ["architecture"],
+      "references": [
+        {
+          "title": "Common architecture concepts",
+          "url": "https://docs.flutter.dev/app-architecture/concepts"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Flutter's architecture guide pairs each view with exactly one view model, while repositories and view models have a many-to-many relationship.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "In the guide's MVVM layout, **views and view models are one-to-one**: a view model holds the state and commands for one view. A repository can serve many view models, and a view model can use several repositories. That split keeps UI logic per screen while the data stays shared in one place.",
+      "difficulty": "easy",
+      "tags": ["architecture"],
+      "references": [
+        {
+          "title": "Guide to app architecture",
+          "url": "https://docs.flutter.dev/app-architecture/guide"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`CounterCubit` starts at 0. What does this test assert?",
+      "code": {
+        "lang": "dart",
+        "source": "blocTest<CounterCubit, int>(\n  'emits [1] when increment is called',\n  build: () => CounterCubit(),\n  act: (cubit) => cubit.increment(),\n  expect: () => [1],\n);"
+      },
+      "options": [
+        "That the state equals 1 at some point, whatever else is emitted",
+        "That it emits exactly [1] after act; the initial 0 isn't included",
+        "That the cubit emits [0, 1], because the initial state is added first",
+        "That increment was called once, which expect checks through a mock"
+      ],
+      "correct": [1],
+      "explanation": "**`blocTest` collects the states emitted after `act`** and compares them, in order, with `expect`. It closes the bloc before checking, so any extra state fails the test. The initial state isn't emitted, so it isn't in the list: a test with no `act` expects `[]`. Because cubits are plain Dart objects, this runs as a fast unit test with no widgets involved.",
+      "difficulty": "medium",
+      "tags": ["architecture", "bloc"],
+      "references": [
+        {
+          "title": "bloc_test | Dart package",
+          "url": "https://pub.dev/packages/bloc_test"
+        },
+        {
+          "title": "Testing | Bloc",
+          "url": "https://bloclibrary.dev/testing/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Two screens each have a view model that loads the user's profile once. After the user renames themselves on one screen, the other still shows the old name. Which fix follows Flutter's architecture guide?",
+      "options": [
+        "Have the editing view model call a refresh method on the other screen's view model",
+        "Keep the profile in a global variable that both screens read in their build methods",
+        "Make a UserRepository the single source of truth, which both view models listen to",
+        "Return the new name with Navigator.pop and setState it into the other screen"
+      ],
+      "correct": [2],
+      "explanation": "Each data type should have a **single source of truth**, normally a repository, and only that class changes the data. If both view models read from and listen to `UserRepository` (through a stream or as a `Listenable`, say), a rename made through it reaches every screen. View models calling each other couples them, and a global variable has no way to tell the UI it changed.",
+      "difficulty": "hard",
+      "tags": ["architecture"],
+      "references": [
+        {
+          "title": "Common architecture concepts",
+          "url": "https://docs.flutter.dev/app-architecture/concepts"
+        },
+        {
+          "title": "Guide to app architecture",
+          "url": "https://docs.flutter.dev/app-architecture/guide"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`ExpensiveChart` is a `StatelessWidget` with a `const` constructor and no inherited dependencies. When the button is tapped, does its `build` run again?",
+      "code": {
+        "lang": "dart",
+        "source": "class _DashboardState extends State<Dashboard> {\n  int _count = 0;\n\n  @override\n  Widget build(BuildContext context) {\n    return Column(\n      children: [\n        Text('$_count'),\n        const ExpensiveChart(),\n        ElevatedButton(\n          onPressed: () => setState(() => _count++),\n          child: const Text('Add'),\n        ),\n      ],\n    );\n  }\n}"
+      },
+      "options": [
+        "No: the const widget is the same instance as last frame, so it's skipped",
+        "Yes, because setState rebuilds every descendant of the State, const or not",
+        "No, because a StatelessWidget builds only once and never again",
+        "Yes, unless ExpensiveChart overrides a shouldRebuild method that returns false"
+      ],
+      "correct": [0],
+      "explanation": "A `const` expression is canonicalized, so every `build` hands Flutter **the same widget instance**, and the rebuild stops when it meets the same instance as in the previous frame. Without `const`, a new `ExpensiveChart()` would be built each time. A `StatelessWidget` does rebuild when its parent passes a new instance or an inherited widget it depends on changes, and Flutter has no `shouldRebuild` hook like React's `shouldComponentUpdate`.",
+      "difficulty": "medium",
+      "tags": ["rebuilds"],
+      "references": [
+        {
+          "title": "StatelessWidget class - widgets library",
+          "url": "https://api.flutter.dev/flutter/widgets/StatelessWidget-class.html"
+        },
+        {
+          "title": "Performance best practices",
+          "url": "https://docs.flutter.dev/perf/best-practices"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A counter lives in a large screen's root `State`, so every change rebuilds the whole screen. Which changes reduce the work done per change? Select all that apply.",
+      "options": [
+        "Move the counter and its setState into a small widget around the part that shows it",
+        "Keep the counter in a ValueNotifier that only the displaying widget listens to",
+        "Split the screen's build method into private helper methods that return widgets",
+        "Turn the screen's StatelessWidget children into StatefulWidgets",
+        "Call setState with an empty callback and change the field just before it"
+      ],
+      "correct": [0, 1],
+      "explanation": "Calling `setState` **rebuilds the whole subtree below that `State`**, so the fix is to make the part that changes smaller: a little `StatefulWidget` around the counter, or a notifier that only the displaying widget listens to (with `ValueListenableBuilder`, say). Helper methods still run inside the same `build`, which is why the docs prefer small widget classes over functions. Where the field is assigned relative to `setState` changes nothing, and extra `StatefulWidget`s don't shrink a rebuild.",
+      "difficulty": "hard",
+      "tags": ["rebuilds"],
+      "references": [
+        {
+          "title": "Performance best practices",
+          "url": "https://docs.flutter.dev/perf/best-practices"
+        },
+        {
+          "title": "ValueListenableBuilder class - widgets library",
+          "url": "https://api.flutter.dev/flutter/widgets/ValueListenableBuilder-class.html"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,900 @@
+{
+  "version": 1,
+  "category": "state-management",
+  "questions": [
+    {
+      "type": "multiple",
+      "prompt": "Which of these are **server state**, in the sense the TanStack Query docs use the term? Select all that apply.",
+      "options": [
+        "Whether the sidebar is collapsed in the current tab",
+        "The list of open issues returned by your project's REST API",
+        "The draft text a user has typed into a comment box",
+        "The signed-in user's profile, loaded from a /me endpoint",
+        "The color theme the user picked, saved only in this browser's localStorage"
+      ],
+      "correct": [1, 3],
+      "explanation": "**Server state** is persisted remotely, is read and written through asynchronous APIs, is shared with other people who can change it without you knowing, and can go out of date in your app. The issues list and the profile both live on a server, so your copy is only a cache of them. The sidebar flag, the draft and the locally saved theme are client state: the browser owns them, they're synchronous, and nothing else can change them behind your back.",
+      "difficulty": "easy",
+      "tags": ["concepts"],
+      "references": [
+        {
+          "title": "Overview | TanStack Query React Docs",
+          "url": "https://tanstack.com/query/v5/docs/framework/react/overview"
+        },
+        {
+          "title": "Does TanStack Query replace Redux, MobX or other global state managers?",
+          "url": "https://tanstack.com/query/v5/docs/framework/react/guides/does-this-replace-client-state"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A product list has a search box, a category filter and a page number. Users want to send a link that opens the list exactly as they see it. Where should these three values live?",
+      "options": [
+        "In a global Redux or Zustand store, so every component can read them",
+        "In useState inside the list component, since only that component uses them",
+        "In the URL's search params, which survive reloads and can be bookmarked",
+        "In localStorage, so they're restored the next time the page is opened"
+      ],
+      "correct": [2],
+      "explanation": "Values that describe **what the user is looking at** belong in the URL: search params are global state that survives a reload, works with the back button, opens correctly in a new tab and can be shared or bookmarked. A store or `useState` is lost on reload and never reaches the link. `localStorage` survives a reload but stays in one browser, so the person you send the link to wouldn't see the same filters.",
+      "difficulty": "easy",
+      "tags": ["concepts", "patterns"],
+      "references": [
+        {
+          "title": "Search Params | TanStack Router React Docs",
+          "url": "https://tanstack.com/router/latest/docs/framework/react/guide/search-params#search-params-the-og-state-manager"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Layout` receives `posts` only to hand it to `Posts`. According to react.dev, what should you try before reaching for context?",
+      "code": {
+        "lang": "tsx",
+        "source": "function App({ posts }: { posts: Post[] }) {\n  return <Layout posts={posts} />;\n}\n\nfunction Layout({ posts }: { posts: Post[] }) {\n  return (\n    <main>\n      <Header />\n      <Posts posts={posts} />\n    </main>\n  );\n}"
+      },
+      "options": [
+        "Move posts into a global store, so Layout no longer has to receive it",
+        "Wrap Layout in memo, so passing posts through it costs nothing extra",
+        "Read posts with useContext inside Posts, which is what context is for",
+        "Let Layout take children, and render Posts inside it from App instead"
+      ],
+      "correct": [3],
+      "explanation": "Passing a prop through components that don't use it is **prop drilling**. Before using context, react.dev suggests passing props explicitly, or extracting components and passing JSX as `children`: `<Layout><Posts posts={posts} /></Layout>`. Then `App` hands `posts` straight to the component that needs it, and `Layout` doesn't know about it. Context or a global store would also work, but they hide where the data comes from; `memo` is about render cost and doesn't remove the coupling.",
+      "difficulty": "medium",
+      "tags": ["concepts"],
+      "references": [
+        {
+          "title": "Passing Data Deeply with Context – React",
+          "url": "https://react.dev/learn/passing-data-deeply-with-context#before-you-use-context"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Redux lists three principles. What does the first one, **single source of truth**, mean?",
+      "options": [
+        "The server's database is the only place the app may read state from",
+        "The global state of the app lives in one object tree inside a single store",
+        "Each feature slice keeps its own small store that only it may change",
+        "State only changes when an action describing what happened is dispatched"
+      ],
+      "correct": [1],
+      "explanation": "**Single source of truth** means the app's global state is one object tree held by one store, which makes it easy to inspect, serialize from the server, persist and undo. The last option is true of Redux too, but it is a different principle (state is read-only). One store per app is also a style-guide rule; slices are parts of that one tree, not separate stores.",
+      "difficulty": "easy",
+      "tags": ["concepts", "redux"],
+      "references": [
+        {
+          "title": "Three Principles | Redux",
+          "url": "https://redux.js.org/understanding/thinking-in-redux/three-principles#single-source-of-truth"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Following react.dev's advice on structuring state, how should these two booleans be restructured?",
+      "code": {
+        "lang": "tsx",
+        "source": "function FeedbackForm() {\n  const [text, setText] = useState(\"\");\n  const [isSending, setIsSending] = useState(false);\n  const [isSent, setIsSent] = useState(false);\n\n  async function handleSubmit() {\n    setIsSending(true);\n    await sendMessage(text);\n    setIsSending(false);\n    setIsSent(true);\n  }\n  // ...\n}"
+      },
+      "options": [
+        "Merge them into one object, { isSending, isSent }, updated by one setter",
+        "Replace them with one status variable: 'typing', 'sending' or 'sent'",
+        "Move them into a reducer, so both flags are set in the same dispatch",
+        "Keep both, and add an effect that clears isSending when isSent is set"
+      ],
+      "correct": [1],
+      "explanation": "Both flags can be `true` at once, which is an **impossible state** the UI should never be in. react.dev's rule is to avoid contradictions: one `status` with three valid values can't express the impossible combination, and `isSending` can still be derived as `status === 'sending'`. Merging the flags into an object or a reducer keeps the same two booleans, so the contradiction is still representable, and the effect only patches it after a render.",
+      "difficulty": "medium",
+      "tags": ["concepts"],
+      "references": [
+        {
+          "title": "Choosing the State Structure – React",
+          "url": "https://react.dev/learn/choosing-the-state-structure#avoid-contradictions-in-state"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The user selects an item, then renames it with `rename`. The list shows the new title, but the \"Selected\" label keeps the old one. Which change removes the cause instead of patching it?",
+      "code": {
+        "lang": "tsx",
+        "source": "const [items, setItems] = useState(initialItems);\nconst [selectedItem, setSelectedItem] = useState(items[0]);\n\nfunction rename(id: number, title: string) {\n  setItems(items.map((item) => (item.id === id ? { ...item, title } : item)));\n}"
+      },
+      "options": [
+        "Keep selectedId in state, and look the item up in items during render",
+        "Also call setSelectedItem with the renamed item at the end of rename",
+        "Copy the matching item from items into selectedItem in a useEffect",
+        "Change selectedItem.title directly, so both copies share the new title"
+      ],
+      "correct": [0],
+      "explanation": "The selected item is stored twice, once in `items` and once in `selectedItem`, and only one copy was updated. This is **duplicated state**. Storing just `selectedId` and computing `items.find((item) => item.id === selectedId)` during render leaves one copy, so it can't go stale. Updating both copies in `rename` or syncing them in an effect fixes this case but keeps the duplication, so the next update path can forget it again; mutating state directly isn't allowed at all.",
+      "difficulty": "hard",
+      "tags": ["concepts", "patterns"],
+      "references": [
+        {
+          "title": "Choosing the State Structure – React",
+          "url": "https://react.dev/learn/choosing-the-state-structure#avoid-duplication-in-state"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these break the rules a Redux reducer must follow? Select all that apply.",
+      "options": [
+        "Generating a new todo's id with crypto.randomUUID() inside the reducer",
+        "Returning a new state object computed from the current state and the action",
+        "Sending the updated todo to the server with fetch from inside the reducer",
+        "Sorting state.items in place in a hand-written reducer that doesn't use Immer",
+        "Returning the existing state unchanged for action types it doesn't handle"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "A reducer must compute the new state **only from `state` and `action`**, must not modify the existing state, and must not have **side effects**. A random id makes the result unpredictable (generate it in the action creator, for example in a `createSlice` `prepare` callback), a network request is a side effect, and `sort()` mutates the array in place. Returning a new object, or the same state for unknown actions, is exactly what a reducer should do.",
+      "difficulty": "medium",
+      "tags": ["redux"],
+      "references": [
+        {
+          "title": "Redux Fundamentals, Part 3: State, Actions, and Reducers",
+          "url": "https://redux.js.org/tutorials/fundamentals/part-3-state-actions-reducers#rules-of-reducers"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The store mounts this slice at `todos`. After dispatching `todoAdded(\"milk\")` and then `todosReset()`, what is `store.getState().todos.items`?",
+      "code": {
+        "lang": "ts",
+        "source": "type TodosState = { items: string[]; filter: string };\nconst initialState: TodosState = { items: [], filter: \"all\" };\n\nconst todosSlice = createSlice({\n  name: \"todos\",\n  initialState,\n  reducers: {\n    todoAdded(state, action: PayloadAction<string>) {\n      state.items.push(action.payload);\n    },\n    todosReset(state) {\n      state = initialState;\n    },\n  },\n});"
+      },
+      "options": [
+        "An empty array, because todosReset replaced the state with initialState",
+        "Nothing: Immer throws because the reducer reassigns its state parameter",
+        "An empty array in development only, where Immer tracks the reassignment",
+        "[\"milk\"], because assigning to state only rebinds a local variable"
+      ],
+      "correct": [3],
+      "explanation": "Inside a `createSlice` reducer, `state` is an Immer draft. `state = initialState` points the local variable at another object; it neither **mutates the draft** nor **returns a new value**, so Immer sees no change and the slice keeps `[\"milk\"]`. To replace the whole state, return the new value: `todosReset: () => initialState`. Immer throws only when a reducer both mutates the draft and returns a value.",
+      "difficulty": "medium",
+      "tags": ["redux"],
+      "references": [
+        {
+          "title": "Writing Reducers with Immer | Redux",
+          "url": "https://redux.js.org/toolkit/usage/immer-reducers#resetting-and-replacing-state"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In Redux Toolkit 2, what does `createSlice` give you back? Select all that apply.",
+      "options": [
+        "An action creator for each function in reducers, under slice.actions",
+        "A configured store that already has the slice reducer installed",
+        "A reducer function for the slice, ready to pass to configureStore",
+        "A thunk for each reducer that dispatches pending and fulfilled actions"
+      ],
+      "correct": [0, 2],
+      "explanation": "`createSlice` generates an **action creator and action type** (such as `\"todos/todoAdded\"`) for each case reducer, and one **slice reducer** that handles them all. It doesn't create a store: you pass `slice.reducer` to `configureStore`. Pending and fulfilled actions come from `createAsyncThunk`, whose actions the slice handles in `extraReducers`.",
+      "difficulty": "easy",
+      "tags": ["redux"],
+      "references": [
+        {
+          "title": "createSlice | Redux",
+          "url": "https://redux.js.org/toolkit/api/createSlice#return-value"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This slice was written for Redux Toolkit 1. In a development build with Redux Toolkit 2, what happens when it's used?",
+      "code": {
+        "lang": "ts",
+        "source": "const fetchTodos = createAsyncThunk(\"todos/fetch\", async () => {\n  const res = await fetch(\"/api/todos\");\n  return (await res.json()) as string[];\n});\n\nconst todosSlice = createSlice({\n  name: \"todos\",\n  initialState: { items: [] as string[] },\n  reducers: {},\n  extraReducers: {\n    [fetchTodos.fulfilled.type]: (state, action) => {\n      state.items = action.payload;\n    },\n  },\n});"
+      },
+      "options": [
+        "It works as before, because the object form of extraReducers is still supported",
+        "It works, but logs a deprecation warning that recommends the builder callback",
+        "Creating the store throws an error that says to use the builder callback instead",
+        "The store is created, and fetchTodos.fulfilled actions are silently ignored"
+      ],
+      "correct": [2],
+      "explanation": "Redux Toolkit 2 **removed the object syntax** for `createSlice.extraReducers` and `createReducer`. In development, the slice throws when its reducer is first built, which happens as soon as `configureStore` initializes the state; TypeScript also rejects the object. A deprecation warning was Redux Toolkit 1.9's behavior. Production builds skip the check, so there the object is silently ignored and the fulfilled case never runs. The fix is `extraReducers: (builder) => { builder.addCase(fetchTodos.fulfilled, (state, action) => { ... }) }`.",
+      "difficulty": "hard",
+      "tags": ["redux"],
+      "references": [
+        {
+          "title": "Migrating to RTK 2.0 and Redux 5.0 | Redux",
+          "url": "https://redux.js.org/toolkit/usage/migrating-rtk-2#object-syntax-for-createsliceextrareducers-and-createreducer-removed"
+        },
+        {
+          "title": "createSlice | Redux",
+          "url": "https://redux.js.org/toolkit/api/createSlice#extrareducers"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In Redux Toolkit 2, what does `configureStore({ reducer: { todos: todosReducer } })` set up with no other options? Select all that apply.",
+      "options": [
+        "The thunk middleware, so you can dispatch functions",
+        "A connection to the Redux DevTools browser extension",
+        "Checks for state mutations and non-serializable values in development",
+        "Persistence of the whole state to localStorage between visits",
+        "The RTK Query middleware that every createApi slice needs"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "`configureStore` combines the reducer object with `combineReducers`, adds **`getDefaultMiddleware`** (thunk everywhere, plus the immutability, serializability and action-creator checks in development builds only) and turns on the **Redux DevTools** connection. Persistence needs a separate library, and an RTK Query API's middleware must be added yourself, for example `middleware: (getDefault) => getDefault().concat(api.middleware)`.",
+      "difficulty": "medium",
+      "tags": ["redux"],
+      "references": [
+        {
+          "title": "configureStore | Redux",
+          "url": "https://redux.js.org/toolkit/api/configureStore"
+        },
+        {
+          "title": "getDefaultMiddleware | Redux",
+          "url": "https://redux.js.org/toolkit/api/getDefaultMiddleware#included-default-middleware"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This component re-renders after every dispatched action, even actions that don't touch `todos`. Why?",
+      "code": {
+        "lang": "tsx",
+        "source": "function DoneCount() {\n  const done = useSelector((state: RootState) =>\n    state.todos.filter((todo) => todo.done),\n  );\n  return <p>{done.length} done</p>;\n}"
+      },
+      "options": [
+        "useSelector re-renders on any store change unless the component uses memo",
+        "Inline selectors are recreated each render, so react-redux resubscribes",
+        "filter returns a new array on each run, and useSelector compares with ===",
+        "useSelector compares deeply, and a deep comparison of arrays always fails"
+      ],
+      "correct": [2],
+      "explanation": "Selectors run after **every dispatch**, and `useSelector` re-renders when the result is not `===` to the previous one. `filter` always returns a new array, so the result looks changed every time, even with identical contents (react-redux even warns about this in development). Memoize the derived array with `createSelector`, or select something stable such as the count. The comparison is by reference, not deep.",
+      "difficulty": "medium",
+      "tags": ["redux"],
+      "references": [
+        {
+          "title": "Deriving Data with Selectors | Redux",
+          "url": "https://redux.js.org/usage/deriving-data-selectors#optimizing-selectors-with-memoization"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With Redux Toolkit 2's `createSelector`, what does this log?",
+      "code": {
+        "lang": "ts",
+        "source": "type State = { todos: { id: number; done: boolean }[]; filter: string };\n\nconst selectDone = createSelector([(state: State) => state.todos], (todos) =>\n  todos.filter((todo) => todo.done),\n);\n\nconst state: State = { todos: [{ id: 1, done: true }], filter: \"all\" };\n\nselectDone(state);\nselectDone(state);\nselectDone({ ...state, filter: \"done\" });\nselectDone({ ...state, todos: [...state.todos] });\n\nconsole.log(selectDone.recomputations());"
+      },
+      "options": ["1", "2", "3", "4"],
+      "correct": [1],
+      "explanation": "The result function only runs when an **input selector's result changes by reference**. The first call computes; the second has the same argument and returns the cache; the third is a new root object, but `state.todos` is the same array, so it is a cache hit too. The fourth passes a copied `todos` array: the contents are equal, but the reference is new, so the result function runs again, for 2 in total.",
+      "difficulty": "hard",
+      "tags": ["redux"],
+      "references": [
+        {
+          "title": "Deriving Data with Selectors | Redux",
+          "url": "https://redux.js.org/usage/deriving-data-selectors#createselector-behavior"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Inside a Redux Toolkit `createSlice` case reducer, `state.value += 1` is a correct immutable update.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "`createSlice` runs case reducers through **Immer**: `state` is a draft, and Immer turns the changes you write into a new, immutably updated state. This only works inside `createSlice` or `createReducer`; the same line in a hand-written reducer would mutate the store's state and break change detection.",
+      "difficulty": "easy",
+      "tags": ["redux"],
+      "references": [
+        {
+          "title": "Writing Reducers with Immer | Redux",
+          "url": "https://redux.js.org/toolkit/usage/immer-reducers"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "After `addPost` succeeds, the list from `useGetPostsQuery()` keeps showing the old posts until the page is reloaded. Why?",
+      "code": {
+        "lang": "ts",
+        "source": "const api = createApi({\n  baseQuery: fetchBaseQuery({ baseUrl: \"/api\" }),\n  tagTypes: [\"Post\"],\n  endpoints: (build) => ({\n    getPosts: build.query<Post[], void>({\n      query: () => \"/posts\",\n    }),\n    addPost: build.mutation<Post, NewPost>({\n      query: (body) => ({ url: \"/posts\", method: \"POST\", body }),\n      invalidatesTags: [\"Post\"],\n    }),\n  }),\n});"
+      },
+      "options": [
+        "Tags are only invalidated in production builds, not in development",
+        "invalidatesTags needs an id, such as { type: 'Post', id: 'LIST' }, to match",
+        "The component must call refetch itself, since tags only mark data stale",
+        "getPosts has no providesTags, so no cached query carries the Post tag"
+      ],
+      "correct": [3],
+      "explanation": "RTK Query refetches a query when a mutation **invalidates a tag that the query provides**. `addPost` invalidates `Post`, but `getPosts` provides nothing, so nothing matches. Adding `providesTags: [\"Post\"]` to `getPosts` makes the list refetch automatically while a component is subscribed. A bare type such as `\"Post\"` matches every provided tag of that type, so no id is needed here.",
+      "difficulty": "medium",
+      "tags": ["rtk-query"],
+      "references": [
+        {
+          "title": "Automated Re-fetching | Redux",
+          "url": "https://redux.js.org/toolkit/rtk-query/usage/automated-refetching"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Components are subscribed to `getPosts()`, `getPost(1)` and `getPost(2)`, and the list holds posts 1 and 2. Which queries refetch after `updatePost({ id: 2, title: \"New\" })` succeeds?",
+      "code": {
+        "lang": "ts",
+        "source": "getPosts: build.query<Post[], void>({\n  query: () => \"/posts\",\n  providesTags: (result = []) => [\n    ...result.map(({ id }) => ({ type: \"Post\" as const, id })),\n    { type: \"Post\", id: \"LIST\" },\n  ],\n}),\ngetPost: build.query<Post, number>({\n  query: (id) => `/posts/${id}`,\n  providesTags: (result, error, id) => [{ type: \"Post\", id }],\n}),\nupdatePost: build.mutation<Post, Pick<Post, \"id\"> & Partial<Post>>({\n  query: (post) => ({\n    url: `/posts/${post.id}`,\n    method: \"PATCH\",\n    body: post,\n  }),\n  invalidatesTags: (result, error, arg) => [{ type: \"Post\", id: arg.id }],\n}),"
+      },
+      "options": [
+        "Only getPost(2), because the list query provides a LIST tag instead",
+        "getPosts and getPost(2), because both provide { type: 'Post', id: 2 }",
+        "All three, because each of them provides a tag whose type is Post",
+        "Only getPosts, because list queries take priority over single items"
+      ],
+      "correct": [1],
+      "explanation": "A tag with a type **and an id** invalidates only provided tags with that exact type and id. `getPosts` provides one tag per item plus `LIST`, so it carries `{ type: 'Post', id: 2 }`, and so does `getPost(2)`. `getPost(1)` provides only id 1, so it isn't touched. Only a bare `'Post'` tag would invalidate all three.",
+      "difficulty": "hard",
+      "tags": ["rtk-query"],
+      "references": [
+        {
+          "title": "Automated Re-fetching | Redux",
+          "url": "https://redux.js.org/toolkit/rtk-query/usage/automated-refetching#tag-invalidation-behavior"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How many `createApi` calls does the RTK Query documentation recommend for an app?",
+      "options": [
+        "One per endpoint, so each request gets its own cache and reducer",
+        "One per feature folder, mirroring how createSlice is used",
+        "Typically one per base URL that the app needs to talk to",
+        "One per component that fetches data, created inside it"
+      ],
+      "correct": [2],
+      "explanation": "The docs recommend **one API slice per base URL**. Tags only work within one API slice, so splitting endpoints that share data across several `createApi` calls breaks automatic invalidation between them, and each slice needs its own reducer and middleware. Large apps keep the single slice and add endpoints from other files with `injectEndpoints`.",
+      "difficulty": "easy",
+      "tags": ["rtk-query"],
+      "references": [
+        {
+          "title": "createApi | Redux",
+          "url": "https://redux.js.org/toolkit/rtk-query/api/createApi"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: With RTK Query's default settings, a query's cached data is removed as soon as the last component subscribed to it unmounts.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "When the last subscription goes away, RTK Query starts a timer and removes the data only if nobody subscribes again before it runs out. The default is **60 seconds**, set with `keepUnusedDataFor` for the whole API or per endpoint. That's why navigating away and quickly back shows the cached data at once.",
+      "difficulty": "easy",
+      "tags": ["rtk-query"],
+      "references": [
+        {
+          "title": "Cache Behavior | Redux",
+          "url": "https://redux.js.org/toolkit/rtk-query/usage/cache-behavior#how-long-unused-data-is-kept"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Zustand 5, what must you add to the React tree before a component can call a hook made with `create`?",
+      "options": [
+        "Nothing: the hook works anywhere, with no provider around it",
+        "A ZustandProvider at the root of the app that holds every store",
+        "A context provider for each store, made with React's createContext",
+        "A Suspense boundary, because the store is created asynchronously"
+      ],
+      "correct": [0],
+      "explanation": "`create` makes a store and returns a hook bound to it, so components can call it **without any provider**: they select what they need and re-render when it changes. Context is only needed when you want a separate store per subtree or per request, as in Next.js, where you create stores with `createStore` and pass them down yourself.",
+      "difficulty": "easy",
+      "tags": ["zustand"],
+      "references": [
+        {
+          "title": "Introduction - Zustand Docs",
+          "url": "https://zustand.docs.pmnd.rs/learn/getting-started/introduction"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Zustand 5, what does the state hold after `useProfileStore.getState().rename(\"Grace\")`?",
+      "code": {
+        "lang": "ts",
+        "source": "type ProfileStore = {\n  user: { name: string; age?: number };\n  theme: \"light\" | \"dark\";\n  rename: (name: string) => void;\n};\n\nconst useProfileStore = create<ProfileStore>()((set) => ({\n  user: { name: \"Ada\", age: 36 },\n  theme: \"dark\",\n  rename: (name) => set({ user: { name } }),\n}));"
+      },
+      "options": [
+        "user is { name: 'Grace' }, and theme is still 'dark'",
+        "user is { name: 'Grace', age: 36 }, and theme is still 'dark'",
+        "user is { name: 'Grace' }, and theme is gone, since set replaces state",
+        "user is { name: 'Grace', age: 36 }, and theme is gone, since set replaces state"
+      ],
+      "correct": [0],
+      "explanation": "`set` **merges one level deep**: top-level keys you don't pass, such as `theme` and `rename`, are kept, but the value you pass for `user` replaces the old object entirely, so `age` is lost. To update a nested field, spread it yourself: `set((state) => ({ user: { ...state.user, name } }))`. Replacing the whole state needs the second argument, `set(next, true)`.",
+      "difficulty": "medium",
+      "tags": ["zustand"],
+      "references": [
+        {
+          "title": "Immutable state and merging - Zustand Docs",
+          "url": "https://zustand.docs.pmnd.rs/learn/guides/immutable-state-and-merging"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Zustand 5, rendering this component throws \"Maximum update depth exceeded\". What fixes it?",
+      "code": {
+        "lang": "tsx",
+        "source": "function Counter() {\n  const { count, increment } = useCounterStore((state) => ({\n    count: state.count,\n    increment: state.increment,\n  }));\n  return <button onClick={increment}>{count}</button>;\n}"
+      },
+      "options": [
+        "Pass shallow as a second argument to useCounterStore, as in Zustand 4",
+        "Wrap the selector in useShallow, imported from zustand/react/shallow",
+        "Wrap the selector in useCallback, so its identity stays stable",
+        "Wrap Counter in memo, so it re-renders only when its props change"
+      ],
+      "correct": [1],
+      "explanation": "Zustand 5 passes the selector to React's `useSyncExternalStore`, which compares results with `Object.is`. A selector that builds **a new object on every call** never gives React a stable snapshot, so it re-renders until React gives up. `useShallow` returns the previous object while its top-level values are unchanged. The `shallow` second argument was v4's API, which v5's `create` hook no longer accepts, and a stable selector function doesn't help when its result is new each time.",
+      "difficulty": "hard",
+      "tags": ["zustand"],
+      "references": [
+        {
+          "title": "How to migrate to v5 from v4 - Zustand Docs",
+          "url": "https://zustand.docs.pmnd.rs/reference/migrations/migrating-to-v5#requiring-stable-selector-outputs"
+        },
+        {
+          "title": "useStore - Zustand Docs",
+          "url": "https://zustand.docs.pmnd.rs/reference/hooks/use-store#i-get-maximum-update-depth-exceeded-or-the-result-of-getsnapshot-should-be-cached"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A component reads `useTodoStore((state) => state.todos)`. After `addTodo` runs, the store holds the new todo, but the component doesn't re-render. Why?",
+      "code": {
+        "lang": "ts",
+        "source": "type TodoStore = { todos: string[]; addTodo: (todo: string) => void };\n\nconst useTodoStore = create<TodoStore>()((set, get) => ({\n  todos: [],\n  addTodo: (todo) => {\n    const todos = get().todos;\n    todos.push(todo);\n    set({ todos });\n  },\n}));"
+      },
+      "options": [
+        "set only notifies subscribers when it's called with an updater function",
+        "Zustand batches updates, so the change shows after the next set call",
+        "The array keeps its reference, so the selector's result looks unchanged",
+        "get() returns a frozen copy, so push changed the copy and not the store"
+      ],
+      "correct": [2],
+      "explanation": "Components re-render when the value their selector returns changes **by `Object.is`**. `push` mutates the existing array, and `set` stores that same array again, so the selector returns the same reference and nothing re-renders. Create a new array instead: `set((state) => ({ todos: [...state.todos, todo] }))`. `get()` returns the real state, which is why the mutation did reach the store.",
+      "difficulty": "medium",
+      "tags": ["zustand"],
+      "references": [
+        {
+          "title": "useStore - Zustand Docs",
+          "url": "https://zustand.docs.pmnd.rs/reference/hooks/use-store#my-component-doesnt-re-render-after-i-update-the-state"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Zustand 5, a first-time visitor opens the app, and later `setTheme(\"dark\")` runs. What does `localStorage.getItem(\"settings\")` return before and after that call?",
+      "code": {
+        "lang": "ts",
+        "source": "type Settings = {\n  theme: \"light\" | \"dark\";\n  setTheme: (theme: \"light\" | \"dark\") => void;\n};\n\nconst useSettings = create<Settings>()(\n  persist(\n    (set) => ({\n      theme: \"light\",\n      setTheme: (theme) => set({ theme }),\n    }),\n    { name: \"settings\" },\n  ),\n);"
+      },
+      "options": [
+        "Before: the initial state as JSON. After: that JSON with theme set to dark",
+        "Before: null. After: still null, until a storage option is passed to persist",
+        "Before: null. After: the full state as JSON, with setTheme as a string",
+        "Before: null. After: JSON holding state: { theme: 'dark' } and version: 0"
+      ],
+      "correct": [3],
+      "explanation": "Since v5 (and 4.5.5), `persist` **no longer writes the initial state when the store is created**; it writes on the first `set`. The default storage is `createJSONStorage(() => localStorage)`, so `name` is the only required option. The value is serialized with `JSON.stringify`, which drops functions such as `setTheme`, and is wrapped with a `version` for migrations.",
+      "difficulty": "hard",
+      "tags": ["zustand"],
+      "references": [
+        {
+          "title": "persist - Zustand Docs",
+          "url": "https://zustand.docs.pmnd.rs/reference/middlewares/persist"
+        },
+        {
+          "title": "How to migrate to v5 from v4 - Zustand Docs",
+          "url": "https://zustand.docs.pmnd.rs/reference/migrations/migrating-to-v5#persist-middleware-no-longer-stores-item-at-store-creation"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In Zustand 5, `import create from \"zustand\"` still works, as a deprecated default export.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "Zustand 5 **dropped default exports**, so the import must be named: `import { create } from \"zustand\"`. The default export had already been deprecated in v4, which warned about it; in v5 it's gone. Upgrading to the latest v4 first shows these warnings before anything breaks.",
+      "difficulty": "easy",
+      "tags": ["zustand"],
+      "references": [
+        {
+          "title": "How to migrate to v5 from v4 - Zustand Docs",
+          "url": "https://zustand.docs.pmnd.rs/reference/migrations/migrating-to-v5"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This call worked in TanStack Query v4. How must it be written in v5?",
+      "code": {
+        "lang": "tsx",
+        "source": "const { data } = useQuery([\"todos\"], fetchTodos);"
+      },
+      "options": [
+        "useQuery({ queryKey: ['todos'], queryFn: fetchTodos })",
+        "useQuery('todos', fetchTodos), since v5 keys can be plain strings",
+        "useQuery(fetchTodos, { queryKey: ['todos'] }), function first",
+        "It works unchanged; v5 only adds the object form as an alternative"
+      ],
+      "correct": [0],
+      "explanation": "TanStack Query v5 supports **a single signature: one options object**. The positional overloads, `useQuery(key, fn, options)`, were removed from hooks and from `QueryClient` methods alike. String keys date back to v3; since v4, a query key must be an array.",
+      "difficulty": "easy",
+      "tags": ["tanstack-query"],
+      "references": [
+        {
+          "title": "Migrating to TanStack Query v5",
+          "url": "https://tanstack.com/query/v5/docs/framework/react/guides/migrating-to-v5#supports-a-single-signature-one-object"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In TanStack Query v5, with a fresh `QueryClient` and default options, what does this log?",
+      "code": {
+        "lang": "ts",
+        "source": "let calls = 0;\nconst options = {\n  queryKey: [\"user\", 1],\n  queryFn: async () => ++calls,\n  staleTime: 60_000,\n};\n\nawait queryClient.fetchQuery(options); // at 0 s\nawait queryClient.fetchQuery(options); // at 30 s\nawait queryClient.fetchQuery(options); // at 90 s\n\nconsole.log(calls);"
+      },
+      "options": ["0", "1", "2", "3"],
+      "correct": [2],
+      "explanation": "`fetchQuery` returns cached data while it is **fresh**, that is, younger than `staleTime`. At 30 s the data from the first fetch is fresh, so no request is made. At 90 s it is older than 60 s, so it's stale and `queryFn` runs again: 2 calls. With the default `staleTime` of 0, data is stale immediately and all three calls would fetch.",
+      "difficulty": "medium",
+      "tags": ["tanstack-query"],
+      "references": [
+        {
+          "title": "Important Defaults | TanStack Query React Docs",
+          "url": "https://tanstack.com/query/v5/docs/framework/react/guides/important-defaults"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In TanStack Query v5, no component ever subscribes to `[\"todos\"]`. What does this log two minutes after the prefetch?",
+      "code": {
+        "lang": "ts",
+        "source": "await queryClient.prefetchQuery({\n  queryKey: [\"todos\"],\n  queryFn: fetchTodos,\n  staleTime: Infinity,\n  gcTime: 60_000,\n});\n\n// two minutes later\nconsole.log(queryClient.getQueryData([\"todos\"]));"
+      },
+      "options": [
+        "The todos, because staleTime: Infinity means the data never expires",
+        "undefined, because unused data is garbage collected after gcTime",
+        "The todos, because gcTime only starts counting once the data is stale",
+        "undefined, because prefetched data is dropped unless a component mounts at once"
+      ],
+      "correct": [1],
+      "explanation": "`staleTime` and `gcTime` are independent. `staleTime` decides when cached data needs a **refetch**; `gcTime` decides how long data with **no observers** stays in the cache at all. This query never had an observer, so after 60 s it was garbage collected, fresh or not. Prefetched data isn't dropped immediately: it waits out `gcTime` (5 minutes by default) for a component to use it.",
+      "difficulty": "hard",
+      "tags": ["tanstack-query"],
+      "references": [
+        {
+          "title": "Important Defaults | TanStack Query React Docs",
+          "url": "https://tanstack.com/query/v5/docs/framework/react/guides/important-defaults"
+        },
+        {
+          "title": "Caching Examples | TanStack Query React Docs",
+          "url": "https://tanstack.com/query/v5/docs/framework/react/guides/caching"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In TanStack Query v5, `gcTime` is the option that was called `cacheTime` in v4.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "v5 renamed `cacheTime` to **`gcTime`** because almost everyone misread it: it doesn't control how long data is served from the cache, which is `staleTime`'s job. It only applies once a query has no observers, and sets how long the unused data waits before being garbage collected (5 minutes by default).",
+      "difficulty": "easy",
+      "tags": ["tanstack-query"],
+      "references": [
+        {
+          "title": "Migrating to TanStack Query v5",
+          "url": "https://tanstack.com/query/v5/docs/framework/react/guides/migrating-to-v5#rename-cachetime-to-gctime"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In TanStack Query v5, which of these query keys refer to the same cache entry as `['todos', { status: 'done', page: 1 }]`? Select all that apply.",
+      "options": [
+        "['todos', { page: 1, status: 'done' }]",
+        "[{ status: 'done', page: 1 }, 'todos']",
+        "['todos', { status: 'done', page: 1, sort: undefined }]",
+        "['todos', 'done', 1]"
+      ],
+      "correct": [0, 2],
+      "explanation": "Query keys are **hashed deterministically**: the order of keys inside an object doesn't matter, and object properties whose value is `undefined` are ignored. The order of **array items** does matter, so moving the object first gives a different key, and flattening the values into the array changes its shape entirely.",
+      "difficulty": "medium",
+      "tags": ["tanstack-query"],
+      "references": [
+        {
+          "title": "Query Keys | TanStack Query React Docs",
+          "url": "https://tanstack.com/query/v5/docs/framework/react/guides/query-keys#query-keys-are-hashed-deterministically"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "With TanStack Query v5's default options, which events make a **stale** query refetch in the background? Select all that apply.",
+      "options": [
+        "A new component that uses the query mounts",
+        "The browser window regains focus",
+        "The network reconnects after being offline",
+        "Thirty seconds pass since the last fetch",
+        "Any mutation anywhere in the app succeeds"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "By default, stale queries refetch **on mount, on window focus and on reconnect** (`refetchOnMount`, `refetchOnWindowFocus`, `refetchOnReconnect`). Polling only happens if you set `refetchInterval`, which is off by default. A mutation never refetches queries by itself: you invalidate the affected keys, usually in `onSuccess` or `onSettled`.",
+      "difficulty": "easy",
+      "tags": ["tanstack-query"],
+      "references": [
+        {
+          "title": "Important Defaults | TanStack Query React Docs",
+          "url": "https://tanstack.com/query/v5/docs/framework/react/guides/important-defaults"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The cache holds `['todos']`, `['todos', 1]`, `['todos', { status: 'done' }]` and `['users', 'todos']`. Which of them does this mutation invalidate when it succeeds?",
+      "code": {
+        "lang": "tsx",
+        "source": "const queryClient = useQueryClient();\n\nconst mutation = useMutation({\n  mutationFn: addTodo,\n  onSuccess: () => {\n    queryClient.invalidateQueries({ queryKey: [\"todos\"] });\n  },\n});"
+      },
+      "options": [
+        "['todos'], ['todos', 1] and ['todos', { status: 'done' }]",
+        "Only ['todos'], because the key has to match exactly",
+        "All four, because each key contains the string 'todos'",
+        "None of them until they turn stale, as invalidation respects staleTime"
+      ],
+      "correct": [0],
+      "explanation": "`invalidateQueries` matches by **prefix**: every key that starts with `['todos']` is invalidated, while `['users', 'todos']` starts with `'users'` and is left alone. Pass `exact: true` to match only `['todos']` itself. Invalidation marks queries stale even if their `staleTime` hasn't passed (only `staleTime: 'static'` opts out), and the ones currently rendered refetch in the background.",
+      "difficulty": "medium",
+      "tags": ["tanstack-query"],
+      "references": [
+        {
+          "title": "Query Invalidation | TanStack Query React Docs",
+          "url": "https://tanstack.com/query/v5/docs/framework/react/guides/query-invalidation"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In this TanStack Query v5 optimistic update, why does `onMutate` start by awaiting `cancelQueries`?",
+      "code": {
+        "lang": "tsx",
+        "source": "useMutation({\n  mutationFn: addTodo,\n  onMutate: async (newTodo: Todo) => {\n    await queryClient.cancelQueries({ queryKey: [\"todos\"] });\n    const previous = queryClient.getQueryData<Todo[]>([\"todos\"]);\n    queryClient.setQueryData<Todo[]>([\"todos\"], (old = []) => [\n      ...old,\n      newTodo,\n    ]);\n    return { previous };\n  },\n  onError: (error, newTodo, onMutateResult) => {\n    queryClient.setQueryData([\"todos\"], onMutateResult?.previous);\n  },\n  onSettled: () => queryClient.invalidateQueries({ queryKey: [\"todos\"] }),\n});"
+      },
+      "options": [
+        "So a refetch already in flight can't overwrite the optimistic data later",
+        "So the mutation waits for pending queries and is sent with the newest data",
+        "Because setQueryData throws an error while a query with that key is fetching",
+        "To empty the cached todos, so onError has a clean state to roll back to"
+      ],
+      "correct": [0],
+      "explanation": "If a refetch of `['todos']` is in flight, its response would land **after** the optimistic `setQueryData` and replace it with server data that doesn't include the new todo yet. `cancelQueries` stops those fetches (the cache keeps its current data), then the snapshot is taken for rollback in `onError`, and `onSettled` invalidates to resync with the server. `setQueryData` never throws while a fetch is running; that race is exactly why it's dangerous.",
+      "difficulty": "hard",
+      "tags": ["tanstack-query"],
+      "references": [
+        {
+          "title": "Optimistic Updates | TanStack Query React Docs",
+          "url": "https://tanstack.com/query/v5/docs/framework/react/guides/optimistic-updates#via-the-cache"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In TanStack Query v5, a query that already has cached data is refetching in the background because the window regained focus. What are `isPending` and `isFetching`?",
+      "options": [
+        "isPending is true and isFetching is true",
+        "isPending is false and isFetching is false",
+        "isPending is true and isFetching is false",
+        "isPending is false and isFetching is true"
+      ],
+      "correct": [3],
+      "explanation": "`status` describes the **data** and `fetchStatus` describes the **query function**. The query has data, so its status is `success` and `isPending` is false; its function is running, so `isFetching` is true. v5's `isLoading` is `isPending && isFetching`, so it is true only for a first load with no data, never during a background refetch like this one.",
+      "difficulty": "medium",
+      "tags": ["tanstack-query"],
+      "references": [
+        {
+          "title": "Queries | TanStack Query React Docs",
+          "url": "https://tanstack.com/query/v5/docs/framework/react/guides/queries#why-two-different-states"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A Next.js page prefetches `['posts']` on the server and renders a `HydrationBoundary` with `dehydrate(queryClient)`. The posts appear at once, yet the browser requests them again right after hydration. With this provider, why?",
+      "code": {
+        "lang": "tsx",
+        "source": "\"use client\";\n\nexport function Providers({ children }: { children: React.ReactNode }) {\n  const [queryClient] = useState(() => new QueryClient());\n  return (\n    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>\n  );\n}"
+      },
+      "options": [
+        "HydrationBoundary only fills the cache; useQuery ignores it without initialData",
+        "The default staleTime is 0, so the hydrated data is stale when useQuery mounts",
+        "Creating the QueryClient in useState makes the browser start with an empty cache",
+        "dehydrate only includes queries that failed, so the posts are fetched once more"
+      ],
+      "correct": [1],
+      "explanation": "Hydration fills the browser's cache, so the posts render immediately. But with the default **`staleTime: 0`**, that data counts as stale, and a stale query refetches when a component mounts. The SSR guide therefore recommends a default `staleTime` above 0, such as `new QueryClient({ defaultOptions: { queries: { staleTime: 60 * 1000 } } })`. Creating the client in `useState` is correct as written: every server request gets its own client, so users never share a cache, and the browser creates its client once.",
+      "difficulty": "hard",
+      "tags": ["tanstack-query"],
+      "references": [
+        {
+          "title": "Server Rendering & Hydration | TanStack Query React Docs",
+          "url": "https://tanstack.com/query/v5/docs/framework/react/guides/ssr#initial-setup"
+        },
+        {
+          "title": "Advanced Server Rendering | TanStack Query React Docs",
+          "url": "https://tanstack.com/query/v5/docs/framework/react/guides/advanced-ssr#initial-setup"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What should replace the `todos` state and the effect in this component?",
+      "code": {
+        "lang": "tsx",
+        "source": "function TodoList() {\n  const { data } = useQuery({ queryKey: [\"todos\"], queryFn: fetchTodos });\n  const [todos, setTodos] = useState<Todo[]>([]);\n\n  useEffect(() => {\n    if (data) setTodos(data);\n  }, [data]);\n\n  return <List items={todos} />;\n}"
+      },
+      "options": [
+        "Render data directly (data ?? []), since the query cache is already the state",
+        "Move todos into a Redux slice, so other components can share the same copy",
+        "Use useLayoutEffect instead, so the copy is made before the browser paints",
+        "Pass todos to useQuery as initialData, so the two stay in sync automatically"
+      ],
+      "correct": [0],
+      "explanation": "Copying server state into local state creates a **second source of truth**: it renders an empty list first, and any local edit to `todos` diverges from the cache until the next refetch silently overwrites it. The query cache already holds the data and updates subscribers when it changes, so read `data` directly and derive what you need from it. A Redux copy has the same problem with more code, and `initialData` only seeds the cache.",
+      "difficulty": "medium",
+      "tags": ["patterns", "tanstack-query"],
+      "references": [
+        {
+          "title": "Choosing the State Structure – React",
+          "url": "https://react.dev/learn/choosing-the-state-structure#avoid-duplication-in-state"
+        },
+        {
+          "title": "Does TanStack Query replace Redux, MobX or other global state managers?",
+          "url": "https://tanstack.com/query/v5/docs/framework/react/guides/does-this-replace-client-state"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A Redux store keeps posts with each comment's full author object nested inside. When a user renames themselves, many copies must change. What does the **normalized** shape from the Redux docs do instead?",
+      "options": [
+        "Keeps the nesting, but deep-freezes every post to stop accidental edits",
+        "Gives each entity type its own table keyed by id, with references by id",
+        "Puts every entity into one flat array, searched with find when needed",
+        "Lets each component keep its own copy of the authors that it displays"
+      ],
+      "correct": [1],
+      "explanation": "In a **normalized** state, each type of data (posts, comments, users) gets its own table that stores items by id, other items refer to them by id, and arrays of ids keep the order. A user then exists in one place, so a rename is one update, and reducers stay flat. Redux Toolkit's `createEntityAdapter` builds this `{ ids, entities }` shape for you. One flat array of mixed entities removes the nesting, but turns every lookup into a search.",
+      "difficulty": "medium",
+      "tags": ["patterns", "redux"],
+      "references": [
+        {
+          "title": "Normalizing State Shape | Redux",
+          "url": "https://redux.js.org/usage/structuring-reducers/normalizing-state-shape#designing-a-normalized-state"
+        },
+        {
+          "title": "Redux Style Guide",
+          "url": "https://redux.js.org/style-guide/#normalize-complex-nestedrelational-state"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A dropdown's open or closed flag is read only by the dropdown itself. Where does the Redux style guide suggest keeping it?",
+      "options": [
+        "In the Redux store, so the app keeps a single source of truth",
+        "In a Zustand store, since it's lighter than Redux for small values",
+        "In the URL, so the open state survives a reload of the page",
+        "In local state, such as useState inside the dropdown component"
+      ],
+      "correct": [3],
+      "explanation": "The style guide says to **evaluate where each piece of state should live**: state the rest of the app cares about goes in Redux, while purely local values stay in the nearest component. Putting a single component's UI flag in a global store adds actions and re-render work for no benefit, and a single source of truth is about global state, not every value in the app.",
+      "difficulty": "easy",
+      "tags": ["patterns"],
+      "references": [
+        {
+          "title": "Redux Style Guide",
+          "url": "https://redux.js.org/style-guide/#evaluate-where-each-piece-of-state-should-live"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Most of an app's shared state is data loaded from its REST API, plus a theme toggle and a sidebar flag. Following the TanStack Query docs, what is a sensible setup?",
+      "options": [
+        "TanStack Query for the API data, and a small client store for the rest",
+        "Redux slices for everything, with a thunk per endpoint saving responses",
+        "TanStack Query for everything, with the theme and sidebar as queries",
+        "useState in the root component for all of it, passed down as props"
+      ],
+      "correct": [0],
+      "explanation": "TanStack Query is a **server-state** library: it caches, deduplicates, refetches and invalidates API data. Once that data moves out of a global store, the client state that's left (here a theme and a sidebar flag) is usually small enough for a tiny store or context. Hand-written thunks re-implement caching that the query library already does, and queries are meant for asynchronous data, not purely local values.",
+      "difficulty": "easy",
+      "tags": ["patterns"],
+      "references": [
+        {
+          "title": "Does TanStack Query replace Redux, MobX or other global state managers?",
+          "url": "https://tanstack.com/query/v5/docs/framework/react/guides/does-this-replace-client-state"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A user adds a product to their cart, which must update the cart's items and its total. Which approach does the Redux style guide recommend?",
+      "options": [
+        "Dispatch cart/setItems with the new array, then cart/setTotal with the total",
+        "Dispatch cart/update once for each changed field, with its name and value",
+        "Compute the new cart in the component, then dispatch cart/replaced with it",
+        "Dispatch cart/itemAdded with the product, and let the reducer do the rest"
+      ],
+      "correct": [3],
+      "explanation": "The style guide recommends **modeling actions as events, not setters**: describe what happened and let reducers decide what it means. One `itemAdded` action keeps the logic in the reducer, needs a single dispatch, and leaves a readable action history. Setter-style actions make the component know the state's shape and compute the values, and often take several dispatches for one user action.",
+      "difficulty": "medium",
+      "tags": ["patterns", "redux"],
+      "references": [
+        {
+          "title": "Redux Style Guide",
+          "url": "https://redux.js.org/style-guide/#model-actions-as-events-not-setters"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a Next.js App Router app, a layout's Client Component calls `useUserStore.getState().setUser(user)` during render, with the signed-in user from the server. Why do the Zustand docs warn against this?",
+      "code": {
+        "lang": "ts",
+        "source": "// stores/user-store.ts\nexport const useUserStore = create<UserStore>()((set) => ({\n  user: null,\n  setUser: (user) => set({ user }),\n}));"
+      },
+      "options": [
+        "Client Components never run on the server, so the first HTML has no user",
+        "A module-level store outlives the request, so the next visitor may see this user",
+        "Client Components can't import a store; only Server Components can read it",
+        "Setting state before the first effect is forbidden and throws a hydration error"
+      ],
+      "correct": [1],
+      "explanation": "A store created with `create` at the top of a module lives **as long as the server process**. Client Components also render on the server, so writing to it there leaks one request's user into the next request, possibly another person's. The Zustand docs recommend a store per request: create it with `createStore` inside a component and pass it down with context. Server Components can't use stores at all, since they can't call hooks.",
+      "difficulty": "hard",
+      "tags": ["patterns", "zustand"],
+      "references": [
+        {
+          "title": "Setup with Next.js - Zustand Docs",
+          "url": "https://zustand.docs.pmnd.rs/learn/guides/nextjs"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,935 @@
+{
+  "version": 1,
+  "category": "flutter-platform",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "Both tests pass. What is `counter.value` at the moment the second test starts?",
+      "code": {
+        "lang": "dart",
+        "source": "void main() {\n  late Counter counter;\n\n  setUp(() {\n    counter = Counter();\n  });\n\n  test('increment adds one', () {\n    counter.increment();\n    expect(counter.value, 1);\n  });\n\n  test('decrement subtracts one', () {\n    counter.decrement();\n    expect(counter.value, -1);\n  });\n}"
+      },
+      "options": [
+        "1, because the first test's increment carries over to the next test",
+        "0, because setUp builds a new Counter before each test runs",
+        "It depends on the order the runner happens to pick for the two tests",
+        "Nothing: the late field throws because setUp ran only once, before the first test"
+      ],
+      "correct": [1],
+      "explanation": "**`setUp`** runs before *every* test in its group or file (and `tearDown` after every test), so each test gets a fresh `Counter` starting at 0. That is the point of putting shared setup there: tests stay independent of each other and of their order. If you really want one shared object for the whole group, that is what `setUpAll` is for, at the cost of tests leaking state into each other.",
+      "difficulty": "medium",
+      "tags": ["unit-tests"],
+      "references": [
+        {
+          "title": "test | Dart package",
+          "url": "https://pub.dev/packages/test"
+        },
+        {
+          "title": "setUp function - test library",
+          "url": "https://pub.dev/documentation/test/latest/test/setUp.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`fetchUser()` returns `Future<User>`, and this test never stubs it. Using mocktail, what happens when `service.load()` calls `repo.fetchUser()`?",
+      "code": {
+        "lang": "dart",
+        "source": "class MockUserRepository extends Mock implements UserRepository {}\n\nvoid main() {\n  test('load stores the user', () async {\n    final repo = MockUserRepository();\n    final service = ProfileService(repo);\n\n    await service.load();\n  });\n}"
+      },
+      "options": [
+        "It returns a Future that never completes, so the test times out after 30 seconds",
+        "It returns a User whose fields all hold their default values",
+        "It throws a TypeError: type 'Null' is not a subtype of type 'Future<User>'",
+        "It throws a MissingStubError naming the method that has no stub"
+      ],
+      "correct": [2],
+      "explanation": "A class that extends mocktail's **`Mock`** returns `null` from any member you haven't stubbed. `null` isn't a `Future<User>`, so the call fails with a **`TypeError`**. The fix is to stub it, for example `when(() => repo.fetchUser()).thenAnswer((_) async => user)`. `MissingStubError` is what mockito throws from mocks generated with `@GenerateMocks`; mocktail has no generated code, so nothing checks for a missing stub before the null is returned.",
+      "difficulty": "hard",
+      "tags": ["unit-tests"],
+      "references": [
+        {
+          "title": "mocktail | Dart package",
+          "url": "https://pub.dev/packages/mocktail"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about the `mocktail` and `mockito` mocking packages are true? Select all that apply.",
+      "options": [
+        "With mocktail you declare a mock by hand, as class MockCat extends Mock implements Cat {}, with no code generation",
+        "mocktail stubs and verifies through closures, as in when(() => cat.sound()).thenReturn('purr')",
+        "mockito's null-safe mocks are usually generated from an annotation such as @GenerateNiceMocks by running build_runner",
+        "mocktail can stub extension methods, because the closure captures the call before it is dispatched",
+        "mocktail's any() works for any parameter type with no setup, including your own classes"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**mocktail** needs no code generation: a mock is `extends Mock implements X`, and every stub or verification is wrapped in a closure. **mockito** with null safety generates its mock classes from `@GenerateMocks` or `@GenerateNiceMocks` with `build_runner`. Extension methods can't be stubbed in mocktail, because they are resolved statically and never reach the mock. And `any()` for a custom type needs a fallback value first, registered with `registerFallbackValue` (usually in `setUpAll`).",
+      "difficulty": "medium",
+      "tags": ["unit-tests"],
+      "references": [
+        {
+          "title": "mocktail | Dart package",
+          "url": "https://pub.dev/packages/mocktail"
+        },
+        {
+          "title": "mockito | Dart package",
+          "url": "https://pub.dev/packages/mockito"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A widget test for a screen that calls a battery plugin fails with `MissingPluginException(No implementation found for method getBatteryLevel…)`. Which fix do the Flutter docs prefer?",
+      "options": [
+        "Mock the plugin's platform channel with TestDefaultBinaryMessenger so getBatteryLevel answers",
+        "Move the plugin to dev_dependencies so the test environment compiles its host code",
+        "Call the plugin inside tester.runAsync so its native side has time to start",
+        "Wrap the plugin calls in your own class and give the screen a mock of that class in tests"
+      ],
+      "correct": [3],
+      "explanation": "Plugins have a Dart half and a **host-language half** (Kotlin, Swift…), and the host half is only built into a real app, so in unit and widget tests the channel has no handler and you get a **`MissingPluginException`**. The docs rank the fixes, and the first is to **wrap the plugin in your own API** and mock that: your tests then don't depend on the plugin's internals at all. Mocking the platform channel with `TestDefaultBinaryMessenger` works, but it's the last resort: channels are untyped implementation details that can change in any plugin update.",
+      "difficulty": "hard",
+      "tags": ["unit-tests", "platform-channels"],
+      "references": [
+        {
+          "title": "Plugins in Flutter tests",
+          "url": "https://docs.flutter.dev/testing/plugins-in-tests"
+        },
+        {
+          "title": "MissingPluginException class",
+          "url": "https://api.flutter.dev/flutter/services/MissingPluginException-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Tapping the button calls `setState` and the counter text should change to 1, but the last `expect` fails. What is missing?",
+      "code": {
+        "lang": "dart",
+        "source": "testWidgets('tapping + increments the counter', (tester) async {\n  await tester.pumpWidget(const MaterialApp(home: CounterPage()));\n\n  await tester.tap(find.byIcon(Icons.add));\n\n  expect(find.text('1'), findsOneWidget);\n});"
+      },
+      "options": [
+        "An await tester.pump() after the tap, so the test rebuilds the widget",
+        "A setUp callback that resets the counter before the tap",
+        "A Key on the Text widget, because find.text can't see rebuilt widgets",
+        "A second pumpWidget call that builds CounterPage again from scratch"
+      ],
+      "correct": [0],
+      "explanation": "In a widget test, **nothing rebuilds on its own**. `setState` only marks the widget dirty; the frame that rebuilds it runs when the test calls **`tester.pump()`** (or `pumpAndSettle()`). Calling `pumpWidget` again would replace the tree with a new `CounterPage`, whose state starts back at 0.",
+      "difficulty": "easy",
+      "tags": ["widget-tests"],
+      "references": [
+        {
+          "title": "An introduction to widget testing",
+          "url": "https://docs.flutter.dev/cookbook/testing/widget/introduction"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "While `SettingsPage` loads, it shows a `CircularProgressIndicator`, which spins until the data arrives. What does this test do at `pumpAndSettle()` if the data never arrives?",
+      "code": {
+        "lang": "dart",
+        "source": "testWidgets('shows the settings', (tester) async {\n  await tester.pumpWidget(const MaterialApp(home: SettingsPage()));\n\n  await tester.pumpAndSettle();\n\n  expect(find.text('Dark mode'), findsOneWidget);\n});"
+      },
+      "options": [
+        "It returns after one frame, because a progress indicator doesn't count as an animation",
+        "It keeps pumping until its timeout passes, then throws and fails the test",
+        "It hangs forever, because pumpAndSettle has no timeout of its own",
+        "It finishes the spinner's current turn, then returns as if it had settled"
+      ],
+      "correct": [1],
+      "explanation": "**`pumpAndSettle`** calls `pump` repeatedly until no more frames are scheduled. An indeterminate progress indicator schedules a frame every tick, so it never settles. The method doesn't hang forever: it has a `timeout` (ten minutes by default) and **throws** when it passes. For infinite animations, pump a fixed number of frames or a fixed duration with `pump(duration)` instead.",
+      "difficulty": "medium",
+      "tags": ["widget-tests"],
+      "references": [
+        {
+          "title": "pumpAndSettle method - WidgetTester class",
+          "url": "https://api.flutter.dev/flutter/flutter_test/WidgetTester/pumpAndSettle.html"
+        },
+        {
+          "title": "An introduction to widget testing",
+          "url": "https://docs.flutter.dev/cookbook/testing/widget/introduction"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A list has three rows, each with its own `IconButton` labeled with a delete icon. How can a widget test tap the delete button of the second row only?",
+      "options": [
+        "find.byType(IconButton), because tap sends the event to every widget it finds",
+        "find.byWidget with a new IconButton built with the same icon and callback",
+        "find.byKey, after giving each row's button its own ValueKey such as ValueKey('delete-1')",
+        "find.byIcon(Icons.delete), because tap picks the second match when there are several"
+      ],
+      "correct": [2],
+      "explanation": "When the same widget appears several times, give each one a distinct **`Key`** and find it with **`find.byKey`**: that is exactly the case the finders guide describes. `tap` doesn't fan out to every match or choose one for you. `find.byWidget` matches only the *same instance* that is in the tree, so a newly built `IconButton` with equal arguments matches nothing.",
+      "difficulty": "easy",
+      "tags": ["widget-tests"],
+      "references": [
+        {
+          "title": "Find widgets",
+          "url": "https://docs.flutter.dev/cookbook/testing/widget/finders"
+        },
+        {
+          "title": "CommonFinders class",
+          "url": "https://api.flutter.dev/flutter/flutter_test/CommonFinders-class.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You redesigned a button on purpose, and its golden test now fails because the image differs. How do you replace the stored golden image with the new rendering?",
+      "code": {
+        "lang": "dart",
+        "source": "await expectLater(\n  find.byType(SaveButton),\n  matchesGoldenFile('goldens/save_button.png'),\n);"
+      },
+      "options": [
+        "Delete the old .png, and the next flutter test run records the new image automatically",
+        "Run flutter test --update-goldens, review the new image, and commit it",
+        "Run flutter clean, because golden images are cached under the build directory",
+        "Pass a new version number to matchesGoldenFile, which writes a fresh image for it"
+      ],
+      "correct": [1],
+      "explanation": "Golden images are created and refreshed with **`flutter test --update-goldens`**, which writes the current rendering over the stored file. Review the diff before committing it, since a golden is only as good as the image you accept. The `version` argument of `matchesGoldenFile` only distinguishes historical golden files; it doesn't regenerate anything.",
+      "difficulty": "easy",
+      "tags": ["widget-tests"],
+      "references": [
+        {
+          "title": "matchesGoldenFile function",
+          "url": "https://api.flutter.dev/flutter/flutter_test/matchesGoldenFile.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This widget test never gets past the `await`: reading the file doesn't complete however long it waits. Why, and what is the usual fix?",
+      "code": {
+        "lang": "dart",
+        "source": "testWidgets('shows the user from a fixture', (tester) async {\n  final json = await File('test/fixtures/user.json').readAsString();\n\n  await tester.pumpWidget(MaterialApp(home: UserCard.fromJson(json)));\n  expect(find.text('Ada'), findsOneWidget);\n});"
+      },
+      "options": [
+        "Widget tests run in fake async, which can't finish real I/O; read the file in tester.runAsync",
+        "flutter test blocks file access for safety, so the read waits forever for a permission",
+        "The test needs await tester.pumpAndSettle() before the read so the event loop starts",
+        "dart:io isn't available to flutter test; use rootBundle to load the file instead"
+      ],
+      "correct": [0],
+      "explanation": "`testWidgets` runs its body in a **fake-async** zone, where time only moves when the test pumps. Work that really runs on OS threads or other isolates, such as file I/O, can't complete inside it, so the future never resolves. **`tester.runAsync`** runs a callback with real asynchronous work. Pumping doesn't help, because the read isn't waiting on fake time. The docs also suggest restructuring so the test doesn't need real I/O at all, for example by injecting the data.",
+      "difficulty": "hard",
+      "tags": ["widget-tests"],
+      "references": [
+        {
+          "title": "runAsync method - WidgetTester class",
+          "url": "https://api.flutter.dev/flutter/flutter_test/WidgetTester/runAsync.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "After a save, `Toast` starts a `Timer` that hides the message after 2 seconds. What does `tester.pump(const Duration(seconds: 2))` do in this test?",
+      "code": {
+        "lang": "dart",
+        "source": "await tester.tap(find.text('Save'));\nawait tester.pump();\nexpect(find.text('Saved'), findsOneWidget);\n\nawait tester.pump(const Duration(seconds: 2));\nexpect(find.text('Saved'), findsNothing);"
+      },
+      "options": [
+        "It pauses the test for 2 real seconds, then renders a frame",
+        "It renders a frame every 16 ms for 2 seconds, about 120 frames in all",
+        "It only renders one frame, so the timer must be fired with a separate call",
+        "It advances the fake clock 2 seconds, firing the timer, then renders one frame"
+      ],
+      "correct": [3],
+      "explanation": "In `flutter test`, widget tests run on a **fake clock**. **`pump(duration)`** advances that clock by `duration`, which fires any timers that come due, and then triggers *one* frame, as if the app had janked for that long. So the test finishes instantly, and the message is gone. It doesn't schedule a frame per vsync over the interval: to step through an animation frame by frame, call `pump` several times with smaller durations.",
+      "difficulty": "medium",
+      "tags": ["widget-tests"],
+      "references": [
+        {
+          "title": "pump method - WidgetTester class",
+          "url": "https://api.flutter.dev/flutter/flutter_test/WidgetTester/pump.html"
+        },
+        {
+          "title": "An introduction to widget testing",
+          "url": "https://docs.flutter.dev/cookbook/testing/widget/introduction"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This file lives at `integration_test/app_test.dart`. Which call belongs at the top of `main()`?",
+      "code": {
+        "lang": "dart",
+        "source": "void main() {\n  // ???\n\n  testWidgets('tapping + increments the counter', (tester) async {\n    await tester.pumpWidget(const MyApp());\n    await tester.tap(find.byKey(const ValueKey('increment')));\n    await tester.pumpAndSettle();\n    expect(find.text('1'), findsOneWidget);\n  });\n}"
+      },
+      "options": [
+        "IntegrationTestWidgetsFlutterBinding.ensureInitialized();",
+        "WidgetsFlutterBinding.ensureInitialized();",
+        "enableFlutterDriverExtension();",
+        "TestWidgetsFlutterBinding.ensureInitialized();"
+      ],
+      "correct": [0],
+      "explanation": "**`IntegrationTestWidgetsFlutterBinding.ensureInitialized()`** sets up the binding that runs the tests on a real device, emulator or desktop app and reports the results back to the host. `enableFlutterDriverExtension()` belongs to the older `flutter_driver` setup. `TestWidgetsFlutterBinding` is the headless binding that plain widget tests use.",
+      "difficulty": "easy",
+      "tags": ["integration-tests"],
+      "references": [
+        {
+          "title": "Check app functionality with an integration test",
+          "url": "https://docs.flutter.dev/testing/integration-tests"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a test written with Flutter's `integration_test` package can tap \"Allow\" on the operating system's camera permission dialog.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "**False.** `integration_test` drives your app through the Flutter widget tree, and a permission dialog is **native platform UI** outside that tree, as are notifications and platform views. The testing docs point to the open-source **`patrol`** package, which extends Flutter's testing with native interactions, for flows that need them.",
+      "difficulty": "medium",
+      "tags": ["integration-tests"],
+      "references": [
+        {
+          "title": "Testing Flutter apps",
+          "url": "https://docs.flutter.dev/testing/overview"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A team moves its app tests from `flutter_driver` to the `integration_test` package. Which statements are true afterward? Select all that apply.",
+      "options": [
+        "Tests use the same WidgetTester methods and find finders as widget tests",
+        "Test files go in an integration_test/ directory and end in _test.dart",
+        "The app still needs a separate entry point that calls enableFlutterDriverExtension()",
+        "Tests run in the same headless environment as widget tests, with no device or emulator"
+      ],
+      "correct": [0, 1],
+      "explanation": "**`integration_test`** replaced `flutter_driver` for app tests. Tests are written with the familiar **`flutter_test`** API (`WidgetTester`, `find`, `expect`) and live in `integration_test/<name>_test.dart`. The extra `main.dart` calling `enableFlutterDriverExtension()` is no longer needed. Unlike widget tests, they still run the real app on a device, an emulator, a desktop target or a browser.",
+      "difficulty": "medium",
+      "tags": ["integration-tests"],
+      "references": [
+        {
+          "title": "Migrating from flutter_driver",
+          "url": "https://docs.flutter.dev/release/breaking-changes/flutter-driver-migration"
+        },
+        {
+          "title": "Check app functionality with an integration test",
+          "url": "https://docs.flutter.dev/testing/integration-tests"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "When Flutter produces a frame, in what order do these phases of its rendering pipeline run?",
+      "options": [
+        "Build, layout, paint, composite",
+        "Layout, build, paint, composite",
+        "Build, paint, layout, composite",
+        "Composite, build, layout, paint"
+      ],
+      "correct": [0],
+      "explanation": "**Build** turns widgets into elements and render objects, **layout** walks the render tree passing constraints down and sizes up, **paint** records drawing commands, and **composite** assembles the layers into a scene that is then rasterized. Layout can't come before build, because the render objects it measures come from build, and painting needs the sizes and positions that layout produced.",
+      "difficulty": "easy",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Flutter architectural overview",
+          "url": "https://docs.flutter.dev/resources/architectural-overview"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In profile mode, the performance overlay shows red bars in the raster (GPU) graph while the UI graph stays green. What does that point to?",
+      "options": [
+        "The build methods do too much work and need to be split into smaller widgets",
+        "The device's GPU is too slow, which no change to your app's code can fix",
+        "The scene is expensive to rasterize, for example from saveLayer, opacity or clipping",
+        "The I/O thread is blocked by network calls that the raster thread is waiting for"
+      ],
+      "correct": [2],
+      "explanation": "The UI graph is the time your Dart code spends building the layer tree; the **raster** graph is the time spent turning that tree into GPU commands. Red only in the raster graph means the tree was cheap to build but **expensive to render**: typical causes are `saveLayer` calls, overlapping opacity, and clips or shadows. The raster thread runs on the CPU, and the docs stress that when it's slow, it's because of something in your Dart code, so there's usually a fix.",
+      "difficulty": "medium",
+      "tags": ["rendering", "performance"],
+      "references": [
+        {
+          "title": "Flutter performance profiling",
+          "url": "https://docs.flutter.dev/perf/ui-performance"
+        },
+        {
+          "title": "Use the Performance view",
+          "url": "https://docs.flutter.dev/tools/devtools/performance"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Apps rendered with Skia often janked the first time an animation ran, and Impeller removed most of that. What is the main reason?",
+      "options": [
+        "Impeller caches each shader on the device after the first launch, so only the first run janks",
+        "Impeller precompiles its shaders when the engine is built, so none compile while the app runs",
+        "Impeller runs animations on the UI thread at a higher priority than build work",
+        "Impeller skips frames during an animation's first run, then catches up on the next ones"
+      ],
+      "correct": [1],
+      "explanation": "Skia compiled shaders the first time each effect was drawn, so a new animation could stall a frame. **Impeller compiles a smaller, simpler set of shaders offline, at engine-build time**, and builds its pipeline state up front, which makes frame times predictable. Caching on the device after first use only moves that cost to the first run, which is the jank Impeller was built to remove.",
+      "difficulty": "medium",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Impeller rendering engine",
+          "url": "https://docs.flutter.dev/perf/impeller"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In current stable Flutter 3 releases, which statements about the Impeller renderer are true? Select all that apply.",
+      "options": [
+        "On iOS, Impeller is the only supported renderer, with no option to switch back to Skia",
+        "On Android API 29 and later it is the default, and devices without Vulkan fall back to the legacy OpenGL renderer",
+        "It compiles each shader on the device the first time an effect is drawn, then caches it",
+        "Opting out of it on Android requires building the Flutter engine from source"
+      ],
+      "correct": [0, 1],
+      "explanation": "**Impeller** is the default renderer on **iOS**, where it's also the only one, and, since Flutter 3.27, on **Android API 29+**; on older Android versions or devices without Vulkan, Flutter falls back to the legacy OpenGL renderer automatically. Its shaders are compiled offline when the engine is built, not on the device. You can opt out on Android without rebuilding anything: pass `--no-enable-impeller` to `flutter run`, or set the `EnableImpeller` meta-data to `false` in `AndroidManifest.xml`.",
+      "difficulty": "hard",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Impeller rendering engine",
+          "url": "https://docs.flutter.dev/perf/impeller"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Each frame, after your Dart code has run build, layout and paint, what does the UI thread hand to the raster thread?",
+      "options": [
+        "The widget tree, which the raster thread lays out and paints",
+        "A list of dirty elements whose build methods still need to run",
+        "A finished bitmap of the screen, ready to be shown on the display",
+        "A layer tree of device-agnostic painting commands to be rendered"
+      ],
+      "correct": [3],
+      "explanation": "All of your Dart code, including build, layout and paint, runs on the **UI thread**, which produces a **layer tree**: a lightweight object holding device-agnostic painting commands. The **raster thread** takes that tree and turns it into GPU work with Impeller or Skia. Widgets and elements never leave the UI thread, and no pixels exist until the raster thread has done its part. (Since Flutter 3.29, Dart code on iOS and Android runs on the platform's main thread instead of a separate UI thread, but the hand-off to the raster thread is the same.)",
+      "difficulty": "medium",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Flutter performance profiling",
+          "url": "https://docs.flutter.dev/perf/ui-performance"
+        },
+        {
+          "title": "Flutter architectural overview",
+          "url": "https://docs.flutter.dev/resources/architectural-overview"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This fade-in works, but it is slower than it needs to be. What do the Flutter docs recommend instead?",
+      "code": {
+        "lang": "dart",
+        "source": "AnimatedBuilder(\n  animation: controller,\n  builder: (context, child) {\n    return Opacity(opacity: controller.value, child: child);\n  },\n  child: const ProfileCard(),\n)"
+      },
+      "options": [
+        "FadeTransition(opacity: controller, child: const ProfileCard())",
+        "Wrapping the Opacity in a RepaintBoundary and keeping the rest unchanged",
+        "Calling setState on every tick to pass the new opacity to ProfileCard",
+        "Visibility(visible: controller.value > 0.5, child: const ProfileCard())"
+      ],
+      "correct": [0],
+      "explanation": "Animating an **`Opacity`** widget rebuilds it every frame, and any value between 0 and 1 paints the child into an intermediate buffer. **`FadeTransition`** (driven by an animation) and `AnimatedOpacity` (implicit) animate opacity efficiently without rebuilding the subtree each tick. A `RepaintBoundary` doesn't remove the per-frame rebuild, and `Visibility` would snap the card on and off instead of fading it.",
+      "difficulty": "medium",
+      "tags": ["performance"],
+      "references": [
+        {
+          "title": "Opacity class",
+          "url": "https://api.flutter.dev/flutter/widgets/Opacity-class.html"
+        },
+        {
+          "title": "Performance best practices",
+          "url": "https://docs.flutter.dev/perf/best-practices"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`SalesChart` is expensive to build and doesn't depend on the animation. How should this code change so it isn't rebuilt on every tick?",
+      "code": {
+        "lang": "dart",
+        "source": "AnimatedBuilder(\n  animation: controller,\n  builder: (context, _) {\n    return Transform.rotate(\n      angle: controller.value * 2 * pi,\n      child: SalesChart(data: data),\n    );\n  },\n)"
+      },
+      "options": [
+        "Wrap SalesChart in a RepaintBoundary so the rotation no longer rebuilds it",
+        "Build SalesChart once, pass it as the AnimatedBuilder's child, and use the child in builder",
+        "Replace AnimatedBuilder with a StatefulWidget that calls setState in the controller's listener",
+        "Give SalesChart a GlobalKey so the framework reuses its element on each tick"
+      ],
+      "correct": [1],
+      "explanation": "Everything inside **`builder`** runs again on every animation tick. A subtree that doesn't depend on the animation should be built once and passed as **`child`**; `AnimatedBuilder` hands that same instance back to `builder`, and because it's the same instance, Flutter doesn't rebuild it. A `RepaintBoundary` limits repainting, not rebuilding; calling `setState` from a listener rebuilds even more; and a `GlobalKey` keeps the element but still runs `build` with a new widget each time.",
+      "difficulty": "medium",
+      "tags": ["performance"],
+      "references": [
+        {
+          "title": "Performance best practices",
+          "url": "https://docs.flutter.dev/perf/best-practices"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With **Highlight repaints** on, a small spinner in the corner makes the whole page change color on every frame. What is the targeted fix?",
+      "options": [
+        "Make the spinner a const widget so the page stops repainting",
+        "Move the spinner into its own StatefulWidget so its rebuilds stay local",
+        "Wrap the spinner in a RepaintBoundary so only its own layer repaints",
+        "Wrap the page in an Opacity of 1.0 so the engine caches it as a layer"
+      ],
+      "correct": [2],
+      "explanation": "A render object repaints along with everything else that shares its **layer**. Wrapping the animating part in a **`RepaintBoundary`** gives it its own layer, so its repaints stop spreading to the rest of the page. `const` and smaller widgets reduce *rebuilds*, not repaints: the spinner repaints every frame even if nothing rebuilds. Boundaries aren't free, since each one adds a layer for the engine to manage and composite, so add them where a tool like Highlight repaints shows the need.",
+      "difficulty": "medium",
+      "tags": ["performance"],
+      "references": [
+        {
+          "title": "RepaintBoundary class",
+          "url": "https://api.flutter.dev/flutter/widgets/RepaintBoundary-class.html"
+        },
+        {
+          "title": "Debug Flutter apps from code",
+          "url": "https://docs.flutter.dev/testing/code-debugging"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On a 60 Hz display, roughly how much time does Flutter have to produce each frame before users see jank?",
+      "options": [
+        "About 33 ms, the same budget as a game running at 30 fps",
+        "About 8 ms, because Flutter always renders at 120 fps",
+        "About 100 ms, the delay under which a change feels instant",
+        "About 16 ms, so that 60 frames fit into every second"
+      ],
+      "correct": [3],
+      "explanation": "At 60 fps each frame gets **1/60 of a second, about 16 ms**. The performance overlay draws its lines in 16 ms steps, and a frame whose work runs longer in either the UI or the raster graph misses its slot and is dropped, which users see as **jank**. Flutter targets 120 fps only on displays that support 120 Hz, where the budget shrinks to about 8 ms. The 100 ms figure is a rule of thumb for responding to input, not a per-frame budget.",
+      "difficulty": "easy",
+      "tags": ["performance", "rendering"],
+      "references": [
+        {
+          "title": "Flutter performance profiling",
+          "url": "https://docs.flutter.dev/perf/ui-performance"
+        },
+        {
+          "title": "Use the Performance view",
+          "url": "https://docs.flutter.dev/tools/devtools/performance"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these can make Flutter call the expensive `saveLayer()` operation? Select all that apply.",
+      "options": [
+        "Wrapping a subtree in a ShaderMask",
+        "Applying a ColorFilter to a subtree with ColorFiltered",
+        "Setting a widget's clipBehavior to Clip.antiAliasWithSaveLayer",
+        "Setting a widget's clipBehavior to Clip.hardEdge",
+        "Rounding a Container's corners with BoxDecoration.borderRadius"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**`saveLayer`** allocates an offscreen buffer and can force a render-target switch, which is especially costly on mobile GPUs. The docs list **`ShaderMask`** and **`ColorFilter`** as widgets that might trigger it, and `Clip.antiAliasWithSaveLayer` requests it explicitly. Other clip modes don't call `saveLayer` (though clipping still costs something), and the docs recommend `borderRadius` over clipping for rounded rectangles.",
+      "difficulty": "hard",
+      "tags": ["performance", "rendering"],
+      "references": [
+        {
+          "title": "Performance best practices",
+          "url": "https://docs.flutter.dev/perf/best-practices"
+        },
+        {
+          "title": "Flutter performance profiling",
+          "url": "https://docs.flutter.dev/perf/ui-performance"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: overriding `operator ==` on your widgets, so the framework can skip rebuilding equal ones, usually makes performance worse.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "**True.** The performance docs say to **avoid overriding `operator ==` on widgets**: it looks like it should prevent rebuilds, but in practice it results in O(N²) behavior, and even one override can slow every `==` call because the compiler can no longer assume the call is static. The one exception is a leaf widget whose properties are much cheaper to compare than to rebuild and that rarely changes. To skip a subtree, reuse the same instance instead: a `const` widget, or a child built once and passed to something like `AnimatedBuilder`.",
+      "difficulty": "medium",
+      "tags": ["performance"],
+      "references": [
+        {
+          "title": "Performance best practices",
+          "url": "https://docs.flutter.dev/perf/best-practices"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does hot reload work when you run an app with plain `flutter run` but not with `flutter run --release`?",
+      "code": {
+        "lang": "bash",
+        "source": "flutter run            # debug: hot reload works\nflutter run --release  # release: no hot reload"
+      },
+      "options": [
+        "Debug runs Dart on a JIT VM that can load new code, while release is AOT-compiled machine code",
+        "Release builds strip the widget tree's debug labels, which hot reload needs to find the widgets to update",
+        "Release builds are minified, and hot reload needs the original class and method names to match code",
+        "Hot reload is turned off in release builds by a flag that flutter run --release --hot can switch back on"
+      ],
+      "correct": [0],
+      "explanation": "In **debug mode**, Dart runs on a VM that compiles **just in time**, so changed source can be injected into the running app. **Release** (and profile) builds are compiled **ahead of time** to native machine code, which is fast and small but can't be patched while it runs. That's also why debug performance isn't representative: JIT compilation and assertions both cost time.",
+      "difficulty": "easy",
+      "tags": ["build-modes"],
+      "references": [
+        {
+          "title": "Flutter's build modes",
+          "url": "https://docs.flutter.dev/testing/build-modes"
+        },
+        {
+          "title": "Flutter performance profiling",
+          "url": "https://docs.flutter.dev/perf/ui-performance"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "While the app runs, you change a top-level list from the first version to the second and hot reload. The menu still shows three items. Why?",
+      "code": {
+        "lang": "dart",
+        "source": "// Before\nfinal menuItems = ['Home', 'Search', 'Profile'];\n\n// After\nfinal menuItems = ['Home', 'Search', 'Profile', 'Settings'];"
+      },
+      "options": [
+        "Hot reload only re-runs build methods of widgets that are marked const",
+        "A final variable keeps its first value for the life of the process, so only a full rebuild of the app shows the change",
+        "Global variables and static fields are treated as state, so hot reload doesn't re-run their initializers",
+        "The change added a new list element, and adding elements counts as changing a generic type"
+      ],
+      "correct": [2],
+      "explanation": "Hot reload keeps your app's state, and Dart **global variables and static fields count as state**: once initialized, their initializers aren't re-run, so the old list stays. A **hot restart** re-runs `main()` and picks up the new value; no full rebuild is needed. Changes to `const` values, by contrast, are always hot reloaded, so making the list `const` or reading it through a getter also works.",
+      "difficulty": "hard",
+      "tags": ["build-modes"],
+      "references": [
+        {
+          "title": "Hot reload",
+          "url": "https://docs.flutter.dev/tools/hot-reload"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You add a new method-channel handler in `MainActivity.kt` while the app is running in debug mode. What do you need to do to try it?",
+      "options": [
+        "Hot reload, since it reloads every changed source file in the project",
+        "Hot restart, since it reloads the app from main() with the new code",
+        "Run flutter clean, then hot restart so the native files are picked up",
+        "Stop the app and run it again, so the Kotlin code is rebuilt"
+      ],
+      "correct": [3],
+      "explanation": "Hot reload and **hot restart** both only load new **Dart** code into the running VM. A change to native code (Kotlin, Java, Swift, Objective-C) needs a **full restart**: stop the app and run it again so the platform code is recompiled and the app reinstalled. `flutter clean` deletes build output, and the hot restart after it still loads only Dart.",
+      "difficulty": "medium",
+      "tags": ["build-modes", "platform-channels"],
+      "references": [
+        {
+          "title": "Hot reload",
+          "url": "https://docs.flutter.dev/tools/hot-reload"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: profile mode is disabled on Android emulators and iOS simulators.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "**True.** Profile mode is meant for measuring performance, and emulators and simulators don't behave like real hardware, so profiling there would mislead you. Release mode isn't supported on them either. Measure performance in **profile mode on a physical device**, ideally the slowest one your users might have.",
+      "difficulty": "easy",
+      "tags": ["build-modes", "performance"],
+      "references": [
+        {
+          "title": "Flutter's build modes",
+          "url": "https://docs.flutter.dev/testing/build-modes"
+        },
+        {
+          "title": "Flutter performance profiling",
+          "url": "https://docs.flutter.dev/perf/ui-performance"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The Android side handles `getBatteryLevel`, but on this device it calls `result.error(\"UNAVAILABLE\", …)`. What does `invokeMethod` throw in Dart?",
+      "code": {
+        "lang": "dart",
+        "source": "const platform = MethodChannel('samples.flutter.dev/battery');\n\nFuture<int?> batteryLevel() async {\n  try {\n    return await platform.invokeMethod<int>('getBatteryLevel');\n  } on Exception catch (e) {\n    debugPrint('Failed: $e');\n    return null;\n  }\n}"
+      },
+      "options": [
+        "A MissingPluginException",
+        "A StateError",
+        "A PlatformException",
+        "A FlutterError"
+      ],
+      "correct": [2],
+      "explanation": "When the host side reports a failure with **`result.error(code, message, details)`**, the future from `invokeMethod` completes with a **`PlatformException`** carrying that code, message and details, which is why the docs wrap the call in `try`/`on PlatformException`. A **`MissingPluginException`** means something else: no handler was registered for the method on that channel at all.",
+      "difficulty": "easy",
+      "tags": ["platform-channels"],
+      "references": [
+        {
+          "title": "Write platform-specific code with platform channels",
+          "url": "https://docs.flutter.dev/platform-integration/platform-channels"
+        },
+        {
+          "title": "invokeMethod method - MethodChannel class",
+          "url": "https://api.flutter.dev/flutter/services/MethodChannel/invokeMethod.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Your app needs a continuous stream of step-counter readings from native Android and iOS code. Which channel type is designed for that?",
+      "options": [
+        "A MethodChannel whose native handler returns a Stream as its result",
+        "An EventChannel, listened to with receiveBroadcastStream()",
+        "An OptionalMethodChannel, which keeps delivering results after the first one",
+        "A MethodChannel created with a JSONMethodCodec so each reading can be pushed"
+      ],
+      "correct": [1],
+      "explanation": "An **`EventChannel`** carries an **event stream** from the platform to Dart: Dart calls `receiveBroadcastStream()` and the native side sends events whenever it has them. A `MethodChannel` is request and response, with one result per call, and a result must be a codec value such as a number or map, never a stream. `OptionalMethodChannel` only differs by returning `null` when no handler exists.",
+      "difficulty": "easy",
+      "tags": ["platform-channels"],
+      "references": [
+        {
+          "title": "EventChannel class",
+          "url": "https://api.flutter.dev/flutter/services/EventChannel-class.html"
+        },
+        {
+          "title": "Write platform-specific code with platform channels",
+          "url": "https://docs.flutter.dev/platform-integration/platform-channels"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the Pigeon package do for platform integration?",
+      "options": [
+        "It generates type-safe Dart and host-language code from an API you define in a Dart file",
+        "It sends any Dart object to native code by reflecting over its fields at runtime",
+        "It compiles Kotlin and Swift source into Dart so the app has no native code left",
+        "It lets native code call Dart synchronously by pausing the UI thread until it returns"
+      ],
+      "correct": [0],
+      "explanation": "With **Pigeon**, you describe the API once in a Dart definition file (with annotations such as `@HostApi`), and it **generates** matching Dart, Kotlin or Java, Swift or Objective-C, C++ and GObject code. That replaces hand-written channel code and its string method names and untyped maps, so a typo or a mismatched type becomes a compile error. It's still message passing underneath (or direct FFI and JNI in its preview mode), not reflection.",
+      "difficulty": "easy",
+      "tags": ["platform-channels"],
+      "references": [
+        {
+          "title": "Pigeon",
+          "url": "https://docs.flutter.dev/interop/pigeon"
+        },
+        {
+          "title": "pigeon | Dart package",
+          "url": "https://pub.dev/packages/pigeon"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A mobile and desktop app calls a function in an existing C image library thousands of times per frame. Which way of calling it fits best?",
+      "options": [
+        "A MethodChannel, with the pixels sent as a Uint8List through StandardMessageCodec",
+        "An EventChannel that streams each processed image back to Dart",
+        "dart:ffi bindings that call the C function directly, with no message serialization",
+        "Pigeon over platform channels, which removes the serialization step"
+      ],
+      "correct": [2],
+      "explanation": "**`dart:ffi`** calls C functions (or anything exposing a C ABI) **directly**: there are no messages to encode and decode, which makes it far faster than platform channels for frequent calls. Platform channels, Pigeon's included, serialize every call through a codec and deliver the result asynchronously, which adds up at thousands of calls per frame. The trade-off is that you manage native memory and threading yourself, and FFI isn't available on the web.",
+      "difficulty": "hard",
+      "tags": ["platform-channels"],
+      "references": [
+        {
+          "title": "Flutter architectural overview",
+          "url": "https://docs.flutter.dev/resources/architectural-overview"
+        },
+        {
+          "title": "Native interop",
+          "url": "https://docs.flutter.dev/interop"
+        },
+        {
+          "title": "Bind to native code using FFI",
+          "url": "https://docs.flutter.dev/interop/bind-native-code"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Flutter's terms, what makes a package a *plugin* package?",
+      "options": [
+        "It depends on the Flutter SDK, so it can't be used from a plain Dart program",
+        "It is published by the Flutter team in the flutter/packages repository",
+        "It contains widgets, while a regular package contains only Dart logic",
+        "It pairs a Dart API with platform-specific code, such as Kotlin or Swift"
+      ],
+      "correct": [3],
+      "explanation": "A **plugin package** combines a Dart API with one or more **platform-specific implementations** written in Kotlin or Java, Swift or Objective-C, or for web, Windows, macOS or Linux. A Dart package can depend on Flutter and contain widgets and still not be a plugin: what makes a plugin is the host-language code (`url_launcher` is a plugin, `path` a plain package). Who publishes it doesn't matter.",
+      "difficulty": "easy",
+      "tags": ["platform-channels", "packages"],
+      "references": [
+        {
+          "title": "Developing packages & plugins",
+          "url": "https://docs.flutter.dev/packages-and-plugins/developing-packages"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which versions of `geo_helpers` satisfy this constraint? Select all that apply.",
+      "code": {
+        "lang": "yaml",
+        "source": "dependencies:\n  geo_helpers: ^0.4.2"
+      },
+      "options": ["0.4.2", "0.4.9", "0.5.0", "1.0.0", "0.4.1"],
+      "correct": [0, 1],
+      "explanation": "**Caret syntax** allows every version up to the next one that may break compatibility. For versions **1.0 and later** that's the next *major* version (`^1.3.0` is `>=1.3.0 <2.0.0`), but **before 1.0** it's the next *minor* version, so `^0.4.2` means `>=0.4.2 <0.5.0`. That leaves out 0.5.0 and 1.0.0, and 0.4.1 is below the lower bound.",
+      "difficulty": "medium",
+      "tags": ["packages"],
+      "references": [
+        {
+          "title": "Package dependencies",
+          "url": "https://dart.dev/tools/pub/dependencies"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Your app's `pubspec.lock` pins `http` at 1.1.0, and 1.2.0 has since been published. You add a new, unrelated dependency and run `flutter pub get`. What happens to `http`?",
+      "options": [
+        "It is upgraded to 1.2.0, because pub get always takes the newest allowed versions",
+        "It stays at 1.1.0, unless the new dependency needs a newer http",
+        "pub get fails until you run pub upgrade, because the lockfile no longer matches pubspec.yaml",
+        "The lockfile is deleted and regenerated, so every package moves to its newest allowed version"
+      ],
+      "correct": [1],
+      "explanation": "**`pub get`** respects the **lockfile**: it keeps already-locked versions and only resolves what's new, changing an existing version only when that's needed to fit the new dependency. **`pub upgrade`** is the command that ignores the lockfile and moves everything to the newest versions the constraints allow. That split is why apps commit `pubspec.lock`: everyone gets the same versions until someone upgrades on purpose.",
+      "difficulty": "hard",
+      "tags": ["packages"],
+      "references": [
+        {
+          "title": "dart pub get",
+          "url": "https://dart.dev/tools/pub/cmd/pub-get"
+        },
+        {
+          "title": "dart pub upgrade",
+          "url": "https://dart.dev/tools/pub/cmd/pub-upgrade"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Your app imports `mocktail` only from files under `test/`. Where does it belong in `pubspec.yaml`?",
+      "code": {
+        "lang": "yaml",
+        "source": "dependencies:\n  flutter:\n    sdk: flutter\n\ndev_dependencies:\n  flutter_test:\n    sdk: flutter"
+      },
+      "options": [
+        "Under dependencies, so it's available everywhere in the project",
+        "Under dependency_overrides, since test packages override app code",
+        "Under environment, next to the Flutter SDK constraint",
+        "Under dev_dependencies, since it's only needed for development"
+      ],
+      "correct": [3],
+      "explanation": "The rule from the pub docs: a package imported from **`lib/` or `bin/`** is a regular dependency; one used only by **`test/`**, `example/` or tooling is a **dev dependency**. Dev dependencies aren't passed on to packages that depend on yours, which keeps dependency graphs smaller and easier to resolve. `dependency_overrides` is for temporarily forcing a version or a local copy, not for test packages.",
+      "difficulty": "easy",
+      "tags": ["packages", "unit-tests"],
+      "references": [
+        {
+          "title": "Package dependencies",
+          "url": "https://dart.dev/tools/pub/dependencies"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: if a package you publish on pub.dev declares `dependency_overrides`, apps that depend on your package resolve their dependencies with those overrides too.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "**False.** Only the `dependency_overrides` in the **root package's own pubspec** take part in resolution; overrides inside depended-on packages are ignored. So an override can unblock *your* local work or CI, but users of your published package will never see it. To change what users get, fix the regular constraints instead.",
+      "difficulty": "hard",
+      "tags": ["packages"],
+      "references": [
+        {
+          "title": "Package dependencies",
+          "url": "https://dart.dev/tools/pub/dependencies"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "You ship an Android release built with this command. Which statements are true? Select all that apply.",
+      "code": {
+        "lang": "bash",
+        "source": "flutter build appbundle \\\n  --obfuscate \\\n  --split-debug-info=build/symbols"
+      },
+      "options": [
+        "Class and function names in the compiled Dart code are replaced with meaningless symbols",
+        "You should keep the symbol files it writes, because flutter symbolize needs them to read crash stack traces",
+        "It encrypts the app's assets and strings, so API keys in the app are safe to ship",
+        "The same flags work in debug builds, so you can try obfuscation with hot reload"
+      ],
+      "correct": [0, 1],
+      "explanation": "**`--obfuscate`** renames Dart symbols, and **`--split-debug-info`** writes the symbol files that map them back. Keep those files: without them, `flutter symbolize` can't turn an obfuscated crash stack trace back into readable names. Obfuscation encrypts nothing, so secrets in an app are never safe, and it only works in release builds.",
+      "difficulty": "medium",
+      "tags": ["release"],
+      "references": [
+        {
+          "title": "Obfuscate Dart code",
+          "url": "https://docs.flutter.dev/deployment/obfuscate"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Analytics logs screen names with this helper. In a release build made with `--obfuscate`, what will it log for a `CheckoutScreen`?",
+      "code": {
+        "lang": "dart",
+        "source": "void logScreen(Widget screen) {\n  analytics.logEvent('screen_view', {\n    'name': screen.runtimeType.toString(),\n  });\n}"
+      },
+      "options": [
+        "CheckoutScreen, because obfuscation only renames native code, not Dart classes",
+        "An empty string, because type information is stripped from release builds",
+        "A short meaningless name, because the class name itself was obfuscated",
+        "Nothing: runtimeType throws an UnsupportedError in obfuscated builds"
+      ],
+      "correct": [2],
+      "explanation": "Obfuscation **renames Dart classes and functions** in the compiled code, so `runtimeType.toString()` returns the obfuscated symbol, a short string like `ex`. The docs warn that any code relying on class, function or library names will break in an obfuscated build. Give each screen an explicit name instead, for example a `static const routeName`. Enum names are currently not obfuscated.",
+      "difficulty": "hard",
+      "tags": ["release"],
+      "references": [
+        {
+          "title": "Obfuscate Dart code",
+          "url": "https://docs.flutter.dev/deployment/obfuscate"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Your Android app defines `staging` and `production` product flavors in `build.gradle.kts`. How do you run the staging flavor from the command line?",
+      "options": [
+        "flutter run --flavor staging",
+        "flutter run --dart-define=FLAVOR=staging",
+        "flutter run --target=staging",
+        "flutter run --build-name=staging"
+      ],
+      "correct": [0],
+      "explanation": "**`--flavor`** selects the Android **product flavor** (and works with `flutter build apk` and `appbundle` too), and Dart code can read the active one from the **`appFlavor`** constant in `package:flutter/services.dart`. `--dart-define` only passes a compile-time value to Dart: it doesn't pick the Gradle flavor, so the app ID, name and resources stay unchanged. `--target` chooses the Dart entry file, and `--build-name` sets the version name.",
+      "difficulty": "easy",
+      "tags": ["release"],
+      "references": [
+        {
+          "title": "Set up Flutter flavors for Android",
+          "url": "https://docs.flutter.dev/deployment/flavors"
+        }
+      ]
+    }
+  ]
+}
