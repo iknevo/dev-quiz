@@ -23,8 +23,8 @@ export function WeakTopicsList({
     <PixelFrame title="weak spots">
       {topics.length === 0 ? (
         <p className="text-muted-foreground py-2 text-sm">
-          No weak spots. Every topic you&apos;ve answered {WEAK_TOPIC_MIN_ANSWERS}+ times is at{" "}
-          {WEAK_TOPIC_BELOW}% or better.
+          No weak spots. A topic shows up here once you&apos;ve answered it {WEAK_TOPIC_MIN_ANSWERS}
+          + times and scored under {WEAK_TOPIC_BELOW}%.
         </p>
       ) : (
         <ul className="flex flex-col gap-4">
