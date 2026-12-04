@@ -13,6 +13,11 @@ import {
 import type { AttemptMode } from "@/features/core/types/attempt-doc.types";
 import type { CategoryColor, CategoryIconKey } from "@/features/core/types/content.constants";
 import type { PlayableCategory } from "@/features/core/types/content.types";
+import {
+  WEAK_TOPIC_BELOW,
+  WEAK_TOPIC_MIN_ANSWERS,
+  type WeakTopic,
+} from "@/features/core/types/user-stats.types";
 import { attemptLabel } from "@/features/core/utils/attempt-label";
 
 const ratio = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : null);
@@ -122,6 +127,54 @@ export async function getOverview(userId: string): Promise<Overview> {
     toReview: categories.reduce((sum, c) => sum + c.toReview, 0),
     categories,
   };
+}
+
+/**
+ * The player's least accurate tags, worst first (at most 5): every answer to a
+ * question that is still playable, summed per tag. Only tags with at least
+ * WEAK_TOPIC_MIN_ANSWERS answers and accuracy under WEAK_TOPIC_BELOW%.
+ */
+export async function getWeakTopics(userId: string): Promise<WeakTopic[]> {
+  const published = await categoriesCollection()
+    .find({ isPublished: true }, { projection: { _id: 1 } })
+    .toArray();
+  const rows = await userQuestionStatsCollection()
+    .aggregate<{ _id: string; correct: number; answered: number }>([
+      { $match: { userId } },
+      {
+        $lookup: {
+          from: "questions",
+          localField: "questionId",
+          foreignField: "_id",
+          as: "question",
+          pipeline: [
+            {
+              $match: { status: "published", categoryId: { $in: published.map((c) => c._id) } },
+            },
+            { $project: { tags: 1 } },
+          ],
+        },
+      },
+      { $unwind: "$question" },
+      { $unwind: "$question.tags" },
+      {
+        $group: {
+          _id: "$question.tags",
+          correct: { $sum: "$correctCount" },
+          answered: { $sum: { $add: ["$correctCount", "$wrongCount"] } },
+        },
+      },
+      { $match: { answered: { $gte: WEAK_TOPIC_MIN_ANSWERS } } },
+    ])
+    .toArray();
+
+  return rows
+    .map((r) => ({ tag: r._id, answered: r.answered, accuracy: ratio(r.correct, r.answered) ?? 0 }))
+    .filter((t) => t.accuracy < WEAK_TOPIC_BELOW)
+    .sort(
+      (a, b) => a.accuracy - b.accuracy || b.answered - a.answered || a.tag.localeCompare(b.tag)
+    )
+    .slice(0, 5);
 }
 
 export type HistoryEntry = {

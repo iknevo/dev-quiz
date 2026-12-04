@@ -232,6 +232,53 @@ describe("review mode", () => {
   });
 });
 
+describe("weak topics", () => {
+  it("sums answers per tag over playable questions and lists the weak ones, worst first", async () => {
+    const questions = mongo.db.collection("questions");
+    const byPrompt = async (prompt: string) => (await questions.findOne({ prompt }))!;
+    const [q0, q1, q2, q3, css0] = await Promise.all([
+      byPrompt("Learner question react 0?"),
+      byPrompt("Learner question react 1?"),
+      byPrompt("Learner question react 2?"),
+      byPrompt("Learner question react 3?"),
+      byPrompt("Learner question css 0?"),
+    ]);
+
+    await questions.updateMany({ _id: { $in: [q0._id, q1._id] } }, { $set: { tags: ["hooks"] } });
+    await questions.updateOne({ _id: q2._id }, { $set: { tags: ["state"], status: "archived" } });
+    await questions.updateOne({ _id: q3._id }, { $set: { tags: ["jsx", "state"] } });
+    await questions.updateOne({ _id: css0._id }, { $set: { tags: ["layout"] } });
+
+    const stat = (
+      q: { _id: unknown; categoryId?: unknown },
+      correctCount: number,
+      wrongCount: number
+    ) => ({
+      userId: "u1",
+      questionId: q._id,
+      categoryId: q.categoryId,
+      correctCount,
+      wrongCount,
+      needsReview: wrongCount > 0,
+    });
+
+    await mongo.db.collection("userQuestionStats").insertMany([
+      stat(q0, 1, 2), // hooks
+      stat(q1, 0, 1), // hooks: 1 of 4 right
+      stat(q2, 0, 9), // archived: ignored
+      stat(q3, 2, 1), // jsx and state: 2 of 3
+      stat(css0, 0, 2), // layout: too few answers
+      { ...stat(q0, 0, 5), userId: "someone-else" },
+    ]);
+
+    expect(await as({ user: "u1" }).learner.weakTopics()).toEqual([
+      { tag: "hooks", answered: 4, accuracy: 25 },
+      { tag: "jsx", answered: 3, accuracy: 67 },
+      { tag: "state", answered: 3, accuracy: 67 },
+    ]);
+  });
+});
+
 describe("history", () => {
   it("lists only the user's finished attempts, newest first", async () => {
     const who = { user: "u1" };

@@ -13,6 +13,7 @@ import { protect } from "@/features/auth/utils/session";
 import { CategoryProgressList } from "@/features/core/components/category-progress-list";
 import { HistoryTable } from "@/features/core/components/history-table";
 import { StatTiles } from "@/features/core/components/stat-tiles";
+import { WeakTopicsList } from "@/features/core/components/weak-topics-list";
 import { orNotFound } from "@/features/quiz/server/load";
 import { caller } from "@/services/trpc/server";
 
@@ -31,7 +32,7 @@ export default async function UserDetailPage({
 
   const { page: rawPage } = await searchParams;
   const page = Math.max(1, Number.parseInt(typeof rawPage === "string" ? rawPage : "1", 10) || 1);
-  const { user, overview, history } = await orNotFound(async () =>
+  const { user, overview, history, weakTopics } = await orNotFound(async () =>
     (await caller()).admin.users.byId({ id, historyPage: page })
   );
   const isSelf = user.id === me.id;
@@ -88,6 +89,12 @@ export default async function UserDetailPage({
           Accuracy per category
         </h2>
         <CategoryProgressList categories={overview.categories} links={false} />
+      </section>
+      <section aria-labelledby="weak-heading" className="flex flex-col gap-3">
+        <h2 id="weak-heading" className="text-xl">
+          Weak topics
+        </h2>
+        <WeakTopicsList topics={weakTopics} links={false} />
       </section>
       <section aria-labelledby="history-heading" className="flex flex-col gap-3">
         <h2 id="history-heading" className="text-xl">

@@ -14,3 +14,11 @@ export type UserQuestionStatsDoc = {
   needsReview: boolean;
   lastAnsweredAt: Date;
 };
+
+/** A topic needs this many answers before its accuracy means anything. */
+export const WEAK_TOPIC_MIN_ANSWERS = 3;
+/** Topics below this accuracy (%) count as weak. */
+export const WEAK_TOPIC_BELOW = 80;
+
+/** A tag the player often gets wrong (see getWeakTopics). */
+export type WeakTopic = { tag: string; answered: number; accuracy: number };

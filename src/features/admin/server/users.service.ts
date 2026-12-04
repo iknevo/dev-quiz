@@ -11,7 +11,11 @@ import {
   userQuestionStatsCollection,
   usersCollection,
 } from "@/features/core/server/collections";
-import { getHistory, getOverview } from "@/features/core/server/player-stats.service";
+import {
+  getHistory,
+  getOverview,
+  getWeakTopics,
+} from "@/features/core/server/player-stats.service";
 import type { UserDoc } from "@/features/core/types/user.types";
 
 export const USERS_PAGE_SIZE = 20;
@@ -151,13 +155,14 @@ async function findUser(id: string) {
 /** One user with the same stats and history they see on their profile. */
 export async function getUserDetail(id: string, historyPage: number) {
   const user = await findUser(id);
-  const [activity, overview, history] = await Promise.all([
+  const [activity, overview, history, weakTopics] = await Promise.all([
     activityFor([id]),
     getOverview(id),
     getHistory(id, historyPage),
+    getWeakTopics(id),
   ]);
 
-  return { user: toAdminUser(user, activity(id)), overview, history };
+  return { user: toAdminUser(user, activity(id)), overview, history, weakTopics };
 }
 
 // ---------------------------------------------------------------- writes
