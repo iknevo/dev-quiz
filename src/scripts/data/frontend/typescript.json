@@ -1,0 +1,969 @@
+{
+  "version": 1,
+  "category": "typescript",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "What types does TypeScript infer for `label` and `fallback`?",
+      "code": {
+        "lang": "ts",
+        "source": "let label = \"draft\";\nconst fallback = \"draft\";"
+      },
+      "options": [
+        "Both are inferred as string",
+        "Both are inferred as the literal type \"draft\"",
+        "Both are inferred as any until they are first used",
+        "label is string, and fallback is the literal type \"draft\""
+      ],
+      "correct": [3],
+      "explanation": "A `let` variable can be reassigned to any other string later, so its literal is **widened** to `string`. A `const` can only ever hold this one value, so TypeScript keeps the **literal type** `\"draft\"`. Neither falls back to `any`: with an initializer like this, the type comes from the value.",
+      "difficulty": "easy",
+      "tags": ["basics"],
+      "references": [
+        {
+          "title": "Everyday Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#literal-types"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of the numbered lines compile under `--strict`? Select all that apply.",
+      "code": {
+        "lang": "ts",
+        "source": "declare const a: any;\ndeclare const u: unknown;\n\na.foo.bar(); // 1\nu.foo; // 2\nconst s1: string = u; // 3\nconst s2: string = a; // 4\nif (typeof u === \"string\") u.toUpperCase(); // 5"
+      },
+      "options": [
+        "Line 1: a.foo.bar()",
+        "Line 2: u.foo",
+        "Line 3: const s1: string = u",
+        "Line 4: const s2: string = a",
+        "Line 5: the toUpperCase call after the typeof check"
+      ],
+      "correct": [0, 3, 4],
+      "explanation": "`any` switches checking off: you can access any property on it and assign it anywhere, which is why lines 1 and 4 compile (and can crash at runtime). **`unknown`** is the safe counterpart: you can't read properties from it or assign it to a narrower type until you narrow it, so lines 2 and 3 are errors and line 5 works. Use `unknown` for values you haven't validated yet, such as the result of `JSON.parse`.",
+      "difficulty": "medium",
+      "tags": ["basics", "narrowing"],
+      "references": [
+        {
+          "title": "More on Functions",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/functions.html#unknown"
+        },
+        {
+          "title": "Everyday Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#any"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the type of `theme`?",
+      "code": {
+        "lang": "ts",
+        "source": "const theme = { mode: \"dark\", size: 12 } as const;"
+      },
+      "options": [
+        "{ mode: string; size: number }",
+        "{ mode: \"dark\"; size: 12 }, with properties that can still be reassigned",
+        "{ readonly mode: \"dark\"; readonly size: 12 }",
+        "Readonly<{ mode: string; size: number }>"
+      ],
+      "correct": [2],
+      "explanation": "A **const assertion** does two things: it keeps every literal as its literal type instead of widening it, and it makes every property `readonly` (arrays become readonly tuples). Without `as const`, object properties are widened to `string` and `number` because they could be reassigned. It isn't just `Readonly<...>` of the widened type: the literals `\"dark\"` and `12` are preserved too.",
+      "difficulty": "medium",
+      "tags": ["basics"],
+      "references": [
+        {
+          "title": "Everyday Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#literal-inference"
+        },
+        {
+          "title": "TypeScript 3.4: const assertions",
+          "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-4.html#const-assertions"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: `never` is the right return type for a function that runs to completion without returning a value, such as one that only logs a message.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. A function that finishes without returning a value has the return type **`void`**. `never` means the function never finishes normally at all: it always throws or loops forever, so no value is ever observed. `never` also shows up when narrowing has removed every member of a union.",
+      "difficulty": "easy",
+      "tags": ["basics"],
+      "references": [
+        {
+          "title": "More on Functions",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/functions.html#never"
+        },
+        {
+          "title": "More on Functions",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/functions.html#void"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which assignment does `tsc --strict` reject?",
+      "code": {
+        "lang": "ts",
+        "source": "interface Point {\n  x: number;\n  y: number;\n}\n\nconst a: Point = { x: 1, y: 2, z: 3 };\n\nconst raw = { x: 1, y: 2, z: 3 };\nconst b: Point = raw;"
+      },
+      "options": [
+        "Only a, because excess property checks apply to object literals assigned directly",
+        "Only b, because raw was inferred with a z property that Point doesn't declare",
+        "Both, because Point doesn't allow a z property on any value",
+        "Neither, because structural typing always ignores extra properties"
+      ],
+      "correct": [0],
+      "explanation": "Extra properties are normally fine under structural typing, so `raw` (a variable with an extra `z`) is assignable to `Point`. But an **object literal** assigned directly to a typed target gets an **excess property check**: a property the target doesn't know is probably a typo, so `a` is an error. The check only exists for fresh literals, which is why going through a variable avoids it.",
+      "difficulty": "medium",
+      "tags": ["objects", "structural"],
+      "references": [
+        {
+          "title": "Object Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/objects.html#excess-property-checks"
+        },
+        {
+          "title": "Type Compatibility",
+          "url": "https://www.typescriptlang.org/docs/handbook/type-compatibility.html#starting-out"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: `tsc` reports an error on the last line, because the two `Settings` declarations merge into one interface that also requires `fontSize`.",
+      "code": {
+        "lang": "ts",
+        "source": "interface Settings {\n  theme: string;\n}\n\ninterface Settings {\n  fontSize: number;\n}\n\nconst s: Settings = { theme: \"dark\" };"
+      },
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. Interfaces with the same name in the same scope are **merged** (declaration merging), so `Settings` requires both `theme` and `fontSize`, and the object is missing `fontSize`. Type aliases can't do this: declaring `type Settings` twice is a \"Duplicate identifier\" error. Merging is how libraries let you add properties to types like `Window`.",
+      "difficulty": "easy",
+      "tags": ["objects"],
+      "references": [
+        {
+          "title": "Everyday Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#differences-between-type-aliases-and-interfaces"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `tsc --strict` report for this code?",
+      "code": {
+        "lang": "ts",
+        "source": "interface User {\n  readonly id: number;\n  name: string;\n}\n\nconst user: User = { id: 1, name: \"Ada\" };\nuser.name = \"Grace\";\nuser.id = 2;"
+      },
+      "options": [
+        "Errors on both assignments, because user is declared with const",
+        "An error on user.id = 2 only",
+        "No errors, because readonly only prevents deleting the property",
+        "No errors, but assigning user.id throws a TypeError at runtime"
+      ],
+      "correct": [1],
+      "explanation": "**`readonly`** forbids writing to that property during type checking, so only `user.id = 2` is an error. `const` only stops the variable `user` from being reassigned; it says nothing about the object's properties, so `user.name` can change. `readonly` is erased from the JavaScript output, so nothing stops the write at runtime unless you also use something like `Object.freeze`.",
+      "difficulty": "easy",
+      "tags": ["objects"],
+      "references": [
+        {
+          "title": "Object Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/objects.html#readonly-properties"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which property does `tsc` report as an error in this interface?",
+      "code": {
+        "lang": "ts",
+        "source": "interface Scores {\n  [player: string]: number;\n  total: number;\n  label: string;\n}"
+      },
+      "options": [
+        "Both total and label, because declared properties can't sit beside an index signature",
+        "None here: the conflict is only reported where an object is assigned to Scores",
+        "None: declared properties take priority over the index signature",
+        "Only label, because every property must fit the string index signature's type"
+      ],
+      "correct": [3],
+      "explanation": "A **string index signature** says that every property, including the ones declared by name, has that value type, because `obj.label` is also reachable as `obj[\"label\"]`. So `total: number` is fine and `label: string` errors where it is declared. To allow both, widen the signature to `[player: string]: number | string`, or move the named data out of the dictionary.",
+      "difficulty": "hard",
+      "tags": ["objects"],
+      "references": [
+        {
+          "title": "Object Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/objects.html#index-signatures"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does `tsc` reject the `toUpperCase` call?",
+      "code": {
+        "lang": "ts",
+        "source": "function formatId(id: number | string) {\n  return id.toUpperCase();\n}"
+      },
+      "options": [
+        "On a union, only members that every type has are allowed, and number lacks toUpperCase",
+        "TypeScript treats the parameter as its first member, number, until it is narrowed",
+        "Union-typed parameters must be converted with String(id) before any use",
+        "Methods on a union can only be called after an as string assertion"
+      ],
+      "correct": [0],
+      "explanation": "A value of type `number | string` might be either, so TypeScript only allows operations that are valid for **every member** of the union. `toUpperCase` exists on `string` but not on `number`. Narrow first, for example `typeof id === \"string\" ? id.toUpperCase() : id`; an `as` assertion would silence the error without making the code safe.",
+      "difficulty": "easy",
+      "tags": ["unions", "narrowing"],
+      "references": [
+        {
+          "title": "Everyday Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#working-with-union-types"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Inside `case \"circle\"`, why can the code read `shape.radius` without an error?",
+      "code": {
+        "lang": "ts",
+        "source": "type Shape =\n  { kind: \"circle\"; radius: number } | { kind: \"square\"; size: number };\n\nfunction area(shape: Shape) {\n  switch (shape.kind) {\n    case \"circle\":\n      return Math.PI * shape.radius ** 2;\n    case \"square\":\n      return shape.size ** 2;\n  }\n}"
+      },
+      "options": [
+        "Property checks are relaxed inside the cases of a switch statement",
+        "TypeScript merges the union into one type where every property is optional",
+        "Checking the shared literal property kind narrows shape to the circle member",
+        "Shape is validated at runtime, so the wrong member can't reach this case"
+      ],
+      "correct": [2],
+      "explanation": "Every member of `Shape` has a `kind` property with a different literal type, which makes it a **discriminated union**. Comparing `shape.kind` to `\"circle\"` lets TypeScript narrow `shape` to the member whose `kind` is `\"circle\"`, so `radius` is known to exist. Nothing is checked at runtime: this is purely control flow analysis.",
+      "difficulty": "easy",
+      "tags": ["unions", "narrowing"],
+      "references": [
+        {
+          "title": "Narrowing",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html#discriminated-unions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A `triangle` member was added to `Shape`, but the `switch` wasn't updated. What does `tsc --strict` do?",
+      "code": {
+        "lang": "ts",
+        "source": "type Shape =\n  | { kind: \"circle\"; radius: number }\n  | { kind: \"square\"; size: number }\n  | { kind: \"triangle\"; base: number; height: number };\n\nfunction area(shape: Shape): number {\n  switch (shape.kind) {\n    case \"circle\":\n      return Math.PI * shape.radius ** 2;\n    case \"square\":\n      return shape.size ** 2;\n    default:\n      const unreachable: never = shape;\n      return unreachable;\n  }\n}"
+      },
+      "options": [
+        "It reports an error at the never assignment, naming the triangle type",
+        "It compiles, and area returns undefined for triangles at runtime",
+        "It reports a missing case on the switch statement itself",
+        "It compiles, because the default branch already handles triangles"
+      ],
+      "correct": [0],
+      "explanation": "In the `default` branch, TypeScript has narrowed away every member the cases handled. With `circle` and `square` covered, `shape` is still the triangle type there, and assigning it to **`never`** fails. That is the **exhaustiveness check**: once every member has a case, `shape` is `never` in `default` and the line compiles. A `switch` doesn't check for missing cases by itself; without this line, only an indirect error such as a missing return for the declared `number` type would catch it.",
+      "difficulty": "medium",
+      "tags": ["unions", "narrowing"],
+      "references": [
+        {
+          "title": "Narrowing",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html#exhaustiveness-checking"
+        },
+        {
+          "title": "Narrowing",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html#the-never-type"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the type `Id`?",
+      "code": {
+        "lang": "ts",
+        "source": "type A = { id: string } & { id: number };\n\ntype Id = A[\"id\"];"
+      },
+      "options": [
+        "string | number",
+        "never",
+        "number, because the later member overrides the earlier one",
+        "There is none: tsc reports a conflict at the declaration of A"
+      ],
+      "correct": [1],
+      "explanation": "An **intersection** requires a value to satisfy both members, so `id` must be `string & number` at once, and no value is both: the property type is **`never`**. Intersections don't override like object spread, and they don't report the conflict where they are declared. That is the difference from `interface extends`, which does report an incompatible property immediately.",
+      "difficulty": "hard",
+      "tags": ["unions", "objects"],
+      "references": [
+        {
+          "title": "Object Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/objects.html#interface-extension-vs-intersection"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Given these two types, which statements are true? Select all that apply.",
+      "code": {
+        "lang": "ts",
+        "source": "type Cat = { meow(): void };\ntype Dog = { bark(): void };"
+      },
+      "options": [
+        "A value of type Cat & Dog can call both meow and bark",
+        "A value of type Cat | Dog can call meow without narrowing",
+        "An object literal with both meow and bark can be assigned to Cat | Dog",
+        "Cat & Dog is never, because the two types share no properties"
+      ],
+      "correct": [0, 2],
+      "explanation": "**`Cat & Dog`** describes values that are both, so it has every property of each. **`Cat | Dog`** is a value that is at least one of them: an object with both methods qualifies, but you can only use what all members share until you narrow, so `meow` is an error. Different properties don't conflict: an intersection only produces `never` where the same property has incompatible types.",
+      "difficulty": "medium",
+      "tags": ["unions", "objects"],
+      "references": [
+        {
+          "title": "Everyday Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#union-types"
+        },
+        {
+          "title": "Object Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/objects.html#intersection-types"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does `tsc --strict` report \"'tags' is possibly 'null'\" on the `join` call?",
+      "code": {
+        "lang": "ts",
+        "source": "function joinTags(tags: string | string[] | null) {\n  if (typeof tags === \"object\") {\n    return tags.join(\", \");\n  }\n  return tags;\n}"
+      },
+      "options": [
+        "typeof null is \"object\", so the check leaves string[] | null",
+        "typeof checks can't narrow a union that contains null",
+        "Arrays report typeof \"array\", so this branch only narrows to null",
+        "Narrowing from an if doesn't carry into a return statement"
+      ],
+      "correct": [0],
+      "explanation": "In JavaScript, `typeof null` is `\"object\"`, a long-standing quirk, and TypeScript models it faithfully: the **typeof guard** narrows `tags` to `string[] | null`, not just `string[]`. Arrays also report `\"object\"`; there is no `\"array\"` result (use `Array.isArray`). Add a `tags !== null` check, or test `Array.isArray(tags)` instead.",
+      "difficulty": "medium",
+      "tags": ["narrowing"],
+      "references": [
+        {
+          "title": "Narrowing",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html#typeof-type-guards"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which conditions narrow `pet: Fish | Bird` to `Fish` inside the `if` block? Select all that apply.",
+      "code": {
+        "lang": "ts",
+        "source": "interface Fish {\n  swim(): void;\n}\ninterface Bird {\n  fly(): void;\n}\n\ndeclare function isFish(pet: Fish | Bird): pet is Fish;"
+      },
+      "options": [
+        "if (\"swim\" in pet)",
+        "if (pet instanceof Fish)",
+        "if (isFish(pet))",
+        "if (typeof pet === \"object\")"
+      ],
+      "correct": [0, 2],
+      "explanation": "The **`in` operator** narrows to the members that have the property, and a function returning the **type predicate** `pet is Fish` narrows when it returns true. `instanceof` needs a runtime constructor, and an interface is erased, so `pet instanceof Fish` is an error (\"only refers to a type\"). `typeof` says `\"object\"` for both shapes, so it narrows nothing.",
+      "difficulty": "easy",
+      "tags": ["narrowing"],
+      "references": [
+        {
+          "title": "Narrowing",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html#the-in-operator-narrowing"
+        },
+        {
+          "title": "Narrowing",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html#using-type-predicates"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In TypeScript 5.9, what is the type of `numbers`?",
+      "code": {
+        "lang": "ts",
+        "source": "const values = [3, null, 7, undefined];\nconst numbers = values.filter((value) => value != null);"
+      },
+      "options": [
+        "(number | null | undefined)[], because filter never changes the element type",
+        "(number | undefined)[], because != null only removes null",
+        "number[] only if the callback is annotated with value is number",
+        "number[], because the callback is inferred as a type predicate"
+      ],
+      "correct": [3],
+      "explanation": "Since TypeScript 5.5, a function that returns a boolean check on its parameter gets an **inferred type predicate**, here `value is number`, and `filter` uses it to narrow the result. Loose `!= null` excludes both `null` and `undefined`. Before 5.5 the result stayed `(number | null | undefined)[]`. A truthiness check like `!!value` gets no predicate, because a false result could also mean `0`.",
+      "difficulty": "hard",
+      "tags": ["narrowing"],
+      "references": [
+        {
+          "title": "TypeScript 5.5: Inferred Type Predicates",
+          "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-5.html#inferred-type-predicates"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the `asserts value is NonNullable<T>` return type do here?",
+      "code": {
+        "lang": "ts",
+        "source": "function assertIsDefined<T>(\n  value: T,\n  name: string,\n): asserts value is NonNullable<T> {\n  if (value == null) throw new Error(`${name} is missing`);\n}\n\ndeclare const user: { name: string } | undefined;\nassertIsDefined(user, \"user\");\nconsole.log(user.name);"
+      },
+      "options": [
+        "It makes the compiler emit a null check wherever assertIsDefined is called",
+        "It narrows user to { name: string } for the code after the call returns",
+        "It requires the caller to use the call as the condition of an if statement",
+        "It narrows value only inside the body of assertIsDefined"
+      ],
+      "correct": [1],
+      "explanation": "An **assertion function** tells the compiler: if this call returns at all, the condition holds. So after `assertIsDefined(user, \"user\")`, `user` is narrowed to `{ name: string }` for the rest of the scope, and `user.name` compiles. The runtime check is the `throw` you write yourself; TypeScript emits nothing extra. Unlike a type predicate, it isn't used as an `if` condition.",
+      "difficulty": "medium",
+      "tags": ["narrowing", "generics"],
+      "references": [
+        {
+          "title": "Narrowing",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html#assertion-functions"
+        },
+        {
+          "title": "TypeScript 3.7: Assertion Functions",
+          "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-7.html#assertion-functions"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In TypeScript 5.9, this function compiles under `--strict`.",
+      "code": {
+        "lang": "ts",
+        "source": "function makeLabel(id: string | number) {\n  if (typeof id === \"number\") {\n    id = `#${id}`;\n  }\n  return () => id.toUpperCase();\n}"
+      },
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. Since TypeScript 5.4, **narrowing is preserved in closures** created after a parameter's or `let` variable's last assignment. The arrow function is created after `id` is last assigned, so inside it `id` is still `string`. If `id` were assigned again after the closure is created, or inside any nested function, the narrowing would be dropped and `toUpperCase` would error.",
+      "difficulty": "hard",
+      "tags": ["narrowing"],
+      "references": [
+        {
+          "title": "TypeScript 5.4: Preserved Narrowing in Closures Following Last Assignments",
+          "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-4.html#preserved-narrowing-in-closures-following-last-assignments"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the type of `tag`?",
+      "code": {
+        "lang": "ts",
+        "source": "function first<T>(items: T[]): T | undefined {\n  return items[0];\n}\n\nconst tag = first([\"draft\", \"published\"]);"
+      },
+      "options": ["string | undefined", "\"draft\" | \"published\" | undefined", "unknown", "any"],
+      "correct": [0],
+      "explanation": "TypeScript **infers `T` from the argument**: `[\"draft\", \"published\"]` is an array of strings, so `T` is `string` and the return type is `string | undefined`. The array literal is widened like any mutable array; to keep the literals you'd need `as const` or a `const` type parameter. Generics never fall back to `any` here.",
+      "difficulty": "easy",
+      "tags": ["generics"],
+      "references": [
+        {
+          "title": "Generics",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/generics.html#hello-world-of-generics"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`tsc` reports \"Property 'length' does not exist on type 'T'\". Which fix lets `longest` accept strings or arrays and still return the arguments' own type?",
+      "code": {
+        "lang": "ts",
+        "source": "function longest<T>(a: T, b: T) {\n  return a.length >= b.length ? a : b;\n}"
+      },
+      "options": [
+        "Drop T and annotate both parameters as { length: number }",
+        "Give T a default type: T = string",
+        "Replace T with unknown and check length with the in operator",
+        "Constrain the type parameter: T extends { length: number }"
+      ],
+      "correct": [3],
+      "explanation": "An unconstrained `T` could be anything, so TypeScript won't let you read `length` from it. A **constraint** (`T extends { length: number }`) limits callers to types with a numeric `length` while `T` still stands for the actual argument type, so `longest([1, 2], [3])` returns `number[]`. Annotating the parameters as `{ length: number }` compiles too, but the return type becomes that bare shape. A default doesn't constrain anything.",
+      "difficulty": "medium",
+      "tags": ["generics"],
+      "references": [
+        {
+          "title": "Generics",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/generics.html#generic-constraints"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `tsc --strict` report for the call?",
+      "code": {
+        "lang": "ts",
+        "source": "function pair<T>(a: T, b: T): [T, T] {\n  return [a, b];\n}\n\npair(1, \"one\");"
+      },
+      "options": [
+        "Nothing: T is inferred as string | number",
+        "Nothing: T is inferred as unknown",
+        "An error on \"one\": T is inferred as number",
+        "An error on the call: T must be given explicitly when arguments differ"
+      ],
+      "correct": [2],
+      "explanation": "TypeScript collects `number` and `string` as candidates for `T`, but it doesn't **invent a union** of unrelated candidates; it picks `number` and then checks `\"one\"` against it, which fails. That's usually what you want, since mismatched arguments are often a bug. If you mean it, specify the type argument: `pair<number | string>(1, \"one\")`.",
+      "difficulty": "hard",
+      "tags": ["generics"],
+      "references": [
+        {
+          "title": "More on Functions",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/functions.html#specifying-type-arguments"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `tsc --strict` report for this code?",
+      "code": {
+        "lang": "ts",
+        "source": "type Box<T = string> = { value: T };\n\nconst label: Box = { value: \"ok\" };\nconst count: Box = { value: 42 };"
+      },
+      "options": [
+        "Nothing, because T is inferred from each value when no argument is given",
+        "An error on count, because Box with no argument means { value: string }",
+        "Errors on both lines, because Box always needs a type argument",
+        "Nothing, because a missing type argument makes T any"
+      ],
+      "correct": [1],
+      "explanation": "A **generic parameter default** (`T = string`) is used whenever the type argument is left out, so a bare `Box` is `{ value: string }` and `42` is rejected. Type annotations don't infer their type arguments from the value being assigned; only function calls infer. Without a default, `Box` alone would be an error (\"requires 1 type argument\").",
+      "difficulty": "easy",
+      "tags": ["generics"],
+      "references": [
+        {
+          "title": "Generics",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/generics.html#generic-parameter-defaults"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In TypeScript 5.9, what is the type of `routes`?",
+      "code": {
+        "lang": "ts",
+        "source": "function defineRoutes<const T extends readonly string[]>(paths: T) {\n  return paths;\n}\n\nconst routes = defineRoutes([\"home\", \"about\"]);"
+      },
+      "options": [
+        "string[]",
+        "readonly string[]",
+        "readonly [\"home\", \"about\"]",
+        "(\"home\" | \"about\")[]"
+      ],
+      "correct": [2],
+      "explanation": "The **`const` modifier on a type parameter** (TypeScript 5.0) makes literals written in the call infer as if they had `as const`, so callers don't have to add it themselves. Without `const`, the same call infers `string[]`. It only affects literals written directly in the call: an array stored in a variable first keeps its ordinary `string[]` type.",
+      "difficulty": "hard",
+      "tags": ["generics", "basics"],
+      "references": [
+        {
+          "title": "TypeScript 5.0: const Type Parameters",
+          "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-0.html#const-type-parameters"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "With this `getProp` and `user`, which statements are true? Select all that apply.",
+      "code": {
+        "lang": "ts",
+        "source": "function getProp<T, K extends keyof T>(obj: T, key: K): T[K] {\n  return obj[key];\n}\n\nconst user = { name: \"Ada\", age: 36 };"
+      },
+      "options": [
+        "getProp(user, \"name\") returns string",
+        "getProp(user, \"email\") is a compile error",
+        "getProp(user, \"age\") returns string | number",
+        "In getProp(user, \"name\"), K is inferred as the literal type \"name\""
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "`K extends keyof T` limits the key to `\"name\" | \"age\"`, so `\"email\"` is rejected. Each call infers `K` as the **literal key** passed, and the return type `T[K]` is an **indexed access**, so `\"name\"` gives `string` and `\"age\"` gives `number`. You'd only get `string | number` if `K` were the whole `keyof T` union.",
+      "difficulty": "medium",
+      "tags": ["generics", "advanced"],
+      "references": [
+        {
+          "title": "Generics",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/generics.html#using-type-parameters-in-generic-constraints"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An `updateUser(id, patch)` function should accept any subset of `User`'s properties, such as only `email`. Which type fits `patch`?",
+      "options": ["Partial<User>", "Required<User>", "Pick<User, keyof User>", "Readonly<User>"],
+      "correct": [0],
+      "explanation": "**`Partial<T>`** makes every property of `T` optional, which is exactly the shape of a patch. `Required<T>` does the opposite, `Pick<User, keyof User>` is just `User` again, and `Readonly<T>` only stops reassignment. Note that `Partial` is shallow: nested objects keep their required properties.",
+      "difficulty": "easy",
+      "tags": ["utility-types"],
+      "references": [
+        {
+          "title": "Utility Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/utility-types.html#partialtype"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which type has every property of `User` except `password`?",
+      "code": {
+        "lang": "ts",
+        "source": "interface User {\n  id: string;\n  name: string;\n  password: string;\n}"
+      },
+      "options": [
+        "Exclude<User, \"password\">",
+        "Pick<User, \"password\">",
+        "Omit<User, \"password\">",
+        "Extract<User, \"password\">"
+      ],
+      "correct": [2],
+      "explanation": "**`Omit<T, Keys>`** builds an object type from `T` without the listed keys, so the result has `id` and `name`. `Exclude` sounds similar but works on **union members**, not properties: `Exclude<User, \"password\">` is just `User`, because `User` isn't the string `\"password\"`. `Pick` keeps only the listed keys.",
+      "difficulty": "easy",
+      "tags": ["utility-types"],
+      "references": [
+        {
+          "title": "Utility Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/utility-types.html#omittype-keys"
+        },
+        {
+          "title": "Utility Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/utility-types.html#excludeuniontype-excludedmembers"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `tsc --strict` report for this code?",
+      "code": {
+        "lang": "ts",
+        "source": "type Status = \"active\" | \"banned\" | \"pending\";\n\nconst statusLabels: Record<Status, string> = {\n  active: \"Active\",\n  banned: \"Banned\",\n};"
+      },
+      "options": [
+        "Nothing, because Record only checks the keys that are present",
+        "An error, because property pending is missing",
+        "Nothing, but statusLabels.pending is typed string | undefined",
+        "An error, because Record keys must be string rather than a union of literals"
+      ],
+      "correct": [1],
+      "explanation": "**`Record<Keys, Type>`** maps every member of `Keys` to a required property, so `Record<Status, string>` needs `active`, `banned` and `pending`. That makes it a handy way to get a compile error when a new status is added but not labeled. If some keys may be missing, use `Partial<Record<Status, string>>`.",
+      "difficulty": "medium",
+      "tags": ["utility-types"],
+      "references": [
+        {
+          "title": "Utility Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/utility-types.html#recordkeys-type"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the type `User`?",
+      "code": {
+        "lang": "ts",
+        "source": "async function loadUser() {\n  return { id: 1, name: \"Ada\" };\n}\n\ntype User = Awaited<ReturnType<typeof loadUser>>;"
+      },
+      "options": [
+        "Promise<{ id: number; name: string }>",
+        "There is none: ReturnType needs a type, and loadUser is a value",
+        "{ id: number; name: string }",
+        "{ id: 1; name: \"Ada\" }"
+      ],
+      "correct": [2],
+      "explanation": "`typeof loadUser` turns the function value into its type, and **`ReturnType`** gives `Promise<{ id: number; name: string }>` because the function is `async`. **`Awaited`** then unwraps the promise. The properties are widened to `number` and `string`, since object literal properties are mutable and nothing asked for literal types.",
+      "difficulty": "medium",
+      "tags": ["utility-types", "advanced"],
+      "references": [
+        {
+          "title": "Utility Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/utility-types.html#awaitedtype"
+        },
+        {
+          "title": "Utility Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/utility-types.html#returntypetype"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these types are exactly `string`? Select all that apply.",
+      "options": [
+        "NonNullable<string | null>",
+        "Exclude<string | number, number>",
+        "Extract<string | number, number>",
+        "Awaited<Promise<string>>",
+        "ReturnType<() => string | undefined>"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "**`NonNullable`** removes `null` and `undefined`, **`Exclude`** removes the union members assignable to its second argument, and **`Awaited`** unwraps the promise, so all three give `string`. `Extract` does the opposite of `Exclude` and keeps `number`. `ReturnType` keeps the full return type, `string | undefined`.",
+      "difficulty": "medium",
+      "tags": ["utility-types"],
+      "references": [
+        {
+          "title": "Utility Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/utility-types.html#nonnullabletype"
+        },
+        {
+          "title": "Utility Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/utility-types.html#extracttype-union"
+        },
+        {
+          "title": "Utility Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/utility-types.html#excludeuniontype-excludedmembers"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is `ConfigKey`?",
+      "code": {
+        "lang": "ts",
+        "source": "const config = { port: 3000, host: \"localhost\" };\n\ntype ConfigKey = keyof typeof config;"
+      },
+      "options": [
+        "string",
+        "\"port\" | \"host\"",
+        "number | string",
+        "{ port: number; host: string }"
+      ],
+      "correct": [1],
+      "explanation": "The **`typeof` type operator** gets the type of the value `config`, `{ port: number; host: string }`, and **`keyof`** turns an object type into the union of its keys. `number | string` would be the value types, which you'd get with the indexed access `(typeof config)[keyof typeof config]`.",
+      "difficulty": "easy",
+      "tags": ["advanced"],
+      "references": [
+        {
+          "title": "Keyof Type Operator",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/keyof-types.html"
+        },
+        {
+          "title": "Typeof Type Operator",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/typeof-types.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is `Role`?",
+      "code": {
+        "lang": "ts",
+        "source": "const roles = [\"admin\", \"editor\", \"viewer\"] as const;\n\ntype Role = (typeof roles)[number];"
+      },
+      "options": [
+        "string",
+        "number, because arrays are indexed by number",
+        "readonly [\"admin\", \"editor\", \"viewer\"]",
+        "\"admin\" | \"editor\" | \"viewer\""
+      ],
+      "correct": [3],
+      "explanation": "An **indexed access type** with `number` asks for the type of any element, and `as const` made the array a readonly tuple of literals, so the result is the union of the three strings. The `number` is the index type, not the result. This pattern keeps one runtime list and its type in sync; without `as const` you'd get only `string`.",
+      "difficulty": "medium",
+      "tags": ["advanced", "basics"],
+      "references": [
+        {
+          "title": "Indexed Access Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/indexed-access-types.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is `PersonGetters`?",
+      "code": {
+        "lang": "ts",
+        "source": "type Getters<T> = {\n  [K in keyof T as `get${Capitalize<string & K>}`]: () => T[K];\n};\n\ntype PersonGetters = Getters<{ name: string; age: number }>;"
+      },
+      "options": [
+        "{ getName: () => string; getAge: () => number }",
+        "{ name: () => string; age: () => number }",
+        "{ getName: () => string | number; getAge: () => string | number }",
+        "{ getName: string; getAge: number }"
+      ],
+      "correct": [0],
+      "explanation": "The **mapped type** visits each key, and the `as` clause **remaps** it through a template literal type: `Capitalize` turns `name` into `Name`, giving `getName`. The value type `() => T[K]` makes each property a function returning the original property's type. `string & K` keeps only string keys, since `Capitalize` can't take number or symbol keys.",
+      "difficulty": "hard",
+      "tags": ["advanced"],
+      "references": [
+        {
+          "title": "Mapped Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/mapped-types.html#key-remapping-via-as"
+        },
+        {
+          "title": "Template Literal Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/template-literal-types.html#capitalizestringtype"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is `Result`?",
+      "code": {
+        "lang": "ts",
+        "source": "type ToArray<T> = T extends unknown ? T[] : never;\n\ntype Result = ToArray<string | number>;"
+      },
+      "options": ["(string | number)[]", "string[] | number[]", "never", "unknown[]"],
+      "correct": [1],
+      "explanation": "A conditional type that checks a bare type parameter is **distributive**: given a union, it runs once per member and unions the results, so you get `string[] | number[]`. To check the union as a whole and get `(string | number)[]`, wrap both sides in brackets: `[T] extends [unknown] ? T[] : never`.",
+      "difficulty": "hard",
+      "tags": ["advanced"],
+      "references": [
+        {
+          "title": "Conditional Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/conditional-types.html#distributive-conditional-types"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is `A`?",
+      "code": {
+        "lang": "ts",
+        "source": "type First<T> = T extends [infer F, ...unknown[]] ? F : never;\n\ntype A = First<[boolean, string]>;"
+      },
+      "options": ["boolean", "[boolean, string]", "boolean | string", "never"],
+      "correct": [0],
+      "explanation": "**`infer F`** declares a type variable that TypeScript fills in while matching `T` against the pattern `[F, ...unknown[]]`. `[boolean, string]` matches with `F` as `boolean`, so the true branch returns `boolean`. `never` is what you'd get for a type that doesn't match, such as the empty tuple `[]`.",
+      "difficulty": "medium",
+      "tags": ["advanced"],
+      "references": [
+        {
+          "title": "Conditional Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/conditional-types.html#inferring-within-conditional-types"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: A class instance can be passed where an interface type is expected only if the class declares that it `implements` the interface.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. TypeScript's type system is **structural**: a value is compatible with a type if it has the required members, whatever it was declared as. A class with a `name: string` property can be passed as `{ name: string }` without `implements`. `implements` only asks the compiler to check the class against the interface where the class is written.",
+      "difficulty": "easy",
+      "tags": ["structural"],
+      "references": [
+        {
+          "title": "Type Compatibility",
+          "url": "https://www.typescriptlang.org/docs/handbook/type-compatibility.html#starting-out"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This code compiles. What would change if `palette` were annotated as `Record<string, Color>` instead of using `satisfies`?",
+      "code": {
+        "lang": "ts",
+        "source": "type Color = string | [number, number, number];\n\nconst palette = {\n  red: [255, 0, 0],\n  green: \"#00ff00\",\n} satisfies Record<string, Color>;\n\npalette.green.toUpperCase();\npalette.red.map((n) => n / 255);"
+      },
+      "options": [
+        "Nothing, because satisfies and an annotation give palette the same type",
+        "The object literal would fail the excess property check",
+        "palette.red would become a readonly tuple",
+        "Both method calls would fail, because every property would be typed as Color"
+      ],
+      "correct": [3],
+      "explanation": "**`satisfies`** (TypeScript 4.9) checks that the value matches the type but keeps the expression's own, more specific inferred type, so `green` stays `string` and `red` stays a tuple. An annotation replaces the inferred type, so every property becomes `Color`, and neither `toUpperCase` nor `map` exists on every member of `string | [number, number, number]`. Use `satisfies` when you want validation without losing precision.",
+      "difficulty": "medium",
+      "tags": ["structural"],
+      "references": [
+        {
+          "title": "TypeScript 4.9: The satisfies Operator",
+          "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-9.html#the-satisfies-operator"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which assignment does `tsc --strict` reject?",
+      "code": {
+        "lang": "ts",
+        "source": "interface Animal {\n  name: string;\n}\ninterface Dog extends Animal {\n  bark(): void;\n}\n\nconst a: (dog: Dog) => void = (animal: Animal) => {};\nconst b: (animal: Animal) => void = (dog: Dog) => {};"
+      },
+      "options": [
+        "a, because an Animal parameter has no bark method",
+        "b, because a caller could pass an Animal that can't bark",
+        "Both, because parameter types must match exactly",
+        "Neither, because function parameters are compared bivariantly"
+      ],
+      "correct": [1],
+      "explanation": "Under **`strictFunctionTypes`** (part of `strict`), parameters are checked contravariantly. `b` promises callers they may pass any `Animal`, but the function assigned to it expects a `Dog` and would call `bark` on something that lacks it. `a` is safe: a function that handles any `Animal` can certainly handle a `Dog`. Without the flag, parameters are bivariant and both compile; methods declared with method syntax stay bivariant even with it.",
+      "difficulty": "hard",
+      "tags": ["structural", "config"],
+      "references": [
+        {
+          "title": "TSConfig Reference: strictFunctionTypes",
+          "url": "https://www.typescriptlang.org/tsconfig/#strictFunctionTypes"
+        },
+        {
+          "title": "Type Compatibility",
+          "url": "https://www.typescriptlang.org/docs/handbook/type-compatibility.html#function-parameter-bivariance"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With `noUncheckedIndexedAccess` enabled, what is the type of `grace`?",
+      "code": {
+        "lang": "ts",
+        "source": "const scores: Record<string, number> = { ada: 10 };\n\nconst grace = scores[\"grace\"];"
+      },
+      "options": [
+        "number",
+        "10, the type of the only known entry",
+        "There is none: tsc reports that grace isn't a known key",
+        "number | undefined"
+      ],
+      "correct": [3],
+      "explanation": "**`noUncheckedIndexedAccess`** adds `undefined` to any read through an index signature, because nothing guarantees the key exists. It isn't part of `strict`: with only `--strict`, `grace` is typed `number` even though it's `undefined` at runtime. Arrays are affected too, so `list[0]` becomes `T | undefined`.",
+      "difficulty": "medium",
+      "tags": ["config", "objects"],
+      "references": [
+        {
+          "title": "TSConfig Reference: noUncheckedIndexedAccess",
+          "url": "https://www.typescriptlang.org/tsconfig/#noUncheckedIndexedAccess"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which compiler options does `\"strict\": true` turn on? Select all that apply.",
+      "options": [
+        "strictNullChecks",
+        "noImplicitAny",
+        "noUncheckedIndexedAccess",
+        "strictFunctionTypes",
+        "noUnusedLocals"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "**`strict`** enables the strict family: `strictNullChecks`, `noImplicitAny`, `strictFunctionTypes`, `strictBindCallApply`, `strictPropertyInitialization`, `noImplicitThis`, `useUnknownInCatchVariables`, `alwaysStrict` and `strictBuiltinIteratorReturn`. `noUncheckedIndexedAccess` and `noUnusedLocals` must be turned on separately. New TypeScript versions may add checks to the family, so upgrading can surface new errors.",
+      "difficulty": "medium",
+      "tags": ["config"],
+      "references": [
+        {
+          "title": "TSConfig Reference: strict",
+          "url": "https://www.typescriptlang.org/tsconfig/#strict"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With `verbatimModuleSyntax` enabled, which import is removed entirely from the emitted JavaScript?",
+      "options": [
+        "import { type User } from \"./user.js\"",
+        "import { User } from \"./user.js\", when User is only an interface",
+        "import type { User } from \"./user.js\"",
+        "import * as models from \"./user.js\", when only its types are used"
+      ],
+      "correct": [2],
+      "explanation": "Under **`verbatimModuleSyntax`**, an import with a top-level `type` modifier is erased, and everything else is kept as written. `import { type User }` only drops the binding, leaving `import {} from \"./user.js\"`, so the module still loads for its side effects. A plain `import { User }` of an interface is an error under this flag, telling you to use a type-only import.",
+      "difficulty": "hard",
+      "tags": ["config"],
+      "references": [
+        {
+          "title": "TSConfig Reference: verbatimModuleSyntax",
+          "url": "https://www.typescriptlang.org/tsconfig/#verbatimModuleSyntax"
+        },
+        {
+          "title": "TypeScript 3.8: Type-Only Imports and Export",
+          "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-8.html#type-only-imports-and-export"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,892 @@
+{
+  "version": 1,
+  "category": "nextjs",
+  "questions": [
+    {
+      "type": "multiple",
+      "prompt": "Which URLs does `app/shop/[...slug]/page.tsx` match? Select all that apply.",
+      "options": ["/shop", "/shop/shoes", "/shop/shoes/running/trail", "/shopping/shoes"],
+      "correct": [1, 2],
+      "explanation": "A **catch-all segment** `[...slug]` matches one or more path segments: `/shop/shoes` gives `{ slug: ['shoes'] }` and the deeper URL gives an array of three. It doesn't match `/shop` itself. That needs an **optional** catch-all, `[[...slug]]`, which also matches the bare route with `slug` undefined. `/shopping/shoes` starts with a different segment, so it never reaches the `shop` folder.",
+      "difficulty": "easy",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "Dynamic Route Segments: Catch-all Segments",
+          "url": "https://nextjs.org/docs/app/api-reference/file-conventions/dynamic-routes#catch-all-segments"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This page worked in Next.js 14. Why is it wrong in Next.js 16?",
+      "code": {
+        "lang": "tsx",
+        "source": "export default function Page({ params }: { params: { slug: string } }) {\n  return <h1>{params.slug}</h1>;\n}"
+      },
+      "options": [
+        "params is a Promise, so the page must be async and await it (or unwrap it with use)",
+        "params is only passed to layouts now, so a page has to read the slug with the useParams hook",
+        "A dynamic page receives params only when it also exports generateStaticParams",
+        "Path params moved into searchParams, which now holds both path and query values"
+      ],
+      "correct": [0],
+      "explanation": "Next.js 15 made `params` a **Promise** and kept synchronous access only as a temporary fallback; Next.js 16 removes that fallback. Make the page `async` and write `const { slug } = await params` (or call `use(params)` in a Client Component page). The same change applies to `searchParams`, `cookies()` and `headers()`. `useParams` is a client hook, not a replacement for the page prop, and `generateStaticParams` only chooses what to prerender.",
+      "difficulty": "medium",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "Dynamic Route Segments",
+          "url": "https://nextjs.org/docs/app/api-reference/file-conventions/dynamic-routes"
+        },
+        {
+          "title": "Upgrading to Version 16: Async Request APIs",
+          "url": "https://nextjs.org/docs/app/guides/upgrading/version-16#async-request-apis-breaking-change"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does wrapping a folder name in parentheses, as in `app/(marketing)/about/page.tsx`, do?",
+      "options": [
+        "It makes the segment optional, so the same page matches both /marketing/about and /about",
+        "It marks the folder private, so nothing inside it can become a route",
+        "It groups routes without adding a URL segment, so this page is served at /about",
+        "It creates a named slot that the parent layout receives as a marketing prop"
+      ],
+      "correct": [2],
+      "explanation": "A **route group** `(folder)` exists only for organization: it's left out of the URL, and it can give its routes their own layout (even a separate root layout). Private folders, which never become routes, use an underscore (`_folder`), and named slots for parallel routes use `@folder`. Two groups must not both define the same URL, such as `(marketing)/about` and `(shop)/about`.",
+      "difficulty": "easy",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "Route Groups",
+          "url": "https://nextjs.org/docs/app/api-reference/file-conventions/route-groups"
+        },
+        {
+          "title": "Project Structure: Private folders",
+          "url": "https://nextjs.org/docs/app/getting-started/project-structure#private-folders"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Every page under `app/blog/` shares a wrapper with a feedback form. The typed text should be cleared whenever the user navigates from one post to another. Which file should hold the wrapper?",
+      "options": [
+        "app/blog/layout.tsx, since a layout remounts and resets all of its client state on every navigation",
+        "app/blog/loading.tsx, since it replaces the wrapper while each new post loads",
+        "app/blog/default.tsx, since it is rendered fresh for each post the user opens",
+        "app/blog/template.tsx, since a template remounts with a new key when its child segment changes"
+      ],
+      "correct": [3],
+      "explanation": "A **layout** persists across navigations: it keeps its state and doesn't remount, which is exactly what you don't want here. A **template** wraps its children the same way but is keyed by its segment, so moving from `/blog/a` to `/blog/b` remounts it: Client Component state resets, the DOM is recreated and effects run again. `loading.tsx` is a Suspense fallback, and `default.tsx` is a fallback for parallel route slots.",
+      "difficulty": "medium",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "template.js",
+          "url": "https://nextjs.org/docs/app/api-reference/file-conventions/template"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This dashboard layout shows the `@admin` slot only to admins. What happens when a regular user loads `/dashboard`?",
+      "code": {
+        "lang": "tsx",
+        "source": "import { checkUserRole } from \"@/lib/auth\";\n\nexport default async function Layout({\n  user,\n  admin,\n}: {\n  user: React.ReactNode;\n  admin: React.ReactNode;\n}) {\n  const role = await checkUserRole();\n  return role === \"admin\" ? admin : user;\n}"
+      },
+      "options": [
+        "Only @user/page.tsx renders, because Next.js skips rendering any slot that the layout doesn't return",
+        "Both slots render on the server, so @admin/page.tsx runs its queries and its output is in the response",
+        "@admin/page.tsx renders only in the browser, after hydration has confirmed the signed-in user's role",
+        "The build fails, because a layout must render every slot it receives as a prop, conditionally or not"
+      ],
+      "correct": [1],
+      "explanation": "**Slots render in parallel on the server** whether or not the layout returns them. The conditional decides what the user sees, not what runs: `@admin/page.tsx` executes its queries for every visitor, and its rendered output is included in the payload sent to the browser. So the layout check is not a security boundary. Authorize inside the admin slot's page, or in a data access layer that it calls.",
+      "difficulty": "hard",
+      "tags": ["routing", "server-components"],
+      "references": [
+        {
+          "title": "Parallel Routes: Conditional Routes",
+          "url": "https://nextjs.org/docs/app/api-reference/file-conventions/parallel-routes#conditional-routes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A feed uses an intercepting route, `app/feed/(..)photo/[id]/page.tsx`, so clicking a photo shows it inside the feed's layout. A user clicks one, then reloads the browser on `/photo/123`. What do they see?",
+      "options": [
+        "The photo inside the feed's layout again, because the intercepted state is kept in the URL",
+        "The full app/photo/[id] page, because interception only happens on client-side navigation",
+        "A 404, because /photo/123 exists only as an intercepted route under feed",
+        "The feed without the photo, because a reload clears the intercepted segment"
+      ],
+      "correct": [1],
+      "explanation": "An **intercepting route** catches a soft (client-side) navigation to another route and renders it in the current layout, while the address bar shows the real URL. A reload, or opening a shared link, is a hard navigation, so no interception happens and the real `app/photo/[id]` page renders. `(..)` means one route segment up, which is why `feed/(..)photo` intercepts `/photo`.",
+      "difficulty": "medium",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "Intercepting Routes",
+          "url": "https://nextjs.org/docs/app/api-reference/file-conventions/intercepting-routes"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In the App Router, which of these need a Client Component? Select all that apply.",
+      "options": [
+        "Keeping a counter in useState",
+        "Handling a button's onClick",
+        "Reading a saved theme from localStorage",
+        "Querying the database with a secret API key",
+        "Awaiting a fetch inside an async component"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "Pages and layouts are **Server Components by default**. You add `\"use client\"` for what only the browser can do: state, event handlers, effects and browser APIs such as `localStorage`. Database queries with secrets belong on the server, where credentials never reach the client bundle, and `async` components that await data are a Server Component feature.",
+      "difficulty": "easy",
+      "tags": ["server-components"],
+      "references": [
+        {
+          "title": "Server and Client Components: When to use them",
+          "url": "https://nextjs.org/docs/app/getting-started/server-and-client-components#when-to-use-server-and-client-components"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`chart.tsx` imports `formatSeries` from `./chart-utils.ts`, which has no directive. Which statement about `chart-utils.ts` is true?",
+      "code": {
+        "lang": "tsx",
+        "source": "\"use client\";\n\nimport { formatSeries } from \"./chart-utils\";\n\nexport function Chart({ data }: { data: number[] }) {\n  return <pre>{formatSeries(data)}</pre>;\n}"
+      },
+      "options": [
+        "It stays server-only, because a module with no directive of its own defaults to server code",
+        "The build fails until chart-utils.ts also declares use client as the very first line of the file",
+        "It ships to the client, because the imports of a use client module join the client module graph",
+        "It runs on the server, and Next.js sends only formatSeries's return value to the browser"
+      ],
+      "correct": [2],
+      "explanation": "`\"use client\"` marks a **boundary** between the server and client module graphs. Everything the marked file imports, and every component it renders directly, becomes client code, so you don't add the directive to each helper. The exception is a Server Component passed in as `children` or another prop: it isn't imported by the client file, so it stays on the server.",
+      "difficulty": "medium",
+      "tags": ["server-components"],
+      "references": [
+        {
+          "title": "Server and Client Components: Using Client Components",
+          "url": "https://nextjs.org/docs/app/getting-started/server-and-client-components#using-client-components"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Modal` is a Client Component that toggles visibility with state, and `Cart` is an async Server Component that queries the database. What happens when this page renders?",
+      "code": {
+        "lang": "tsx",
+        "source": "import Cart from \"./ui/cart\";\nimport Modal from \"./ui/modal\";\n\nexport default function Page() {\n  return (\n    <Modal>\n      <Cart />\n    </Modal>\n  );\n}"
+      },
+      "options": [
+        "Cart becomes a Client Component because it's nested inside one, so its database query fails",
+        "It throws, because a Client Component can't receive an async component as children",
+        "Cart renders in the browser once Modal hydrates, with its query sent as a fetch",
+        "Cart renders on the server, and its output is passed into Modal as the children prop"
+      ],
+      "correct": [3],
+      "explanation": "This is **interleaving**: a Server Component passed as a prop (here `children`) to a Client Component is still rendered on the server. The RSC payload carries `Cart`'s rendered result plus a placeholder for `Modal`, which slots it in wherever it renders `children`. `Cart` would only become client code if `modal.tsx` itself imported it.",
+      "difficulty": "medium",
+      "tags": ["server-components"],
+      "references": [
+        {
+          "title": "Server and Client Components: Interleaving",
+          "url": "https://nextjs.org/docs/app/getting-started/server-and-client-components#interleaving-server-and-client-components"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Counter` is a Client Component. What happens when this Server Component renders it?",
+      "code": {
+        "lang": "tsx",
+        "source": "import Counter from \"./counter\";\n\nexport default function Page() {\n  return <Counter onIncrement={(n: number) => console.log(n)} />;\n}"
+      },
+      "options": [
+        "Rendering fails: props passed to a Client Component must be serializable, and a function isn't",
+        "It works, and the arrow function runs on the server each time the button is clicked",
+        "It works, and Next.js copies the arrow function's source code into the client bundle for Counter",
+        "It works once counter.tsx swaps use client for use server at the top of the file"
+      ],
+      "correct": [0],
+      "explanation": "Props crossing from a Server Component to a Client Component are **serialized** into the RSC payload, so they must be values React can serialize: primitives, plain objects, arrays, promises, JSX. An ordinary function isn't, and React refuses it. The one function allowed is a **Server Function** marked with `\"use server\"`, which travels as a reference. For a client-side callback, define it inside the Client Component.",
+      "difficulty": "medium",
+      "tags": ["server-components"],
+      "references": [
+        {
+          "title": "use client",
+          "url": "https://nextjs.org/docs/app/api-reference/directives/use-client"
+        },
+        {
+          "title": "Server and Client Components: Passing data to Client Components",
+          "url": "https://nextjs.org/docs/app/getting-started/server-and-client-components#passing-data-from-server-to-client-components"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does adding `import \"server-only\"` at the top of `lib/data.ts` do?",
+      "options": [
+        "It turns every exported function into a Server Function that Client Components can call",
+        "It makes the build fail if the module is imported into a Client Component",
+        "It strips the module's environment variables before the code is sent to the browser",
+        "It runs the module once per server process and shares its exports across requests"
+      ],
+      "correct": [1],
+      "explanation": "`server-only` guards against **environment poisoning**: server code (a secret-reading data function, say) accidentally imported into the client graph. With the import in place, that mistake becomes a build-time error instead of a silent leak or a broken call. Turning functions into client-callable endpoints is what `\"use server\"` does, a different job. The matching `client-only` package guards browser-only modules.",
+      "difficulty": "easy",
+      "tags": ["server-components"],
+      "references": [
+        {
+          "title": "Server and Client Components: Preventing environment poisoning",
+          "url": "https://nextjs.org/docs/app/getting-started/server-and-client-components#preventing-environment-poisoning"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: If a module imported by a Client Component reads `process.env.API_KEY`, Next.js inlines the key's value into the client bundle.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "Only variables prefixed with **`NEXT_PUBLIC_`** are included in the client bundle. Others are replaced with an empty string, so the code runs in the browser but silently gets no key, which is safe but broken. To make the mistake fail loudly, add `import \"server-only\"` to the module that reads the secret.",
+      "difficulty": "easy",
+      "tags": ["server-components"],
+      "references": [
+        {
+          "title": "Server and Client Components: Preventing environment poisoning",
+          "url": "https://nextjs.org/docs/app/getting-started/server-and-client-components#preventing-environment-poisoning"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`getArtist` and `getAlbums` don't depend on each other. How should this page change so the two requests run at the same time?",
+      "code": {
+        "lang": "tsx",
+        "source": "export default async function Page({\n  params,\n}: PageProps<\"/artist/[username]\">) {\n  const { username } = await params;\n  const artist = await getArtist(username);\n  const albums = await getAlbums(username);\n  return <Albums artist={artist} list={albums} />;\n}"
+      },
+      "options": [
+        "No change: Next.js already runs consecutive awaits in a Server Component in parallel",
+        "Add use cache to the page, which makes the awaits inside it run in parallel",
+        "Call both functions first, then await their promises together with Promise.all",
+        "Move the getAlbums call into loading.tsx so that it starts before the page renders"
+      ],
+      "correct": [2],
+      "explanation": "Next.js renders layouts and pages **in parallel**, but inside one component each `await` still waits for the one before it, so this is a waterfall. Start both requests without awaiting (`const artistData = getArtist(username)`), then `await Promise.all([...])`. Caching can make a repeat call fast, but it doesn't change the order of the first one. Use `Promise.allSettled` if one failure shouldn't fail both.",
+      "difficulty": "medium",
+      "tags": ["data-fetching"],
+      "references": [
+        {
+          "title": "Fetching Data: Parallel data fetching",
+          "url": "https://nextjs.org/docs/app/getting-started/fetching-data#parallel-data-fetching"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "During one request, a layout and its page both call `fetch(\"https://api.example.com/user\")` with the same options, and neither uses `use cache`. How many times does the request reach the API?",
+      "options": [
+        "Once: identical GET fetches are memoized for the duration of that render pass",
+        "Twice, because the layout and the page are rendered as separate segments",
+        "Once, and the response is also stored in the cache so later requests reuse it",
+        "Twice, unless both calls opt in with cache set to force-cache"
+      ],
+      "correct": [0],
+      "explanation": "Next.js **memoizes** `fetch` GET requests with the same URL and options during a server render, across layouts, pages, other Server Components and `generateMetadata`. That's why you can fetch where the data is needed instead of drilling props. Memoization is not caching: it ends with the render pass, so the next request calls the API again. It also doesn't apply in Route Handlers, which aren't part of the component tree.",
+      "difficulty": "medium",
+      "tags": ["data-fetching"],
+      "references": [
+        {
+          "title": "fetch: Memoization",
+          "url": "https://nextjs.org/docs/app/api-reference/functions/fetch#memoization"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Several Server Components call `getUser(id)`, which queries the database through an ORM, while rendering the same request. Which change makes them share one query per request?",
+      "options": [
+        "Wrap each call in useMemo inside the component",
+        "Add use server at the top of getUser",
+        "Tag the query with cacheTag('user')",
+        "Wrap getUser in React's cache function"
+      ],
+      "correct": [3],
+      "explanation": "Automatic memoization covers only `fetch`. For an ORM or database call, wrap the function in **`React.cache`**: calls with the same arguments during one request share a single result, and each new request starts with an empty memo. `useMemo` is a hook for Client Components, `\"use server\"` creates a client-callable endpoint, and `cacheTag` only labels entries inside a `use cache` scope.",
+      "difficulty": "medium",
+      "tags": ["data-fetching"],
+      "references": [
+        {
+          "title": "Fetching Data: Reusing data with React.cache",
+          "url": "https://nextjs.org/docs/app/getting-started/fetching-data#reusing-data-with-reactcache"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`app/dashboard/` contains this layout and a `loading.tsx`. Why doesn't the loading UI appear during navigation to `/dashboard` while `getTeam` runs?",
+      "code": {
+        "lang": "tsx",
+        "source": "import { cookies } from \"next/headers\";\n\nexport default async function Layout({ children }: LayoutProps<\"/dashboard\">) {\n  const teamId = (await cookies()).get(\"team\")?.value;\n  const team = await getTeam(teamId);\n  return (\n    <section>\n      <h1>{team.name}</h1>\n      {children}\n    </section>\n  );\n}"
+      },
+      "options": [
+        "loading.tsx is shown only on full page loads, never during client-side navigation",
+        "loading.tsx is nested inside the layout, so it can't cover what the layout itself awaits",
+        "Calling cookies() turns off streaming for the whole route, so no loading fallback can show",
+        "loading.tsx must start with use client before Next.js can show it during navigation"
+      ],
+      "correct": [1],
+      "explanation": "A segment's `loading.tsx` becomes a **Suspense boundary nested inside that segment's layout**, wrapping the page and its children. Anything the layout itself awaits sits above the boundary, so navigation waits for it. Move the uncached work into the page, or wrap it in its own `<Suspense>` inside the layout. With Cache Components enabled, Next.js reports this pattern as an error so you fix it.",
+      "difficulty": "hard",
+      "tags": ["data-fetching", "rendering"],
+      "references": [
+        {
+          "title": "Fetching Data: With loading.js",
+          "url": "https://nextjs.org/docs/app/getting-started/fetching-data#with-loadingjs"
+        },
+        {
+          "title": "loading.js",
+          "url": "https://nextjs.org/docs/app/api-reference/file-conventions/loading"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The page passes a promise to the Client Component `Posts` without awaiting it, and `Posts` reads it with `use`. What does the user see?",
+      "code": {
+        "lang": "tsx",
+        "source": "// app/blog/page.tsx\nexport default function Page() {\n  const posts = getPosts();\n  return (\n    <Suspense fallback={<p>Loading…</p>}>\n      <Posts posts={posts} />\n    </Suspense>\n  );\n}\n\n// app/ui/posts.tsx (a \"use client\" file)\nexport function Posts({ posts }: { posts: Promise<Post[]> }) {\n  const all = use(posts);\n  return <PostList items={all} />;\n}"
+      },
+      "options": [
+        "An error, because a promise can't be passed as a prop from a Server to a Client Component",
+        "The fallback first, then the list once the promise resolves and its data streams in",
+        "Nothing until getPosts resolves, since the server waits for every promise first",
+        "The fallback first, then the list after Posts refetches the posts from the browser"
+      ],
+      "correct": [1],
+      "explanation": "React can **serialize a promise** across the server-client boundary. The page starts `getPosts()` on the server without blocking, React's `use` suspends `Posts` until the value arrives, and the nearest `<Suspense>` shows its fallback meanwhile. The resolved data streams to the browser in the same response, with no second request.",
+      "difficulty": "medium",
+      "tags": ["data-fetching", "server-components"],
+      "references": [
+        {
+          "title": "Fetching Data: Streaming data with the use API",
+          "url": "https://nextjs.org/docs/app/getting-started/fetching-data#streaming-data-with-the-use-api"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With Cache Components enabled in Next.js 16, how do you cache the result of an async function that queries a database, so later requests reuse it?",
+      "options": [
+        "Add the use cache directive at the top of the function body",
+        "Wrap the function in React's cache function, which keeps results between requests",
+        "Export const revalidate = 3600 from the page that calls the function",
+        "Add use server at the top of the function so the server stores its result"
+      ],
+      "correct": [0],
+      "explanation": "**`\"use cache\"`** caches an async function's return value, keyed by its arguments, and pairs with `cacheLife` to set how long it lives. `React.cache` only dedupes calls within a single request. The `revalidate` route segment export belongs to the previous caching model and isn't available once Cache Components is on. `\"use server\"` makes a client-callable Server Function, not a cache.",
+      "difficulty": "easy",
+      "tags": ["caching"],
+      "references": [
+        {
+          "title": "use cache",
+          "url": "https://nextjs.org/docs/app/api-reference/directives/use-cache"
+        },
+        {
+          "title": "Caching: Data-level caching",
+          "url": "https://nextjs.org/docs/app/getting-started/caching#data-level-caching"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: With Cache Components, wrapping a component in `<Suspense>` doesn't make it dynamic by itself; a component that only does synchronous work still ends up in the prerendered static shell.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "`<Suspense>` only gives Next.js somewhere to show a **fallback** while async work streams. What makes content request-time is the work itself: uncached data or runtime APIs such as `cookies()`. Synchronous work completes during prerendering wherever it sits. And reading `cookies()` inside a boundary streams only that subtree, unlike the previous model, where it made the whole route dynamic.",
+      "difficulty": "hard",
+      "tags": ["caching", "rendering"],
+      "references": [
+        {
+          "title": "Caching: Streaming uncached data",
+          "url": "https://nextjs.org/docs/app/getting-started/caching#streaming-uncached-data"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A cached function calls `cacheLife(\"hours\")`: revalidate after 1 hour, expire after 1 day. On a self-hosted server that still holds the entry, a request arrives when the entry is 2 hours old. What happens?",
+      "options": [
+        "The request waits while the function runs again, then receives the fresh result",
+        "The stale entry is served right away, and the function runs again in the background",
+        "The stale entry is served, and nothing is refreshed until the 1 day expire time",
+        "The entry was dropped at 1 hour, so this is a cache miss that blocks like a first visit"
+      ],
+      "correct": [1],
+      "explanation": "Past **`revalidate`**, the next request gets the cached value immediately and triggers a background refresh (stale-while-revalidate). **`expire`** is the outer limit: once an entry goes that long without being requested, the next request must wait for fresh content. The profile's third value, `stale`, is how long the browser reuses the result without asking the server.",
+      "difficulty": "hard",
+      "tags": ["caching"],
+      "references": [
+        {
+          "title": "cacheLife: revalidate",
+          "url": "https://nextjs.org/docs/app/api-reference/functions/cacheLife#revalidate"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A CMS calls this Route Handler whenever an article changes. What's wrong with it in Next.js 16?",
+      "code": {
+        "lang": "ts",
+        "source": "import { updateTag } from \"next/cache\";\n\nexport async function POST(request: Request) {\n  const { slug } = await request.json();\n  updateTag(`article-${slug}`);\n  return Response.json({ ok: true });\n}"
+      },
+      "options": [
+        "Nothing: updateTag immediately expires the tag from any server code, Route Handlers included",
+        "Route Handlers can't invalidate any cache, so the CMS has to trigger a Server Action",
+        "updateTag only works in Server Actions and throws here; use revalidateTag with a profile",
+        "updateTag returns a promise, and without await the response is sent before it finishes"
+      ],
+      "correct": [2],
+      "explanation": "**`updateTag`** is for read-your-own-writes inside a Server Action, and calling it anywhere else throws. In a Route Handler such as a webhook, use **`revalidateTag(tag, \"max\")`** to serve stale content while it refreshes, or `revalidateTag(tag, { expire: 0 })` if the data must expire immediately. Both functions return `void`, so there's nothing to await.",
+      "difficulty": "medium",
+      "tags": ["caching"],
+      "references": [
+        {
+          "title": "updateTag",
+          "url": "https://nextjs.org/docs/app/api-reference/functions/updateTag"
+        },
+        {
+          "title": "revalidateTag",
+          "url": "https://nextjs.org/docs/app/api-reference/functions/revalidateTag"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A Server Action saves a new comment, then calls `revalidateTag(\"comments\", \"max\")`. The author sees the list without their comment. What is the recommended fix?",
+      "options": [
+        "Call updateTag('comments') instead, so the action's re-render waits for fresh data",
+        "Call revalidateTag('comments') without a profile, which is the recommended form in Next.js 16",
+        "Call cacheTag('comments') again inside the action so the tag points at the new data",
+        "Add cacheLife('seconds') inside the action so that its result is cached for less time"
+      ],
+      "correct": [0],
+      "explanation": "`revalidateTag` with `\"max\"` is **stale-while-revalidate**: it marks the tag stale, the next read still gets the old value, and the action's response includes no re-render. **`updateTag`** expires the tag immediately and re-renders the current route in the same response, so the author sees their own write. The one-argument `revalidateTag(tag)` is deprecated, and `cacheTag` and `cacheLife` only work inside a `use cache` scope.",
+      "difficulty": "hard",
+      "tags": ["caching", "server-actions"],
+      "references": [
+        {
+          "title": "Server Actions: Choosing a cache update",
+          "url": "https://nextjs.org/docs/app/guides/server-actions#choosing-a-cache-update"
+        },
+        {
+          "title": "updateTag",
+          "url": "https://nextjs.org/docs/app/api-reference/functions/updateTag"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With Cache Components enabled, what happens when this cached component renders?",
+      "code": {
+        "lang": "tsx",
+        "source": "import { cookies } from \"next/headers\";\n\nasync function Recommendations() {\n  \"use cache\";\n  const region = (await cookies()).get(\"region\")?.value ?? \"us\";\n  const items = await getRecommendations(region);\n  return <ProductGrid items={items} />;\n}"
+      },
+      "options": [
+        "Next.js adds the cookie to the cache key automatically, so each region gets its own entry",
+        "The cookie is read once at build time, so every visitor gets that one region's result",
+        "It works, but Next.js skips the cache for this component on every request",
+        "It throws: a cached scope can't call cookies(), so read it outside and pass region in"
+      ],
+      "correct": [3],
+      "explanation": "Cached functions **can't read runtime APIs** such as `cookies()`, `headers()` or `searchParams`, and the rule follows the call stack into any helper they call. Read the value in an uncached component (inside `<Suspense>`) and pass it as an argument: `<Recommendations region={region} />`. Arguments become part of the cache key, so each region gets its own entry. For the rare case where you can't refactor, there is `\"use cache: private\"`.",
+      "difficulty": "hard",
+      "tags": ["caching"],
+      "references": [
+        {
+          "title": "use cache: Request-time APIs",
+          "url": "https://nextjs.org/docs/app/api-reference/directives/use-cache#request-time-apis"
+        },
+        {
+          "title": "Caching: Passing runtime values to cached functions",
+          "url": "https://nextjs.org/docs/app/getting-started/caching#passing-runtime-values-to-cached-functions"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these become part of a `use cache` function's cache key? Select all that apply.",
+      "options": [
+        "The arguments it's called with",
+        "Variables it captures from an enclosing scope",
+        "An ID derived from the function's location in the codebase",
+        "The incoming request's cookies",
+        "The URL of the page that called it"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "Besides the build ID, the key combines a **function ID** (a hash of where the function lives and its signature) with its **serialized arguments**. Variables captured from an outer scope are bound as arguments too, so they count. Cookies can't be read inside a cached scope at all, and the calling page's URL isn't an input: two pages that call the function with the same arguments share one entry.",
+      "difficulty": "hard",
+      "tags": ["caching"],
+      "references": [
+        {
+          "title": "use cache: Cache keys",
+          "url": "https://nextjs.org/docs/app/api-reference/directives/use-cache#cache-keys"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these invoke a Server Action defined with `\"use server\"`? Select all that apply.",
+      "options": [
+        "Passing it to a form's action prop",
+        "Passing it to a button's formAction prop",
+        "Calling it in a Client Component's onClick handler",
+        "Sending a GET request to the page that uses it",
+        "Calling it from proxy.ts, where it still runs as a Server Action"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "Server Actions are invoked from **forms** (`action`, `formAction`) or from **client code** such as event handlers and effects, wrapped in a transition. Behind the scenes each call is a **POST** request, and only POST can invoke one. Proxy doesn't apply directive transforms, so an action imported there runs as an ordinary function.",
+      "difficulty": "medium",
+      "tags": ["server-actions"],
+      "references": [
+        {
+          "title": "Mutating Data: Invoking Server Functions",
+          "url": "https://nextjs.org/docs/app/getting-started/mutating-data#invoking-server-functions"
+        },
+        {
+          "title": "use server",
+          "url": "https://nextjs.org/docs/app/api-reference/directives/use-server"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: A Server Action used only by a form on an admin-only page doesn't need its own authorization check, because other users never see the form.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "A Server Action is a **public POST endpoint**: anyone who can send the same request can call it, whatever the UI shows. Hiding the form is not a security boundary. Authenticate and authorize inside every action (or in the data access layer it calls), and validate its inputs as untrusted.",
+      "difficulty": "easy",
+      "tags": ["server-actions"],
+      "references": [
+        {
+          "title": "Server Actions: Security",
+          "url": "https://nextjs.org/docs/app/guides/server-actions#security"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "When the insert succeeds, this action still doesn't navigate to `/posts`. Why?",
+      "code": {
+        "lang": "ts",
+        "source": "\"use server\";\n\nimport { redirect } from \"next/navigation\";\n\nexport async function createPost(formData: FormData) {\n  try {\n    await db.post.create({ data: { title: String(formData.get(\"title\")) } });\n    redirect(\"/posts\");\n  } catch {\n    return { error: \"Could not save the post\" };\n  }\n}"
+      },
+      "options": [
+        "redirect only works while rendering a Server Component, so an action must return a URL",
+        "redirect must be returned, as in return redirect('/posts'), or Next.js ignores it",
+        "An action must call revalidatePath before redirect, or the navigation is cancelled",
+        "redirect works by throwing, and the catch block swallows that and returns the error"
+      ],
+      "correct": [3],
+      "explanation": "**`redirect` throws** a framework control-flow error that Next.js catches to perform the navigation. Inside `try`, your `catch` gets it first, so the action returns `{ error }` and nothing navigates. Call `redirect` after the `try/catch`. It's typed `never`, so no `return` is needed, and calling `revalidatePath` first is about fresh data on the destination, not about whether the redirect happens.",
+      "difficulty": "hard",
+      "tags": ["server-actions", "rendering"],
+      "references": [
+        {
+          "title": "redirect: Behavior",
+          "url": "https://nextjs.org/docs/app/api-reference/functions/redirect#behavior"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A Client Component needs to call a mutation that runs on the server. Where do you define the Server Function?",
+      "options": [
+        "In a separate file that starts with use server, imported into the Client Component",
+        "Inline in the Client Component, with use server as the first line of the function body",
+        "In the same file, by adding use server on the line right after use client",
+        "In a Route Handler, because Client Components can't call Server Functions"
+      ],
+      "correct": [0],
+      "explanation": "Server Functions **can't be defined in Client Components**. Put them in a module with `\"use server\"` at the top, which marks every exported async function as a Server Function, and import them into the Client Component. Alternatively, a Server Component can define one inline and pass it down as a prop.",
+      "difficulty": "easy",
+      "tags": ["server-actions"],
+      "references": [
+        {
+          "title": "Mutating Data: Client Components",
+          "url": "https://nextjs.org/docs/app/getting-started/mutating-data#client-components"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A Client Component calls three independent Server Actions with `await Promise.all([a(), b(), c()])`. How does Next.js run them?",
+      "options": [
+        "In parallel, because each action is sent as its own POST request",
+        "One at a time: the client sends actions sequentially, so b waits for a and c for b",
+        "Batched into a single POST request that runs all three on the server in parallel",
+        "In parallel, but the re-rendered UI from each is applied in the order the calls were made"
+      ],
+      "correct": [1],
+      "explanation": "Next.js **dispatches Server Actions one at a time per client**, which keeps each re-rendered server tree consistent with the action that produced it. `Promise.all` therefore doesn't parallelize them. The server itself doesn't queue anything, so for parallel work do it inside one action, fetch in parallel from a Server Component, or use a Route Handler for reads.",
+      "difficulty": "hard",
+      "tags": ["server-actions"],
+      "references": [
+        {
+          "title": "Server Actions: Sequential dispatch on the client",
+          "url": "https://nextjs.org/docs/app/guides/server-actions#sequential-dispatch-on-the-client"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Next.js 16, which file runs code before a request completes, the feature that earlier versions called Middleware?",
+      "options": [
+        "middleware.ts inside the app folder, exporting a function named middleware",
+        "proxy.ts at the project root (or in src), exporting a function named proxy",
+        "app/proxy/route.ts, a Route Handler that receives every request first",
+        "instrumentation.ts, whose register function intercepts each incoming request"
+      ],
+      "correct": [1],
+      "explanation": "Next.js 16 renamed Middleware to **Proxy**: the file is `proxy.ts` at the same level as `app` (the project root or `src`), and it exports `proxy` or a default function. `middleware.ts` is deprecated, and a codemod renames both the file and the function. Only one proxy file is supported per project, though it can import logic from other modules.",
+      "difficulty": "easy",
+      "tags": ["proxy"],
+      "references": [
+        {
+          "title": "Proxy",
+          "url": "https://nextjs.org/docs/app/getting-started/proxy"
+        },
+        {
+          "title": "proxy.js: Migration to Proxy",
+          "url": "https://nextjs.org/docs/app/api-reference/file-conventions/proxy#migration-to-proxy"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "After this `proxy.ts` ships, signed-out visitors see the `/login` page without its CSS or images. Why?",
+      "code": {
+        "lang": "ts",
+        "source": "import { NextResponse, type NextRequest } from \"next/server\";\n\nexport function proxy(request: NextRequest) {\n  const session = request.cookies.get(\"session\");\n  if (!session && request.nextUrl.pathname !== \"/login\") {\n    return NextResponse.redirect(new URL(\"/login\", request.url));\n  }\n  return NextResponse.next();\n}"
+      },
+      "options": [
+        "NextResponse.next() drops the Content-Type header from every response it passes through",
+        "Proxy only runs for page routes, so asset requests skip it and arrive without the session cookie",
+        "With no matcher, Proxy also runs on _next/static files and images, and redirects them too",
+        "request.cookies is empty on asset requests, so the browser blocks them as cross-origin"
+      ],
+      "correct": [2],
+      "explanation": "Without a **`matcher`** in an exported `config`, Proxy runs on every request: pages, but also `_next/static` bundles, `_next/image` optimizations and files in `public/`. Here each stylesheet and image request is redirected to `/login` too. Export a matcher, typically a negative lookahead that excludes those paths. Matcher values must be constants so they can be analyzed at build time.",
+      "difficulty": "medium",
+      "tags": ["proxy"],
+      "references": [
+        {
+          "title": "proxy.js: Matcher",
+          "url": "https://nextjs.org/docs/app/api-reference/file-conventions/proxy#matcher"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these are good uses of Proxy in Next.js 16? Select all that apply.",
+      "options": [
+        "Rewriting a share of visitors to a variant page for an A/B test",
+        "Redirecting to /login when no session cookie is present, as an optimistic check",
+        "Adding security headers to a subset of routes",
+        "Running the full authorization check that guards each Server Action",
+        "Caching slow database lookups with fetch's next.revalidate option"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "Proxy suits fast decisions based on the request: **rewrites, redirects and headers**, including optimistic auth redirects based on a cookie. It isn't meant for slow data fetching or full authorization. Server Actions are POSTs to the route that uses them, so a matcher change can silently skip them; check auth inside each action. `fetch` caching options don't cache anything in Proxy.",
+      "difficulty": "medium",
+      "tags": ["proxy", "server-actions"],
+      "references": [
+        {
+          "title": "Proxy",
+          "url": "https://nextjs.org/docs/app/getting-started/proxy"
+        },
+        {
+          "title": "Authentication: Optimistic checks with Proxy",
+          "url": "https://nextjs.org/docs/app/guides/authentication#optimistic-checks-with-proxy-optional"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In `app/blog/[slug]/page.tsx`, no post exists for the requested slug. Which call renders `app/blog/[slug]/not-found.tsx`?",
+      "options": [
+        "throw new Error('Not found'), which Next.js maps to a 404",
+        "return null, so Next.js knows the page has no content",
+        "notFound() from next/navigation",
+        "return Response.json(null, { status: 404 }) from the page"
+      ],
+      "correct": [2],
+      "explanation": "**`notFound()`** throws a special error that Next.js handles by rendering the nearest `not-found.tsx`. A plain `Error` goes to the nearest `error.tsx` instead, and returning `null` renders an empty page as a success. Pages return JSX, not `Response` objects; those come from Route Handlers.",
+      "difficulty": "easy",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "notFound",
+          "url": "https://nextjs.org/docs/app/api-reference/functions/not-found"
+        },
+        {
+          "title": "Error Handling: Not found",
+          "url": "https://nextjs.org/docs/app/getting-started/error-handling#not-found"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An app has `app/error.tsx`, `app/dashboard/error.tsx`, `app/dashboard/layout.tsx` and `app/dashboard/page.tsx`. Which error boundary catches an error thrown while rendering the dashboard layout?",
+      "options": [
+        "app/error.tsx, because an error.tsx doesn't wrap the layout of its own segment",
+        "app/dashboard/error.tsx, because it sits in the same folder as the layout",
+        "Only app/global-error.tsx, because layout errors always skip ordinary error files",
+        "None, because errors thrown in layouts can't be caught by an error boundary"
+      ],
+      "correct": [0],
+      "explanation": "Each **`error.tsx`** wraps its segment's page, `loading.tsx`, `not-found.tsx` and nested layouts, but not the `layout.tsx` (or `template.tsx`) of its own segment, which renders above it. The error bubbles to the parent segment's boundary, here `app/error.tsx`. `global-error.tsx` exists for errors in the root layout. Error files must be Client Components.",
+      "difficulty": "hard",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "error.js",
+          "url": "https://nextjs.org/docs/app/api-reference/file-conventions/error"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This page exports no `dynamicParams` or other route segment config. What happens when someone visits `/blog/c`?",
+      "code": {
+        "lang": "tsx",
+        "source": "export async function generateStaticParams() {\n  return [{ slug: \"a\" }, { slug: \"b\" }];\n}\n\nexport default async function Page({ params }: PageProps<\"/blog/[slug]\">) {\n  const { slug } = await params;\n  return <Post slug={slug} />;\n}"
+      },
+      "options": [
+        "It returns a 404, because only the slugs listed at build time exist",
+        "It's rendered on demand at request time; a and b were simply prerendered at build",
+        "The build fails, because generateStaticParams has to return every slug the route can serve",
+        "It's served the prerendered HTML of /blog/a until the next deployment"
+      ],
+      "correct": [1],
+      "explanation": "**`generateStaticParams`** lists params to prerender at build time; it doesn't restrict the route. Other slugs are rendered when requested (and with Cache Components, served the App Shell first, then cached). Without Cache Components, `export const dynamicParams = false` turns unlisted slugs into 404s; with them, call `notFound()` when the post doesn't exist.",
+      "difficulty": "medium",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "generateStaticParams",
+          "url": "https://nextjs.org/docs/app/api-reference/functions/generate-static-params"
+        },
+        {
+          "title": "dynamicParams",
+          "url": "https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config/dynamicParams"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Next.js 16, which `next/image` prop preloads a hero image that is the page's Largest Contentful Paint element?",
+      "options": [
+        "priority, which preloads the image and is still the recommended prop",
+        "fetchPriority set to high, which preloads the image and also turns off lazy loading",
+        "placeholder set to blur, which loads the full image before the page renders",
+        "preload, which adds a link tag to the head so the browser fetches the image early"
+      ],
+      "correct": [3],
+      "explanation": "Next.js 16 deprecated `priority` in favor of **`preload`**, which inserts a preload `<link>` in the `<head>`. If you only need to turn off lazy loading for an above-the-fold image, use `loading=\"eager\"`. `fetchPriority=\"high\"` raises the request's priority but doesn't disable lazy loading, and `placeholder=\"blur\"` only shows a blurred preview while the image loads.",
+      "difficulty": "medium",
+      "tags": ["optimizations"],
+      "references": [
+        {
+          "title": "Image Component: preload",
+          "url": "https://nextjs.org/docs/app/api-reference/components/image#preload"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about loading a font with `next/font/google` are true? Select all that apply.",
+      "options": [
+        "The font files are self-hosted with your deployment, so browsers send no requests to Google",
+        "The returned object's className applies the font to an element",
+        "A font that isn't variable, such as Roboto, needs a weight option",
+        "The browser loads the font's stylesheet from fonts.googleapis.com at runtime"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**`next/font`** downloads Google Fonts at build time and serves them from your own domain, which helps privacy and performance and avoids layout shift. You apply a font through the returned `className` (often on `<html>` in the root layout). Variable fonts are recommended; for others, such as Roboto, you must choose a `weight`.",
+      "difficulty": "easy",
+      "tags": ["optimizations"],
+      "references": [
+        {
+          "title": "Font Optimization",
+          "url": "https://nextjs.org/docs/app/getting-started/fonts"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: `<Link>` prefetching is only enabled in production, so you won't see prefetch requests while running `next dev`.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "Next.js prefetches a `<Link>`'s route when the link enters the viewport, but **only in production builds**. To check prefetching, run `next build` and `next start`. `prefetch={false}` turns it off for a link, both on entering the viewport and on hover.",
+      "difficulty": "easy",
+      "tags": ["optimizations"],
+      "references": [
+        {
+          "title": "Link Component: prefetch",
+          "url": "https://nextjs.org/docs/app/api-reference/components/link#prefetch"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Given these two metadata exports, what is the `<title>` of `/about`?",
+      "code": {
+        "lang": "tsx",
+        "source": "// app/layout.tsx\nexport const metadata: Metadata = {\n  title: { template: \"%s | Acme\", default: \"Acme\" },\n};\n\n// app/about/page.tsx\nexport const metadata: Metadata = { title: \"About\" };"
+      },
+      "options": ["About", "Acme", "About | Acme", "Acme | About"],
+      "correct": [2],
+      "explanation": "**`title.template`** applies to titles set in child segments, replacing `%s` with the child's title. `default` is used when a child sets no title, which is why a template requires one. A child can opt out with `title: { absolute: \"About\" }`. The `metadata` export works only in Server Components.",
+      "difficulty": "easy",
+      "tags": ["optimizations"],
+      "references": [
+        {
+          "title": "generateMetadata: template",
+          "url": "https://nextjs.org/docs/app/api-reference/functions/generate-metadata#template"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Next.js 16, how do you build an app with Webpack instead of Turbopack?",
+      "options": [
+        "Run next build --webpack, because Turbopack is now the default for dev and build",
+        "Do nothing: Webpack is still the default, and Turbopack needs the --turbopack flag",
+        "Set bundler to webpack in next.config.ts, which switches every command",
+        "Delete the turbopack key from next.config.ts, which turns Turbopack off"
+      ],
+      "correct": [0],
+      "explanation": "Since Next.js 16, **Turbopack is the default** bundler for `next dev` and `next build`, so the old `--turbopack` flag is unnecessary. Opt out per command with `--webpack`. A plain `next build` that finds a custom `webpack` config fails rather than silently ignoring it: migrate that config, build with `--webpack`, or pass `--turbopack` to ignore it on purpose.",
+      "difficulty": "easy",
+      "tags": ["optimizations"],
+      "references": [
+        {
+          "title": "Turbopack",
+          "url": "https://nextjs.org/docs/app/api-reference/turbopack"
+        },
+        {
+          "title": "Upgrading to Version 16: Turbopack by default",
+          "url": "https://nextjs.org/docs/app/guides/upgrading/version-16#turbopack-by-default"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,904 @@
+{
+  "version": 1,
+  "category": "angular",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "In Angular 22, a `ProfilePage` component wants to render `<app-avatar>` from the standalone `Avatar` component. What makes `Avatar` usable in `ProfilePage`'s template?",
+      "options": [
+        "Declaring Avatar in the declarations array of the app's root NgModule",
+        "Nothing, because the compiler finds any component by its selector",
+        "Adding Avatar to the imports array of ProfilePage's @Component decorator",
+        "Adding Avatar to the providers array of ProfilePage's @Component decorator"
+      ],
+      "correct": [2],
+      "explanation": "Components are **standalone by default** since Angular 19, so a component lists every component, directive and pipe its template uses in its own `imports` array. `declarations` belongs to the NgModule era and only applies to components marked `standalone: false`. `providers` registers injectable services, not template dependencies, and Angular never resolves selectors globally.",
+      "difficulty": "easy",
+      "tags": ["components", "templates"],
+      "references": [
+        {
+          "title": "Anatomy of components: Using components",
+          "url": "https://angular.dev/guide/components#using-components"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens with this component in Angular 22?",
+      "code": {
+        "lang": "ts",
+        "source": "@Component({\n  selector: 'app-greeting',\n  template: `<p>Hello, {{ name() }}</p>`,\n})\nexport class Greeting {\n  name = input('guest');\n\n  reset() {\n    this.name.set('guest');\n  }\n}"
+      },
+      "options": [
+        "It compiles, and reset() overrides the value until the parent binds a new one",
+        "It compiles, but reset() throws at runtime because inputs are frozen objects",
+        "It fails to compile, because the template must read the input as name, not name()",
+        "It fails to compile, because a signal input is read-only and has no set method"
+      ],
+      "correct": [3],
+      "explanation": "`input()` returns an **`InputSignal`**, which is read-only: only the parent's binding writes it, so `this.name.set` is a type error. Reading it as `name()` in the template is correct, since inputs are signals. When the component itself must change the value, use `model()` (which also tells the parent) or a `linkedSignal` derived from the input for a local override.",
+      "difficulty": "medium",
+      "tags": ["components", "signals"],
+      "references": [
+        {
+          "title": "Inputs: Reading inputs",
+          "url": "https://angular.dev/guide/components/inputs#reading-inputs"
+        },
+        {
+          "title": "Inputs: Model inputs",
+          "url": "https://angular.dev/guide/components/inputs#model-inputs"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A parent renders `<app-toggle [(pressed)]=\"darkMode\" />`. When `flip()` runs, which event does the two-way binding receive from `Toggle`?",
+      "code": {
+        "lang": "ts",
+        "source": "@Component({\n  selector: 'app-toggle',\n  template: `<button (click)=\"flip()\">{{ pressed() ? 'On' : 'Off' }}</button>`,\n})\nexport class Toggle {\n  pressed = model(false);\n\n  flip() {\n    this.pressed.update((value) => !value);\n  }\n}"
+      },
+      "options": [
+        "pressedChange, an output named after the model plus a Change suffix",
+        "change, a generic output that every model() input emits on",
+        "pressedUpdate, an output that fires whenever update() is called on it",
+        "None, since the parent shares the same signal instance by reference"
+      ],
+      "correct": [0],
+      "explanation": "A **`model()`** input is an input plus an implicit output named after it with a `Change` suffix, here `pressedChange`. `[(pressed)]` is shorthand for `[pressed]=\"darkMode\"` together with `(pressedChange)=\"darkMode = $event\"`, so the parent's value updates whenever the component calls `set` or `update`. The parent does not share the signal object; it receives the new value through that event.",
+      "difficulty": "medium",
+      "tags": ["components", "signals"],
+      "references": [
+        {
+          "title": "Inputs: Implicit change events",
+          "url": "https://angular.dev/guide/components/inputs#implicit-change-events"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: An event emitted with Angular's `output()` bubbles up the DOM like a native event, so any ancestor component can bind to it.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "**Angular custom events do not bubble.** Only the template that renders the component's element can listen with `(eventName)=\"…\"`. To get the event further up, the parent must re-emit it through its own output, or the components can share state through an injected service. Native DOM events such as `click` do bubble, which is where the misconception comes from.",
+      "difficulty": "easy",
+      "tags": ["components"],
+      "references": [
+        {
+          "title": "Custom events with outputs",
+          "url": "https://angular.dev/guide/components/outputs"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A page renders `<app-expander><app-heavy-chart /></app-expander>`, and the user never clicks Details. What happens to `HeavyChart`?",
+      "code": {
+        "lang": "ts",
+        "source": "@Component({\n  selector: 'app-expander',\n  template: `\n    <button (click)=\"open.set(!open())\">Details</button>\n    @if (open()) {\n      <ng-content />\n    }\n  `,\n})\nexport class Expander {\n  open = signal(false);\n}"
+      },
+      "options": [
+        "It is never created, because the @if block keeps the ng-content slot out of the view",
+        "It is still instantiated, though nothing is shown inside the expander",
+        "It is created on the first click and destroyed again each time the expander closes",
+        "Compilation fails, because ng-content is not allowed inside a control flow block"
+      ],
+      "correct": [1],
+      "explanation": "Projected content belongs to the **parent's view**, and Angular always instantiates content projected into an `<ng-content>` placeholder, even when that placeholder is hidden. So `HeavyChart` is constructed up front and its DOM simply isn't attached. That's why the docs say not to wrap `<ng-content>` in `@if`, `@for` or `@switch`. To create content lazily, the parent can wrap it in `@defer`, or the expander can accept an `ng-template` and render it on demand.",
+      "difficulty": "hard",
+      "tags": ["components", "templates"],
+      "references": [
+        {
+          "title": "Content projection with ng-content",
+          "url": "https://angular.dev/guide/components/content-projection"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which statement increments `count` based on its current value?",
+      "code": {
+        "lang": "ts",
+        "source": "import { signal } from '@angular/core';\n\nconst count = signal(0);"
+      },
+      "options": [
+        "count.value++, which writes through the signal's value property",
+        "count.mutate((value) => value + 1), which edits the stored value in place",
+        "count.update((value) => value + 1), which derives the next value",
+        "count(count() + 1), which calls the signal with the new value"
+      ],
+      "correct": [2],
+      "explanation": "A writable signal is read by **calling it** (`count()`) and written with `set(value)` or `update(fn)`, where `update` computes the next value from the previous one. Calling the signal with an argument does not write it, and `.value` is how Vue refs work, not Angular signals. Angular's `WritableSignal` has no `mutate` method.",
+      "difficulty": "easy",
+      "tags": ["signals"],
+      "references": [
+        {
+          "title": "Signals overview: Writable signals",
+          "url": "https://angular.dev/guide/signals#writable-signals"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this code log?",
+      "code": {
+        "lang": "ts",
+        "source": "const price = signal(10);\nlet runs = 0;\nconst total = computed(() => {\n  runs++;\n  return price() * 2;\n});\n\ntotal();\ntotal();\nprice.set(20);\nprice.set(30);\nconsole.log(total(), runs);"
+      },
+      "options": ["60 and 2", "60 and 3", "60 and 4", "40 and 2"],
+      "correct": [0],
+      "explanation": "A `computed` is **lazy and memoized**. The first `total()` runs the derivation, and the second returns the cached value. `set` only marks `total` as stale; nothing recomputes until the next read, so the two sets cost nothing and the final read runs the derivation once more with the latest price (30). That makes 2 runs, not one per `set` (which would give 3).",
+      "difficulty": "medium",
+      "tags": ["signals"],
+      "references": [
+        {
+          "title": "Signals overview: Computed signals are both lazily evaluated and memoized",
+          "url": "https://angular.dev/guide/signals#computed-signals-are-both-lazily-evaluated-and-memoized"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How many times does the derivation of `label` run in this code?",
+      "code": {
+        "lang": "ts",
+        "source": "const showCount = signal(false);\nconst count = signal(0);\nconst label = computed(() => (showCount() ? `Count: ${count()}` : 'Hidden'));\n\nlabel();\ncount.set(1);\ncount.set(2);\nlabel();"
+      },
+      "options": [
+        "Three times: the first read, then once eagerly for each count.set call",
+        "Twice: count appears in the function, so changing it invalidates label",
+        "Twice: a computed recomputes on every read made outside a template",
+        "Once: count was not read in that run, so label does not depend on it"
+      ],
+      "correct": [3],
+      "explanation": "**Computed dependencies are dynamic**: only the signals actually read during the last run are tracked. With `showCount()` false, the derivation never read `count`, so setting `count` doesn't invalidate `label`, and the second read returns the cached `'Hidden'`. Once `showCount` becomes true, the next run reads `count` and starts tracking it. Merely appearing in the source code doesn't create a dependency.",
+      "difficulty": "hard",
+      "tags": ["signals"],
+      "references": [
+        {
+          "title": "Signals overview: Computed signal dependencies are dynamic",
+          "url": "https://angular.dev/guide/signals#computed-signal-dependencies-are-dynamic"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `effect()` in Angular 22 are true? Select all that apply.",
+      "options": [
+        "An effect runs at least once, so it also sees the signals' initial values",
+        "An effect runs synchronously inside set(), before set() returns",
+        "An effect tracks the signals it read during its most recent run",
+        "An effect is the recommended way to copy one signal's value into another",
+        "Created in a component's constructor, it is destroyed with the component"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "Effects **always run at least once**, track the signals read in their latest run, and run **asynchronously** during change detection, never inside `set()`. An effect created in a component's injection context is a view effect and is destroyed with the component. The docs call effects the last API to reach for: copying state between signals invites `ExpressionChangedAfterItHasBeenChecked` errors and loops, so use `computed` or `linkedSignal` instead.",
+      "difficulty": "medium",
+      "tags": ["signals"],
+      "references": [
+        {
+          "title": "Side effects for non-reactive APIs",
+          "url": "https://angular.dev/guide/signals/effect"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this code log?",
+      "code": {
+        "lang": "ts",
+        "source": "const sizes = signal(['S', 'M', 'L']);\nconst selected = linkedSignal(() => sizes()[0]);\n\nselected.set('L');\nsizes.set(['XS', 'S']);\nconsole.log(selected());"
+      },
+      "options": [
+        "L, because a value set by hand wins over the computation from then on",
+        "XS, because a change to sizes reruns the computation and resets it",
+        "S, because linkedSignal keeps the old choice when it is still in the list",
+        "Nothing, because set throws: a linkedSignal is read-only like computed"
+      ],
+      "correct": [1],
+      "explanation": "A **`linkedSignal`** is writable like `signal`, but whenever its source changes it recomputes, discarding the manual value. `set('L')` holds only until `sizes` changes, then the computation picks `'XS'`. Keeping a still-valid choice is possible, but you write that yourself with the `source`/`computation` form, whose `previous` argument holds the old value.",
+      "difficulty": "medium",
+      "tags": ["signals"],
+      "references": [
+        {
+          "title": "Dependent state with linkedSignal",
+          "url": "https://angular.dev/guide/signals/linked-signal"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Angular 22, `userId` changes from `'1'` to `'2'` while the request for user 1 is still in flight. What does the resource do?",
+      "code": {
+        "lang": "ts",
+        "source": "userId = input<string>();\n\nuser = resource({\n  params: () => {\n    const id = this.userId();\n    return id ? { id } : undefined;\n  },\n  loader: ({ params, abortSignal }) =>\n    fetch(`/api/users/${params.id}`, { signal: abortSignal }).then((r) => r.json()),\n});"
+      },
+      "options": [
+        "It runs both loaders, and whichever response arrives last becomes the value",
+        "It ignores the change until the request for user 1 settles, then loads user 2",
+        "It keeps user 1's request and reports user 2 only after reload() is called",
+        "It aborts user 1's load through abortSignal and calls the loader for user 2"
+      ],
+      "correct": [3],
+      "explanation": "A **resource** reruns its loader whenever `params` changes, and if a load is still running it **aborts** it by firing the `abortSignal` passed to the loader. Handing that signal to `fetch` cancels the HTTP request, so a slow response for user 1 can't overwrite user 2. Separately, when `params` returns `undefined` the loader doesn't run at all and the status is `'idle'`.",
+      "difficulty": "hard",
+      "tags": ["signals"],
+      "references": [
+        {
+          "title": "Async reactivity with resources: Aborting requests",
+          "url": "https://angular.dev/guide/signals/resource#aborting-requests"
+        },
+        {
+          "title": "Async reactivity with resources: Resource loaders",
+          "url": "https://angular.dev/guide/signals/resource#resource-loaders"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the required `track` expression of an Angular `@for` block for?",
+      "options": [
+        "It gives each item an identity so Angular can reuse and move its DOM nodes",
+        "It sets the order in which Angular sorts the items before rendering them",
+        "It names the variable that holds the current item inside the block",
+        "It tells Angular which item properties to watch for changes to re-render"
+      ],
+      "correct": [0],
+      "explanation": "`track` maps each item to a **key** so Angular can keep a relationship between your data and the DOM. When the collection changes, rows whose key is unchanged are kept or moved instead of destroyed and recreated. Pick a unique property such as `item.id`; `$index` suits only static lists, and tracking the item object itself (by reference) is a last resort.",
+      "difficulty": "easy",
+      "tags": ["templates"],
+      "references": [
+        {
+          "title": "Control flow: Repeat content with the @for block",
+          "url": "https://angular.dev/guide/templates/control-flow#repeat-content-with-the-for-block"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Inside this `@for` block, which contextual variables can the template read without declaring them? Select all that apply.",
+      "code": {
+        "lang": "html",
+        "source": "@for (task of tasks(); track task.id) {\n  <li>{{ task.title }}</li>\n} @empty {\n  <li>No tasks</li>\n}"
+      },
+      "options": ["$index", "$count", "$last", "$key", "$parent"],
+      "correct": [0, 1, 2],
+      "explanation": "`@for` always exposes **`$index`, `$count`, `$first`, `$last`, `$even` and `$odd`**, and you can rename them with a `let` segment such as `let i = $index`. There is no `$key` (the key is whatever `track` computes) and no `$parent`; an outer item is reached by its own name, since nested blocks can see the outer template variables.",
+      "difficulty": "medium",
+      "tags": ["templates"],
+      "references": [
+        {
+          "title": "Control flow: Repeat content with the @for block",
+          "url": "https://angular.dev/guide/templates/control-flow#repeat-content-with-the-for-block"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In Angular's `@switch` block, a matching `@case` falls through to the next `@case` unless its block ends with `break`.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "**`@switch` has no fallthrough**, so there is no `break`: Angular renders only the first matching `@case`, or `@default` if none matches. To share one block between several values, write consecutive `@case` lines in front of it. The fallthrough habit comes from JavaScript's `switch` statement.",
+      "difficulty": "easy",
+      "tags": ["templates"],
+      "references": [
+        {
+          "title": "Control flow: Conditionally display content with the @switch block",
+          "url": "https://angular.dev/guide/templates/control-flow#conditionally-display-content-with-the-switch-block"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Chart` is a standalone component, yet the build puts it in the main bundle instead of a lazy chunk. Why?",
+      "code": {
+        "lang": "ts",
+        "source": "@Component({\n  selector: 'app-report',\n  imports: [Chart],\n  template: `\n    @defer (on viewport) {\n      <app-chart />\n    } @placeholder {\n      <p>The chart loads when visible</p>\n    }\n  `,\n})\nexport class Report {\n  chart = viewChild(Chart);\n}"
+      },
+      "options": [
+        "Only the default on idle trigger splits code; on viewport just delays rendering",
+        "The viewChild query references Chart outside the @defer block in this file",
+        "Everything in a component's imports array is always loaded eagerly",
+        "A @placeholder block makes the deferred dependencies load eagerly"
+      ],
+      "correct": [1],
+      "explanation": "A dependency is deferred only if it is **standalone and not referenced outside `@defer` blocks in the same file**. The `viewChild(Chart)` query is such a reference, so the compiler must load `Chart` eagerly. Listing it in `imports` is required and fine, and every trigger, `on viewport` included, loads the chunk lazily. Placeholder blocks only make their own dependencies eager.",
+      "difficulty": "hard",
+      "tags": ["templates"],
+      "references": [
+        {
+          "title": "Deferred loading with @defer: Which dependencies are deferred?",
+          "url": "https://angular.dev/guide/templates/defer#which-dependencies-are-deferred"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A template shows `{{ prices | total }}`, and a click handler runs `this.prices.push(5)` on the plain array field. Why does the displayed total stay the same?",
+      "code": {
+        "lang": "ts",
+        "source": "@Pipe({ name: 'total' })\nexport class TotalPipe implements PipeTransform {\n  transform(items: number[]): number {\n    return items.reduce((sum, n) => sum + n, 0);\n  }\n}"
+      },
+      "options": [
+        "A pure pipe reruns only when its input changes, and push keeps the same array",
+        "Pipe output is cached for the component's lifetime unless the pipe is impure",
+        "Click handlers don't schedule change detection for templates that use pipes",
+        "The template must chain the async pipe after total to see array changes"
+      ],
+      "correct": [0],
+      "explanation": "Pipes are **pure by default**: Angular reruns `transform` only when an input changes by reference, and `push` mutates the same array. Assign a new array (`this.prices = [...this.prices, 5]`, or `update` a signal the same way) and the total refreshes. Marking the pipe `pure: false` also works, but then it runs on every check, which the docs warn can be costly.",
+      "difficulty": "medium",
+      "tags": ["templates", "change-detection"],
+      "references": [
+        {
+          "title": "Pipes: Change detection with pipes",
+          "url": "https://angular.dev/guide/templates/pipes#change-detection-with-pipes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when the user clicks Save?",
+      "code": {
+        "lang": "ts",
+        "source": "@Component({\n  selector: 'app-save-button',\n  template: `<button (click)=\"save()\">Save</button>`,\n})\nexport class SaveButton {\n  save() {\n    const http = inject(HttpClient);\n    http.post('/api/drafts', {}).subscribe();\n  }\n}"
+      },
+      "options": [
+        "The request is sent, since inject() works anywhere inside a component class",
+        "inject() returns null, because services are resolved only during construction",
+        "inject() throws NG0203, because a click handler is not an injection context",
+        "The request is sent, but a new HttpClient instance is created on each click"
+      ],
+      "correct": [2],
+      "explanation": "`inject()` only works in an **injection context**: during construction (constructor and field initializers) of a class Angular creates, in provider factories, and in APIs such as route guards. An event handler runs later, outside that context, so Angular throws error NG0203. Inject in a field instead (`private http = inject(HttpClient);`) and use it in `save()`.",
+      "difficulty": "medium",
+      "tags": ["di"],
+      "references": [
+        {
+          "title": "Injection context",
+          "url": "https://angular.dev/guide/di/dependency-injection-context"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A service is declared with `@Injectable({ providedIn: 'root' })` and appears in no `providers` array. Which statements are true? Select all that apply.",
+      "options": [
+        "Every inject() of it across the app receives the same single instance",
+        "If no code ever injects it, the build can drop it from the bundle",
+        "It must also be listed in bootstrapApplication's providers to be injectable",
+        "Each component that injects it receives its own fresh instance"
+      ],
+      "correct": [0, 1],
+      "explanation": "A root-provided service is available everywhere **without registering it**, as **one shared instance**, and it is **tree-shakable**: if nothing injects it, it's left out of the production bundle. Angular 22's `@Service()` decorator is a shorthand for the same thing. You get a separate instance only by providing the class again, for example in a component's `providers`.",
+      "difficulty": "easy",
+      "tags": ["di"],
+      "references": [
+        {
+          "title": "Creating and using services: How services become available",
+          "url": "https://angular.dev/guide/di/creating-and-using-services#how-services-become-available"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A page renders `<app-counter />` twice, side by side, and the user clicks the first button three times. What do the two buttons show?",
+      "code": {
+        "lang": "ts",
+        "source": "@Injectable()\nexport class CounterStore {\n  count = signal(0);\n}\n\n@Component({\n  selector: 'app-counter',\n  providers: [CounterStore],\n  template: `<button (click)=\"increment()\">{{ store.count() }}</button>`,\n})\nexport class Counter {\n  store = inject(CounterStore);\n\n  increment() {\n    this.store.count.update((n) => n + 1);\n  }\n}"
+      },
+      "options": [
+        "3 and 3, because an @Injectable class is a singleton across the app",
+        "3 and 3, because siblings share their parent's element injector",
+        "An error, because CounterStore has no providedIn and can't be injected",
+        "3 and 0, because each Counter instance gets its own CounterStore"
+      ],
+      "correct": [3],
+      "explanation": "A class listed in a component's **`providers`** is created by that component's element injector, and **every component instance has its own injector**. So each `<app-counter>` gets a separate `CounterStore`, shared only with its own children. `providedIn` isn't needed when the component provides the class itself; a singleton comes from providing it at the root instead.",
+      "difficulty": "medium",
+      "tags": ["di"],
+      "references": [
+        {
+          "title": "Hierarchical injectors: Providing services in @Component",
+          "url": "https://angular.dev/guide/di/hierarchical-dependency-injection#example-providing-services-in-component"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You want to inject a config object described by the `AppConfig` interface. Why does Angular need `new InjectionToken<AppConfig>('app.config')` rather than `AppConfig` itself as the token?",
+      "options": [
+        "Interfaces are erased by the TypeScript compiler, so nothing exists at runtime to look up",
+        "Interfaces can be tokens, but only when the config is provided with useClass",
+        "Angular matches tokens by their description string, so that string must be unique",
+        "An injection token makes the provided config value immutable once the app starts"
+      ],
+      "correct": [0],
+      "explanation": "DI looks providers up by a **runtime key**, and TypeScript interfaces don't exist at runtime. An `InjectionToken` is a real object that carries the type for inference; you provide it with `{ provide: APP_CONFIG, useValue: config }`. Angular identifies the token by its **object reference**, so the description string is only for debugging and two tokens with the same text are still different.",
+      "difficulty": "easy",
+      "tags": ["di"],
+      "references": [
+        {
+          "title": "Defining dependency providers: Can TypeScript interfaces be identifiers for injection?",
+          "url": "https://angular.dev/guide/di/defining-dependency-providers#can-typescript-interfaces-be-identifiers-for-injection"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How many `NewLogger` instances does an `Audit` component end up with?",
+      "code": {
+        "lang": "ts",
+        "source": "@Component({\n  selector: 'app-audit',\n  template: `<p>Audit log</p>`,\n  providers: [NewLogger, { provide: OldLogger, useClass: NewLogger }],\n})\nexport class Audit {\n  newLogger = inject(NewLogger);\n  oldLogger = inject(OldLogger);\n}"
+      },
+      "options": [
+        "One, because useClass points OldLogger at the NewLogger already provided",
+        "Two, because useClass makes its own instance; useExisting would share one",
+        "One, because Angular deduplicates providers that resolve to the same class",
+        "Two, but only because NewLogger is listed before the OldLogger provider"
+      ],
+      "correct": [1],
+      "explanation": "**`useClass`** tells the injector to construct the given class for that token, so `OldLogger` gets its own `NewLogger`, separate from the one for the `NewLogger` token. To make the old token an alias for the same object, use **`useExisting: NewLogger`**. Provider order doesn't matter here, and Angular never merges providers just because they name the same class.",
+      "difficulty": "hard",
+      "tags": ["di"],
+      "references": [
+        {
+          "title": "Defining dependency providers: useClass",
+          "url": "https://angular.dev/guide/di/defining-dependency-providers#useclass"
+        },
+        {
+          "title": "Defining dependency providers: useExisting",
+          "url": "https://angular.dev/guide/di/defining-dependency-providers#useexisting"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a new Angular 22 app created with the CLI, what tells Angular that it needs to run change detection?",
+      "options": [
+        "zone.js, which patches setTimeout, promises and DOM events in every new app",
+        "A dirty-checking loop that compares every binding on each animation frame",
+        "Notifications such as a template signal changing or a bound template listener running",
+        "Explicit ChangeDetectorRef.detectChanges() calls after every state change"
+      ],
+      "correct": [2],
+      "explanation": "**Zoneless is the default since Angular 21**, so new apps ship without zone.js. Angular schedules change detection when it is notified: a signal read in a template changes, a bound template or host listener runs, `markForCheck()` is called (the `async` pipe does this), or `ComponentRef.setInput` is used. Patching browser APIs with zone.js was the default in earlier versions, and you can still opt back in with `provideZoneChangeDetection()`.",
+      "difficulty": "easy",
+      "tags": ["change-detection"],
+      "references": [
+        {
+          "title": "Angular without ZoneJS (Zoneless)",
+          "url": "https://angular.dev/guide/zoneless"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In an Angular 22 app with the default zoneless setup, an OnPush component shows `{{ label }}` (a plain field) and `{{ count() }}` (a signal). Which changes reach the screen with no other trigger? Select all that apply.",
+      "options": [
+        "count.set(5) called inside a setTimeout callback",
+        "this.label = 'Done' assigned inside a setTimeout callback",
+        "this.label = 'Done' assigned synchronously in a (click) handler",
+        "this.label = 'Done' assigned in a listener added with window.addEventListener",
+        "this.label = 'Done' in a setTimeout callback that then calls markForCheck()"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "Without zone.js, Angular only refreshes when **notified**: a template signal changes, a bound listener runs, or `markForCheck()` is called. Setting the signal and calling `markForCheck()` both notify it, and a template listener marks the view dirty when it fires, so a synchronous assignment there is picked up. A plain field written in a timer, or in a listener registered by hand with `addEventListener` (which Angular doesn't know about, unlike a template or host listener), notifies nothing, so it shows up only when something else triggers a check. Signals avoid this whole class of bugs.",
+      "difficulty": "hard",
+      "tags": ["change-detection", "signals"],
+      "references": [
+        {
+          "title": "Angular without ZoneJS (Zoneless)",
+          "url": "https://angular.dev/guide/zoneless"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Angular 22, with no `changeDetection` set on either component, what does the card show after the user clicks Rename?",
+      "code": {
+        "lang": "ts",
+        "source": "@Component({\n  selector: 'app-user-card',\n  template: `<p>{{ user().name }}</p>`,\n})\nexport class UserCard {\n  user = input.required<{ name: string }>();\n}\n\n@Component({\n  selector: 'app-profile',\n  imports: [UserCard],\n  template: `\n    <app-user-card [user]=\"user\" />\n    <button (click)=\"user.name = 'Grace'\">Rename</button>\n  `,\n})\nexport class Profile {\n  user = { name: 'Ada' };\n}"
+      },
+      "options": [
+        "Grace, because the click runs change detection over the whole component tree",
+        "Ada, because the card is OnPush and its input still holds the same object",
+        "Grace, because input signals track changes to the properties of their value",
+        "Ada, because input signals never update after the first binding is set"
+      ],
+      "correct": [1],
+      "explanation": "Since **Angular 22, OnPush is the default** strategy. The click marks `Profile` for check, but `UserCard` is refreshed only if its input changes, compared with `Object.is`, and mutating `name` keeps the same object. The input signal therefore doesn't change either, since it compares by reference. Replace the object (`user = { ...user, name: 'Grace' }`) or keep the data in a signal. In earlier versions, with the old always-check default, the card would have shown Grace.",
+      "difficulty": "medium",
+      "tags": ["change-detection", "components"],
+      "references": [
+        {
+          "title": "Skipping component subtrees",
+          "url": "https://angular.dev/best-practices/skipping-subtrees"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Angular 22, a legacy component relies on being checked on every change detection pass, as the old default did. Which non-deprecated setting gives it that behavior?",
+      "options": [
+        "changeDetection: ChangeDetectionStrategy.CheckAlways",
+        "changeDetection: ChangeDetectionStrategy.Default",
+        "changeDetection: ChangeDetectionStrategy.OnPush",
+        "changeDetection: ChangeDetectionStrategy.Eager"
+      ],
+      "correct": [3],
+      "explanation": "Angular 22 made **OnPush the default** and named the always-check strategy **`Eager`**: the component is checked whenever change detection reaches it. `ChangeDetectionStrategy.Default` still exists as a deprecated alias of `Eager` and is due to be removed. `CheckAlways` is not a member of the enum, and `OnPush` is the very behavior the legacy component can't rely on.",
+      "difficulty": "medium",
+      "tags": ["change-detection"],
+      "references": [
+        {
+          "title": "ChangeDetectionStrategy",
+          "url": "https://angular.dev/api/core/ChangeDetectionStrategy"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In an Angular 22 app using the default change detection setup, a library that waits for `NgZone.onStable` before measuring the DOM never receives that event.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "New apps are **zoneless by default since Angular 21**, and with zoneless change detection `NgZone.onStable` and `onMicrotaskEmpty` **never emit**, so such code waits forever. The replacement is `afterNextRender` to run once after the next render, or `afterEveryRender` for checks that span renders. Both run only in the browser.",
+      "difficulty": "hard",
+      "tags": ["change-detection"],
+      "references": [
+        {
+          "title": "Angular without ZoneJS (Zoneless)",
+          "url": "https://angular.dev/guide/zoneless"
+        },
+        {
+          "title": "afterNextRender",
+          "url": "https://angular.dev/api/core/afterNextRender"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With the default router setup, what does `loadComponent` change for the `admin` route?",
+      "code": {
+        "lang": "ts",
+        "source": "export const routes: Routes = [\n  { path: '', component: Home },\n  {\n    path: 'admin',\n    loadComponent: () => import('./admin/admin').then((m) => m.Admin),\n  },\n];"
+      },
+      "options": [
+        "Admin's code goes into a separate chunk fetched when the route first activates",
+        "Admin is created at startup but rendered only when /admin is visited",
+        "Admin's chunk is downloaded again on every visit to /admin",
+        "Admin's chunk is downloaded in the background right after the app boots"
+      ],
+      "correct": [0],
+      "explanation": "**`loadComponent`** takes a loader that returns `import()`, so the bundler splits `Admin` into its own chunk and the router requests it only when the route first becomes active. Once loaded, the module is cached like any dynamic import. Downloading lazy chunks right after boot happens only if you opt into a preloading strategy such as `PreloadAllModules`. If the file uses a default export, the loader can return the `import()` promise without `.then`.",
+      "difficulty": "easy",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "Route Loading Strategies: Lazily loaded components and routes",
+          "url": "https://angular.dev/guide/routing/loading-strategies#lazily-loaded-components-and-routes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when a signed-out user navigates to a route protected by this guard?",
+      "code": {
+        "lang": "ts",
+        "source": "export const authGuard: CanActivateFn = () => {\n  const auth = inject(Auth);\n  const router = inject(Router);\n  return auth.isLoggedIn() ? true : router.createUrlTree(['/login']);\n};"
+      },
+      "options": [
+        "Navigation is blocked, and the user stays on the current page with no redirect",
+        "The current navigation is cancelled and the router navigates to /login instead",
+        "The protected component renders first, then the router moves the user to /login",
+        "The router throws, because a guard may only return true or false"
+      ],
+      "correct": [1],
+      "explanation": "A guard can return a boolean, or a **`UrlTree` or `RedirectCommand`** to redirect: the router drops the current navigation and starts one to that URL. The component never renders, since guards run before activation. The docs recommend returning a redirect over returning `false` and calling `router.navigate` yourself. Guards run in an injection context, which is why `inject()` works inside them.",
+      "difficulty": "medium",
+      "tags": ["routing", "di"],
+      "references": [
+        {
+          "title": "Control route access with guards: Route guard return types",
+          "url": "https://angular.dev/guide/routing/route-guards#route-guard-return-types"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The app uses `provideRouter(routes, withComponentInputBinding())`, and `products/:id` renders `ProductPage`. What does `id()` return when the user opens `/products/42`?",
+      "code": {
+        "lang": "ts",
+        "source": "@Component({\n  selector: 'app-product-page',\n  template: `<h1>Product {{ id() }}</h1>`,\n})\nexport class ProductPage {\n  id = input<string>();\n}"
+      },
+      "options": [
+        "The number 42, converted because the segment is numeric",
+        "undefined, because path params are only available from ActivatedRoute",
+        "The string '42', bound from the :id path parameter",
+        "An Observable that emits '42' each time the parameter changes"
+      ],
+      "correct": [2],
+      "explanation": "**`withComponentInputBinding()`** binds route state to inputs with matching names: query parameters, path and matrix parameters, static route `data` and resolver results. URL parameters arrive as **strings**; add an input `transform` such as `numberAttribute` if you want a number. The input updates when the parameter changes, as a plain signal value, not an Observable.",
+      "difficulty": "medium",
+      "tags": ["routing", "components"],
+      "references": [
+        {
+          "title": "withComponentInputBinding",
+          "url": "https://angular.dev/api/router/withComponentInputBinding"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`load()` takes three seconds. What does the user see during those seconds after clicking a link to `/products/7`?",
+      "code": {
+        "lang": "ts",
+        "source": "export const productResolver: ResolveFn<Product> = (route) =>\n  inject(Products).load(route.paramMap.get('id')!);\n\nexport const routes: Routes = [\n  {\n    path: 'products/:id',\n    component: ProductPage,\n    resolve: { product: productResolver },\n  },\n];"
+      },
+      "options": [
+        "ProductPage at once with product undefined, updated when the data arrives",
+        "An empty outlet, since the router removes the old page before resolving",
+        "The previous page, because navigation waits until the resolver finishes",
+        "ProductPage's @placeholder block, which the router shows while resolving"
+      ],
+      "correct": [2],
+      "explanation": "A **resolver runs before the route activates**, and navigation is blocked until it completes, so the old page stays on screen and `ProductPage` is created with its data ready. For slow data, show navigation feedback from router events, set a timeout, or use non-blocking route resources so the page can render a skeleton right away. If the resolver errors and nothing handles it, the navigation fails.",
+      "difficulty": "hard",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "Route data resolvers: Navigation loading considerations",
+          "url": "https://angular.dev/guide/routing/data-resolvers#navigation-loading-considerations"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does a user see at `/about`?",
+      "code": {
+        "lang": "ts",
+        "source": "export const routes: Routes = [\n  { path: '', component: Home },\n  { path: '**', component: NotFound },\n  { path: 'about', component: About },\n];"
+      },
+      "options": [
+        "About, because the router picks the most specific matching path",
+        "About, because the ** route is used only when nothing else matches",
+        "An error at startup, because the ** route must be the last entry",
+        "NotFound, because the router uses the first route that matches"
+      ],
+      "correct": [3],
+      "explanation": "The router uses a **first-match-wins** strategy, walking the array in order. `**` matches any URL, so every route after it is unreachable and `/about` renders `NotFound`. That's why wildcard routes go at the end, with more specific routes before less specific ones. Angular doesn't rank routes by specificity and doesn't reject this configuration.",
+      "difficulty": "easy",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "Define routes: How Angular matches URLs",
+          "url": "https://angular.dev/guide/routing/define-routes#how-angular-matches-urls"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the main difference between reactive forms and template-driven forms?",
+      "options": [
+        "Reactive forms validate on every keystroke; template-driven ones only on submit",
+        "Template-driven forms need zone.js, while reactive forms work zoneless",
+        "Reactive forms create the form model explicitly in the class with FormControl",
+        "Template-driven forms are typed, while reactive form values are always any"
+      ],
+      "correct": [2],
+      "explanation": "In **reactive forms** you build the model yourself in the component class (`FormGroup`, `FormControl`), and the data flow between view and model is synchronous. **Template-driven forms** create the model implicitly through directives such as `ngModel`, with asynchronous data flow. Both validate as values change by default, and since Angular 14 it's reactive forms that are strictly typed.",
+      "difficulty": "easy",
+      "tags": ["forms"],
+      "references": [
+        {
+          "title": "Forms overview: Setting up the form model",
+          "url": "https://angular.dev/guide/forms#setting-up-the-form-model"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this code log?",
+      "code": {
+        "lang": "ts",
+        "source": "const name = new FormControl('Ada');\n\nname.setValue('Grace');\nname.reset();\nconsole.log(name.value);"
+      },
+      "options": [
+        "'Ada', because reset() restores the value the control was created with",
+        "null, because a control without nonNullable resets to null",
+        "'', because reset() clears a string control to an empty string",
+        "'Grace', because reset() only clears the dirty and touched flags"
+      ],
+      "correct": [1],
+      "explanation": "By default `reset()` sets a control's value to **`null`**, which is why typed forms infer `new FormControl('Ada')` as `FormControl<string | null>`. Pass `{ nonNullable: true }` (or build the form with `NonNullableFormBuilder`) and `reset()` restores the initial value, `'Ada'`, instead. The docs warn that flipping this option changes runtime behavior, not only types.",
+      "difficulty": "medium",
+      "tags": ["forms"],
+      "references": [
+        {
+          "title": "Strictly typed reactive forms: Nullability",
+          "url": "https://angular.dev/guide/forms/typed-forms#nullability"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "While the field is still empty, what is the state of this control?",
+      "code": {
+        "lang": "ts",
+        "source": "const username = new FormControl('', {\n  validators: [Validators.required],\n  asyncValidators: [usernameAvailable],\n});"
+      },
+      "options": [
+        "INVALID with a required error, and usernameAvailable is not called",
+        "PENDING, while the async validator checks whether the empty name is free",
+        "INVALID only after both validators, which run in parallel, have finished",
+        "VALID until usernameAvailable responds, then INVALID with its errors"
+      ],
+      "correct": [0],
+      "explanation": "Angular runs **async validators only if all sync validators pass**, to avoid needless server calls. The empty value fails `Validators.required`, so the control is `INVALID` with `{ required: true }` and `usernameAvailable` never runs. Once the user types a name, the sync check passes, the status becomes `PENDING`, and the async result decides between `VALID` and `INVALID`.",
+      "difficulty": "medium",
+      "tags": ["forms"],
+      "references": [
+        {
+          "title": "Validate form input: Validator functions",
+          "url": "https://angular.dev/guide/forms/form-validation#validator-functions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With Angular 22 Signal Forms, the user types `ada@example.com` into this input. What does `model()` return afterward?",
+      "code": {
+        "lang": "ts",
+        "source": "@Component({\n  selector: 'app-login',\n  imports: [FormField],\n  template: `<input type=\"email\" [formField]=\"loginForm.email\" />`,\n})\nexport class Login {\n  model = signal({ email: '' });\n  loginForm = form(this.model);\n}"
+      },
+      "options": [
+        "{ email: '' }, because form() copies the model once and keeps its own state",
+        "{ email: '' }, because [formField] writes values back only on blur by default",
+        "{ email: '' }, until a submit handler copies the field values into the model",
+        "{ email: 'ada@example.com' }, because the form writes edits into the model"
+      ],
+      "correct": [3],
+      "explanation": "In **Signal Forms** the form model is the writable signal you pass to `form()`; the field tree reads from it and writes to it. Typing into an input bound with `[formField]` updates the model signal, and calling `model.set(...)` updates the fields, so there is no separate copy to sync by hand. Reactive forms, by contrast, keep their value inside the `FormControl` objects.",
+      "difficulty": "medium",
+      "tags": ["forms", "signals"],
+      "references": [
+        {
+          "title": "Form models: How data flows",
+          "url": "https://angular.dev/guide/forms/signals/models#how-data-flows"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about the Observable returned by `http.get('/api/users')` are true? Select all that apply.",
+      "options": [
+        "No request is sent until something subscribes to it",
+        "Subscribing to it twice sends two requests to the server",
+        "Like a Promise, its request starts as soon as get() is called",
+        "It keeps emitting fresh data whenever the server's users change",
+        "Unsubscribing before the response arrives aborts the request"
+      ],
+      "correct": [0, 1, 4],
+      "explanation": "`HttpClient` returns **cold** Observables: nothing happens until a subscription, and each subscription sends its own request. Unsubscribing early aborts the in-flight request, and once the response arrives the Observable usually completes; it doesn't stream later changes. That's the key difference from a Promise, which starts eagerly and can't be cancelled.",
+      "difficulty": "easy",
+      "tags": ["rxjs"],
+      "references": [
+        {
+          "title": "Making requests: HTTP Observables",
+          "url": "https://angular.dev/guide/http/making-requests#http-observables"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `users` are true? Select all that apply.",
+      "code": {
+        "lang": "ts",
+        "source": "@Component({\n  selector: 'app-users',\n  template: `<p>{{ users()?.length }} users</p>`,\n})\nexport class Users {\n  private http = inject(HttpClient);\n  users = toSignal(this.http.get<User[]>('/api/users'));\n}"
+      },
+      "options": [
+        "Its type is Signal<User[] | undefined>, since no initialValue is given",
+        "The request is sent only when the template first reads users()",
+        "It unsubscribes automatically when the Users component is destroyed",
+        "If the request fails, reading users() throws that error",
+        "It has to move to ngOnInit, because toSignal can't run in a field initializer"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "`toSignal` **subscribes immediately** (so the request starts at construction, not on first read) and returns `undefined` until the first emission, hence the `| undefined` unless you pass `initialValue`. It needs an injection context, which a field initializer is, and it unsubscribes when the component is destroyed. An error from the Observable is rethrown when the signal is read.",
+      "difficulty": "hard",
+      "tags": ["rxjs", "signals"],
+      "references": [
+        {
+          "title": "Signals interop: Create a signal from an RxJS Observable with toSignal",
+          "url": "https://angular.dev/ecosystem/rxjs-interop#create-a-signal-from-an-rxjs-observable-with-tosignal"
+        },
+        {
+          "title": "Signals interop: Error and completion",
+          "url": "https://angular.dev/ecosystem/rxjs-interop#error-and-completion"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: When a component that renders `{{ prices$ | async }}` is destroyed, the `async` pipe unsubscribes from `prices$` on its own.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "The **`async` pipe** subscribes to an Observable or Promise, returns its latest value, marks the component for check on each emission, and **unsubscribes automatically** when the component is destroyed. If the expression starts pointing at a different Observable, it drops the old subscription and subscribes to the new one. That's why it (or `toSignal`) is the recommended way to consume Observables in templates.",
+      "difficulty": "easy",
+      "tags": ["rxjs"],
+      "references": [
+        {
+          "title": "AsyncPipe",
+          "url": "https://angular.dev/api/common/AsyncPipe"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The user types `an`, then types `ang` while the request for `an` is still pending. What does `switchMap` do?",
+      "code": {
+        "lang": "ts",
+        "source": "results$ = this.searchTerms.pipe(\n  switchMap((term) => this.http.get<Hit[]>(`/api/search?q=${term}`)),\n);"
+      },
+      "options": [
+        "It keeps both requests and emits each result in arrival order",
+        "It queues ang and sends it after the first request completes",
+        "It drops ang, because the first request is still in flight",
+        "It cancels the pending request and emits only the results for ang"
+      ],
+      "correct": [3],
+      "explanation": "**`switchMap`** unsubscribes from the previous inner Observable when a new value arrives, and unsubscribing from an `HttpClient` request aborts it, so stale results can't overwrite newer ones. The other options describe its siblings: `mergeMap` keeps both, `concatMap` queues, and `exhaustMap` ignores new values while busy. That makes `switchMap` the usual choice for typeahead search.",
+      "difficulty": "hard",
+      "tags": ["rxjs"],
+      "references": [
+        {
+          "title": "switchMap",
+          "url": "https://rxjs.dev/api/operators/switchMap"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `takeUntilDestroyed()` do in this component?",
+      "code": {
+        "lang": "ts",
+        "source": "@Component({ selector: 'app-clock', template: `{{ now() }}` })\nexport class Clock {\n  now = signal(new Date());\n\n  constructor() {\n    interval(1000)\n      .pipe(takeUntilDestroyed())\n      .subscribe(() => this.now.set(new Date()));\n  }\n}"
+      },
+      "options": [
+        "It completes the interval when Clock is destroyed, so the timer stops",
+        "It delays the first tick until the component has finished rendering",
+        "Nothing extra, since Angular ends every subscription of a destroyed component",
+        "It pauses the interval while Clock is off screen and resumes it later"
+      ],
+      "correct": [0],
+      "explanation": "**`takeUntilDestroyed`** completes the stream when the surrounding component, directive or service is destroyed, like `takeUntil` without a hand-made Subject. Angular does not clean up manual `subscribe` calls for you, so without it the interval would keep running and holding the component. Called outside an injection context, it needs a `DestroyRef` argument.",
+      "difficulty": "easy",
+      "tags": ["rxjs"],
+      "references": [
+        {
+          "title": "Unsubscribing with takeUntilDestroyed",
+          "url": "https://angular.dev/ecosystem/rxjs-interop/take-until-destroyed"
+        }
+      ]
+    }
+  ]
+}

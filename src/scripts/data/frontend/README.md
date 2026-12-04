@@ -9,8 +9,8 @@ React (with the 15 legacy questions, `../react-legacy.json`) and Next.js moved h
 - React 19 (the app runs 19.3), including Actions, `use`, `useActionState`, `useOptimistic`, the React Compiler and Server Components.
 - Next.js 16 App Router: the version this repo runs, 16.5, whose docs are in `node_modules/next/dist/docs/`. Read them; they are newer than most training data.
 - TypeScript 5.9.
-- Vue 3 (Composition API, `<script setup>`).
-- Angular 20+ (standalone components, signals, built-in control flow, zoneless change detection). Confirm against angular.dev.
+- Vue 3.5 (Composition API, `<script setup>`), Pinia, and the current Vue Router (5 on router.vuejs.org; pin the version where 4 and 5 differ).
+- Angular 22 (standalone components, signals, built-in control flow; zoneless by default since 21, OnPush by default since 22; `linkedSignal`, `resource`/`httpResource` and Signal Forms stable).
 - Redux Toolkit 2, Zustand 5, TanStack Query 5.
 - Tailwind CSS 4 (CSS-first config with `@theme`).
 
@@ -25,7 +25,7 @@ React (with the 15 legacy questions, `../react-legacy.json`) and Next.js moved h
 | [FAQGURU/FAQGURU](https://github.com/FAQGURU/FAQGURU) (react, redux, vuejs, angular, typeScript topics)       | MIT       | Adapt                                     |
 | [yangshun/front-end-interview-handbook](https://github.com/yangshun/front-end-interview-handbook)             | MIT       | Adapt                                     |
 
-**Reference hosts:** `react.dev`, `nextjs.org`, `typescriptlang.org`, `vuejs.org`, `angular.dev`, `redux.js.org`, `redux-toolkit.js.org`, `tanstack.com`, `zustand.docs.pmnd.rs`, `tailwindcss.com`, `developer.mozilla.org`.
+**Reference hosts:** `react.dev`, `nextjs.org`, `typescriptlang.org`, `vuejs.org`, `angular.dev`, `rxjs.dev`, `redux.js.org`, `redux-toolkit.js.org`, `tanstack.com`, `zustand.docs.pmnd.rs`, `tailwindcss.com`, `developer.mozilla.org`.
 
 **Code:** `tsx`/`jsx` for React and Next.js, `ts` for TypeScript and Angular (inline templates), `vue` for Vue, `html` and `css` for Tailwind.
 
@@ -118,3 +118,22 @@ Don't repeat the legacy topics (`../react-legacy.json`: JSX basics, props, `useS
 - `layout` (5): flex and grid utilities, `gap`, `space-*` vs. `gap`.
 - `practices` (4): class composition (`clsx`, `tailwind-merge` conflicts), extracting components vs. `@apply`, class detection (no dynamic class names).
 - `performance` (3): only generating used classes, how scanning works.
+
+## Attribution and provenance
+
+The questions were written with AI assistance for DevQuiz, against the official docs. A separate agent then fact-checked each file: it compiled TypeScript with `tsc`, ran React, Vue, Angular signals, Redux Toolkit, Zustand and TanStack Query code, compiled Tailwind classes, and checked computed styles in Chromium. A maintainer reviewed a sample. The Next.js questions follow the Next 16.5 docs bundled in `node_modules/next/dist/docs/`.
+
+A few questions were adapted from **[FAQGURU/FAQGURU](https://github.com/FAQGURU/FAQGURU)** (MIT, © 2018-Present FAQGURU), rewritten for current versions and corrected against the docs:
+
+- `topics/en/vuejs.md`:
+  - computed vs. method
+  - calling a child component's function (became `defineExpose`)
+  - one-way data flow (became mutating a prop)
+  - communication channels (became the claim that emitted events don't bubble)
+- `topics/en/angular.md`:
+  - route guards (became a functional `CanActivateFn` returning a `UrlTree`)
+  - pipes (became pure pipes)
+  - Promise vs. Observable (became the cold `HttpClient` Observable)
+  - services (became a root-provided service)
+
+Everything else is original. The 15 questions in `../react-legacy.json` come from the React quiz DevQuiz grew out of.

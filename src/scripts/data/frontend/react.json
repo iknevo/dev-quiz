@@ -1,0 +1,590 @@
+{
+  "version": 1,
+  "category": "react",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "In React, what happens during the **render** step, before React commits anything?",
+      "options": [
+        "React writes the changed elements into the DOM",
+        "The browser paints the updated pixels to the screen",
+        "React calls your components to work out what the UI should look like",
+        "React destroys and recreates the component's DOM nodes"
+      ],
+      "correct": [2],
+      "explanation": "**Rendering** means React calling your component functions to compute the JSX they return, and comparing it with the previous result. Nothing touches the DOM yet: in the **commit** step React applies only the minimal changes it calculated, and the browser paints afterwards. That's why a re-render that produces the same output changes no DOM nodes at all.",
+      "difficulty": "easy",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Render and Commit",
+          "url": "https://react.dev/learn/render-and-commit#step-2-react-renders-your-components"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This app runs as a **development build** with Strict Mode on. What do the two badges show on first load?",
+      "code": {
+        "lang": "jsx",
+        "source": "let created = 0;\n\nfunction Badge() {\n  created = created + 1;\n  return <span>#{created}</span>;\n}\n\nexport default function App() {\n  return (\n    <StrictMode>\n      <Badge />\n      <Badge />\n    </StrictMode>\n  );\n}"
+      },
+      "options": ["#1 and #2", "#2 and #4", "#1 and #3", "#2 and #3"],
+      "correct": [1],
+      "explanation": "In development, **Strict Mode calls each component function twice** to expose impure rendering. `Badge` changes a variable outside itself, so each badge bumps `created` twice and the page shows what each badge's second call returned: #2 and #4, just like the \"Guest #2, #4, #6\" result in react.dev's Keeping Components Pure. A production build calls each component once and shows #1 and #2, which is exactly the kind of difference Strict Mode is meant to surface. The fix is to keep rendering pure, for example by passing the number as a prop.",
+      "difficulty": "hard",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Keeping Components Pure",
+          "url": "https://react.dev/learn/keeping-components-pure#detecting-impure-calculations-with-strict-mode"
+        },
+        {
+          "title": "<StrictMode>",
+          "url": "https://react.dev/reference/react/StrictMode#fixing-bugs-found-by-double-rendering-in-development"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Clicking the button updates `count`. Without the React Compiler, does `Title` render again, given that its `text` prop never changes?",
+      "code": {
+        "lang": "jsx",
+        "source": "function Title({ text }) {\n  console.log(\"Title rendered\");\n  return <h1>{text}</h1>;\n}\n\nexport default function App() {\n  const [count, setCount] = useState(0);\n  return (\n    <>\n      <Title text=\"Scoreboard\" />\n      <button onClick={() => setCount(count + 1)}>{count}</button>\n    </>\n  );\n}"
+      },
+      "options": [
+        "Yes: when a component renders, React renders the components it returns too",
+        "No: React skips every child whose props are the same as last time",
+        "No: React only renders again the components that read count",
+        "Yes, but only in development builds with Strict Mode on"
+      ],
+      "correct": [0],
+      "explanation": "A state update re-renders the component that owns the state, and **by default React then renders every component it returns**, recursively, whether or not their props changed. Skipping a child with unchanged props is an opt-in optimization (`memo`, or the React Compiler doing it for you). Rendering `Title` again is cheap here, and since its output is identical, the commit changes nothing in the DOM.",
+      "difficulty": "easy",
+      "tags": ["rendering", "memo"],
+      "references": [
+        {
+          "title": "Render and Commit",
+          "url": "https://react.dev/learn/render-and-commit#step-2-react-renders-your-components"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: calling `setCount(count)` with the value `count` already holds makes React re-render the component and all of its children.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "If the new value is identical to the current one by **`Object.is`**, React skips re-rendering the component and its children. (It may occasionally still call the component itself before bailing out, but the children are skipped.) This is also why mutating an object and passing the same object back to the setter doesn't update the screen: React sees the same reference.",
+      "difficulty": "medium",
+      "tags": ["rendering", "state"],
+      "references": [
+        {
+          "title": "useState: caveats of set functions",
+          "url": "https://react.dev/reference/react/useState#setstate-caveats"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`score` is `0`. After one click runs this handler, what is logged, and what does the next render show?",
+      "code": {
+        "lang": "jsx",
+        "source": "function handleClick() {\n  setScore(score + 1);\n  setScore(score + 1);\n  console.log(score);\n}"
+      },
+      "options": [
+        "Logs 2, and the next render shows 2",
+        "Logs 0, and the next render shows 2",
+        "Logs 1, and the next render shows 1",
+        "Logs 0, and the next render shows 1"
+      ],
+      "correct": [3],
+      "explanation": "**State is a snapshot**: inside this render's handler, `score` is always `0`. Both calls ask for `0 + 1`, so the next render shows 1, and the `console.log` still sees the old value because a set function only changes what `useState` returns on the *next* render. Logging 2 assumes the variable updates in place, as a plain variable would.",
+      "difficulty": "medium",
+      "tags": ["state"],
+      "references": [
+        {
+          "title": "State as a Snapshot",
+          "url": "https://react.dev/learn/state-as-a-snapshot#rendering-takes-a-snapshot-in-time"
+        },
+        {
+          "title": "useState: logging gives me the old value",
+          "url": "https://react.dev/reference/react/useState#ive-updated-the-state-but-logging-gives-me-the-old-value"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`n` starts at `1`. What does the next render show after this handler runs?",
+      "code": {
+        "lang": "jsx",
+        "source": "function handleClick() {\n  setN((n) => n + 2);\n  setN(10);\n  setN((n) => n * 2);\n}"
+      },
+      "options": ["10", "6", "20", "24"],
+      "correct": [2],
+      "explanation": "React puts every set call in a **queue** and processes it in order during the next render. An updater function receives the result of the step before it, while a plain value means \"replace with this\" and discards what came earlier: 1 becomes 3, then 10, then 20. The answer 6 forgets that `setN(10)` replaces the queued result.",
+      "difficulty": "hard",
+      "tags": ["state"],
+      "references": [
+        {
+          "title": "Queueing a Series of State Updates",
+          "url": "https://react.dev/learn/queueing-a-series-of-state-updates#what-happens-if-you-update-state-after-replacing-it"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In React 19, how many times does this component re-render when the timeout fires?",
+      "code": {
+        "lang": "jsx",
+        "source": "function handleClick() {\n  setTimeout(() => {\n    setName(\"Ada\");\n    setAge(36);\n  }, 1000);\n}"
+      },
+      "options": [
+        "Twice, because each set function call triggers its own render",
+        "Once, because updates inside timeouts are batched automatically",
+        "Twice, because only updates in React event handlers are batched",
+        "Not at all, because state set outside a handler is ignored"
+      ],
+      "correct": [1],
+      "explanation": "Since React 18, **automatic batching** groups state updates from timeouts, promises and native event handlers into one re-render, not just updates inside React event handlers. Before React 18 this code rendered twice, which is where the \"only event handlers are batched\" belief comes from. If you ever need the DOM updated between the two calls, `flushSync` forces it.",
+      "difficulty": "medium",
+      "tags": ["state", "rendering"],
+      "references": [
+        {
+          "title": "React v18.0: automatic batching",
+          "url": "https://react.dev/blog/2022/03/29/react-v18#new-feature-automatic-batching"
+        },
+        {
+          "title": "Queueing a Series of State Updates",
+          "url": "https://react.dev/learn/queueing-a-series-of-state-updates#react-batches-state-updates"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "`todos` is an array in state. Which updates correctly add `item` to it? Select all that apply.",
+      "options": [
+        "setTodos([...todos, item])",
+        "todos.push(item); setTodos(todos)",
+        "setTodos(todos.concat(item))",
+        "setTodos((prev) => [...prev, item])",
+        "setTodos(todos.push(item))"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "Treat arrays in state as **read-only** and pass the setter a new array: spread and `concat` both create one, and the updater form does the same from the latest queued value. `push` mutates the existing array, so passing the same array back fails the `Object.is` check and React skips the render. `setTodos(todos.push(item))` is worse still: `push` returns the new length, so the state becomes a number.",
+      "difficulty": "easy",
+      "tags": ["state"],
+      "references": [
+        {
+          "title": "Updating Arrays in State",
+          "url": "https://react.dev/learn/updating-arrays-in-state#adding-to-an-array"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This Effect clears the comment draft whenever `userId` changes. What do the React docs recommend instead?",
+      "code": {
+        "lang": "jsx",
+        "source": "function ProfilePage({ userId }) {\n  const [comment, setComment] = useState(\"\");\n\n  useEffect(() => {\n    setComment(\"\");\n  }, [userId]);\n\n  // ...\n}"
+      },
+      "options": [
+        "Render it as <ProfilePage key={userId} /> so each user gets fresh state",
+        "Move the reset into useLayoutEffect so the old draft never paints",
+        "Derive comment with useMemo keyed on userId instead of storing it",
+        "Add comment to the dependency array so the Effect sees the latest draft"
+      ],
+      "correct": [0],
+      "explanation": "Giving the component a **`key`** tells React that a different user means a different component, so it resets the state of the component and all its children automatically. The Effect version first renders with the stale draft and then renders again, and every stateful child would need its own reset. `useLayoutEffect` hides the flash but keeps the extra render and the repeated logic.",
+      "difficulty": "medium",
+      "tags": ["effects", "state"],
+      "references": [
+        {
+          "title": "You Might Not Need an Effect",
+          "url": "https://react.dev/learn/you-might-not-need-an-effect#resetting-all-state-when-a-prop-changes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a production build, `ChatRoom` mounts with `roomId` \"general\" and then re-renders with \"travel\". What is logged, in order?",
+      "code": {
+        "lang": "jsx",
+        "source": "function ChatRoom({ roomId }) {\n  useEffect(() => {\n    console.log(\"connect \" + roomId);\n    return () => console.log(\"disconnect \" + roomId);\n  }, [roomId]);\n\n  return <h1>{roomId}</h1>;\n}"
+      },
+      "options": [
+        "connect general, connect travel, disconnect general",
+        "connect general, disconnect travel, connect travel",
+        "connect general, connect travel, and no disconnect until unmount",
+        "connect general, disconnect general, connect travel"
+      ],
+      "correct": [3],
+      "explanation": "When a dependency changes, React runs the **previous Effect's cleanup** first, then the new Effect, and runs the last cleanup on unmount. The cleanup is a closure from the render that created it, so it still sees \"general\", not \"travel\". In development, Strict Mode would add one extra connect and disconnect right after mounting.",
+      "difficulty": "medium",
+      "tags": ["effects"],
+      "references": [
+        {
+          "title": "Synchronizing with Effects",
+          "url": "https://react.dev/learn/synchronizing-with-effects#step-3-add-cleanup-if-needed"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What bug does the `ignore` flag in this Effect prevent?",
+      "code": {
+        "lang": "jsx",
+        "source": "useEffect(() => {\n  let ignore = false;\n  fetchResults(query).then((json) => {\n    if (!ignore) setResults(json);\n  });\n  return () => {\n    ignore = true;\n  };\n}, [query]);"
+      },
+      "options": [
+        "The request being sent twice when Strict Mode re-runs the Effect",
+        "The browser keeping the HTTP request open after the component unmounts",
+        "A slow response for an earlier query overwriting a later query's results",
+        "An infinite loop where setResults makes the Effect run again"
+      ],
+      "correct": [2],
+      "explanation": "Responses can arrive out of order, so typing \"hel\" then \"hello\" could show the \"hel\" results last: a **race condition**. When `query` changes, the cleanup marks the old Effect's flag, and its late response is dropped. The flag cancels nothing: in development Strict Mode still sends two requests, and the network request still completes (an `AbortController` would actually abort it).",
+      "difficulty": "hard",
+      "tags": ["effects"],
+      "references": [
+        {
+          "title": "You Might Not Need an Effect: fetching data",
+          "url": "https://react.dev/learn/you-might-not-need-an-effect#fetching-data"
+        },
+        {
+          "title": "Synchronizing with Effects: fetching data",
+          "url": "https://react.dev/learn/synchronizing-with-effects#fetching-data"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The linter's missing-dependency warning on this Effect was ignored. What does the screen show after five seconds?",
+      "code": {
+        "lang": "jsx",
+        "source": "function Timer() {\n  const [seconds, setSeconds] = useState(0);\n\n  useEffect(() => {\n    const id = setInterval(() => {\n      setSeconds(seconds + 1);\n    }, 1000);\n    return () => clearInterval(id);\n  }, []);\n\n  return <p>{seconds}</p>;\n}"
+      },
+      "options": [
+        "5, because the interval reads the latest seconds on every tick",
+        "1, because the interval keeps the seconds from the first render",
+        "0, because state set inside setInterval doesn't trigger a render",
+        "10, because Strict Mode runs two intervals in development"
+      ],
+      "correct": [1],
+      "explanation": "With `[]` the Effect runs once, so its interval callback is a **stale closure** over the first render, where `seconds` is `0`. Every tick calls `setSeconds(0 + 1)`, so the screen goes to 1 and stays there. The fix is `setSeconds((s) => s + 1)`, which no longer reads `seconds`, so `[]` becomes honest. Strict Mode's extra setup is cleaned up before the second one runs, so only one interval is active.",
+      "difficulty": "medium",
+      "tags": ["effects", "state"],
+      "references": [
+        {
+          "title": "Removing Effect Dependencies",
+          "url": "https://react.dev/learn/removing-effect-dependencies#why-is-suppressing-the-dependency-linter-so-dangerous"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A click handler runs `countRef.current = countRef.current + 1`, where `countRef` comes from `useRef(0)`. What happens?",
+      "options": [
+        "The value changes right away, and the component does not re-render",
+        "The component re-renders, just as it would after a state update",
+        "The value stays the same until the next render, like a state snapshot",
+        "React throws, because current is read-only outside of Effects"
+      ],
+      "correct": [0],
+      "explanation": "A ref is a plain mutable object that React keeps between renders, and **changing `ref.current` never triggers a re-render**. That makes refs right for values the UI doesn't show, such as timer IDs or DOM nodes, and wrong for anything rendered: the screen would stay stale. For the same reason, don't read or write `ref.current` during rendering.",
+      "difficulty": "easy",
+      "tags": ["refs"],
+      "references": [
+        {
+          "title": "Referencing Values with Refs",
+          "url": "https://react.dev/learn/referencing-values-with-refs#differences-between-refs-and-state"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In React 19, what else does `SearchInput` need so the button can focus its input?",
+      "code": {
+        "lang": "jsx",
+        "source": "function SearchInput({ placeholder, ref }) {\n  return <input placeholder={placeholder} ref={ref} />;\n}\n\nexport default function Toolbar() {\n  const inputRef = useRef(null);\n  return (\n    <>\n      <SearchInput ref={inputRef} placeholder=\"Search\" />\n      <button onClick={() => inputRef.current.focus()}>Focus</button>\n    </>\n  );\n}"
+      },
+      "options": [
+        "A forwardRef wrapper, since function components can't receive ref",
+        "A prop renamed to inputRef, since React reserves the name ref",
+        "A useImperativeHandle call that exposes a focus method",
+        "Nothing: React 19 passes ref to function components as a prop"
+      ],
+      "correct": [3],
+      "explanation": "Starting in React 19, **`ref` is a regular prop for function components**, so `SearchInput` can hand it straight to the `<input>`. Before React 19, `ref` was stripped from props and you needed `forwardRef`, which still works but is no longer necessary and is planned for deprecation. `useImperativeHandle` is only for exposing a custom object instead of the DOM node.",
+      "difficulty": "easy",
+      "tags": ["refs"],
+      "references": [
+        {
+          "title": "React v19: ref as a prop",
+          "url": "https://react.dev/blog/2024/12/05/react-19#ref-as-a-prop"
+        },
+        {
+          "title": "forwardRef",
+          "url": "https://react.dev/reference/react/forwardRef"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Without the React Compiler, typing in the input still re-renders `ResultsList` on every keystroke. Why?",
+      "code": {
+        "lang": "jsx",
+        "source": "const ResultsList = memo(function ResultsList({ items, onSelect }) {\n  // expensive rendering\n});\n\nfunction Search({ items }) {\n  const [query, setQuery] = useState(\"\");\n  return (\n    <>\n      <input value={query} onChange={(e) => setQuery(e.target.value)} />\n      <ResultsList items={items} onSelect={(id) => console.log(id)} />\n    </>\n  );\n}"
+      },
+      "options": [
+        "memo only skips renders caused by context, not by a parent",
+        "memo compares props deeply, and items is too large to compare",
+        "onSelect is a new function on every render, so memo sees a changed prop",
+        "A memo component always renders again when its parent's state changes"
+      ],
+      "correct": [2],
+      "explanation": "`memo` skips a render only when every prop is the same by **`Object.is`**, and an arrow function written in JSX is a new function on each render of `Search`. Wrap it in `useCallback` (or define it outside the component) so the reference stays stable. `memo` does a shallow comparison, never a deep one, which is exactly why new object and function references defeat it.",
+      "difficulty": "medium",
+      "tags": ["memo"],
+      "references": [
+        {
+          "title": "memo: minimizing props changes",
+          "url": "https://react.dev/reference/react/memo#minimizing-props-changes"
+        },
+        {
+          "title": "useCallback: skipping re-rendering of components",
+          "url": "https://react.dev/reference/react/useCallback#skipping-re-rendering-of-components"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which call caches exactly what `useCallback(fn, deps)` caches?",
+      "options": [
+        "useEffect(fn, deps), without the cleanup",
+        "useMemo(() => fn, deps)",
+        "useMemo(fn, deps)",
+        "useRef(fn), updated whenever deps change"
+      ],
+      "correct": [1],
+      "explanation": "`useCallback` caches **the function itself**, which is the same as `useMemo` returning that function: `useMemo(() => fn, deps)`. `useMemo(fn, deps)` is the classic mix-up: it *calls* `fn` and caches its result. Both return the cached value until a dependency changes.",
+      "difficulty": "easy",
+      "tags": ["memo"],
+      "references": [
+        {
+          "title": "useCallback: how is it related to useMemo?",
+          "url": "https://react.dev/reference/react/useCallback#how-is-usecallback-related-to-usememo"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about the React Compiler, with its default settings, are true? Select all that apply.",
+      "options": [
+        "It runs at build time and adds memoization to components and hooks",
+        "Existing useMemo and useCallback calls can stay and still work",
+        "It replaces the virtual DOM with direct DOM updates, like Svelte",
+        "It removes the need for dependency arrays in useEffect",
+        "It memoizes every function in the app, including plain utilities"
+      ],
+      "correct": [0, 1],
+      "explanation": "The **React Compiler** is a build-time tool that automatically memoizes components and hooks, so most hand-written `memo`, `useMemo` and `useCallback` become unnecessary. Existing calls keep working as escape hatches, and the docs suggest leaving them in place unless you test the removal. It keeps React's usual rendering and reconciliation, Effects still declare their dependencies, and by default (`compilationMode: \"infer\"`) it only compiles components and hooks, not plain utility functions.",
+      "difficulty": "medium",
+      "tags": ["memo"],
+      "references": [
+        {
+          "title": "Introduction to React Compiler",
+          "url": "https://react.dev/learn/react-compiler/introduction"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In React 19, what class names do the two buttons get?",
+      "code": {
+        "lang": "jsx",
+        "source": "const ThemeContext = createContext(\"light\");\n\nfunction Button() {\n  const theme = useContext(ThemeContext);\n  return <button className={theme}>OK</button>;\n}\n\nexport default function App() {\n  return (\n    <>\n      <ThemeContext value=\"dark\">\n        <Button />\n      </ThemeContext>\n      <Button />\n    </>\n  );\n}"
+      },
+      "options": [
+        "dark, then light",
+        "dark, then dark",
+        "light, then light",
+        "dark, then undefined"
+      ],
+      "correct": [0],
+      "explanation": "`useContext` reads the **closest provider above** the component, and falls back to the default passed to `createContext` when there is none. Only the first button sits inside a provider, so it gets dark and the second gets light. In React 19 you can render `<ThemeContext value=…>` as the provider directly; `<ThemeContext.Provider>` still works but is slated for deprecation.",
+      "difficulty": "easy",
+      "tags": ["context"],
+      "references": [
+        {
+          "title": "useContext",
+          "url": "https://react.dev/reference/react/useContext#returns"
+        },
+        {
+          "title": "React v19: <Context> as a provider",
+          "url": "https://react.dev/blog/2024/12/05/react-19#context-as-a-provider"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`lastSeen` changes every minute, while `user` rarely changes. Without the React Compiler, what re-renders each time `lastSeen` changes?",
+      "code": {
+        "lang": "jsx",
+        "source": "const AuthContext = createContext(null);\n\nfunction AuthProvider({ children }) {\n  const [user, setUser] = useState(null);\n  const [lastSeen, setLastSeen] = useState(Date.now());\n  // an Effect calls setLastSeen once a minute\n\n  return <AuthContext value={{ user, setUser }}>{children}</AuthContext>;\n}"
+      },
+      "options": [
+        "Only AuthProvider, because user and setUser inside the value are unchanged",
+        "AuthProvider and its whole subtree, whether or not they read AuthContext",
+        "Only the components that read AuthContext, but not AuthProvider itself",
+        "AuthProvider and every component that reads AuthContext"
+      ],
+      "correct": [3],
+      "explanation": "Each render of `AuthProvider` creates a **new value object**, and React compares context values with `Object.is`, so every component that reads `AuthContext` re-renders even though `user` didn't change. The rest of the subtree is skipped: `children` are the same elements as before. Wrapping the value in `useMemo` (with `[user]`) keeps its reference stable so readers re-render only when `user` changes.",
+      "difficulty": "hard",
+      "tags": ["context", "memo"],
+      "references": [
+        {
+          "title": "useContext: optimizing re-renders",
+          "url": "https://react.dev/reference/react/useContext#optimizing-re-renders-when-passing-objects-and-functions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The first submit succeeds and `count` becomes 1. What does React pass as `prevCount` on the second submit?",
+      "code": {
+        "lang": "jsx",
+        "source": "async function addToCart(prevCount, formData) {\n  await saveItem(formData.get(\"itemId\"));\n  return prevCount + 1;\n}\n\nfunction AddButton() {\n  const [count, formAction, isPending] = useActionState(addToCart, 0);\n  return (\n    <form action={formAction}>\n      <input type=\"hidden\" name=\"itemId\" value=\"42\" />\n      <button disabled={isPending}>Add ({count})</button>\n    </form>\n  );\n}"
+      },
+      "options": [
+        "0, the initial state, on every call",
+        "The FormData from the previous submission",
+        "1, the value the previous call returned",
+        "undefined, since only formData is passed"
+      ],
+      "correct": [2],
+      "explanation": "`useActionState` passes the **previous state** as the action's first argument: the initial state on the first call, then whatever the last call returned. The form's `FormData` becomes the second argument, which is why an action that took `(formData)` alone must change its signature when you wrap it. Calls are queued, so each one receives the result of the one before.",
+      "difficulty": "medium",
+      "tags": ["actions"],
+      "references": [
+        {
+          "title": "useActionState",
+          "url": "https://react.dev/reference/react/useActionState#reduceraction-parameters"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`likes` is 10. The user clicks, and `saveLike` resolves without the parent ever updating `likes`. What does the button show while the Transition is pending, and after it ends?",
+      "code": {
+        "lang": "jsx",
+        "source": "function LikeButton({ likes, saveLike }) {\n  const [optimisticLikes, addLike] = useOptimistic(\n    likes,\n    (current, amount) => current + amount,\n  );\n  const [isPending, startTransition] = useTransition();\n\n  function handleClick() {\n    startTransition(async () => {\n      addLike(1);\n      await saveLike();\n    });\n  }\n\n  return <button onClick={handleClick}>Likes: {optimisticLikes}</button>;\n}"
+      },
+      "options": [
+        "11 while pending, and it stays 11 until the page reloads",
+        "11 while pending, then 10 once the Transition ends",
+        "10 while pending, then 11 once saveLike resolves",
+        "11 while pending, then 10 after React calls the reducer with -1"
+      ],
+      "correct": [1],
+      "explanation": "**Optimistic state only exists while an Action is pending.** Once the Transition ends, `useOptimistic` returns its first argument again, so the button shows whatever `likes` is: still 10 here, because the parent never updated it. There's no undo step: React simply stops applying the optimistic update, and the same happens when the Action throws. The usual pattern is for the Action to update the real state, so the optimistic and real values match when it ends.",
+      "difficulty": "hard",
+      "tags": ["actions"],
+      "references": [
+        {
+          "title": "useOptimistic",
+          "url": "https://react.dev/reference/react/useOptimistic#how-optimistic-state-works"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In React 19, which statements are true when you pass a function to a `<form>`'s `action` prop? Select all that apply.",
+      "options": [
+        "React calls the function with a FormData object of the named fields",
+        "React runs the function inside a Transition",
+        "When the function succeeds, React resets the uncontrolled fields",
+        "The function must call preventDefault to stop a full-page reload",
+        "It only works when the function is a Server Function"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "With a **form Action**, React prevents the native submission itself, calls your function with the form's `FormData`, runs it in a Transition (children can read the pending state with `useFormStatus`), and resets uncontrolled fields once it succeeds. There is no event object, so there is nothing to `preventDefault`. Client functions work as well as Server Functions; frameworks add the server part.",
+      "difficulty": "medium",
+      "tags": ["actions"],
+      "references": [
+        {
+          "title": "<form>",
+          "url": "https://react.dev/reference/react-dom/components/form#handle-form-submission-with-an-action-prop"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Header` is ready, but the code for `Feed` is still downloading. What is on screen?",
+      "code": {
+        "lang": "jsx",
+        "source": "const Feed = lazy(() => import(\"./Feed.jsx\"));\n\nexport default function Home() {\n  return (\n    <Suspense fallback={<PageSpinner />}>\n      <Header />\n      <Suspense fallback={<FeedSkeleton />}>\n        <Feed />\n      </Suspense>\n    </Suspense>\n  );\n}"
+      },
+      "options": [
+        "Header, with FeedSkeleton in place of Feed",
+        "PageSpinner, until both Header and Feed are ready",
+        "Header alone, with nothing where Feed will go",
+        "PageSpinner and FeedSkeleton, one inside the other"
+      ],
+      "correct": [0],
+      "explanation": "Rendering a `lazy` component whose code hasn't loaded **suspends**, and only the **closest `Suspense` boundary** above it shows its fallback. The inner boundary catches `Feed`, so `Header` stays visible next to `FeedSkeleton`. Without the inner boundary, `PageSpinner` would replace `Header` too, since everything under one boundary is revealed together.",
+      "difficulty": "easy",
+      "tags": ["suspense"],
+      "references": [
+        {
+          "title": "<Suspense>",
+          "url": "https://react.dev/reference/react/Suspense#revealing-nested-content-as-it-loads"
+        },
+        {
+          "title": "lazy",
+          "url": "https://react.dev/reference/react/lazy#suspense-for-code-splitting"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in React 19, `use(ThemeContext)` may be called inside an `if` block, which isn't allowed for `useContext`.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "**`use` is not a Hook**, so the rule against calling Hooks conditionally doesn't apply: it can sit inside `if` statements and loops. It still has to be called while a component or Hook renders, and it can't be wrapped in `try`/`catch`. `useContext` must be called unconditionally at the top level.",
+      "difficulty": "easy",
+      "tags": ["suspense", "context"],
+      "references": [
+        {
+          "title": "use",
+          "url": "https://react.dev/reference/react/use#reading-context-with-use"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In React 19, which errors are caught by an error boundary placed above the component? Select all that apply.",
+      "options": [
+        "An error thrown while a child component renders",
+        "A rejected promise read with use in a child",
+        "An error thrown in a function passed to startTransition from useTransition",
+        "An error thrown inside an onClick handler",
+        "An error thrown inside a setTimeout callback"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**Error boundaries** catch errors thrown while React renders their children, and a promise read with `use` that rejects surfaces there too. React 19 also sends errors thrown in a `useTransition` Transition to the nearest boundary. Event handlers and asynchronous callbacks like `setTimeout` run outside rendering, so their errors aren't caught: handle them with `try`/`catch`, or move the error into state. Error boundaries are still class components (`getDerivedStateFromError`); there's no Hook for them.",
+      "difficulty": "hard",
+      "tags": ["suspense"],
+      "references": [
+        {
+          "title": "Catching rendering errors with an Error Boundary",
+          "url": "https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary"
+        },
+        {
+          "title": "use: displaying an error with an Error Boundary",
+          "url": "https://react.dev/reference/react/use#displaying-an-error-with-an-error-boundary"
+        }
+      ]
+    }
+  ]
+}
