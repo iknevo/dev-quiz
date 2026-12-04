@@ -16,7 +16,7 @@ It ships with about 190 questions on React, HTML, CSS, JavaScript, networking, p
 
 - **Questions:** multiple choice with one or several right answers, plus true/false. Many come with highlighted code.
 - **After every answer:** an explanation and "learn more" links (MDN, web.dev, react.dev).
-- **Ways to play:** by category, by topic (tag), by difficulty, or a mixed quiz across every category.
+- **Ways to play:** by category, by topic (tag), by difficulty, or a mixed quiz across a track (Web development, Data, …).
 - **Timed mode:** 30 seconds a question, enforced by the server.
 - Guests can play without an account. Their results move into the account if they sign up.
 
@@ -39,7 +39,7 @@ It ships with about 190 questions on React, HTML, CSS, JavaScript, networking, p
 
 - **Dashboard:** totals, and "questions to fix": the published questions players get wrong most often.
 - **Question editor:** a form with a live preview, draft/published/archived status, duplicate detection, and JSON import and export.
-- **Categories:** create them, publish them and set their order.
+- **Tracks and categories:** group categories into tracks (each with its own section and mixed quiz), publish them and set their order.
 - **Users:** search, change roles, ban with a reason and an end date, and sign a user out everywhere.
 - **Reports inbox:** player reports, to resolve or dismiss.
 - **Review queue:** contributors' proposals, item by item, with a field-by-field diff for edits. Approve, fix it yourself and approve your version, or send it back with a note, then apply all decisions at once. Nothing a contributor writes goes live without approval.
@@ -125,7 +125,8 @@ Sign out and back in, and **Admin** appears in the account menu. To let someone 
 | `bun run test`                  | Vitest unit and integration tests (starts its own in-memory MongoDB)             |
 | `bun run e2e`                   | Playwright: builds the app and runs it against an in-memory MongoDB on port 3123 |
 | `bun run db:indexes`            | Create the MongoDB indexes                                                       |
-| `bun run db:seed`               | Load the categories and questions in `src/scripts/data/`                         |
+| `bun run db:seed`               | Load the tracks, categories and questions in `src/scripts/data/`                 |
+| `bun run db:migrate:tracks`     | Give categories from before tracks a track ("Web development"). Idempotent       |
 | `bun run admin:promote <email>` | Make a user an admin (`--demote` reverses it)                                    |
 
 The tests never touch your own database. The end-to-end run needs Chromium once: `bunx playwright install chromium`.

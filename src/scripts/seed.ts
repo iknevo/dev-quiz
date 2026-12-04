@@ -10,7 +10,7 @@
  */
 import { MongoClient, type ObjectId } from "mongodb";
 
-import { CATEGORIES, SEED_FILES } from "./data/seed-data";
+import { CATEGORIES, SEED_FILES, TRACKS } from "./data/seed-data";
 import {
   importFileSchema,
   importRowSchema,
@@ -18,6 +18,7 @@ import {
 } from "@/features/core/types/import.schema";
 import { contentHash } from "@/features/core/utils/content-hash";
 import { ensureContentIndexes } from "@/features/core/utils/content-indexes";
+import { migrateTracks } from "@/features/core/utils/migrate-tracks";
 import { ensureQuizIndexes } from "@/features/quiz/utils/quiz-indexes";
 
 const uri = process.env.MONGODB_URI;
@@ -42,13 +43,31 @@ try {
   await ensureContentIndexes(db);
   await ensureQuizIndexes(db);
 
+  const tracks = db.collection("tracks");
   const categories = db.collection("categories");
   const now = new Date();
 
-  for (const [order, category] of CATEGORIES.entries()) {
+  for (const [order, track] of TRACKS.entries()) {
+    await tracks.updateOne(
+      { slug: track.slug },
+      { $setOnInsert: { ...track, order, createdAt: now, updatedAt: now } },
+      { upsert: true }
+    );
+  }
+
+  // Databases from before tracks: their categories join the default track.
+  await migrateTracks(db);
+
+  for (const [order, { track: trackSlug, ...category }] of CATEGORIES.entries()) {
+    const track = await tracks.findOne<{ _id: ObjectId }>({ slug: trackSlug });
+
+    if (!track) throw new Error(`Category "${category.slug}": track "${trackSlug}" doesn't exist.`);
+
     await categories.updateOne(
       { slug: category.slug },
-      { $setOnInsert: { ...category, order, createdAt: now, updatedAt: now } },
+      {
+        $setOnInsert: { ...category, trackId: track._id, order, createdAt: now, updatedAt: now },
+      },
       { upsert: true }
     );
   }
@@ -94,7 +113,7 @@ try {
   }
 
   console.info(
-    `Seeded ${dbName}: ${CATEGORIES.length} categories checked, ${inserted} new question(s), ` +
+    `Seeded ${dbName}: ${TRACKS.length} track(s) and ${CATEGORIES.length} categories checked, ${inserted} new question(s), ` +
       `${total - inserted} already there.`
   );
 } finally {

@@ -4,12 +4,17 @@ import "server-only";
 
 import type { ObjectId } from "mongodb";
 
-import { listPlayableCategories } from "@/features/core/server/categories.service";
+import {
+  listPlayableCategories,
+  playableCategoryDocs,
+} from "@/features/core/server/categories.service";
 import {
   attemptsCollection,
   categoriesCollection,
+  tracksCollection,
   userQuestionStatsCollection,
 } from "@/features/core/server/collections";
+import { listPublishedTracks } from "@/features/core/server/tracks.service";
 import type { AttemptMode } from "@/features/core/types/attempt-doc.types";
 import type { CategoryColor, CategoryIconKey } from "@/features/core/types/content.constants";
 import type { PlayableCategory } from "@/features/core/types/content.types";
@@ -130,16 +135,18 @@ export async function getOverview(userId: string): Promise<Overview> {
 }
 
 /**
- * The player's least accurate tags, worst first (at most 5): every answer to a
- * question that is still playable, summed per tag. Only tags with at least
- * WEAK_TOPIC_MIN_ANSWERS answers and accuracy under WEAK_TOPIC_BELOW%.
+ * The player's least accurate topics, worst first (at most 5): every answer to
+ * a question that is still playable, summed per track and tag (a tag can mean
+ * different things in different tracks, and each track has its own mixed
+ * quiz). Only topics with at least WEAK_TOPIC_MIN_ANSWERS answers and accuracy
+ * under WEAK_TOPIC_BELOW%.
  */
 export async function getWeakTopics(userId: string): Promise<WeakTopic[]> {
-  const published = await categoriesCollection()
-    .find({ isPublished: true }, { projection: { _id: 1 } })
-    .toArray();
+  const [playable, tracks] = await Promise.all([playableCategoryDocs(), listPublishedTracks()]);
+  const trackOf = new Map(playable.map((c) => [c._id.toHexString(), c.trackId.toHexString()]));
+  const trackById = new Map(tracks.map((t) => [t.id, { slug: t.slug, name: t.name }]));
   const rows = await userQuestionStatsCollection()
-    .aggregate<{ _id: string; correct: number; answered: number }>([
+    .aggregate<{ _id: { tag: string; categoryId: ObjectId }; correct: number; answered: number }>([
       { $match: { userId } },
       {
         $lookup: {
@@ -148,10 +155,8 @@ export async function getWeakTopics(userId: string): Promise<WeakTopic[]> {
           foreignField: "_id",
           as: "question",
           pipeline: [
-            {
-              $match: { status: "published", categoryId: { $in: published.map((c) => c._id) } },
-            },
-            { $project: { tags: 1 } },
+            { $match: { status: "published", categoryId: { $in: playable.map((c) => c._id) } } },
+            { $project: { tags: 1, categoryId: 1 } },
           ],
         },
       },
@@ -159,17 +164,41 @@ export async function getWeakTopics(userId: string): Promise<WeakTopic[]> {
       { $unwind: "$question.tags" },
       {
         $group: {
-          _id: "$question.tags",
+          _id: { tag: "$question.tags", categoryId: "$question.categoryId" },
           correct: { $sum: "$correctCount" },
           answered: { $sum: { $add: ["$correctCount", "$wrongCount"] } },
         },
       },
-      { $match: { answered: { $gte: WEAK_TOPIC_MIN_ANSWERS } } },
     ])
     .toArray();
 
-  return rows
-    .map((r) => ({ tag: r._id, answered: r.answered, accuracy: ratio(r.correct, r.answered) ?? 0 }))
+  // Fold categories into their track.
+  const topics = new Map<
+    string,
+    { tag: string; trackId: string; correct: number; answered: number }
+  >();
+
+  for (const row of rows) {
+    const trackId = trackOf.get(row._id.categoryId.toHexString());
+
+    if (!trackId) continue;
+
+    const key = `${trackId}\u0000${row._id.tag}`;
+    const topic = topics.get(key) ?? { tag: row._id.tag, trackId, correct: 0, answered: 0 };
+
+    topic.correct += row.correct;
+    topic.answered += row.answered;
+    topics.set(key, topic);
+  }
+
+  return [...topics.values()]
+    .filter((t) => t.answered >= WEAK_TOPIC_MIN_ANSWERS && trackById.has(t.trackId))
+    .map((t) => ({
+      tag: t.tag,
+      answered: t.answered,
+      accuracy: ratio(t.correct, t.answered) ?? 0,
+      track: trackById.get(t.trackId)!,
+    }))
     .filter((t) => t.accuracy < WEAK_TOPIC_BELOW)
     .sort(
       (a, b) => a.accuracy - b.accuracy || b.answered - a.answered || a.tag.localeCompare(b.tag)
@@ -206,14 +235,22 @@ export async function getHistory(userId: string, page: number) {
     attemptsCollection().countDocuments(where),
   ]);
   const categoryIds = docs.flatMap((d) => (d.categoryId ? [d.categoryId] : []));
-  const categories = await categoriesCollection()
-    .find({ _id: { $in: categoryIds } })
-    .toArray();
+  const trackIds = docs.flatMap((d) => (d.trackId ? [d.trackId] : []));
+  const [categories, tracks] = await Promise.all([
+    categoriesCollection()
+      .find({ _id: { $in: categoryIds } })
+      .toArray(),
+    tracksCollection()
+      .find({ _id: { $in: trackIds } })
+      .toArray(),
+  ]);
   const byId = new Map(categories.map((c) => [c._id.toHexString(), c]));
+  const trackById = new Map(tracks.map((t) => [t._id.toHexString(), t]));
 
   const items: HistoryEntry[] = docs.map((d) => {
     const category = d.categoryId ? byId.get(d.categoryId.toHexString()) : undefined;
-    const { name, icon, color } = attemptLabel(d, category ?? null);
+    const track = d.trackId ? trackById.get(d.trackId.toHexString()) : undefined;
+    const { name, icon, color } = attemptLabel(d, category ?? null, track ?? null);
 
     return {
       id: d._id.toHexString(),

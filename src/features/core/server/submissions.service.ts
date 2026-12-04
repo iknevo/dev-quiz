@@ -31,9 +31,11 @@ import {
   oid,
   questionsCollection,
   submissionsCollection,
+  tracksCollection,
   usersCollection,
 } from "./collections";
 import { checkImport, toImportPreview, toQuestion } from "./questions.service";
+import { assertTrack } from "./tracks.service";
 
 export const SUBMISSIONS_PAGE_SIZE = 20;
 
@@ -226,6 +228,7 @@ async function toDetail(doc: SubmissionDoc, authorName?: string | null): Promise
     category: doc.category
       ? {
           fields: doc.category.fields,
+          trackName: await trackNameOf(doc.category.fields.trackId),
           status: doc.category.status,
           note: doc.category.note,
           reviewedAt: doc.category.reviewedAt,
@@ -237,6 +240,17 @@ async function toDetail(doc: SubmissionDoc, authorName?: string | null): Promise
     history: doc.history,
     categoryNames: await categoryNamesFor(doc),
   };
+}
+
+async function trackNameOf(trackId: string | undefined) {
+  if (!trackId || !ObjectId.isValid(trackId)) return null;
+
+  const track = await tracksCollection().findOne(
+    { _id: new ObjectId(trackId) },
+    { projection: { name: 1 } }
+  );
+
+  return track?.name ?? null;
 }
 
 async function authorNames(ids: string[]) {
@@ -421,6 +435,7 @@ export async function submitImport(authorId: string, file: unknown) {
 
 /** Starts a draft: a proposed category that questions are added to before it's submitted. */
 export async function createCategoryDraft(authorId: string, values: ProposedCategoryValues) {
+  await assertTrack(values.trackId, { published: true });
   await assertSlugFree(values.slug);
 
   return insert(authorId, "category", [], {
@@ -543,6 +558,7 @@ export async function reviseCategory(authorId: string, id: string, values: Propo
 
   if (!category) throw notFound();
   if (category.status === "approved") throw badRequest("This category is already live");
+  await assertTrack(values.trackId, { published: true });
   if (values.slug !== category.fields.slug) await assertSlugFree(values.slug, doc._id);
 
   const wasSentBack = category.status === "changes_requested";
@@ -949,13 +965,29 @@ export async function applyDecisions(adminId: string, raw: ApplyDecisionsInput) 
               `The slug "${category.fields.slug}" is taken now. Send the category back.`
             );
 
+          const trackId = ObjectId.isValid(category.fields.trackId ?? "")
+            ? new ObjectId(category.fields.trackId)
+            : null;
+          const track = trackId
+            ? await tracksCollection().findOne(
+                { _id: trackId },
+                { session, projection: { _id: 1 } }
+              )
+            : null;
+
+          if (!track) {
+            throw badRequest("The category's track no longer exists. Send the category back.");
+          }
+
+          // Last in its track.
           const last = await categoriesCollection().findOne(
-            {},
+            { trackId: track._id },
             { session, sort: { order: -1 }, projection: { order: 1 } }
           );
           const categoryDoc: CategoryDoc = {
             _id: new ObjectId(),
             ...category.fields,
+            trackId: track._id,
             // Published once it has a question: see below.
             isPublished: false,
             order: (last?.order ?? -1) + 1,

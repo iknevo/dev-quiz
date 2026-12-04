@@ -19,6 +19,9 @@ export function WeakTopicsList({
   /** False on admin views of another user. */
   links?: boolean;
 }) {
+  // Name the track only when topics come from more than one.
+  const showTrack = new Set(topics.map((t) => t.track.slug)).size > 1;
+
   return (
     <PixelFrame title="weak spots">
       {topics.length === 0 ? (
@@ -29,10 +32,18 @@ export function WeakTopicsList({
       ) : (
         <ul className="flex flex-col gap-4">
           {topics.map((t) => (
-            <li key={t.tag} className="flex items-center gap-3">
+            <li key={`${t.track.slug}/${t.tag}`} className="flex items-center gap-3">
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <span className="pixel-label text-sm">#{t.tag}</span>
+                  <span className="pixel-label text-sm">
+                    #{t.tag}
+                    {showTrack && (
+                      <span className="text-muted-foreground font-sans text-xs normal-case">
+                        {" "}
+                        · {t.track.name}
+                      </span>
+                    )}
+                  </span>
                   <span className="text-muted-foreground text-xs">
                     {t.accuracy}% of {t.answered} answers
                   </span>
@@ -47,7 +58,7 @@ export function WeakTopicsList({
               </div>
               {links && (
                 <Link
-                  href={`/play/mix?tag=${encodeURIComponent(t.tag)}`}
+                  href={`/play/mix?track=${encodeURIComponent(t.track.slug)}&tag=${encodeURIComponent(t.tag)}`}
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                   aria-label={`Practice #${t.tag}`}
                 >

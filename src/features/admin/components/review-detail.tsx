@@ -520,6 +520,9 @@ function CategoryPanel({ review }: { review: Review }) {
             <span className="text-muted-foreground font-mono text-xs">
               /play/{category.fields.slug}
             </span>
+            <span className="text-muted-foreground text-sm">
+              Track: {category.trackName ?? "deleted: send it back"}
+            </span>
             {category.fields.description && <p>{category.fields.description}</p>}
           </div>
         </div>

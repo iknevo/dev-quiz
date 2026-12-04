@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { TRPCContext } from "@/services/trpc/init";
 import { startTestDb, stopTestDb } from "@/test/test-db";
+import { defaultTrackId } from "@/test/tracks";
 
 let root: typeof import("@/services/trpc/root");
 let mongo: typeof import("@/lib/db");
@@ -45,9 +46,13 @@ beforeAll(async () => {
 
 afterAll(stopTestDb);
 
+let trackId: string;
+
 beforeEach(async () => {
   await mongo.db.collection("questions").deleteMany({});
   await mongo.db.collection("categories").deleteMany({});
+  await mongo.db.collection("tracks").deleteMany({});
+  trackId = await defaultTrackId(mongo.db);
 });
 
 describe("access", () => {
@@ -66,18 +71,88 @@ describe("access", () => {
   });
 });
 
+describe("tracks", () => {
+  const data = {
+    name: "Data",
+    slug: "data",
+    icon: "database",
+    color: "sw-3",
+    isPublished: true,
+  } as const;
+
+  it("creates, reorders, refuses a duplicate slug and a delete while it has categories", async () => {
+    const api = asAdmin();
+    const track = await api.admin.tracks.create(data);
+
+    expect((await api.admin.tracks.list()).map((t) => t.slug)).toEqual(["webdev", "data"]);
+    await api.admin.tracks.move({ id: track.id, direction: "up" });
+    expect((await api.admin.tracks.list()).map((t) => t.slug)).toEqual(["data", "webdev"]);
+    await expect(api.admin.tracks.create(data)).rejects.toMatchObject({ code: "CONFLICT" });
+
+    const sql = await api.admin.categories.create({
+      ...reactCategory,
+      trackId: track.id,
+      slug: "sql",
+    });
+
+    expect((await api.admin.tracks.list()).find((t) => t.id === track.id)?.categoryCount).toBe(1);
+    await expect(api.admin.tracks.delete({ id: track.id })).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+    });
+
+    await api.admin.categories.delete({ id: sql.id });
+    await api.admin.tracks.delete({ id: track.id });
+    expect((await api.admin.tracks.list()).map((t) => t.slug)).toEqual(["webdev"]);
+  });
+
+  it("refuses a category in a track that doesn't exist", async () => {
+    await expect(
+      asAdmin().admin.categories.create({ ...reactCategory, trackId: "0".repeat(24) })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("orders categories within their track, and lists them track by track", async () => {
+    const api = asAdmin();
+    const track = await api.admin.tracks.create(data);
+    const react = await api.admin.categories.create({ ...reactCategory, trackId });
+    const sql = await api.admin.categories.create({
+      ...reactCategory,
+      trackId: track.id,
+      slug: "sql",
+    });
+    const css = await api.admin.categories.create({ ...reactCategory, trackId, slug: "css" });
+
+    // Within the web track: react, css. "up" on css swaps with react, never with sql.
+    await api.admin.categories.move({ id: css.id, direction: "up" });
+    expect((await api.admin.categories.list()).map((c) => c.slug)).toEqual(["css", "react", "sql"]);
+
+    // Moving a category to another track puts it last there.
+    await api.admin.categories.update({
+      id: react.id,
+      values: { ...reactCategory, trackId: track.id },
+    });
+    expect((await api.admin.categories.list()).map((c) => c.slug)).toEqual(["css", "sql", "react"]);
+    expect(sql.trackId).toBe(track.id);
+  });
+});
+
 describe("categories", () => {
   it("creates, counts, reorders and refuses a duplicate slug", async () => {
     const api = asAdmin();
-    const react = await api.admin.categories.create(reactCategory);
-    const css = await api.admin.categories.create({ ...reactCategory, name: "CSS", slug: "css" });
+    const react = await api.admin.categories.create({ ...reactCategory, trackId });
+    const css = await api.admin.categories.create({
+      ...reactCategory,
+      trackId,
+      name: "CSS",
+      slug: "css",
+    });
 
     expect([react.order, css.order]).toEqual([0, 1]);
 
     await api.admin.categories.move({ id: css.id, direction: "up" });
     expect((await api.admin.categories.list()).map((c) => c.slug)).toEqual(["css", "react"]);
 
-    await expect(api.admin.categories.create(reactCategory)).rejects.toMatchObject({
+    await expect(api.admin.categories.create({ ...reactCategory, trackId })).rejects.toMatchObject({
       code: "CONFLICT",
     });
   });
@@ -85,7 +160,7 @@ describe("categories", () => {
   it("refuses to delete a category that has questions", async () => {
     const api = asAdmin();
 
-    await api.admin.categories.create(reactCategory);
+    await api.admin.categories.create({ ...reactCategory, trackId });
     await api.admin.questions.importCommit({
       file: { version: 1, category: "react", questions: [row("What is a component?")] },
     });
@@ -102,7 +177,7 @@ describe("categories", () => {
 describe("questions", () => {
   it("creates, refuses a duplicate, filters and publishes", async () => {
     const api = asAdmin();
-    const react = await api.admin.categories.create(reactCategory);
+    const react = await api.admin.categories.create({ ...reactCategory, trackId });
     const input = {
       categoryId: react.id,
       type: "multiple" as const,
@@ -134,7 +209,7 @@ describe("questions", () => {
   it("only deletes questions nobody has answered", async () => {
     const api = asAdmin();
 
-    await api.admin.categories.create(reactCategory);
+    await api.admin.categories.create({ ...reactCategory, trackId });
     await api.admin.questions.importCommit({
       file: { version: 1, category: "react", questions: [row("Fresh one?"), row("Played one?")] },
     });
@@ -155,7 +230,7 @@ describe("import and export", () => {
   it("previews valid, invalid and duplicate rows, then commits only the valid ones", async () => {
     const api = asAdmin();
 
-    await api.admin.categories.create(reactCategory);
+    await api.admin.categories.create({ ...reactCategory, trackId });
     await api.admin.questions.importCommit({
       file: { version: 1, category: "react", questions: [row("Already here?")] },
     });
@@ -194,7 +269,7 @@ describe("import and export", () => {
   it("exports in the import format and re-imports as all duplicates", async () => {
     const api = asAdmin();
 
-    await api.admin.categories.create(reactCategory);
+    await api.admin.categories.create({ ...reactCategory, trackId });
     await api.admin.questions.importCommit({
       file: {
         version: 1,

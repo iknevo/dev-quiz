@@ -10,6 +10,7 @@ import {
   CheckDoubleIcon,
   FlagIcon,
   GridIcon,
+  LayoutIcon,
   ListIcon,
   UploadIcon,
   UsersIcon,
@@ -18,6 +19,7 @@ import {
 const LINKS = [
   { href: "/admin", label: "Dashboard", icon: ChartIcon, exact: true },
   { href: "/admin/users", label: "Users", icon: UsersIcon },
+  { href: "/admin/tracks", label: "Tracks", icon: LayoutIcon },
   { href: "/admin/categories", label: "Categories", icon: GridIcon },
   { href: "/admin/questions", label: "Questions", icon: ListIcon },
   { href: "/admin/questions/import", label: "Import", icon: UploadIcon, exact: true },

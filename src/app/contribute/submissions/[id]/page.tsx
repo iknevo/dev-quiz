@@ -28,7 +28,10 @@ export default async function SubmissionPage({
 
   if (!found) notFound();
 
-  await queryClient.prefetchQuery(trpc.contribute.categories.queryOptions());
+  await Promise.all([
+    queryClient.prefetchQuery(trpc.contribute.categories.queryOptions()),
+    queryClient.prefetchQuery(trpc.contribute.tracks.queryOptions()),
+  ]);
 
   return (
     <HydrateClient>

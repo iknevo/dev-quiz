@@ -10,6 +10,7 @@ export default async function CategoriesPage() {
   await protect({ role: "admin", returnTo: "/admin/categories" });
 
   prefetch(trpc.admin.categories.list.queryOptions());
+  prefetch(trpc.admin.tracks.list.queryOptions());
 
   return (
     <HydrateClient>

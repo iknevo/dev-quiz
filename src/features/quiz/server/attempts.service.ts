@@ -24,13 +24,19 @@ import { type Filter, ObjectId } from "mongodb";
 import type { z } from "zod";
 
 import {
+  getPlayableCategoryDoc,
+  playableCategoryIds,
+} from "@/features/core/server/categories.service";
+import {
   attemptsCollection,
   bookmarksCollection,
   categoriesCollection,
   oid,
   questionsCollection,
+  tracksCollection,
   userQuestionStatsCollection,
 } from "@/features/core/server/collections";
+import { getPublishedTrackBySlug } from "@/features/core/server/tracks.service";
 import { recordAnswer } from "@/features/core/server/user-stats.service";
 import type { AttemptDoc, AttemptItem } from "@/features/core/types/attempt-doc.types";
 import { POINTS } from "@/features/core/types/content.constants";
@@ -62,16 +68,18 @@ async function loadAttempt(player: Player | null, attemptId: string) {
 
 /** What the HUD and results show for an attempt; see `attemptLabel`. */
 async function labelFor(attempt: AttemptDoc): Promise<PlayCategory> {
-  const category = attempt.categoryId
-    ? await categoriesCollection().findOne({ _id: attempt.categoryId })
-    : null;
+  const [category, track] = await Promise.all([
+    attempt.categoryId ? categoriesCollection().findOne({ _id: attempt.categoryId }) : null,
+    attempt.trackId ? tracksCollection().findOne({ _id: attempt.trackId }) : null,
+  ]);
 
-  return attemptLabel(attempt, category);
+  return attemptLabel(attempt, category, track);
 }
 
 /**
  * The setup that "Play again" sends to start the same kind of quiz, or null
- * when that's no longer possible (its category was deleted).
+ * when that's no longer possible (its category or track was deleted, or it's
+ * an older mixed quiz from before tracks).
  */
 function replayFor(attempt: AttemptDoc, label: PlayCategory): QuizReplay | null {
   const count: QuizSize = QUIZ_SIZES.find((n) => n >= attempt.items.length) ?? 20;
@@ -88,11 +96,13 @@ function replayFor(attempt: AttemptDoc, label: PlayCategory): QuizReplay | null 
   }
 
   if (attempt.categoryId && !label.slug) return null;
+  if (!attempt.categoryId && !label.trackSlug) return null;
 
   return {
     kind: "quiz",
     input: {
       categorySlug: label.slug || null,
+      trackSlug: attempt.categoryId ? null : label.trackSlug || null,
       count,
       difficulty: attempt.difficulty,
       tag: attempt.tag ?? null,
@@ -142,24 +152,20 @@ async function questionFor(item: AttemptItem) {
 // ---------------------------------------------------------------- start
 
 export async function startAttempt(player: Player, setup: z.output<typeof quizSetupSchema>) {
-  const category = setup.categorySlug
-    ? await categoriesCollection().findOne({ slug: setup.categorySlug, isPublished: true })
-    : null;
+  const category = setup.categorySlug ? await getPlayableCategoryDoc(setup.categorySlug) : null;
 
   if (setup.categorySlug && !category) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Category not found" });
   }
 
-  // A mixed quiz draws from every published category.
-  const categoryMatch = category
-    ? category._id
-    : {
-        $in: (
-          await categoriesCollection()
-            .find({ isPublished: true }, { projection: { _id: 1 } })
-            .toArray()
-        ).map((c) => c._id),
-      };
+  // A mixed quiz draws from one track's playable categories.
+  const track = setup.trackSlug ? await getPublishedTrackBySlug(setup.trackSlug) : null;
+
+  if (setup.trackSlug && !track) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Track not found" });
+  }
+
+  const categoryMatch = category ? category._id : { $in: await playableCategoryIds(track!._id) };
 
   const picked = await questionsCollection()
     .aggregate<PickedQuestion>([
@@ -186,6 +192,7 @@ export async function startAttempt(player: Player, setup: z.output<typeof quizSe
   return insertAttempt(player, picked, {
     mode: "category",
     categoryId: category?._id ?? null,
+    trackId: category ? null : track!._id,
     difficulty: setup.difficulty,
     tag: setup.tag,
     timed: setup.timed,
@@ -198,7 +205,10 @@ type PickedQuestion = Pick<QuestionDoc, "_id" | "type" | "options" | "difficulty
 async function insertAttempt(
   player: Player,
   picked: PickedQuestion[],
-  setup: Pick<AttemptDoc, "mode" | "categoryId" | "difficulty" | "timed" | "tag" | "reviewSource">
+  setup: Pick<
+    AttemptDoc,
+    "mode" | "categoryId" | "trackId" | "difficulty" | "timed" | "tag" | "reviewSource"
+  >
 ) {
   const items: AttemptItem[] = picked.map((q) => {
     const ids = q.options.map((o) => o.id);
@@ -242,9 +252,7 @@ async function insertAttempt(
  * category, optionally limited to one category.
  */
 export async function startReview(userId: string, setup: z.output<typeof reviewSetupSchema>) {
-  const category = setup.categorySlug
-    ? await categoriesCollection().findOne({ slug: setup.categorySlug, isPublished: true })
-    : null;
+  const category = setup.categorySlug ? await getPlayableCategoryDoc(setup.categorySlug) : null;
 
   if (setup.categorySlug && !category) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Category not found" });
@@ -259,9 +267,7 @@ export async function startReview(userId: string, setup: z.output<typeof reviewS
       : userQuestionStatsCollection()
           .find({ userId, needsReview: true, ...inCategory }, { projection: { questionId: 1 } })
           .toArray(),
-    categoriesCollection()
-      .find({ isPublished: true }, { projection: { _id: 1 } })
-      .toArray(),
+    playableCategoryIds(),
   ]);
   const picked = await questionsCollection()
     .aggregate<PickedQuestion>([
@@ -269,7 +275,7 @@ export async function startReview(userId: string, setup: z.output<typeof reviewS
         $match: {
           _id: { $in: candidates.map((c) => c.questionId) },
           status: "published",
-          categoryId: { $in: published.map((c) => c._id) },
+          categoryId: { $in: published },
         },
       },
       { $sample: { size: setup.count } },

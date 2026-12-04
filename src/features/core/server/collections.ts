@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { AttemptDoc } from "../types/attempt-doc.types";
-import type { CategoryDoc, QuestionDoc } from "../types/content.types";
+import type { CategoryDoc, QuestionDoc, TrackDoc } from "../types/content.types";
 import type { QuestionReportDoc } from "../types/report.types";
 import type { SubmissionDoc } from "../types/submission.types";
 import type { BookmarkDoc, UserQuestionStatsDoc } from "../types/user-stats.types";
@@ -10,6 +10,7 @@ import { ObjectId } from "mongodb";
 
 import { db } from "@/lib/db";
 
+export const tracksCollection = () => db.collection<TrackDoc>("tracks");
 export const categoriesCollection = () => db.collection<CategoryDoc>("categories");
 export const questionsCollection = () => db.collection<QuestionDoc>("questions");
 /** Better Auth's users. Read-only here: writes go through Better Auth. */

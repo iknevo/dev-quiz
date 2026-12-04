@@ -9,8 +9,27 @@ import type {
   QuestionType,
 } from "./content.constants";
 
+/**
+ * A group of related categories ("Web development", "Data"). The play screen
+ * groups categories by track, and a mixed quiz draws from one track only.
+ */
+export type TrackDoc = {
+  _id: ObjectId;
+  slug: string;
+  name: string;
+  description: string;
+  icon: CategoryIconKey;
+  color: CategoryColor;
+  order: number;
+  isPublished: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 export type CategoryDoc = {
   _id: ObjectId;
+  /** Its track. Playable only while both are published. */
+  trackId: ObjectId;
   slug: string;
   name: string;
   description: string;
@@ -50,8 +69,13 @@ export type QuestionDoc = {
   updatedAt: Date;
 };
 
+/** A track as sent to the client (ids as strings). */
+export type Track = Omit<TrackDoc, "_id"> & { id: string };
+
+export type TrackWithCounts = Track & { categoryCount: number };
+
 /** A category as sent to the client (ids as strings). */
-export type Category = Omit<CategoryDoc, "_id"> & { id: string };
+export type Category = Omit<CategoryDoc, "_id" | "trackId"> & { id: string; trackId: string };
 
 export type CategoryWithCounts = Category & {
   counts: Record<QuestionStatus | "total", number>;
@@ -70,6 +94,9 @@ export type PlayableCounts = {
 
 /** A published category on the play screen, with its published-question counts. */
 export type PlayableCategory = Category & PlayableCounts;
+
+/** A published track on the play screen, with its playable categories in order. */
+export type PlayableTrack = Track & { categories: PlayableCategory[] };
 
 /** A question as sent to admin screens (ids as strings, includes the answer). */
 export type Question = Omit<QuestionDoc, "_id" | "categoryId"> & { id: string; categoryId: string };

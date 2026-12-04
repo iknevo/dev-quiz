@@ -8,7 +8,8 @@ import * as categories from "@/features/core/server/categories.service";
 import * as questions from "@/features/core/server/questions.service";
 import * as reports from "@/features/core/server/reports.service";
 import * as submissions from "@/features/core/server/submissions.service";
-import { categoryInputSchema } from "@/features/core/types/category.schema";
+import * as tracks from "@/features/core/server/tracks.service";
+import { categoryInputSchema, trackInputSchema } from "@/features/core/types/category.schema";
 import { DIFFICULTIES, QUESTION_STATUSES } from "@/features/core/types/content.constants";
 import { objectIdSchema, questionInputSchema } from "@/features/core/types/question.schema";
 import { REPORT_STATUSES } from "@/features/core/types/report.types";
@@ -25,6 +26,26 @@ export const questionFilterSchema = z.object({
   difficulty: z.enum(DIFFICULTIES).nullish(),
   tag: z.string().max(24).nullish(),
   q: z.string().max(100).nullish(),
+});
+
+const tracksRouter = createTRPCRouter({
+  list: adminProcedure.query(() => tracks.listTracks()),
+
+  create: adminProcedure.input(trackInputSchema).mutation(({ input }) => tracks.createTrack(input)),
+
+  update: adminProcedure
+    .input(idInput.extend({ values: trackInputSchema }))
+    .mutation(({ input }) => tracks.updateTrack(input.id, input.values)),
+
+  setPublished: adminProcedure
+    .input(idInput.extend({ isPublished: z.boolean() }))
+    .mutation(({ input }) => tracks.setTrackPublished(input.id, input.isPublished)),
+
+  move: adminProcedure
+    .input(idInput.extend({ direction: z.enum(["up", "down"]) }))
+    .mutation(({ input }) => tracks.moveTrack(input.id, input.direction)),
+
+  delete: adminProcedure.input(idInput).mutation(({ input }) => tracks.deleteTrack(input.id)),
 });
 
 const categoriesRouter = createTRPCRouter({
@@ -176,6 +197,7 @@ const reviewRouter = createTRPCRouter({
 });
 
 export const adminRouter = createTRPCRouter({
+  tracks: tracksRouter,
   categories: categoriesRouter,
   questions: questionsRouter,
   users: usersRouter,
