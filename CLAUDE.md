@@ -1,8 +1,7 @@
 # DevQuiz
 
-A pixel-art quiz app where developers practice frontend, backend, React, Next.js and more. It succeeds `~/code/sandbox/react-quiz`, which stays untouched as the reference. The point is **learning**: an explanation after every answer, review of mistakes, and accuracy per category. Guests can play; signing in saves progress. Admins manage users, categories and questions.
+A pixel-art quiz app where developers practice frontend, backend, React, Next.js and more. It grew out of a small React quiz, whose 15 questions are the seed's `react-legacy.json`. The point is **learning**: an explanation after every answer, review of mistakes, and accuracy per category. Guests can play; signing in saves progress. Admins manage users, categories and questions.
 
-- **Full plan (phases, data model, rules):** `~/.claude/plans/looking-at-this-app-snoopy-flurry.md`
 - **Out of scope for v1:** spaced repetition, XP, levels and leaderboards, AI-generated questions, CSV import, typed or coding answers, candidate screening, and i18n.
 
 @AGENTS.md
