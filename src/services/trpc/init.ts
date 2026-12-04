@@ -23,12 +23,19 @@ function readGuestId(headers: Headers) {
   return value && GUEST_ID.test(value) ? value : null;
 }
 
+type Session = Awaited<ReturnType<typeof auth.api.getSession>>;
+
 /**
  * Per-request context: request headers, the Better Auth session (null for
- * guests) and the guest id cookie that keys guest quiz attempts.
+ * guests) and the guest id cookie that keys guest quiz attempts. Server
+ * Components pass the session `protect()` already read, so a page costs one
+ * session lookup, not two.
  */
-export const createTRPCContext = cache(async (opts: { headers: Headers }) => {
-  const session = await auth.api.getSession({ headers: opts.headers });
+export const createTRPCContext = cache(async (opts: { headers: Headers; session?: Session }) => {
+  const session =
+    opts.session !== undefined
+      ? opts.session
+      : await auth.api.getSession({ headers: opts.headers });
 
   return { headers: opts.headers, session, guestId: readGuestId(opts.headers) };
 });

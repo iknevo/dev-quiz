@@ -16,6 +16,9 @@ export default async function ReviewSubmissionPage({ params }: PageProps<"/admin
 
   if (!/^[a-f\d]{24}$/i.test(id)) notFound();
 
+  // The "edit and approve" form picks from every category. Started alongside the
+  // submission (prefetchQuery never throws), and awaited once we know it exists.
+  const categories = getQueryClient().prefetchQuery(trpc.admin.categories.list.queryOptions());
   const found = await getQueryClient()
     .fetchQuery(trpc.admin.review.byId.queryOptions({ id }))
     .catch((error: unknown) => {
@@ -25,8 +28,7 @@ export default async function ReviewSubmissionPage({ params }: PageProps<"/admin
 
   if (!found) notFound();
 
-  // The "edit and approve" form picks from every category.
-  await getQueryClient().prefetchQuery(trpc.admin.categories.list.queryOptions());
+  await categories;
 
   return (
     <HydrateClient>

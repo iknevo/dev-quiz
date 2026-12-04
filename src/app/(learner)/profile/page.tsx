@@ -22,8 +22,10 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
   const api = await caller();
   // overview runs first so this browser's guest quizzes are claimed before history reads.
   const overview = await api.learner.overview();
-  const history = await api.learner.history({ page });
-  const weakTopics = await api.learner.weakTopics();
+  const [history, weakTopics] = await Promise.all([
+    api.learner.history({ page }),
+    api.learner.weakTopics(),
+  ]);
 
   return (
     <main id="main" className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10">

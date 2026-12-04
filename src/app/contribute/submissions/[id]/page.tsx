@@ -19,6 +19,11 @@ export default async function SubmissionPage({
   if (!/^[a-f\d]{24}$/i.test(id)) notFound();
 
   const queryClient = getQueryClient();
+  // The pickers' data loads alongside the submission (prefetchQuery never throws).
+  const pickers = Promise.all([
+    queryClient.prefetchQuery(trpc.contribute.categories.queryOptions()),
+    queryClient.prefetchQuery(trpc.contribute.tracks.queryOptions()),
+  ]);
   const found = await queryClient
     .fetchQuery(trpc.contribute.submissions.byId.queryOptions({ id }))
     .catch((error: unknown) => {
@@ -28,10 +33,7 @@ export default async function SubmissionPage({
 
   if (!found) notFound();
 
-  await Promise.all([
-    queryClient.prefetchQuery(trpc.contribute.categories.queryOptions()),
-    queryClient.prefetchQuery(trpc.contribute.tracks.queryOptions()),
-  ]);
+  await pickers;
 
   return (
     <HydrateClient>

@@ -8,12 +8,14 @@ import { cache } from "react";
 import { createTRPCContext } from "./init";
 import { makeQueryClient } from "./query-client";
 import { appRouter, createCaller } from "./root";
+import { getSession } from "@/features/auth/utils/session";
 
 /** Stable QueryClient per request. */
 export const getQueryClient = cache(makeQueryClient);
 
+// The session comes from the same request-cached lookup as protect().
 const createContext = cache(async () =>
-  createTRPCContext({ headers: new Headers(await headers()) })
+  createTRPCContext({ headers: new Headers(await headers()), session: await getSession() })
 );
 
 /** Use in Server Components: `prefetch(trpc.x.y.queryOptions())`. */
