@@ -24,6 +24,7 @@ export type CategoryDoc = {
 
 export type QuestionOption = { id: string; text: string };
 export type QuestionCode = { lang: CodeLang; source: string };
+export type QuestionReference = { title: string; url: string };
 
 export type QuestionDoc = {
   _id: ObjectId;
@@ -38,6 +39,8 @@ export type QuestionDoc = {
   explanation: string;
   difficulty: Difficulty;
   tags: string[];
+  /** "Learn more" links. Questions created before they existed have none. */
+  references?: QuestionReference[];
   status: QuestionStatus;
   /** `contentHash(prompt, code.source)`, for duplicate detection. */
   contentHash: string;

@@ -26,6 +26,7 @@ import {
   CODE_LANGS,
   DIFFICULTIES,
   MAX_OPTIONS,
+  MAX_REFERENCES,
   MIN_OPTIONS,
   QUESTION_STATUSES,
   type QuestionType,
@@ -83,6 +84,7 @@ function defaultsFrom(question?: Question | null, categoryId?: string): Question
       explanation: question.explanation,
       difficulty: question.difficulty,
       tags: question.tags,
+      references: question.references ?? [],
       status: question.status,
     };
   }
@@ -97,6 +99,7 @@ function defaultsFrom(question?: Question | null, categoryId?: string): Question
     explanation: "",
     difficulty: "easy",
     tags: [],
+    references: [],
     status: "draft",
   };
 }
@@ -113,6 +116,7 @@ export function QuestionForm({ question }: { question?: Question | null }) {
   const { control, register, setValue, getValues, formState } = form;
   const { errors, isSubmitting } = formState;
   const options = useFieldArray({ control, name: "options", keyName: "key" });
+  const references = useFieldArray({ control, name: "references", keyName: "key" });
   const values = useWatch({ control }) as QuestionInput;
   const [tagText, setTagText] = useState(() => (question?.tags ?? []).join(", "));
 
@@ -433,6 +437,62 @@ export function QuestionForm({ question }: { question?: Question | null }) {
               <FieldError errors={[errors.explanation]} />
             </Field>
 
+            <fieldset className="flex flex-col gap-2">
+              <legend className="pixel-label mb-1 text-xs">
+                Learn more{" "}
+                <span className="text-muted-foreground normal-case">(optional links)</span>
+              </legend>
+              {references.fields.map((field, index) => (
+                <div key={field.key} className="flex items-start gap-2">
+                  <div className="grid flex-1 gap-2 sm:grid-cols-2">
+                    <div className="flex flex-col gap-1">
+                      <Input
+                        aria-label={`Link ${index + 1} title`}
+                        placeholder="useEffect – React docs"
+                        aria-invalid={errors.references?.[index]?.title ? true : undefined}
+                        {...register(`references.${index}.title`)}
+                      />
+                      <FieldError errors={[errors.references?.[index]?.title]} />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <Input
+                        type="url"
+                        aria-label={`Link ${index + 1} URL`}
+                        placeholder="https://react.dev/reference/react/useEffect"
+                        aria-invalid={errors.references?.[index]?.url ? true : undefined}
+                        {...register(`references.${index}.url`)}
+                      />
+                      <FieldError errors={[errors.references?.[index]?.url]} />
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Remove link ${index + 1}`}
+                    onClick={() => references.remove(index)}
+                  >
+                    <CloseIcon />
+                  </Button>
+                </div>
+              ))}
+              {references.fields.length < MAX_REFERENCES && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="self-start"
+                  onClick={() => references.append({ title: "", url: "" })}
+                >
+                  <PlusIcon />
+                  Add link
+                </Button>
+              )}
+              <FieldError
+                errors={[errors.references?.root, errors.references as { message?: string }]}
+              />
+            </fieldset>
+
             <Field data-invalid={errors.tags ? true : undefined}>
               <FieldLabel htmlFor="q-tags">Tags</FieldLabel>
               <Input
@@ -490,6 +550,10 @@ export function QuestionForm({ question }: { question?: Question | null }) {
             explanation: values.explanation ?? "",
             difficulty: values.difficulty ?? "easy",
             tags: parseTags(tagText),
+            references: (values.references ?? []).filter((r) => r?.title && r?.url) as {
+              title: string;
+              url: string;
+            }[],
           }}
         />
       </div>

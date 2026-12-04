@@ -26,7 +26,11 @@ import {
 import { recordAnswer } from "@/features/core/server/user-stats.service";
 import type { AttemptDoc, AttemptItem } from "@/features/core/types/attempt-doc.types";
 import { POINTS } from "@/features/core/types/content.constants";
-import type { CategoryDoc, QuestionDoc } from "@/features/core/types/content.types";
+import type {
+  CategoryDoc,
+  QuestionDoc,
+  QuestionReference,
+} from "@/features/core/types/content.types";
 
 const notFound = () => new TRPCError({ code: "NOT_FOUND", message: "Quiz not found" });
 
@@ -113,6 +117,7 @@ const toResult = (q: QuestionDoc, item: AttemptItem): ItemResult => ({
   timedOut: item.timedOut,
   correctOptionIds: q.correctOptionIds,
   explanation: q.explanation,
+  references: q.references ?? [],
 });
 
 async function questionFor(item: AttemptItem) {
@@ -456,6 +461,7 @@ export type ResultItem = {
   correctOptionIds: string[];
   missedOptionIds: string[];
   explanation: string;
+  references: QuestionReference[];
   timeMs: number | null;
 };
 
@@ -494,6 +500,7 @@ export async function getResults(player: Player | null, attemptId: string) {
         correctOptionIds: question.correctOptionIds,
         missedOptionIds: missedOptionIds(question.correctOptionIds, item.selected),
         explanation: question.explanation,
+        references: question.references ?? [],
         timeMs: item.timeMs,
       },
     ];

@@ -4,6 +4,7 @@ import {
   CODE_LANGS,
   DIFFICULTIES,
   MAX_OPTIONS,
+  MAX_REFERENCES,
   MAX_TAGS,
   MIN_OPTIONS,
   QUESTION_STATUSES,
@@ -38,6 +39,18 @@ export const tagsSchema = z
   )
   .max(MAX_TAGS, `At most ${MAX_TAGS} tags`)
   .transform((tags) => [...new Set(tags)]);
+
+/** "Learn more" links shown under the explanation. Web links only. */
+export const referenceSchema = z.object({
+  title: z.string().trim().min(1, "Give the link a title").max(100, "At most 100 characters"),
+  url: z
+    .url({ protocol: /^https?$/, error: "Use a full http(s) link" })
+    .max(500, "At most 500 characters"),
+});
+
+export const referencesSchema = z
+  .array(referenceSchema)
+  .max(MAX_REFERENCES, `At most ${MAX_REFERENCES} links`);
 
 export const promptSchema = z
   .string()
@@ -117,6 +130,7 @@ export const questionInputSchema = z
     explanation: explanationSchema,
     difficulty: z.enum(DIFFICULTIES),
     tags: tagsSchema.default([]),
+    references: referencesSchema.default([]),
     status: z.enum(QUESTION_STATUSES).default("draft"),
   })
   .superRefine((q, ctx) => {

@@ -49,4 +49,5 @@ export type CategoryColor = (typeof CATEGORY_COLORS)[number];
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 6;
 export const MAX_TAGS = 8;
+export const MAX_REFERENCES = 5;
 export const MAX_IMPORT_ROWS = 500;

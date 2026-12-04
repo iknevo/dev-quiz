@@ -47,6 +47,7 @@ const row = (i: number, extra: Record<string, unknown> = {}) => ({
   correct: [i % 4],
   explanation: `Because option ${i % 4} is right.`,
   difficulty: (["easy", "medium", "hard"] as const)[i % 3],
+  references: [{ title: "Read the docs", url: `https://docs.example/q${i}` }],
   ...extra,
 });
 
@@ -126,6 +127,8 @@ describe("playing", () => {
     expect(payload).not.toContain("correctOptionIds");
     expect(payload).not.toContain("explanation");
     expect(payload).not.toContain("Because option");
+    expect(payload).not.toContain("references");
+    expect(payload).not.toContain("docs.example");
   });
 
   it("grades on the server, refuses a second answer and bumps question stats", async () => {
@@ -136,6 +139,9 @@ describe("playing", () => {
     const answer = await api.quiz.answer({ attemptId, index: served.index, selected: correct });
 
     expect(answer.result).toMatchObject({ correct: true, correctOptionIds: correct });
+    expect(answer.result.references).toEqual([
+      { title: "Read the docs", url: expect.stringMatching(/^https:\/\/docs\.example\/q/) },
+    ]);
     expect(answer.score).toBe(served.question.points);
     await expect(
       api.quiz.answer({ attemptId, index: served.index, selected: correct })

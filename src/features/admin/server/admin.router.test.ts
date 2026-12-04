@@ -201,7 +201,10 @@ describe("import and export", () => {
         category: "react",
         questions: [
           row("First?"),
-          row("What logs?", { code: { lang: "js", source: "console.log(1)" } }),
+          row("What logs?", {
+            code: { lang: "js", source: "console.log(1)" },
+            references: [{ title: "console.log", url: "https://developer.mozilla.org/x" }],
+          }),
         ],
       },
     });
@@ -209,7 +212,12 @@ describe("import and export", () => {
     const exported = await api.admin.questions.export({});
 
     expect(exported).toMatchObject({ version: 1, category: "react" });
-    expect(exported.questions[1]).toMatchObject({ code: { lang: "js" }, correct: [1] });
+    expect(exported.questions[0]).not.toHaveProperty("references");
+    expect(exported.questions[1]).toMatchObject({
+      code: { lang: "js" },
+      correct: [1],
+      references: [{ title: "console.log", url: "https://developer.mozilla.org/x" }],
+    });
 
     const again = await api.admin.questions.importPreview({ file: exported });
 

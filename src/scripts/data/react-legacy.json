@@ -27,7 +27,13 @@
       "correct": [0],
       "explanation": "A React app is a tree of **components**: reusable functions that take props and return UI. *Elements* are what components return (the objects JSX creates), and *effects* are a way to sync with outside systems.",
       "difficulty": "easy",
-      "tags": ["components"]
+      "tags": ["components"],
+      "references": [
+        {
+          "title": "Your First Component",
+          "url": "https://react.dev/learn/your-first-component"
+        }
+      ]
     },
     {
       "type": "single",
@@ -36,7 +42,13 @@
       "correct": [2],
       "explanation": "**JSX** is the HTML-like syntax inside components. A compiler such as Babel or SWC turns it into plain function calls (`jsx()` / `React.createElement`). Babel is the tool, not the syntax, and ES2015 is a JavaScript version.",
       "difficulty": "easy",
-      "tags": ["jsx"]
+      "tags": ["jsx"],
+      "references": [
+        {
+          "title": "Writing Markup with JSX",
+          "url": "https://react.dev/learn/writing-markup-with-jsx"
+        }
+      ]
     },
     {
       "type": "single",
@@ -50,7 +62,13 @@
       "correct": [0],
       "explanation": "React uses **one-way data flow**: data goes down from parents to children through props. A child can't change its parent's data directly. To send something up, the parent passes a callback function as a prop and the child calls it.",
       "difficulty": "easy",
-      "tags": ["props", "data-flow"]
+      "tags": ["props", "data-flow"],
+      "references": [
+        {
+          "title": "Sharing State Between Components",
+          "url": "https://react.dev/learn/sharing-state-between-components"
+        }
+      ]
     },
     {
       "type": "single",
@@ -59,7 +77,13 @@
       "correct": [1],
       "explanation": "**Props** are how a parent passes data to a child: `<Avatar user={user} />`. State is data a component owns itself. PropTypes was a runtime type checker for props, and it's deprecated in favor of TypeScript.",
       "difficulty": "easy",
-      "tags": ["props"]
+      "tags": ["props"],
+      "references": [
+        {
+          "title": "Passing Props to a Component",
+          "url": "https://react.dev/learn/passing-props-to-a-component"
+        }
+      ]
     },
     {
       "type": "single",
@@ -73,7 +97,13 @@
       "correct": [3],
       "explanation": "If a value can be **computed from existing state or props**, compute it during render instead of storing it: `const total = items.length`. Copying it into its own state (often synced with an effect) creates two sources of truth that can drift apart and adds extra renders.",
       "difficulty": "hard",
-      "tags": ["state", "derived-state"]
+      "tags": ["state", "derived-state"],
+      "references": [
+        {
+          "title": "Choosing the State Structure",
+          "url": "https://react.dev/learn/choosing-the-state-structure"
+        }
+      ]
     },
     {
       "type": "single",
@@ -87,7 +117,13 @@
       "correct": [2],
       "explanation": "A component re-renders when its **state changes** (or when its parent re-renders). Passing the same props, running an effect or attaching listeners doesn't schedule a render by itself. Calling a state setter does.",
       "difficulty": "medium",
-      "tags": ["rendering", "state"]
+      "tags": ["rendering", "state"],
+      "references": [
+        {
+          "title": "Render and Commit",
+          "url": "https://react.dev/learn/render-and-commit"
+        }
+      ]
     },
     {
       "type": "single",
@@ -101,7 +137,13 @@
       "correct": [3],
       "explanation": "Almost never. React updates the DOM for you from your state. You reach for the DOM directly, through a **ref**, only for things React doesn't manage: focusing an input, measuring an element, or integrating a non-React library.",
       "difficulty": "medium",
-      "tags": ["dom", "refs"]
+      "tags": ["dom", "refs"],
+      "references": [
+        {
+          "title": "Manipulating the DOM with Refs",
+          "url": "https://react.dev/learn/manipulating-the-dom-with-refs"
+        }
+      ]
     },
     {
       "type": "single",
@@ -115,7 +157,13 @@
       "correct": [3],
       "explanation": "Use the updater form `setCount(c => c + 1)` when the **new state depends on the previous state**. React queues updates, so `count` inside your handler may be stale. The updater always receives the latest value, which matters when several updates are batched together.",
       "difficulty": "hard",
-      "tags": ["state", "updater-function"]
+      "tags": ["state", "updater-function"],
+      "references": [
+        {
+          "title": "Queueing a Series of State Updates",
+          "url": "https://react.dev/learn/queueing-a-series-of-state-updates"
+        }
+      ]
     },
     {
       "type": "single",
@@ -129,7 +177,13 @@
       "correct": [2],
       "explanation": "`useState(() => expensiveInit())` is **lazy initialization**: React calls the function **only on the initial render** and ignores it afterward. Writing `useState(expensiveInit())` instead would call it on every render, even though the result is thrown away.",
       "difficulty": "hard",
-      "tags": ["hooks", "state", "lazy-initialization"]
+      "tags": ["hooks", "state", "lazy-initialization"],
+      "references": [
+        {
+          "title": "useState: avoiding recreating the initial state",
+          "url": "https://react.dev/reference/react/useState#avoiding-recreating-the-initial-state"
+        }
+      ]
     },
     {
       "type": "single",
@@ -138,7 +192,13 @@
       "correct": [1],
       "explanation": "In plain React, **useEffect** with an empty dependency array runs after the first render, so it's the classic place to start a fetch. In real apps, prefer a data library (TanStack Query) or framework data fetching (Server Components in Next.js), which handle caching, races and loading states for you.",
       "difficulty": "easy",
-      "tags": ["hooks", "effects", "data-fetching"]
+      "tags": ["hooks", "effects", "data-fetching"],
+      "references": [
+        {
+          "title": "Synchronizing with Effects",
+          "url": "https://react.dev/learn/synchronizing-with-effects"
+        }
+      ]
     },
     {
       "type": "single",
@@ -152,7 +212,13 @@
       "correct": [2],
       "explanation": "Every **reactive value used inside the effect** (state, props and anything computed from them) belongs in the dependency array. If you leave one out, the effect reads stale values. The `react-hooks/exhaustive-deps` lint rule checks this for you.",
       "difficulty": "hard",
-      "tags": ["hooks", "effects"]
+      "tags": ["hooks", "effects"],
+      "references": [
+        {
+          "title": "Lifecycle of Reactive Effects",
+          "url": "https://react.dev/learn/lifecycle-of-reactive-effects"
+        }
+      ]
     },
     {
       "type": "single",
@@ -166,7 +232,13 @@
       "correct": [0],
       "explanation": "True. An effect **always runs after the first render** (the mount). The dependency array only controls whether it runs *again* on later renders: `[]` means never again, and `[a]` means again when `a` changes.",
       "difficulty": "hard",
-      "tags": ["hooks", "effects"]
+      "tags": ["hooks", "effects"],
+      "references": [
+        {
+          "title": "Synchronizing with Effects",
+          "url": "https://react.dev/learn/synchronizing-with-effects"
+        }
+      ]
     },
     {
       "type": "single",
@@ -180,7 +252,13 @@
       "correct": [3],
       "explanation": "With **no dependency array**, an effect runs after **every render**: the first one and each re-render. That's rarely what you want. Usually you pass `[]` (run once after mount) or list the values the effect depends on.",
       "difficulty": "medium",
-      "tags": ["hooks", "effects"]
+      "tags": ["hooks", "effects"],
+      "references": [
+        {
+          "title": "useEffect reference",
+          "url": "https://react.dev/reference/react/useEffect"
+        }
+      ]
     }
   ]
 }

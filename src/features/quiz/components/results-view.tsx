@@ -158,7 +158,7 @@ function ResultCard({ item }: { item: ResultItem }) {
             />
           ))}
         </ol>
-        <ExplanationPanel explanation={item.explanation} />
+        <ExplanationPanel explanation={item.explanation} references={item.references} />
       </div>
     </PixelFrame>
   );

@@ -5,7 +5,11 @@ import type {
   Difficulty,
   QuestionType,
 } from "@/features/core/types/content.constants";
-import type { QuestionCode, QuestionOption } from "@/features/core/types/content.types";
+import type {
+  QuestionCode,
+  QuestionOption,
+  QuestionReference,
+} from "@/features/core/types/content.types";
 
 /** Who is playing: a signed-in user, or a guest keyed by the `dq_guest` cookie. */
 export type Player = { userId: string; guestId: string | null } | { userId: null; guestId: string };
@@ -35,6 +39,7 @@ export type ItemResult = {
   timedOut: boolean;
   correctOptionIds: string[];
   explanation: string;
+  references: QuestionReference[];
 };
 
 export type PlayItem = {

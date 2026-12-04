@@ -164,3 +164,32 @@ it("doesn't call blank options duplicates", () => {
 
   expect(messages(result)).not.toContain("Two options have the same text");
 });
+
+describe("references", () => {
+  it("defaults to none and accepts http(s) links", () => {
+    expect(questionInputSchema.parse(base).references).toEqual([]);
+    expect(
+      questionInputSchema.safeParse({
+        ...base,
+        references: [{ title: "JSX", url: "https://react.dev/learn/writing-markup-with-jsx" }],
+      }).success
+    ).toBe(true);
+  });
+
+  it("refuses other protocols, blank titles and more than 5 links", () => {
+    const link = { title: "Docs", url: "https://react.dev" };
+
+    expect(
+      questionInputSchema.safeParse({
+        ...base,
+        references: [{ title: "x", url: "javascript:alert(1)" }],
+      }).success
+    ).toBe(false);
+    expect(
+      questionInputSchema.safeParse({ ...base, references: [{ ...link, title: " " }] }).success
+    ).toBe(false);
+    expect(
+      questionInputSchema.safeParse({ ...base, references: Array(6).fill(link) }).success
+    ).toBe(false);
+  });
+});

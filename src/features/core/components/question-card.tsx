@@ -1,5 +1,5 @@
 import type { Difficulty, QuestionType } from "../types/content.constants";
-import type { QuestionCode, QuestionOption } from "../types/content.types";
+import type { QuestionCode, QuestionOption, QuestionReference } from "../types/content.types";
 
 import { PixelFrame } from "@/components/common/pixel-frame";
 
@@ -17,6 +17,7 @@ export type QuestionCardData = {
   explanation: string;
   difficulty: Difficulty;
   tags?: string[];
+  references?: QuestionReference[];
 };
 
 /** Read-only question with the answer revealed: the admin's live preview. */
@@ -48,7 +49,7 @@ export function QuestionCard({
             />
           ))}
         </ol>
-        <ExplanationPanel explanation={question.explanation} />
+        <ExplanationPanel explanation={question.explanation} references={question.references} />
       </div>
     </PixelFrame>
   );

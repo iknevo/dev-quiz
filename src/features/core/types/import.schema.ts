@@ -9,6 +9,7 @@ import {
   importAnswerShape,
   optionId,
   promptSchema,
+  referencesSchema,
   tagsSchema,
 } from "./question.schema";
 
@@ -27,6 +28,7 @@ export const importRowSchema = z
     explanation: explanationSchema,
     difficulty: z.enum(DIFFICULTIES),
     tags: tagsSchema.default([]),
+    references: referencesSchema.default([]),
   })
   .superRefine((row, ctx) => {
     const outOfRange = row.correct.filter((i) => i >= row.options.length);
@@ -92,6 +94,7 @@ export function rowToQuestionFields(row: ImportRow) {
     explanation: row.explanation,
     difficulty: row.difficulty,
     tags: row.tags,
+    references: row.references,
   };
 }
 
@@ -105,6 +108,7 @@ export function questionToRow(q: {
   explanation: string;
   difficulty: ImportRow["difficulty"];
   tags: string[];
+  references?: { title: string; url: string }[];
 }) {
   return {
     type: q.type,
@@ -115,5 +119,6 @@ export function questionToRow(q: {
     explanation: q.explanation,
     difficulty: q.difficulty,
     tags: q.tags,
+    ...(q.references?.length ? { references: q.references } : {}),
   };
 }

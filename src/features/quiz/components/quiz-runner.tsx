@@ -287,7 +287,7 @@ export function QuizRunner({ initial }: { initial: AttemptState }) {
                 >
                   {verdict.text}
                 </p>
-                <ExplanationPanel explanation={result.explanation} />
+                <ExplanationPanel explanation={result.explanation} references={result.references} />
               </div>
             )}
 
