@@ -11,10 +11,13 @@ export const slugSchema = z
   .max(40, "At most 40 characters")
   .regex(SLUG_PATTERN, "Lowercase letters, digits and single dashes");
 
+/** Slugs taken by fixed routes under /play (the mixed quiz lives at /play/mix). */
+export const RESERVED_SLUGS = ["mix"];
+
 /** What an admin submits when creating or editing a category. */
 export const categoryInputSchema = z.object({
   name: z.string().trim().min(2, "At least 2 characters").max(40, "At most 40 characters"),
-  slug: slugSchema,
+  slug: slugSchema.refine((slug) => !RESERVED_SLUGS.includes(slug), "That slug is reserved"),
   description: z.string().trim().max(200, "At most 200 characters").default(""),
   icon: z.enum(CATEGORY_ICONS),
   color: z.enum(CATEGORY_COLORS),

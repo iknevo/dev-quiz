@@ -81,13 +81,7 @@ export function ResultsView({ results }: { results: AttemptResults }) {
           />
 
           <div className="flex flex-wrap gap-2">
-            {(results.mode === "review" || results.category.slug) && (
-              <PlayAgainButton
-                mode={results.mode}
-                categorySlug={results.category.slug}
-                setup={results.setup}
-              />
-            )}
+            {results.replay && <PlayAgainButton replay={results.replay} />}
             <Link href="/play" className={buttonVariants({ variant: "outline", size: "lg" })}>
               Choose another category
             </Link>

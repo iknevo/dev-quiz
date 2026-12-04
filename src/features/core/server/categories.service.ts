@@ -7,6 +7,7 @@ import type {
   CategoryDoc,
   CategoryWithCounts,
   PlayableCategory,
+  PlayableCounts,
 } from "../types/content.types";
 import { TRPCError } from "@trpc/server";
 import { MongoServerError } from "mongodb";
@@ -133,33 +134,72 @@ export async function deleteCategory(id: string) {
   if (deletedCount === 0) throw notFound();
 }
 
-/** Published categories with their published-question counts, in display order. */
-export async function listPlayableCategories(): Promise<PlayableCategory[]> {
-  const [docs, grouped] = await Promise.all([
-    categoriesCollection().find({ isPublished: true }).sort({ order: 1, name: 1 }).toArray(),
+type CountRow = { _id: { categoryId: CategoryDoc["_id"]; difficulty: Difficulty }; n: number };
+type TagRow = { _id: { categoryId: CategoryDoc["_id"]; tag: string }; n: number };
+
+/** Published questions in these categories, counted per category × difficulty and × tag. */
+async function countPublished(categoryIds: CategoryDoc["_id"][]) {
+  const match = { $match: { status: "published", categoryId: { $in: categoryIds } } };
+
+  return Promise.all([
     questionsCollection()
-      .aggregate<{ _id: { categoryId: CategoryDoc["_id"]; difficulty: Difficulty }; n: number }>([
-        { $match: { status: "published" } },
+      .aggregate<CountRow>([
+        match,
         {
           $group: { _id: { categoryId: "$categoryId", difficulty: "$difficulty" }, n: { $sum: 1 } },
         },
       ])
       .toArray(),
+    questionsCollection()
+      .aggregate<TagRow>([
+        match,
+        { $unwind: "$tags" },
+        { $group: { _id: { categoryId: "$categoryId", tag: "$tags" }, n: { $sum: 1 } } },
+      ])
+      .toArray(),
   ]);
+}
 
-  return docs.map((doc) => {
-    const byDifficulty = { easy: 0, medium: 0, hard: 0 };
+function toCounts(counts: CountRow[], tags: TagRow[]): PlayableCounts {
+  const byDifficulty = { easy: 0, medium: 0, hard: 0 };
+  const byTag = new Map<string, number>();
 
-    for (const g of grouped) {
-      if (g._id.categoryId.equals(doc._id)) byDifficulty[g._id.difficulty] += g.n;
-    }
+  for (const row of counts) byDifficulty[row._id.difficulty] += row.n;
+  for (const row of tags) byTag.set(row._id.tag, (byTag.get(row._id.tag) ?? 0) + row.n);
 
-    return {
-      ...toCategory(doc),
-      byDifficulty,
-      questionCount: byDifficulty.easy + byDifficulty.medium + byDifficulty.hard,
-    };
-  });
+  return {
+    byDifficulty,
+    questionCount: byDifficulty.easy + byDifficulty.medium + byDifficulty.hard,
+    tags: [...byTag]
+      .map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)),
+  };
+}
+
+/** Published categories with their published-question counts, in display order. */
+export async function listPlayableCategories(): Promise<PlayableCategory[]> {
+  const docs = await categoriesCollection()
+    .find({ isPublished: true })
+    .sort({ order: 1, name: 1 })
+    .toArray();
+  const [counts, tags] = await countPublished(docs.map((d) => d._id));
+
+  return docs.map((doc) => ({
+    ...toCategory(doc),
+    ...toCounts(
+      counts.filter((row) => row._id.categoryId.equals(doc._id)),
+      tags.filter((row) => row._id.categoryId.equals(doc._id))
+    ),
+  }));
+}
+
+/** Counts across every published category: the mixed quiz's setup. */
+export async function getMixedCounts(): Promise<PlayableCounts> {
+  const docs = await categoriesCollection()
+    .find({ isPublished: true }, { projection: { _id: 1 } })
+    .toArray();
+
+  return toCounts(...(await countPublished(docs.map((d) => d._id))));
 }
 
 export async function getPlayableCategory(slug: string) {

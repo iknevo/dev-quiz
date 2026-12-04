@@ -28,7 +28,7 @@ export default async function QuizSetupPage({ params }: PageProps<"/play/[slug]"
         <ArrowLeftIcon />
         All categories
       </Link>
-      <QuizSetup category={category} />
+      <QuizSetup category={category} counts={category} />
     </main>
   );
 }

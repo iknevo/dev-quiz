@@ -27,16 +27,16 @@ export const optionSchema = z.object({
   text: z.string().trim().min(1, "Option can't be empty").max(300, "At most 300 characters"),
 });
 
+export const tagSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1)
+  .max(24, "Tags are at most 24 characters")
+  .regex(/^[a-z0-9][a-z0-9.+#-]*$/, "Tags use lowercase letters, digits and - . + #");
+
 export const tagsSchema = z
-  .array(
-    z
-      .string()
-      .trim()
-      .toLowerCase()
-      .min(1)
-      .max(24, "Tags are at most 24 characters")
-      .regex(/^[a-z0-9][a-z0-9.+#-]*$/, "Tags use lowercase letters, digits and - . + #")
-  )
+  .array(tagSchema)
   .max(MAX_TAGS, `At most ${MAX_TAGS} tags`)
   .transform((tags) => [...new Set(tags)]);
 

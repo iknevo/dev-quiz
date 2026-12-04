@@ -17,6 +17,7 @@ import { env } from "@/lib/env";
 
 import * as attempts from "./attempts.service";
 import {
+  getMixedCounts,
   getPlayableCategory,
   listPlayableCategories,
 } from "@/features/core/server/categories.service";
@@ -55,6 +56,9 @@ export const quizRouter = createTRPCRouter({
 
     return category;
   }),
+
+  /** Counts for the mixed quiz: every published category together. */
+  mixed: publicProcedure.query(() => getMixedCounts()),
 
   start: playerProcedure
     .input(quizSetupSchema)

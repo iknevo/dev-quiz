@@ -9,35 +9,69 @@ import { PixelFrame } from "@/components/common/pixel-frame";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { ClockIcon, PlayIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 
 import { CategoryIcon } from "@/features/core/components/category-icon";
 import { DIFFICULTIES, type Difficulty } from "@/features/core/types/content.constants";
-import type { PlayableCategory } from "@/features/core/types/content.types";
+import type { PlayableCategory, PlayableCounts } from "@/features/core/types/content.types";
 import { useSfx } from "@/hooks/use-sfx";
 
 type Level = Difficulty | "any";
 
-export function QuizSetup({ category }: { category: PlayableCategory }) {
+const ANY_TOPIC = "__any__";
+
+/**
+ * The quiz setup screen: one category, or (with `category` null) a mixed quiz
+ * over every published category. `initialTag` preselects a topic, as the
+ * profile's "practice" links do.
+ */
+export function QuizSetup({
+  category,
+  counts,
+  initialTag = null,
+}: {
+  category: PlayableCategory | null;
+  counts: PlayableCounts;
+  initialTag?: string | null;
+}) {
   const router = useRouter();
   const { play } = useSfx();
   const { start } = useQuizMutations();
   const [level, setLevel] = useState<Level>("any");
   const [count, setCount] = useState<QuizSize>(10);
   const [timed, setTimed] = useState(false);
+  const [tag, setTag] = useState<string | null>(() =>
+    counts.tags.some((t) => t.tag === initialTag) ? initialTag : null
+  );
 
-  const available = level === "any" ? category.questionCount : category.byDifficulty[level];
+  const tagCount = tag ? (counts.tags.find((t) => t.tag === tag)?.count ?? 0) : null;
+  const levelCount = level === "any" ? counts.questionCount : counts.byDifficulty[level];
+  // With both a topic and a level picked this is an upper bound.
+  const available = tagCount === null ? levelCount : Math.min(levelCount, tagCount);
   const actual = Math.min(count, available);
+  const topicItems = [
+    { value: ANY_TOPIC, label: "Any topic" },
+    ...counts.tags.map((t) => ({ value: t.tag, label: `#${t.tag} · ${t.count}` })),
+  ];
 
   const onStart = async () => {
     play("select");
 
     try {
       const { attemptId } = await start.mutateAsync({
-        categorySlug: category.slug,
+        categorySlug: category?.slug ?? null,
         count,
         difficulty: level === "any" ? null : level,
+        tag,
         timed,
       });
 
@@ -55,12 +89,16 @@ export function QuizSetup({ category }: { category: PlayableCategory }) {
     <PixelFrame title="game.setup" tone="primary">
       <div className="flex flex-col gap-6">
         <div className="flex items-center gap-4">
-          <CategoryIcon icon={category.icon} color={category.color} size="lg" />
+          <CategoryIcon
+            icon={category?.icon ?? "grid"}
+            color={category?.color ?? "sw-5"}
+            size="lg"
+          />
           <div className="flex flex-col gap-1">
-            <h1 className="text-2xl md:text-3xl">{category.name}</h1>
-            {category.description && (
-              <p className="text-muted-foreground">{category.description}</p>
-            )}
+            <h1 className="text-2xl md:text-3xl">{category?.name ?? "Mixed"}</h1>
+            <p className="text-muted-foreground">
+              {category ? category.description : "Questions from every category, shuffled."}
+            </p>
           </div>
         </div>
 
@@ -70,14 +108,38 @@ export function QuizSetup({ category }: { category: PlayableCategory }) {
           value={level}
           onChange={setLevel}
           options={[
-            { value: "any", label: `Any · ${category.questionCount}` },
+            { value: "any", label: `Any · ${counts.questionCount}` },
             ...DIFFICULTIES.map((d) => ({
               value: d,
-              label: `${d} · ${category.byDifficulty[d]}`,
-              disabled: category.byDifficulty[d] === 0,
+              label: `${d} · ${counts.byDifficulty[d]}`,
+              disabled: counts.byDifficulty[d] === 0,
             })),
           ]}
         />
+
+        {counts.tags.length > 0 && (
+          <Field>
+            <FieldLabel htmlFor="quiz-topic" className="pixel-label text-xs">
+              Topic
+            </FieldLabel>
+            <Select
+              items={topicItems}
+              value={tag ?? ANY_TOPIC}
+              onValueChange={(next) => setTag(next === ANY_TOPIC || next == null ? null : next)}
+            >
+              <SelectTrigger id="quiz-topic" className="w-full sm:w-72">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {topicItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        )}
 
         <SegmentedControl<`${QuizSize}`>
           legend="Questions"
@@ -103,9 +165,9 @@ export function QuizSetup({ category }: { category: PlayableCategory }) {
           </Button>
           <p className="text-muted-foreground text-sm" aria-live="polite">
             {available === 0
-              ? "No questions at this level yet."
+              ? "No questions match this setup yet."
               : actual < count
-                ? `Only ${actual} question${actual === 1 ? "" : "s"} at this level, so the quiz will be shorter.`
+                ? `At most ${actual} question${actual === 1 ? "" : "s"} match, so the quiz will be shorter.`
                 : `${actual} questions, an explanation after each one.`}
           </p>
         </div>

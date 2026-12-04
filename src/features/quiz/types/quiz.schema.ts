@@ -3,10 +3,12 @@ import { z } from "zod";
 import { QUIZ_SIZES } from "./quiz.constants";
 import { slugSchema } from "@/features/core/types/category.schema";
 import { DIFFICULTIES } from "@/features/core/types/content.constants";
-import { objectIdSchema } from "@/features/core/types/question.schema";
+import { objectIdSchema, tagSchema } from "@/features/core/types/question.schema";
 
+/** A new quiz. No category means a mixed quiz over every published category. */
 export const quizSetupSchema = z.object({
-  categorySlug: slugSchema,
+  categorySlug: slugSchema.nullable(),
+  tag: tagSchema.nullable().default(null),
   count: z.literal([...QUIZ_SIZES]),
   difficulty: z.enum(DIFFICULTIES).nullable().default(null),
   timed: z.boolean().default(false),

@@ -57,11 +57,19 @@ export type CategoryWithCounts = Category & {
   counts: Record<QuestionStatus | "total", number>;
 };
 
-/** A published category on the play screen, with its published-question counts. */
-export type PlayableCategory = Category & {
+/** A tag and how many published questions carry it. */
+export type TagCount = { tag: string; count: number };
+
+/** Published-question counts for a quiz setup screen. */
+export type PlayableCounts = {
   questionCount: number;
   byDifficulty: Record<Difficulty, number>;
+  /** Most used first. */
+  tags: TagCount[];
 };
+
+/** A published category on the play screen, with its published-question counts. */
+export type PlayableCategory = Category & PlayableCounts;
 
 /** A question as sent to admin screens (ids as strings, includes the answer). */
 export type Question = Omit<QuestionDoc, "_id" | "categoryId"> & { id: string; categoryId: string };

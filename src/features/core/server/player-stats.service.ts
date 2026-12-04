@@ -13,6 +13,7 @@ import {
 import type { AttemptMode } from "@/features/core/types/attempt-doc.types";
 import type { CategoryColor, CategoryIconKey } from "@/features/core/types/content.constants";
 import type { PlayableCategory } from "@/features/core/types/content.types";
+import { attemptLabel } from "@/features/core/utils/attempt-label";
 
 const ratio = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : null);
 
@@ -159,18 +160,14 @@ export async function getHistory(userId: string, page: number) {
 
   const items: HistoryEntry[] = docs.map((d) => {
     const category = d.categoryId ? byId.get(d.categoryId.toHexString()) : undefined;
-    const review = d.mode === "review";
+    const { name, icon, color } = attemptLabel(d, category ?? null);
 
     return {
       id: d._id.toHexString(),
       mode: d.mode,
-      label: review
-        ? category
-          ? `Review · ${category.name}`
-          : "Review mistakes"
-        : (category?.name ?? "Removed category"),
-      icon: review ? "target" : (category?.icon ?? "code"),
-      color: category?.color ?? (review ? "sw-3" : "sw-10"),
+      label: name,
+      icon,
+      color,
       score: d.score,
       maxScore: d.maxScore,
       correct: d.items.filter((i) => i.correct).length,

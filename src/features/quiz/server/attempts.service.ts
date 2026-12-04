@@ -7,8 +7,15 @@ import type {
   PlayItem,
   PlayQuestion,
   Player,
+  QuizReplay,
 } from "../types/attempt.types";
-import { GUEST_ATTEMPT_TTL_MS, TIME_GRACE_S, TIME_LIMIT_S } from "../types/quiz.constants";
+import {
+  GUEST_ATTEMPT_TTL_MS,
+  QUIZ_SIZES,
+  type QuizSize,
+  TIME_GRACE_S,
+  TIME_LIMIT_S,
+} from "../types/quiz.constants";
 import type { quizSetupSchema, reviewSetupSchema } from "../types/quiz.schema";
 import { grade, missedOptionIds } from "../utils/grading";
 import { shuffle } from "../utils/shuffle";
@@ -26,11 +33,8 @@ import {
 import { recordAnswer } from "@/features/core/server/user-stats.service";
 import type { AttemptDoc, AttemptItem } from "@/features/core/types/attempt-doc.types";
 import { POINTS } from "@/features/core/types/content.constants";
-import type {
-  CategoryDoc,
-  QuestionDoc,
-  QuestionReference,
-} from "@/features/core/types/content.types";
+import type { QuestionDoc, QuestionReference } from "@/features/core/types/content.types";
+import { attemptLabel } from "@/features/core/utils/attempt-label";
 
 const notFound = () => new TRPCError({ code: "NOT_FOUND", message: "Quiz not found" });
 
@@ -55,41 +59,44 @@ async function loadAttempt(player: Player | null, attemptId: string) {
   return attempt;
 }
 
-/** Shown if an admin deletes a category while someone is mid-quiz. */
-const REMOVED_CATEGORY: PlayCategory = {
-  slug: "",
-  name: "Removed category",
-  icon: "code",
-  color: "sw-10",
-};
-
-const toPlayCategory = ({ slug, name, icon, color }: CategoryDoc): PlayCategory => ({
-  slug,
-  name,
-  icon,
-  color,
-});
-
-/**
- * What the HUD and results show for an attempt: its category, or for a review
- * "Review mistakes" (limited to a category when it was started from one).
- * The slug lets "Play again" start the same kind of quiz.
- */
+/** What the HUD and results show for an attempt; see `attemptLabel`. */
 async function labelFor(attempt: AttemptDoc): Promise<PlayCategory> {
   const category = attempt.categoryId
     ? await categoriesCollection().findOne({ _id: attempt.categoryId })
     : null;
 
+  return attemptLabel(attempt, category);
+}
+
+/**
+ * The setup that "Play again" sends to start the same kind of quiz, or null
+ * when that's no longer possible (its category was deleted).
+ */
+function replayFor(attempt: AttemptDoc, label: PlayCategory): QuizReplay | null {
+  const count: QuizSize = QUIZ_SIZES.find((n) => n >= attempt.items.length) ?? 20;
+
   if (attempt.mode === "review") {
     return {
-      slug: category?.slug ?? "",
-      name: category ? `Review · ${category.name}` : "Review mistakes",
-      icon: "target",
-      color: category?.color ?? "sw-3",
+      kind: "review",
+      input: {
+        categorySlug: label.slug || null,
+        count,
+      },
     };
   }
 
-  return category ? toPlayCategory(category) : REMOVED_CATEGORY;
+  if (attempt.categoryId && !label.slug) return null;
+
+  return {
+    kind: "quiz",
+    input: {
+      categorySlug: label.slug || null,
+      count,
+      difficulty: attempt.difficulty,
+      tag: attempt.tag ?? null,
+      timed: attempt.timed,
+    },
+  };
 }
 
 /** The question as shown before answering: options in the player's order, no answer. */
@@ -133,20 +140,33 @@ async function questionFor(item: AttemptItem) {
 // ---------------------------------------------------------------- start
 
 export async function startAttempt(player: Player, setup: z.output<typeof quizSetupSchema>) {
-  const category = await categoriesCollection().findOne({
-    slug: setup.categorySlug,
-    isPublished: true,
-  });
+  const category = setup.categorySlug
+    ? await categoriesCollection().findOne({ slug: setup.categorySlug, isPublished: true })
+    : null;
 
-  if (!category) throw new TRPCError({ code: "NOT_FOUND", message: "Category not found" });
+  if (setup.categorySlug && !category) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Category not found" });
+  }
+
+  // A mixed quiz draws from every published category.
+  const categoryMatch = category
+    ? category._id
+    : {
+        $in: (
+          await categoriesCollection()
+            .find({ isPublished: true }, { projection: { _id: 1 } })
+            .toArray()
+        ).map((c) => c._id),
+      };
 
   const picked = await questionsCollection()
     .aggregate<PickedQuestion>([
       {
         $match: {
-          categoryId: category._id,
+          categoryId: categoryMatch,
           status: "published",
           ...(setup.difficulty ? { difficulty: setup.difficulty } : {}),
+          ...(setup.tag ? { tags: setup.tag } : {}),
         },
       },
       { $sample: { size: setup.count } },
@@ -163,8 +183,9 @@ export async function startAttempt(player: Player, setup: z.output<typeof quizSe
 
   return insertAttempt(player, picked, {
     mode: "category",
-    categoryId: category._id,
+    categoryId: category?._id ?? null,
     difficulty: setup.difficulty,
+    tag: setup.tag,
     timed: setup.timed,
   });
 }
@@ -175,7 +196,7 @@ type PickedQuestion = Pick<QuestionDoc, "_id" | "type" | "options" | "difficulty
 async function insertAttempt(
   player: Player,
   picked: PickedQuestion[],
-  setup: Pick<AttemptDoc, "mode" | "categoryId" | "difficulty" | "timed">
+  setup: Pick<AttemptDoc, "mode" | "categoryId" | "difficulty" | "timed" | "tag" | "reviewSource">
 ) {
   const items: AttemptItem[] = picked.map((q) => {
     const ids = q.options.map((o) => o.id);
@@ -259,6 +280,8 @@ export async function startReview(userId: string, setup: z.output<typeof reviewS
     mode: "review",
     categoryId: category?._id ?? null,
     difficulty: null,
+    tag: null,
+    reviewSource: "mistakes",
     timed: false,
   });
 }
@@ -510,7 +533,7 @@ export async function getResults(player: Player | null, attemptId: string) {
     id: attempt._id.toHexString(),
     mode: attempt.mode,
     category,
-    setup: { difficulty: attempt.difficulty, timed: attempt.timed, count: attempt.items.length },
+    replay: replayFor(attempt, category),
     score: attempt.score,
     maxScore: attempt.maxScore,
     correct: items.filter((i) => i.outcome === "correct").length,

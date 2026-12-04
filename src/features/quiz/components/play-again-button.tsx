@@ -1,46 +1,28 @@
 "use client";
 
 import { useQuizMutations } from "../hooks/use-quiz";
-import { QUIZ_SIZES, type QuizSize } from "../types/quiz.constants";
+import type { QuizReplay } from "../types/attempt.types";
 import { useRouter } from "next/navigation";
 
 import { ReloadIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 
-import type { AttemptMode } from "@/features/core/types/attempt-doc.types";
-import type { Difficulty } from "@/features/core/types/content.constants";
-
 /**
- * Starts a fresh attempt with the same setup (new random questions). For a
- * review it starts another review, limited to the same category if it was.
+ * Starts a fresh attempt with the same setup (new random questions): the same
+ * category or mix, tag, difficulty and timer, or another review of the same kind.
  */
-export function PlayAgainButton({
-  mode,
-  categorySlug,
-  setup,
-}: {
-  mode: AttemptMode;
-  categorySlug: string;
-  setup: { difficulty: Difficulty | null; timed: boolean; count: number };
-}) {
+export function PlayAgainButton({ replay }: { replay: QuizReplay }) {
   const router = useRouter();
   const { start, startReview } = useQuizMutations();
   const pending = start.isPending || startReview.isPending;
-  // A short quiz (few questions available) asked for one of the standard sizes.
-  const count: QuizSize = QUIZ_SIZES.find((n) => n >= setup.count) ?? 20;
 
   const onClick = async () => {
     try {
       const { attemptId } =
-        mode === "review"
-          ? await startReview.mutateAsync({ categorySlug: categorySlug || null, count })
-          : await start.mutateAsync({
-              categorySlug,
-              count,
-              difficulty: setup.difficulty,
-              timed: setup.timed,
-            });
+        replay.kind === "review"
+          ? await startReview.mutateAsync(replay.input)
+          : await start.mutateAsync(replay.input);
 
       router.push(`/quiz/${attemptId}`);
     } catch (error) {
@@ -55,7 +37,7 @@ export function PlayAgainButton({
   return (
     <Button size="lg" onClick={onClick} disabled={pending}>
       <ReloadIcon />
-      {mode === "review" ? "Review again" : "Play again"}
+      {replay.kind === "review" ? "Review again" : "Play again"}
     </Button>
   );
 }

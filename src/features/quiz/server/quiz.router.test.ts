@@ -241,6 +241,118 @@ describe("playing", () => {
   });
 });
 
+describe("mixed and topic quizzes", () => {
+  /** Adds a published "css" category, and a question to the unpublished "hidden" one. */
+  async function addCategories() {
+    const api = admin();
+
+    await api.admin.categories.create({
+      name: "CSS",
+      slug: "css",
+      icon: "layout",
+      color: "sw-5",
+      isPublished: true,
+    });
+    for (const [category, prompt, tags] of [
+      ["css", "Which property makes a grid?", ["layout"]],
+      ["css", "What does z-index stack?", ["layout", "hooks"]],
+      ["hidden", "A question nobody may see?", ["hooks"]],
+    ] as const) {
+      await api.admin.questions.importCommit({
+        publish: true,
+        file: { version: 1, category, questions: [row(1, { prompt, tags: [...tags] })] },
+      });
+    }
+  }
+
+  async function categoriesOf(api: ReturnType<typeof as>, attemptId: string) {
+    const results = await api.quiz.results({ attemptId });
+    const { ObjectId } = await import("mongodb");
+    const ids = results.items.map((i) => new ObjectId(i.question.id));
+    const docs = await mongo.db
+      .collection("questions")
+      .find({ _id: { $in: ids } })
+      .toArray();
+    const cats = await mongo.db.collection("categories").find().toArray();
+    const slugOf = new Map(cats.map((c) => [c._id.toHexString(), c.slug as string]));
+
+    return {
+      results,
+      docs,
+      slugs: new Set(docs.map((d) => slugOf.get(d.categoryId.toHexString()))),
+    };
+  }
+
+  it("draws a mixed quiz from every published category, never a hidden one", async () => {
+    await addCategories();
+    const api = as({ guest: GUEST_A });
+    const { attemptId } = await api.quiz.start({ categorySlug: null, count: 20 });
+
+    await api.quiz.finish({ attemptId });
+    const { results, slugs } = await categoriesOf(api, attemptId);
+
+    expect(results.total).toBe(11);
+    expect([...slugs].sort()).toEqual(["css", "react"]);
+    expect(results.category).toMatchObject({ name: "Mixed", slug: "" });
+    expect(results.replay).toEqual({
+      kind: "quiz",
+      input: { categorySlug: null, count: 20, difficulty: null, tag: null, timed: false },
+    });
+  });
+
+  it("filters by tag, within a category or across all of them", async () => {
+    await addCategories();
+    await mongo.db.collection("questions").updateMany(
+      { prompt: { $in: ["Question number 0?", "Question number 1?"] } },
+      {
+        $set: { tags: ["hooks"] },
+      }
+    );
+    const api = as({ guest: GUEST_A });
+
+    const inReact = await api.quiz.start({ categorySlug: "react", tag: "hooks", count: 10 });
+    const everywhere = await api.quiz.start({ categorySlug: null, tag: "hooks", count: 10 });
+
+    for (const { attemptId } of [inReact, everywhere]) await api.quiz.finish({ attemptId });
+
+    const react = await categoriesOf(api, inReact.attemptId);
+    const all = await categoriesOf(api, everywhere.attemptId);
+
+    expect(react.results.total).toBe(2);
+    expect(react.results.category.name).toBe("React · #hooks");
+    expect(all.results.total).toBe(3);
+    expect([...all.slugs].sort()).toEqual(["css", "react"]);
+    expect(all.docs.every((d) => d.tags.includes("hooks"))).toBe(true);
+    expect(all.results.replay?.input).toMatchObject({ categorySlug: null, tag: "hooks" });
+
+    await expect(
+      api.quiz.start({ categorySlug: "react", tag: "nope", count: 5 })
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+  });
+
+  it("counts published questions per tag for the setup screens", async () => {
+    await addCategories();
+    const mixed = await as({}).quiz.mixed();
+    const css = await as({}).quiz.category({ slug: "css" });
+
+    expect(mixed.questionCount).toBe(11);
+    expect(mixed.tags).toEqual([
+      { tag: "layout", count: 2 },
+      { tag: "hooks", count: 1 },
+    ]);
+    expect(css.tags).toEqual([
+      { tag: "layout", count: 2 },
+      { tag: "hooks", count: 1 },
+    ]);
+  });
+
+  it("reserves the mix slug for the mixed quiz", async () => {
+    await expect(
+      admin().admin.categories.create({ name: "Mix", slug: "mix", icon: "code", color: "sw-2" })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+});
+
 describe("results", () => {
   it("are locked until finished, then show every item", async () => {
     const api = as({ guest: GUEST_A });

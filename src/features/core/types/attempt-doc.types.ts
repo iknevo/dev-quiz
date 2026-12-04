@@ -25,17 +25,31 @@ export type AttemptItem = {
 
 export type AttemptStatus = "in_progress" | "finished";
 
-/** "category": a normal quiz. "review": built from the player's flagged questions. */
+/**
+ * "category": a normal quiz, from one category or (with no categoryId) all of them.
+ * "review": built from the player's flagged or saved questions.
+ */
 export type AttemptMode = "category" | "review";
+
+/** Where a review's questions come from. */
+export const REVIEW_SOURCES = ["mistakes", "bookmarks"] as const;
+export type ReviewSource = (typeof REVIEW_SOURCES)[number];
 
 export type AttemptDoc = {
   _id: ObjectId;
   userId: string | null;
   guestId: string | null;
   mode: AttemptMode;
-  /** The quiz's category; for a review, the category it was limited to (null for all). */
+  /**
+   * The quiz's category. Null for a mixed quiz (every category), or for a
+   * review that wasn't limited to one.
+   */
   categoryId: ObjectId | null;
   difficulty: Difficulty | null;
+  /** Only questions with this tag. Older attempts have none. */
+  tag?: string | null;
+  /** Reviews only; older reviews are all "mistakes". */
+  reviewSource?: ReviewSource;
   timed: boolean;
   items: AttemptItem[];
   score: number;
