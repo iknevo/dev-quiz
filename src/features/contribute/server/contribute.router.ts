@@ -1,6 +1,7 @@
 import "server-only";
 
 import { TRPCError } from "@trpc/server";
+import { ObjectId } from "mongodb";
 import { z } from "zod";
 
 import * as categories from "@/features/core/server/categories.service";
@@ -20,7 +21,7 @@ const idInput = z.object({ id: objectIdSchema });
 const itemInput = idInput.extend({ itemId: objectIdSchema });
 const fileInput = z.object({ file: z.unknown() });
 
-/** The question bank as contributors see it: published questions only, read-only. */
+/** The question bank as contributors see it: what players see (published, in a published category), read-only. */
 const questionsRouter = createTRPCRouter({
   list: contributorProcedure
     .input(
@@ -33,13 +34,22 @@ const questionsRouter = createTRPCRouter({
         pageSize: z.int().min(5).max(100).default(20),
       })
     )
-    .query(({ input }) => questions.listQuestions({ ...input, status: "published" })),
+    .query(async ({ input }) =>
+      questions.listQuestions({
+        ...input,
+        status: "published",
+        categoryIds: (await categories.listPublishedCategories()).map((c) => c.id),
+      })
+    ),
 
   /** A published question, plus the caller's own open edit of it (they get one at a time). */
   byId: contributorProcedure.input(idInput).query(async ({ ctx, input }) => {
-    const question = await questions.getQuestion(input.id);
+    const [question, published] = await Promise.all([
+      questions.getQuestion(input.id),
+      categories.listPublishedCategories(),
+    ]);
 
-    if (question.status !== "published") {
+    if (question.status !== "published" || !published.some((c) => c.id === question.categoryId)) {
       throw new TRPCError({ code: "NOT_FOUND", message: "Question not found" });
     }
 
@@ -144,11 +154,14 @@ export const contributeRouter = createTRPCRouter({
   submissions: submissionsRouter,
   proposedCategory: proposedCategoryRouter,
 
-  /** Open player reports, read-only and without the reporter: contributors never see player details. */
+  /**
+   * Open player reports on questions players can see, read-only and without the
+   * reporter: contributors never see player details or unpublished questions.
+   */
   reports: contributorProcedure
     .input(z.object({ page: z.int().min(1).default(1) }))
     .query(async ({ input }) => {
-      const result = await listReports({ status: "open", page: input.page });
+      const result = await listReports({ status: "open", page: input.page, publishedOnly: true });
 
       return {
         ...result,
@@ -156,5 +169,10 @@ export const contributeRouter = createTRPCRouter({
       };
     }),
 
-  questionsToFix: contributorProcedure.query(() => getQuestionsToFix(20)),
+  questionsToFix: contributorProcedure.query(async () =>
+    getQuestionsToFix(
+      20,
+      (await categories.listPublishedCategories()).map((c) => new ObjectId(c.id))
+    )
+  ),
 });

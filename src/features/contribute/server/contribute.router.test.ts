@@ -341,12 +341,30 @@ describe("an edit", () => {
     review = await as("admin").admin.review.byId({ id });
     expect(review.items[0].changedSince).toBeInstanceOf(Date);
 
-    await decide(id, "approve");
+    // Approving it as is would undo the admin's change: refused, and nothing is written.
+    await expect(decide(id, "approve")).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(
+      await mongo.db.collection("questions").findOne({ _id: new ObjectId(target.id) })
+    ).toMatchObject({ correctOptionIds: ["o2"], difficulty: "hard" });
+
+    // The admin merges both: the contributor's answer key and their own difficulty.
+    await as("admin").admin.review.decide({
+      id,
+      items: [
+        {
+          itemId: review.items[0].id,
+          decision: "approve",
+          version: review.items[0].version,
+          fields: { ...question(reactId, target.prompt, "o3"), difficulty: "hard" },
+        },
+      ],
+    });
 
     const after = await mongo.db.collection("questions").findOne({ _id: new ObjectId(target.id) });
 
     expect(after).toMatchObject({
       correctOptionIds: ["o3"],
+      difficulty: "hard",
       status: "published",
       stats: { answered: 7, correct: 2 },
     });
@@ -409,20 +427,33 @@ describe("a proposed category", () => {
     return id;
   }
 
-  it("stays a private draft until submitted", async () => {
+  it("stays a private draft that holds no slug until submitted", async () => {
     const id = await draftWithQuestions();
+    const rival = as("contributor", "contributor-2");
+    const rust = {
+      name: "Rust again",
+      slug: "rust",
+      description: "",
+      icon: "zap",
+      color: "sw-3",
+    } as const;
 
     await expect(as("admin").admin.review.byId({ id })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
+
+    // An unsubmitted (maybe abandoned) draft doesn't reserve its slug...
+    const { id: rivalId } = await rival.contribute.proposedCategory.create(rust);
+
+    await rival.contribute.proposedCategory.addQuestion({
+      id: rivalId,
+      values: question(null, "What is a lifetime?"),
+    });
+    await rival.contribute.proposedCategory.submit({ id: rivalId });
+
+    // ...but once someone submits, the other draft can't submit the same slug.
     await expect(
-      as("contributor", "contributor-2").contribute.proposedCategory.create({
-        name: "Rust again",
-        slug: "rust",
-        description: "",
-        icon: "zap",
-        color: "sw-3",
-      })
+      as("contributor").contribute.proposedCategory.submit({ id })
     ).rejects.toMatchObject({ code: "CONFLICT" });
   });
 
@@ -555,5 +586,130 @@ describe("reports and data", () => {
     );
     await deleteUserData("contributor-1");
     expect(await mongo.db.collection("submissions").countDocuments()).toBe(0);
+  });
+});
+
+describe("review fixes", () => {
+  it("deletes a submission when its last question is withdrawn", async () => {
+    const me = as("contributor");
+    const { id } = await me.contribute.submissions.submitQuestion(
+      question(reactId, "Only question here?")
+    );
+    const [item] = (await me.contribute.submissions.byId({ id })).items;
+
+    expect(await me.contribute.submissions.withdrawItem({ id, itemId: item.id })).toEqual({
+      deleted: true,
+    });
+    expect(await mongo.db.collection("submissions").countDocuments()).toBe(0);
+  });
+
+  it("lets a contributor withdraw the last question once their category is live", async () => {
+    const me = as("contributor");
+    const { id } = await me.contribute.proposedCategory.create({
+      name: "Go",
+      slug: "go",
+      description: "",
+      icon: "zap",
+      color: "sw-3",
+    });
+
+    await me.contribute.proposedCategory.addQuestion({
+      id,
+      values: question(null, "What is a goroutine?"),
+    });
+    await me.contribute.proposedCategory.submit({ id });
+
+    const review = await as("admin").admin.review.byId({ id });
+
+    await as("admin").admin.review.decide({
+      id,
+      category: { decision: "approve", note: "", version: 0 },
+      items: [{ itemId: review.items[0].id, decision: "changes", note: "Too short", version: 0 }],
+    });
+    await me.contribute.submissions.withdrawItem({ id, itemId: review.items[0].id });
+
+    expect((await me.contribute.submissions.byId({ id })).status).toBe("approved");
+  });
+
+  it("caps a proposed category at 500 questions", async () => {
+    const me = as("contributor");
+    const { id } = await me.contribute.proposedCategory.create({
+      name: "Big",
+      slug: "big",
+      description: "",
+      icon: "zap",
+      color: "sw-3",
+    });
+    const file = (from: number, n: number) => ({
+      version: 1,
+      questions: Array.from({ length: n }, (_, i) => row(`Generated question number ${from + i}?`)),
+    });
+
+    await me.contribute.proposedCategory.import({ id, file: file(0, 400) });
+    await expect(
+      me.contribute.proposedCategory.import({ id, file: file(400, 150) })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await me.contribute.proposedCategory.import({ id, file: file(400, 100) });
+    await expect(
+      me.contribute.proposedCategory.addQuestion({ id, values: question(null, "One too many?") })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("only shows contributors what players can see", async () => {
+    const hidden = await as("admin").admin.categories.create(category("hidden", false));
+    const inHidden = await as("admin").admin.questions.create({
+      ...question(hidden.id, "In a hidden category?"),
+      status: "published",
+    });
+    const draft = await as("admin").admin.questions.create({
+      ...question(reactId, "A draft question here?"),
+      status: "draft",
+    });
+    const report = (questionId: string) => ({
+      questionId: new ObjectId(questionId),
+      userId: new ObjectId().toHexString(),
+      reason: "typo",
+      note: "",
+      status: "open",
+      createdAt: new Date(),
+      resolvedAt: null,
+      resolvedBy: null,
+    });
+
+    await mongo.db
+      .collection("questionReports")
+      .insertMany([report(inHidden.id), report(draft.id)]);
+
+    const me = as("contributor");
+
+    expect((await me.contribute.reports({})).items).toEqual([]);
+    expect((await me.contribute.questions.list({})).items.map((q) => q.id)).not.toContain(
+      inHidden.id
+    );
+    await expect(me.contribute.questions.byId({ id: inHidden.id })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    await expect(
+      me.contribute.submissions.proposeEdit({
+        id: inHidden.id,
+        values: question(hidden.id, "In a hidden category, edited?"),
+      })
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("doesn't flag two edits of the same question as duplicates", async () => {
+    const target = await as("admin").admin.questions.create({
+      ...question(reactId, "Which hook reads context?"),
+      status: "published",
+    });
+    const edit = (who: string, correct: string) =>
+      as("contributor", who).contribute.submissions.proposeEdit({
+        id: target.id,
+        values: question(reactId, target.prompt, correct),
+      });
+    const { id } = await edit("contributor-1", "o1");
+
+    await edit("contributor-2", "o3");
+    expect((await as("admin").admin.review.byId({ id })).items[0].duplicate).toBeNull();
   });
 });

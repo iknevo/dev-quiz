@@ -34,6 +34,8 @@ const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$
 
 export type QuestionFilter = {
   categoryId?: string | null;
+  /** Only these categories (combined with `categoryId`). */
+  categoryIds?: string[] | null;
   status?: QuestionStatus | null;
   difficulty?: Difficulty | null;
   tag?: string | null;
@@ -43,7 +45,13 @@ export type QuestionFilter = {
 function toMongoFilter(filter: QuestionFilter): Filter<QuestionDoc> {
   const where: Filter<QuestionDoc> = {};
 
-  if (filter.categoryId) where.categoryId = oid(filter.categoryId);
+  if (filter.categoryIds) {
+    const allowed = filter.categoryIds.filter(
+      (id) => !filter.categoryId || id === filter.categoryId
+    );
+
+    where.categoryId = { $in: allowed.map(oid) };
+  } else if (filter.categoryId) where.categoryId = oid(filter.categoryId);
   if (filter.status) where.status = filter.status;
   if (filter.difficulty) where.difficulty = filter.difficulty;
   if (filter.tag) where.tags = filter.tag;

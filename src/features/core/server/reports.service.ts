@@ -1,8 +1,13 @@
 import "server-only";
 
-import type { ReportReason, ReportStatus, reportInputSchema } from "../types/report.types";
+import type {
+  QuestionReportDoc,
+  ReportReason,
+  ReportStatus,
+  reportInputSchema,
+} from "../types/report.types";
 import { TRPCError } from "@trpc/server";
-import { MongoServerError, ObjectId } from "mongodb";
+import { type Filter, MongoServerError, ObjectId } from "mongodb";
 import type { z } from "zod";
 
 import {
@@ -72,9 +77,35 @@ export type ReportRow = {
   reporter: { id: string; name: string; email: string } | null;
 };
 
-/** Reports for the admin inbox, newest first, with their question and reporter. */
-export async function listReports({ status, page }: { status: ReportStatus; page: number }) {
-  const where = { status };
+/**
+ * Reports for the admin inbox, newest first, with their question and reporter.
+ * `publishedOnly` keeps reports on published questions only (for contributors).
+ */
+export async function listReports({
+  status,
+  page,
+  publishedOnly = false,
+}: {
+  status: ReportStatus;
+  page: number;
+  publishedOnly?: boolean;
+}) {
+  const where: Filter<QuestionReportDoc> = { status };
+
+  if (publishedOnly) {
+    // Start from the reported questions (few) and keep those players can see.
+    const [reported, liveCategories] = await Promise.all([
+      questionReportsCollection().distinct("questionId", { status }),
+      categoriesCollection().distinct("_id", { isPublished: true }),
+    ]);
+    const visible = await questionsCollection().distinct("_id", {
+      _id: { $in: reported },
+      status: "published",
+      categoryId: { $in: liveCategories },
+    });
+
+    where.questionId = { $in: visible };
+  }
   const [docs, total] = await Promise.all([
     questionReportsCollection()
       .find(where)

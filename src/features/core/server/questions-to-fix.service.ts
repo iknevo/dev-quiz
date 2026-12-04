@@ -15,7 +15,11 @@ import { questionsCollection } from "./collections";
  * key, a misleading prompt or a missing option. Lowest accuracy first; ties go
  * to the most answered.
  */
-export async function getQuestionsToFix(limit = 10): Promise<QuestionToFix[]> {
+export async function getQuestionsToFix(
+  limit = 10,
+  /** Only these categories: contributors see what players see. */
+  categoryIds?: ObjectId[]
+): Promise<QuestionToFix[]> {
   const rows = await questionsCollection()
     .aggregate<{
       _id: ObjectId;
@@ -24,7 +28,13 @@ export async function getQuestionsToFix(limit = 10): Promise<QuestionToFix[]> {
       category: { name: string }[];
       accuracy: number;
     }>([
-      { $match: { status: "published", "stats.answered": { $gte: MIN_ANSWERS_TO_JUDGE } } },
+      {
+        $match: {
+          status: "published",
+          "stats.answered": { $gte: MIN_ANSWERS_TO_JUDGE },
+          ...(categoryIds ? { categoryId: { $in: categoryIds } } : {}),
+        },
+      },
       { $addFields: { accuracy: { $divide: ["$stats.correct", "$stats.answered"] } } },
       { $match: { accuracy: { $lt: FIX_ACCURACY_BELOW / 100 } } },
       { $sort: { accuracy: 1, "stats.answered": -1 } },

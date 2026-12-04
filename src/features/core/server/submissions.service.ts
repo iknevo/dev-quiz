@@ -1,5 +1,6 @@
 import "server-only";
 
+import { MAX_IMPORT_ROWS } from "../types/content.constants";
 import type { CategoryDoc, QuestionDoc } from "../types/content.types";
 import type { ProposalValues } from "../types/question.schema";
 import {
@@ -43,6 +44,8 @@ const notFound = () => new TRPCError({ code: "NOT_FOUND", message: "Submission n
 const itemNotFound = () => new TRPCError({ code: "NOT_FOUND", message: "Item not found" });
 const badRequest = (message: string) => new TRPCError({ code: "BAD_REQUEST", message });
 const conflict = (message: string) => new TRPCError({ code: "CONFLICT", message });
+const changedMeanwhile = () =>
+  conflict("This submission changed in the meantime. Reload and try again.");
 const duplicate = () => conflict("A question with the same prompt and code is already in the bank");
 
 // ---------------------------------------------------------------- mapping
@@ -247,16 +250,12 @@ async function authorNames(ids: string[]) {
 
 // ---------------------------------------------------------------- checks
 
-async function assertPublishedCategory(id: ObjectId | null, allow?: ObjectId) {
+const isPublishedCategory = async (id: ObjectId) =>
+  (await categoriesCollection().countDocuments({ _id: id, isPublished: true }, { limit: 1 })) > 0;
+
+async function assertPublishedCategory(id: ObjectId | null) {
   if (!id) throw badRequest("Pick a category");
-  if (allow?.equals(id)) return;
-
-  const exists = await categoriesCollection().countDocuments(
-    { _id: id, isPublished: true },
-    { limit: 1 }
-  );
-
-  if (!exists) throw badRequest("Pick a published category");
+  if (!(await isPublishedCategory(id))) throw badRequest("Pick a published category");
 }
 
 async function assertNotInBank(hash: string, exceptId?: ObjectId | null) {
@@ -274,6 +273,8 @@ async function assertSlugFree(slug: string, exceptSubmission?: ObjectId) {
     submissionsCollection().countDocuments(
       {
         kind: "category",
+        // Drafts are private and may be abandoned: they don't hold a slug until submitted.
+        status: { $ne: "draft" },
         "category.fields.slug": slug,
         "category.status": { $ne: "approved" },
         ...(exceptSubmission ? { _id: { $ne: exceptSubmission } } : {}),
@@ -316,9 +317,7 @@ async function save(doc: SubmissionDoc, readAt: Date, session?: ClientSession) {
     { session }
   );
 
-  if (matchedCount === 0) {
-    throw conflict("This submission changed in the meantime. Reload and try again.");
-  }
+  if (matchedCount === 0) throw changedMeanwhile();
 }
 
 async function insert(
@@ -377,14 +376,16 @@ export async function openEditFor(authorId: string, questionId: string) {
 export async function proposeEdit(authorId: string, questionId: string, values: ProposalValues) {
   const target = await questionsCollection().findOne({ _id: oid(questionId), status: "published" });
 
-  if (!target) throw new TRPCError({ code: "NOT_FOUND", message: "Question not found" });
+  if (!target || !(await isPublishedCategory(target.categoryId))) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Question not found" });
+  }
   if (await openEditFor(authorId, questionId)) {
     throw conflict("You already have an open edit for this question. Change that one instead.");
   }
 
   const fields = toFieldsDoc(values);
 
-  await assertPublishedCategory(fields.categoryId, target.categoryId);
+  await assertPublishedCategory(fields.categoryId);
   if (sameFields(fields, fieldsOfQuestion(target))) throw badRequest("Nothing changed yet");
   await assertNotInBank(hashOf(fields), target._id);
 
@@ -433,6 +434,17 @@ export async function createCategoryDraft(authorId: string, values: ProposedCate
   });
 }
 
+/** What one review can decide on at once (`applyDecisionsSchema`), and a sane document size. */
+const MAX_SUBMISSION_ITEMS = MAX_IMPORT_ROWS;
+
+function assertRoomFor(doc: SubmissionDoc, adding: number) {
+  if (doc.items.length + adding > MAX_SUBMISSION_ITEMS) {
+    throw badRequest(
+      `A submission holds at most ${MAX_SUBMISSION_ITEMS} questions (this one has ${doc.items.length}). Submit it and propose the rest separately.`
+    );
+  }
+}
+
 async function findDraft(authorId: string, id: string) {
   const doc = await findMine(authorId, id);
 
@@ -445,6 +457,9 @@ async function findDraft(authorId: string, id: string) {
 export async function addDraftItem(authorId: string, id: string, values: ProposalValues) {
   const doc = await findDraft(authorId, id);
   const readAt = doc.updatedAt;
+
+  assertRoomFor(doc, 1);
+
   const fields = { ...toFieldsDoc(values), categoryId: null };
   const hash = hashOf(fields);
 
@@ -489,6 +504,7 @@ export async function importIntoDraft(authorId: string, id: string, file: unknow
   const valid = rows.filter((r) => r.status === "valid" && r.fields);
 
   if (valid.length === 0) throw badRequest("No valid questions to add");
+  assertRoomFor(doc, valid.length);
 
   for (const { fields } of valid) {
     const { contentHash: _hash, ...rest } = fields!;
@@ -506,6 +522,8 @@ export async function submitDraft(authorId: string, id: string) {
   const readAt = doc.updatedAt;
 
   if (doc.items.length === 0) throw badRequest("Add at least one question first");
+  // Drafts don't reserve slugs, so someone may have taken this one meanwhile.
+  await assertSlugFree(doc.category!.fields.slug, doc._id);
 
   const now = new Date();
 
@@ -568,7 +586,7 @@ export async function reviseItem(
   const fields = toFieldsDoc(values);
 
   if (inProposedCategory) fields.categoryId = null;
-  else await assertPublishedCategory(fields.categoryId, item.base?.categoryId);
+  else await assertPublishedCategory(fields.categoryId);
 
   if (item.base) {
     const { updatedAt: _readAt, ...base } = item.base;
@@ -615,11 +633,22 @@ export async function withdrawItem(authorId: string, id: string, itemId: string)
   const empty = doc.items.length === 0 && doc.status !== "draft" && !doc.category;
 
   if (empty) {
-    await submissionsCollection().deleteOne({ _id: doc._id, updatedAt: readAt });
+    const { deletedCount } = await submissionsCollection().deleteOne({
+      _id: doc._id,
+      updatedAt: readAt,
+    });
+
+    if (deletedCount === 0) throw changedMeanwhile();
 
     return { deleted: true };
   }
-  if (doc.status !== "draft" && doc.category && doc.items.length === 0) {
+  // A proposed category under review needs a question; once it's live, it doesn't.
+  if (
+    doc.status !== "draft" &&
+    doc.category &&
+    doc.category.status !== "approved" &&
+    doc.items.length === 0
+  ) {
     throw badRequest(
       "A proposed category needs at least one question. Delete the whole submission instead."
     );
@@ -637,7 +666,13 @@ export async function deleteSubmission(authorId: string, id: string) {
     throw badRequest("Part of this submission is already live, so it stays as a record");
   }
 
-  await submissionsCollection().deleteOne({ _id: doc._id });
+  // Guarded like save(): an approval that lands in between keeps the record.
+  const { deletedCount } = await submissionsCollection().deleteOne({
+    _id: doc._id,
+    updatedAt: doc.updatedAt,
+  });
+
+  if (deletedCount === 0) throw changedMeanwhile();
 }
 
 // ---------------------------------------------------------------- contributor: read
@@ -742,7 +777,7 @@ export async function getForReview(id: string): Promise<ReviewDetail> {
       .find({ contentHash: { $in: hashes } }, { projection: { _id: 1, contentHash: 1 } })
       .toArray(),
     submissionsCollection()
-      .aggregate<{ hash: string }>([
+      .aggregate<{ hash: string; targetId: ObjectId | null }>([
         {
           $match: {
             _id: { $ne: doc._id },
@@ -752,7 +787,7 @@ export async function getForReview(id: string): Promise<ReviewDetail> {
         },
         { $unwind: "$items" },
         { $match: { "items.contentHash": { $in: hashes }, "items.status": { $in: OPEN_ITEM } } },
-        { $project: { _id: 0, hash: "$items.contentHash" } },
+        { $project: { _id: 0, hash: "$items.contentHash", targetId: "$items.targetId" } },
       ])
       .toArray(),
     doc.category && doc.category.status !== "approved"
@@ -761,7 +796,14 @@ export async function getForReview(id: string): Promise<ReviewDetail> {
     authorNames([doc.authorId]),
   ]);
   const targetById = new Map(targets.map((t) => [t._id.toHexString(), t]));
-  const pendingHashes = new Set(pendingClashes.map((c) => c.hash));
+  // Another open proposal with the same prompt and code, unless it edits the same
+  // question: two edits of one question share its prompt without duplicating it.
+  const pendingDuplicate = (item: SubmissionItemDoc) =>
+    pendingClashes.some(
+      (c) =>
+        c.hash === item.contentHash &&
+        !(item.targetId && c.targetId && item.targetId.equals(c.targetId))
+    );
   const detail = await toDetail(doc, names.get(doc.authorId) ?? null);
 
   const items = doc.items.map((item, index): ReviewItem => {
@@ -784,7 +826,7 @@ export async function getForReview(id: string): Promise<ReviewDetail> {
           ? null
           : inBank
             ? "bank"
-            : pendingHashes.has(item.contentHash)
+            : pendingDuplicate(item)
               ? "pending"
               : null,
     };
@@ -972,14 +1014,34 @@ export async function applyDecisions(adminId: string, raw: ApplyDecisionsInput) 
         const fields = { ...item.fields, categoryId, contentHash: item.contentHash };
 
         if (item.kind === "edit") {
-          const { matchedCount } = await questionsCollection().updateOne(
+          const live = await questionsCollection().findOne(
             { _id: item.targetId! },
+            { session, projection: { updatedAt: 1 } }
+          );
+
+          if (!live) {
+            problems.push(`${label}: the question it edits was deleted. Send it back.`);
+            continue;
+          }
+          // The proposal was written against an older version: approving it as is would
+          // silently undo whatever changed since. The admin's own version is a deliberate merge.
+          if (!decision.fields && live.updatedAt.getTime() !== item.base!.updatedAt.getTime()) {
+            problems.push(
+              `${label}: the live question changed after this edit was proposed. Edit and approve to merge, or send it back.`
+            );
+            continue;
+          }
+
+          const { matchedCount } = await questionsCollection().updateOne(
+            { _id: item.targetId!, updatedAt: live.updatedAt },
             { $set: { ...fields, updatedAt: now } },
             { session }
           );
 
           if (matchedCount === 0) {
-            problems.push(`${label}: the question it edits was deleted. Send it back.`);
+            problems.push(
+              `${label}: the live question changed while approving. Reload and review it again.`
+            );
             continue;
           }
           item.resultId = item.targetId;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useContributeCategories, useSubmissionMutations } from "../hooks/use-contribute";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -38,6 +39,7 @@ export function SubmissionItemCard({
   proposedCategoryName: string | null;
   canWithdraw: boolean;
 }) {
+  const router = useRouter();
   const { data: published } = useContributeCategories();
   const { reviseItem, withdrawItem } = useSubmissionMutations();
   const [mode, setMode] = useState<Mode>(item.status === "changes_requested" ? "edit" : "closed");
@@ -162,9 +164,16 @@ export function SubmissionItemCard({
           withdrawItem.mutate(
             { id: submissionId, itemId: item.id },
             {
-              onSuccess: () => {
+              onSuccess: ({ deleted }) => {
                 setWithdrawOpen(false);
-                toast.add({ type: "success", title: "Question withdrawn" });
+                toast.add({
+                  type: "success",
+                  title: "Question withdrawn",
+                  description: deleted
+                    ? "It was the last one, so the submission is gone."
+                    : undefined,
+                });
+                if (deleted) router.push("/contribute");
               },
               onError: (error) => toastError("Couldn't withdraw it", error),
             }

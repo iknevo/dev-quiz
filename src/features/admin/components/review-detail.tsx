@@ -152,6 +152,8 @@ export function ReviewDetail({ id }: { id: string }) {
 
   const currentItem = review.items.find((i) => i.id === current?.key) ?? null;
   const canEdit = current?.status === "pending" && currentItem !== null;
+  // An edit written against an older live version can only go in as the admin's merge.
+  const staleEdit = Boolean(currentItem?.changedSince);
 
   // j/k move, a approves, e edits, c sends back (and focuses the note).
   useEffect(() => {
@@ -170,7 +172,7 @@ export function ReviewDetail({ id }: { id: string }) {
       } else if (key === "k" || key === "arrowup") {
         event.preventDefault();
         move(-1);
-      } else if (current?.status === "pending" && key === "a") {
+      } else if (current?.status === "pending" && !staleEdit && key === "a") {
         event.preventDefault();
         setDecision(current.key, "approve");
         move(1);
@@ -439,6 +441,10 @@ export function ReviewDetail({ id }: { id: string }) {
               size="sm"
               variant={decision?.decision === "approve" && !decision.fields ? "default" : "outline"}
               aria-pressed={decision?.decision === "approve" && !decision.fields}
+              disabled={staleEdit}
+              title={
+                staleEdit ? "The live question changed since: edit and approve to merge" : undefined
+              }
               onClick={() => {
                 const on = !(decision?.decision === "approve" && !decision.fields);
 
@@ -558,8 +564,9 @@ function ItemPanel({
     item.targetMissing && "The question this edit changes was deleted. Send it back.",
     item.duplicate === "bank" && "A question with the same prompt and code is already in the bank.",
     item.duplicate === "pending" && "Another open submission has the same prompt and code.",
-    item.changedSince &&
-      `The live question changed after this edit was proposed (${item.changedSince.toLocaleString("en")}). Approving overwrites those changes.`,
+    item.status === "pending" &&
+      item.changedSince &&
+      `The live question changed after this edit was proposed (${item.changedSince.toLocaleString("en")}). Approving it as is would undo those changes, so use "Edit and approve" to merge them, or send it back.`,
     item.answerKeyChanged &&
       "This edit changes the correct answer. Past answers keep their old result, so this question's accuracy will mix both versions.",
     item.status === "pending" &&

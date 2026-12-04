@@ -127,3 +127,41 @@ test("an admin can fix a proposed question and approve their version", async ({ 
 
   await db().collection("questions").deleteOne({ prompt: fixed });
 });
+
+test("withdrawing the only question removes the submission without an error", async ({ page }) => {
+  const prompt = "Is this question about to be withdrawn?";
+
+  await signUp(page, "Will Withdraw", "will@e2e.dev");
+  await setRole("will@e2e.dev", "contributor");
+
+  await page.goto("/contribute/new");
+  await page.fill("#q-prompt", prompt);
+  for (const [i, text] of ["Yes", "No"].entries()) {
+    await page.getByLabel(`Option ${"AB"[i]}`, { exact: true }).fill(text);
+  }
+  await page.getByRole("button", { name: "Remove option C" }).click();
+  await page.getByRole("button", { name: "Remove option C" }).click();
+  await page.getByLabel("Option A is correct").click();
+  await page.fill("#q-explanation", "It is withdrawn right after this.");
+  await page.getByRole("button", { name: "Submit for review" }).click();
+  await page.waitForURL(/\/contribute\/submissions\/[a-f\d]{24}$/);
+
+  // Retried until hydrated; only opens the dialog, never clicks its confirm button.
+  // By name: toasts are dialogs too.
+  const dialog = page.getByRole("dialog", { name: "Withdraw question 1?" });
+
+  await expect(async () => {
+    if (!(await dialog.isVisible())) {
+      await page.getByRole("button", { name: "Withdraw", exact: true }).click({ timeout: 1000 });
+    }
+    await expect(dialog).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+  await dialog.getByRole("button", { name: "Withdraw" }).click();
+
+  await page.waitForURL("/contribute");
+  await expect(page.getByText("Question withdrawn").first()).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText(prompt);
+  expect(
+    await db().collection("submissions").countDocuments({ "items.fields.prompt": prompt })
+  ).toBe(0);
+});

@@ -69,6 +69,18 @@ export function useSubmissionMutations() {
     ]);
   const s = trpc.contribute.submissions;
   const c = trpc.contribute.proposedCategory;
+  /**
+   * After a withdraw or delete. When the submission is gone, its open page must
+   * not refetch it (NOT_FOUND would hit the error boundary): the caller
+   * navigates away, and only the list, the counts and the bank refresh.
+   */
+  const onRemoved = (id: string, gone: boolean) =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: s.list.pathKey() }),
+      queryClient.invalidateQueries({ queryKey: s.openCounts.pathKey() }),
+      queryClient.invalidateQueries({ queryKey: trpc.contribute.questions.pathKey() }),
+      ...(gone ? [] : [queryClient.invalidateQueries({ queryKey: s.byId.queryKey({ id }) })]),
+    ]);
 
   return {
     submitQuestion: useMutation(s.submitQuestion.mutationOptions({ onSuccess })),
@@ -76,8 +88,14 @@ export function useSubmissionMutations() {
     importPreview: useMutation(s.importPreview.mutationOptions()),
     submitImport: useMutation(s.submitImport.mutationOptions({ onSuccess })),
     reviseItem: useMutation(s.reviseItem.mutationOptions({ onSuccess })),
-    withdrawItem: useMutation(s.withdrawItem.mutationOptions({ onSuccess })),
-    remove: useMutation(s.delete.mutationOptions({ onSuccess })),
+    withdrawItem: useMutation(
+      s.withdrawItem.mutationOptions({
+        onSuccess: (result, { id }) => onRemoved(id, result.deleted),
+      })
+    ),
+    remove: useMutation(
+      s.delete.mutationOptions({ onSuccess: (_, { id }) => onRemoved(id, true) })
+    ),
     createCategory: useMutation(c.create.mutationOptions({ onSuccess })),
     reviseCategory: useMutation(c.revise.mutationOptions({ onSuccess })),
     addDraftQuestion: useMutation(c.addQuestion.mutationOptions({ onSuccess })),
