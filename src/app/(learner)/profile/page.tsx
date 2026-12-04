@@ -1,14 +1,27 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { PixelFrame } from "@/components/common/pixel-frame";
+import { PlayIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 
 import { protect } from "@/features/auth/utils/session";
+import { CategoryProgressList } from "@/features/learner/components/category-progress-list";
+import { HistoryTable } from "@/features/learner/components/history-table";
+import { StatTiles } from "@/features/learner/components/stat-tiles";
+import { caller } from "@/services/trpc/server";
 
 export const metadata: Metadata = { title: "Profile" };
 
-export default async function ProfilePage() {
+export default async function ProfilePage({ searchParams }: PageProps<"/profile">) {
   const { user } = await protect({ returnTo: "/profile" });
+  const { page: rawPage } = await searchParams;
+  const page = Math.max(1, Number.parseInt(typeof rawPage === "string" ? rawPage : "1", 10) || 1);
+  const api = await caller();
+  // overview runs first so this browser's guest quizzes are claimed before history reads.
+  const overview = await api.learner.overview();
+  const history = await api.learner.history({ page });
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10">
@@ -27,9 +40,34 @@ export default async function ProfilePage() {
           </dd>
         </dl>
       </PixelFrame>
-      <p className="text-muted-foreground">
-        Accuracy per category and your quiz history will appear here once you start playing.
-      </p>
+
+      {overview.answered === 0 ? (
+        <PixelFrame title="no saves yet">
+          <div className="flex flex-col items-start gap-3">
+            <p>Play a quiz and your accuracy per category and history show up here.</p>
+            <Link href="/play" className={buttonVariants()}>
+              <PlayIcon />
+              Play now
+            </Link>
+          </div>
+        </PixelFrame>
+      ) : (
+        <>
+          <StatTiles overview={overview} />
+          <section aria-labelledby="progress-heading" className="flex flex-col gap-3">
+            <h2 id="progress-heading" className="text-xl">
+              Accuracy per category
+            </h2>
+            <CategoryProgressList categories={overview.categories} />
+          </section>
+          <section aria-labelledby="history-heading" className="flex flex-col gap-3">
+            <h2 id="history-heading" className="text-xl">
+              History
+            </h2>
+            <HistoryTable history={history} />
+          </section>
+        </>
+      )}
     </main>
   );
 }
