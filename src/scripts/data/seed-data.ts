@@ -6,12 +6,13 @@
 import { flutter } from "./flutter";
 import { frontend } from "./frontend";
 import type { SeedPack } from "./pack";
+import { reactNative } from "./react-native";
 import { webdev } from "./webdev";
 
 export type { SeedCategory, SeedFile, SeedPack } from "./pack";
 
 /** In display order. New packs go at the end so existing `order`s stay put. */
-export const PACKS: SeedPack[] = [webdev, frontend, flutter];
+export const PACKS: SeedPack[] = [webdev, frontend, flutter, reactNative];
 
 export const TRACKS = PACKS.map((p) => p.track);
 

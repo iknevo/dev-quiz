@@ -1,0 +1,952 @@
+{
+  "version": 1,
+  "category": "rn-performance",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "A screen renders 2,000 contacts by mapping them inside a `ScrollView`. It's slow to open and uses a lot of memory. Why does switching to `FlatList` help?",
+      "options": [
+        "ScrollView renders every child up front, while FlatList renders items lazily near the viewport and removes ones far off screen",
+        "ScrollView re-renders all of its children on every scroll event, while FlatList renders each item once and caches it for good",
+        "ScrollView renders its children on the JS thread, while FlatList moves the rendering of its items over to the UI thread",
+        "ScrollView can't reuse native views on Android, while FlatList recycles the same native cells the way a RecyclerView does"
+      ],
+      "correct": [0],
+      "explanation": "A **ScrollView** creates the JS components and native views for all of its children at once, even those far off screen, which slows the first render and costs memory. **FlatList** (built on `VirtualizedList`) renders items lazily as they approach the viewport and unmounts the ones that scroll far away. It doesn't recycle native views the way Android's RecyclerView does: cell recycling is what FlashList adds.",
+      "difficulty": "easy",
+      "tags": ["flatlist", "virtualization"],
+      "references": [
+        {
+          "title": "ScrollView",
+          "url": "https://reactnative.dev/docs/scrollview"
+        },
+        {
+          "title": "Using List Views",
+          "url": "https://reactnative.dev/docs/using-a-listview"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This `FlatList` has no `keyExtractor`, and the items have no `key` field. What does it use as each row's React key?",
+      "code": {
+        "lang": "tsx",
+        "source": "const books = [\n  { id: \"b-101\", title: \"Dune\" },\n  { id: \"b-102\", title: \"Emma\" },\n];\n\nexport function Books() {\n  return (\n    <FlatList\n      data={books}\n      renderItem={({ item }) => <Text>{item.title}</Text>}\n    />\n  );\n}"
+      },
+      "options": [
+        "The array index, since the default extractor only looks for item.key",
+        "item.id, since the default extractor checks item.key, then item.id, then the index",
+        "Nothing: FlatList throws until you pass keyExtractor or add a key field",
+        "item.title, since the default extractor takes the first string field it finds"
+      ],
+      "correct": [1],
+      "explanation": "FlatList's **default `keyExtractor`** checks `item.key`, then `item.id`, and only then falls back to the index, so these rows are keyed `b-101` and `b-102`. The key is used for caching and to track re-ordering, so an index fallback would misbehave when items are inserted or reordered. Pass `keyExtractor` when your unique field has another name, such as `isbn`.",
+      "difficulty": "easy",
+      "tags": ["flatlist"],
+      "references": [
+        {
+          "title": "FlatList: keyExtractor",
+          "url": "https://reactnative.dev/docs/flatlist#keyextractor"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does a `FlatList` sometimes need an `extraData` prop, for example the `selectedId` that its `renderItem` uses to highlight a row?",
+      "options": [
+        "extraData is passed to renderItem as an extra argument, next to item and index",
+        "extraData is merged into every item, so each row can read it as item.extraData",
+        "FlatList is a PureComponent, so extraData tells it about changes outside the data prop",
+        "extraData switches FlatList from a shallow to a deep comparison of the data array"
+      ],
+      "correct": [2],
+      "explanation": "**FlatList is a `PureComponent`**: it skips re-rendering while its props stay shallow-equal. If `renderItem` depends on something outside `data` and keeps a stable reference (for example when it's memoized), a change to that value wouldn't reach the rows, so you pass it as `extraData` and treat it immutably. FlatList's `renderItem` receives only `item`, `index` and `separators`; it's FlashList's `renderItem` that also gets `extraData`.",
+      "difficulty": "medium",
+      "tags": ["flatlist", "rerenders"],
+      "references": [
+        {
+          "title": "FlatList: extraData",
+          "url": "https://reactnative.dev/docs/flatlist#extradata"
+        },
+        {
+          "title": "FlashList usage: renderItem",
+          "url": "https://shopify.github.io/flash-list/docs/usage#renderitem"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Rows are exactly 72 points tall, and `ItemSeparatorComponent` draws a 1-point line between them. With this `getItemLayout`, what goes wrong?",
+      "code": {
+        "lang": "tsx",
+        "source": "const ROW_HEIGHT = 72;\n\nexport function Inbox({ rows }: { rows: Message[] }) {\n  return (\n    <FlatList\n      data={rows}\n      renderItem={renderRow}\n      ItemSeparatorComponent={Divider}\n      getItemLayout={(_, index) => ({\n        length: ROW_HEIGHT,\n        offset: ROW_HEIGHT * index,\n        index,\n      })}\n    />\n  );\n}"
+      },
+      "options": [
+        "Nothing: FlatList measures the separators on its own and adds them to each offset",
+        "The offsets fall 1 point further behind per row, so scrollToIndex lands further off the deeper the target",
+        "FlatList throws, because the reported length no longer matches the measured row height",
+        "The separators stop rendering, because getItemLayout leaves no space for them between rows"
+      ],
+      "correct": [1],
+      "explanation": "`getItemLayout` lets FlatList **skip measuring** rows, so it trusts your numbers completely. The docs say to include the separator's length in the offset: row *n* really starts at `73 * n`, but this reports `72 * n`, so the error grows by a point per row and `scrollToIndex` and the render window drift. FlatList doesn't measure anything to correct it, which is the whole point of the optimization.",
+      "difficulty": "hard",
+      "tags": ["flatlist"],
+      "references": [
+        {
+          "title": "FlatList: getItemLayout",
+          "url": "https://reactnative.dev/docs/flatlist#getitemlayout"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is special about the first `initialNumToRender` items of a `FlatList` (10 by default)?",
+      "options": [
+        "They re-render on every scroll event, so the top of the list never shows blank space",
+        "They render on the UI thread before the JS bundle has finished loading",
+        "They're kept in a native cache that survives the screen being unmounted",
+        "They're never unmounted by windowing, so scrolling back to the top is instant"
+      ],
+      "correct": [3],
+      "explanation": "`initialNumToRender` sets how many items the **first batch** renders: enough to fill the screen and not much more, since a bigger first batch slows the initial render. Those items **stay mounted** even after they leave the render window, which makes scroll-to-top feel instant. Setting `initialScrollIndex` turns that optimization off.",
+      "difficulty": "medium",
+      "tags": ["flatlist"],
+      "references": [
+        {
+          "title": "FlatList: initialNumToRender",
+          "url": "https://reactnative.dev/docs/flatlist#initialnumtorender"
+        },
+        {
+          "title": "Optimizing FlatList Configuration",
+          "url": "https://reactnative.dev/docs/optimizing-flatlist-configuration#initialnumtorender"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On a memory-heavy feed, you lower a `FlatList`'s `windowSize` from its default of 21 to 5. What trade-off should you expect?",
+      "options": [
+        "Fewer items stay mounted, which saves memory, but fast scrolling is more likely to show blank areas",
+        "More items render in each batch, so scrolling is smoother but taps respond more slowly",
+        "Only the first render changes, and once scrolling starts the list goes back to a window of 21",
+        "Items outside the window stay mounted but are detached from the native view hierarchy"
+      ],
+      "correct": [0],
+      "explanation": "`windowSize` is measured in **viewport lengths**: 21 means the visible area plus up to 10 screens above and 10 below stay rendered. A smaller window mounts fewer items and saves memory, at the cost of more momentary **blank areas** when the user scrolls faster than rows can render. Items per batch is `maxToRenderPerBatch`, and detaching off-screen views is what `removeClippedSubviews` does.",
+      "difficulty": "easy",
+      "tags": ["flatlist", "virtualization"],
+      "references": [
+        {
+          "title": "Optimizing FlatList Configuration: windowSize",
+          "url": "https://reactnative.dev/docs/optimizing-flatlist-configuration#windowsize"
+        },
+        {
+          "title": "VirtualizedList: windowSize",
+          "url": "https://reactnative.dev/docs/virtualizedlist#windowsize"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A `SectionList`'s section headers stick to the top while scrolling on iOS but scroll away on Android. You haven't set any props for this. Why?",
+      "options": [
+        "Android's native scroll view can't keep a child pinned, so sticky headers only work on iOS",
+        "Sticky headers need getItemLayout on Android to know where each section starts",
+        "stickySectionHeadersEnabled defaults to true only on iOS, where it's the platform convention",
+        "removeClippedSubviews is on by default on Android, and it detaches the header views"
+      ],
+      "correct": [2],
+      "explanation": "**`stickySectionHeadersEnabled`** defaults to `true` on iOS and `false` on Android, because pinned section headers are the iOS platform standard. Set it to `true` to get the same behavior on Android; nothing on Android prevents it. `removeClippedSubviews` does default to `true` on Android, but it detaches views outside the viewport, not a visible header.",
+      "difficulty": "medium",
+      "tags": ["flatlist"],
+      "references": [
+        {
+          "title": "SectionList: stickySectionHeadersEnabled",
+          "url": "https://reactnative.dev/docs/sectionlist#stickysectionheadersenabled"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A `FlatList` shows blank areas when the user flings quickly through it. Which changes make blank areas less likely? Select all that apply.",
+      "options": [
+        "Raise windowSize, so more screens of content stay rendered around the viewport",
+        "Raise updateCellsBatchingPeriod, so batches of rows render less often",
+        "Raise maxToRenderPerBatch, so each incremental batch fills in more rows",
+        "Lower initialNumToRender to 1, so the first render finishes sooner",
+        "Use lighter row components, such as small thumbnails instead of full-size images"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "Blank areas appear when the list can't render rows as fast as the user scrolls. A bigger **`windowSize`** keeps more content ready, a bigger **`maxToRenderPerBatch`** raises the fill rate (at some cost to responsiveness), and lighter rows simply render faster. A longer `updateCellsBatchingPeriod` means *less* frequent batches, which causes more blanks, and an `initialNumToRender` too small to cover the screen leaves blanks on the first render.",
+      "difficulty": "hard",
+      "tags": ["flatlist", "virtualization"],
+      "references": [
+        {
+          "title": "Optimizing FlatList Configuration",
+          "url": "https://reactnative.dev/docs/optimizing-flatlist-configuration"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Each row below keeps its own `expanded` state. A user expands row 40 of a long `FlatList`, scrolls about 30 screens further down, then scrolls back. What do they most likely see?",
+      "code": {
+        "lang": "tsx",
+        "source": "function FaqRow({ item }: { item: Faq }) {\n  const [expanded, setExpanded] = useState(false);\n\n  return (\n    <Pressable onPress={() => setExpanded((e) => !e)}>\n      <Text>{item.question}</Text>\n      {expanded && <Text>{item.answer}</Text>}\n    </Pressable>\n  );\n}"
+      },
+      "options": [
+        "Row 40 is still expanded, because FlatList keeps each row's state in its cache",
+        "Row 40 is collapsed again, because it left the render window and was unmounted",
+        "A different row is expanded, because FlatList reused row 40's component for it",
+        "Row 40 is expanded but blank, until FlatList measures its new height again"
+      ],
+      "correct": [1],
+      "explanation": "FlatList **unmounts** rows that leave its render window (by default about 10 screens beyond the viewport on each side), and its docs warn that internal state is not preserved when content scrolls out of it. Row 40 remounts with `expanded` back at `false`, so keep such state in the item data or in a store keyed by id. Seeing *another* row expanded is FlashList's failure mode: it recycles components instead of unmounting them.",
+      "difficulty": "medium",
+      "tags": ["virtualization", "flatlist"],
+      "references": [
+        {
+          "title": "FlatList",
+          "url": "https://reactnative.dev/docs/flatlist"
+        },
+        {
+          "title": "VirtualizedList",
+          "url": "https://reactnative.dev/docs/virtualizedlist"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A FlashList v2 renders one `PostRow` per post. A user taps the heart on one post, scrolls down, and finds other posts already showing a filled heart. What causes it?",
+      "code": {
+        "lang": "tsx",
+        "source": "function PostRow({ post }: { post: Post }) {\n  const [liked, setLiked] = useState(false);\n\n  return (\n    <View>\n      <Text>{post.title}</Text>\n      <HeartButton filled={liked} onPress={() => setLiked(true)} />\n    </View>\n  );\n}"
+      },
+      "options": [
+        "FlashList memoizes rows by index, so a new post at the same index keeps the old props",
+        "All rows of a FlashList share one useState slot unless each row has a key prop",
+        "FlashList re-renders a scrolled-off row's component with a new post, so its state carries over",
+        "The heart icon is cached by its URL, so every HeartButton shows the last state drawn"
+      ],
+      "correct": [2],
+      "explanation": "FlashList **recycles** cells: when a row leaves the viewport, its component isn't destroyed but re-rendered with a different `item`, so local state like `liked` follows the component, not the post. Keep such state in the data, or use FlashList's **`useRecyclingState`**, which resets when its dependencies (such as `post.id`) change. A per-item `key` would also reset it, but it forces a full re-creation and throws away the benefit of recycling.",
+      "difficulty": "medium",
+      "tags": ["virtualization"],
+      "references": [
+        {
+          "title": "FlashList: Recycling",
+          "url": "https://shopify.github.io/flash-list/docs/recycling"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why do the FlashList docs say to remove `key={item.id}` from the root view of an item component?",
+      "options": [
+        "A key that changes per item makes React recreate the cell's whole tree, which defeats recycling",
+        "FlashList assigns its own keys, and a second key makes it render each item twice",
+        "A key on the item root stops keyExtractor from running, so scroll position is lost on updates",
+        "FlashList v2 reads key to estimate each item's size, and a string key breaks the estimate"
+      ],
+      "correct": [0],
+      "explanation": "FlashList's speed comes from **reusing** a mounted cell for a new item. A `key` that differs per item tells React it's a different component, so React tears down and recreates the whole subtree and the recycling is lost. Put `keyExtractor` on the list instead (the v2 docs recommend it), and use `useMappingHelper` when you must `.map()` inside an item. v2 doesn't estimate sizes from anything: it measures items itself.",
+      "difficulty": "medium",
+      "tags": ["virtualization"],
+      "references": [
+        {
+          "title": "FlashList performance: Remove key prop",
+          "url": "https://shopify.github.io/flash-list/docs/fundamentals/performance#remove-key-prop"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about FlashList v2 are true? Select all that apply.",
+      "options": [
+        "It unmounts off-screen items and mounts fresh ones, like FlatList",
+        "It runs only on React Native's New Architecture",
+        "It no longer needs size estimates such as estimatedItemSize",
+        "Every item must have the same fixed height, as with getItemLayout",
+        "Masonry layouts use a masonry prop instead of MasonryFlashList"
+      ],
+      "correct": [1, 2, 4],
+      "explanation": "**FlashList v2** requires the New Architecture, measures items itself (so `estimatedItemSize` and the other estimate props are gone), and replaces `MasonryFlashList` with a `masonry` prop. It still **recycles** cells rather than unmounting them, which is its core advantage over FlatList, and items may have different heights and even resize.",
+      "difficulty": "easy",
+      "tags": ["virtualization"],
+      "references": [
+        {
+          "title": "Migrating to v2",
+          "url": "https://shopify.github.io/flash-list/docs/v2-migration"
+        },
+        {
+          "title": "What's new in v2",
+          "url": "https://shopify.github.io/flash-list/docs/v2-changes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Tapping a row sets `selectedId`. The profiler shows every visible `Row` re-rendering, though only two rows change their highlight. `onSelect` comes from `useCallback`. Which change limits the re-renders to those two rows?",
+      "code": {
+        "lang": "tsx",
+        "source": "const Row = memo(function Row({ item, selectedId, onSelect }: RowProps) {\n  return (\n    <Pressable onPress={() => onSelect(item.id)}>\n      <Text style={item.id === selectedId ? styles.on : styles.off}>\n        {item.name}\n      </Text>\n    </Pressable>\n  );\n});\n\n// In the parent:\n<FlatList\n  data={items}\n  renderItem={({ item }) => (\n    <Row item={item} selectedId={selectedId} onSelect={onSelect} />\n  )}\n/>;"
+      },
+      "options": [
+        "Also pass selectedId as extraData, so FlatList re-renders only the rows that depend on it",
+        "Give memo a comparison that ignores selectedId, so the rows skip selection changes",
+        "Move selectedId into a context that each Row reads, so it's no longer passed as a prop",
+        "Pass a selected boolean instead of selectedId, so only two rows get a changed prop"
+      ],
+      "correct": [3],
+      "explanation": "`memo` skips a row only when **every** prop is unchanged, and `selectedId` changes for every row when the selection moves. Passing the **derived boolean** `selected={item.id === selectedId}` instead means only the previously and newly selected rows receive a different prop, so the rest are skipped; react.dev's advice is to give a memoized component the minimum information it needs. `extraData` only tells FlatList itself to re-render, a context change re-renders every row that reads it, and a comparison that ignores `selectedId` would leave the highlight stale.",
+      "difficulty": "medium",
+      "tags": ["rerenders", "flatlist"],
+      "references": [
+        {
+          "title": "memo: Minimizing props changes",
+          "url": "https://react.dev/reference/react/memo#minimizing-props-changes"
+        },
+        {
+          "title": "Optimizing FlatList Configuration: Use memo()",
+          "url": "https://reactnative.dev/docs/optimizing-flatlist-configuration#use-memo"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This row re-renders only when `title` changes. The parent passes `onPress={() => log(filter, item.id)}`. After the parent's `filter` state changes, tapping a row logs the old filter. Why?",
+      "code": {
+        "lang": "tsx",
+        "source": "const Row = memo(\n  function Row({ title, onPress }: { title: string; onPress: () => void }) {\n    return (\n      <Pressable onPress={onPress}>\n        <Text>{title}</Text>\n      </Pressable>\n    );\n  },\n  (prev, next) => prev.title === next.title,\n);"
+      },
+      "options": [
+        "Returning true skips the re-render, so the row keeps its old onPress, which closes over the old filter",
+        "Pressable caches the first onPress it receives and ignores later ones until it remounts",
+        "The comparison runs after rendering, so the new onPress only takes effect on the next tap",
+        "Passing a comparison function makes memo freeze every prop at its first-render value"
+      ],
+      "correct": [0],
+      "explanation": "When the **comparison function** returns `true`, React reuses the row's last render, including the `onPress` it captured, and that old function closes over the parent's old `filter`. react.dev warns that a custom comparison must compare every prop, functions included. Compare `onPress` too (and keep it stable with `useCallback`), or drop the custom comparison. Other props still work: a new `title` re-renders the row as usual.",
+      "difficulty": "hard",
+      "tags": ["rerenders"],
+      "references": [
+        {
+          "title": "memo: Specifying a custom comparison function",
+          "url": "https://react.dev/reference/react/memo#specifying-a-custom-comparison-function"
+        },
+        {
+          "title": "Optimizing FlatList Configuration: Use memo()",
+          "url": "https://reactnative.dev/docs/optimizing-flatlist-configuration#use-memo"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Row` is declared inside `Inbox`. Every time `Inbox` re-renders, each visible row loses its `open` state. Why?",
+      "code": {
+        "lang": "tsx",
+        "source": "export function Inbox({ messages }: { messages: Message[] }) {\n  function Row({ item }: { item: Message }) {\n    const [open, setOpen] = useState(false);\n\n    return (\n      <Pressable onPress={() => setOpen(!open)}>\n        <Text>{open ? item.body : item.subject}</Text>\n      </Pressable>\n    );\n  }\n\n  return (\n    <FlatList data={messages} renderItem={({ item }) => <Row item={item} />} />\n  );\n}"
+      },
+      "options": [
+        "FlatList unmounts every visible row whenever the component that renders it renders again",
+        "Each render declares a new Row function, so React sees a new type and remounts every row",
+        "useState inside a list row is reset whenever its parent passes it new props",
+        "Row isn't wrapped in memo, so React throws away its state each time it re-renders"
+      ],
+      "correct": [1],
+      "explanation": "React identifies a component by its **type**, which is the function itself. Declaring `Row` inside `Inbox` creates a new function on every render, so React sees a different type at the same position, unmounts the old rows and mounts new ones, losing their state and redoing all their work. **Declare components at the top level** of the module. Without `memo` a row simply re-renders and keeps its state, and FlatList keeps rows mounted while they stay inside its render window.",
+      "difficulty": "easy",
+      "tags": ["rerenders", "flatlist"],
+      "references": [
+        {
+          "title": "Preserving and Resetting State: Different components at the same position",
+          "url": "https://react.dev/learn/preserving-and-resetting-state#different-components-at-the-same-position-reset-state"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A React Native app on React 19 has React Compiler enabled. For new list code, what does react.dev recommend about `memo`, `useMemo` and `useCallback`?",
+      "options": [
+        "Wrap every row in memo, since the compiler only optimizes components that opt in that way",
+        "Remove all of them, since the compiler reports an error when it finds manual memoization",
+        "Rely on the compiler, and use useMemo or useCallback only where you need precise control",
+        "Keep using them everywhere, since the compiler memoizes values but never components"
+      ],
+      "correct": [2],
+      "explanation": "**React Compiler** memoizes components and values at build time, usually as precisely as hand-written memoization, so new code can rely on it. `useMemo` and `useCallback` remain **escape hatches**, for example to keep an effect dependency stable. For existing code, react.dev suggests leaving manual memoization in place or testing carefully before removing it, because removing it can change the compiled output.",
+      "difficulty": "medium",
+      "tags": ["rerenders"],
+      "references": [
+        {
+          "title": "React Compiler: useMemo, useCallback and React.memo",
+          "url": "https://react.dev/learn/react-compiler/introduction#what-should-i-do-about-usememo-usecallback-and-reactmemo"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: React Compiler memoizes an expensive helper call such as `sortContacts(list)` once, and shares the cached result with every component that calls it with the same list.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. The compiler memoizes **inside components and hooks**: a `sortContacts(list)` call in a component is cached for that component, but the cache **isn't shared** across components or hooks, and plain functions outside React aren't memoized on their own. If the same expensive work runs in many places, memoize it outside React, after profiling to confirm it's really expensive.",
+      "difficulty": "hard",
+      "tags": ["rerenders"],
+      "references": [
+        {
+          "title": "React Compiler: Expensive calculations also get memoized",
+          "url": "https://react.dev/learn/react-compiler/introduction#expensive-calculations-also-get-memoized"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A list row is wrapped in `memo` with the default comparison. Which of these still make it re-render? Select all that apply.",
+      "options": [
+        "A context that the row reads with useContext changes value",
+        "The parent re-renders and passes the same string and number props",
+        "The row calls its own useState setter with a new value",
+        "The parent passes style={{ opacity: 1 }} as an inline object each render",
+        "A sibling row in the same list receives new props"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "`memo` only skips re-renders caused by the **parent** passing equal props. A row still re-renders when its own state changes or when a **context** it uses changes. An inline object like `{ opacity: 1 }` is a new reference on every render, so the shallow comparison fails. Equal primitive props, or changes to a sibling, don't re-render it.",
+      "difficulty": "medium",
+      "tags": ["rerenders"],
+      "references": [
+        {
+          "title": "memo: Updating a memoized component using a context",
+          "url": "https://react.dev/reference/react/memo#updating-a-memoized-component-using-a-context"
+        },
+        {
+          "title": "memo: re-renders when a prop is an object",
+          "url": "https://react.dev/reference/react/memo#my-component-rerenders-when-a-prop-is-an-object-or-array"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `useNativeDriver: true` change about this fade?",
+      "code": {
+        "lang": "tsx",
+        "source": "const opacity = useAnimatedValue(0);\n\nuseEffect(() => {\n  Animated.timing(opacity, {\n    toValue: 1,\n    duration: 300,\n    useNativeDriver: true,\n  }).start();\n}, [opacity]);"
+      },
+      "options": [
+        "Each frame is still computed in JS, but sent to native in one batch per frame",
+        "The value moves through React state, so each frame re-renders the native view",
+        "The animation is compiled into a Reanimated worklet that runs on the UI thread",
+        "The animation is sent to native up front, so it runs on the UI thread even if JS is busy"
+      ],
+      "correct": [3],
+      "explanation": "With the **native driver**, `Animated` serializes the whole animation and hands it to native code before it starts, so the UI thread runs every frame and a blocked JS thread can't make it stutter. Without it, `Animated` computes each keyframe on the JS thread. It's unrelated to Reanimated: `Animated` is React Native's built-in API, and leaving `useNativeDriver` out means `false`, with a warning.",
+      "difficulty": "easy",
+      "tags": ["animations", "threads"],
+      "references": [
+        {
+          "title": "Animations: Using the native driver",
+          "url": "https://reactnative.dev/docs/animations#using-the-native-driver"
+        },
+        {
+          "title": "Animated: Using the native driver",
+          "url": "https://reactnative.dev/docs/animated#using-the-native-driver"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In React Native 0.88, in a development build, what happens when the user presses this bar?",
+      "code": {
+        "lang": "tsx",
+        "source": "function Bar() {\n  const width = useAnimatedValue(100);\n\n  const grow = () => {\n    Animated.timing(width, {\n      toValue: 300,\n      duration: 250,\n      useNativeDriver: true,\n    }).start();\n  };\n\n  return (\n    <Pressable onPress={grow}>\n      <Animated.View style={{ width, height: 40 }} />\n    </Pressable>\n  );\n}"
+      },
+      "options": [
+        "The bar grows smoothly on the UI thread, since the native driver supports every style",
+        "React Native reports an error that width isn't supported by the native animated module",
+        "The bar grows, but the native driver quietly falls back to computing frames in JS",
+        "The bar jumps straight to 300, since native animations skip the duration for layout styles"
+      ],
+      "correct": [1],
+      "explanation": "The native driver only animates **non-layout properties** such as `transform` and `opacity`. Flexbox and position properties like `width`, `height` or `top` aren't supported, and in development React Native logs an error that the style property isn't supported by the native animated module; there's no silent fallback to JS. Animate `transform: [{ scaleX }]` instead, or set `useNativeDriver: false` and accept JS-driven frames. (A shared animation backend that drives layout props natively exists behind an experimental flag, off by default.)",
+      "difficulty": "medium",
+      "tags": ["animations"],
+      "references": [
+        {
+          "title": "Animations: native driver caveats",
+          "url": "https://reactnative.dev/docs/animations#caveats"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Reanimated 4, tapping the button moves the box, but the label keeps showing 0. Why?",
+      "code": {
+        "lang": "tsx",
+        "source": "function Mover() {\n  const offset = useSharedValue(0);\n  const style = useAnimatedStyle(() => ({\n    transform: [{ translateX: offset.value }],\n  }));\n\n  return (\n    <View>\n      <Animated.View style={[styles.box, style]} />\n      <Text>{offset.value}</Text>\n      <Button title=\"Move\" onPress={() => (offset.value += 50)} />\n    </View>\n  );\n}"
+      },
+      "options": [
+        "Shared values are read-only on the JS thread, so the write in onPress is ignored",
+        "Text can't display a shared value's number, so it always renders the initial 0",
+        "The label only updates once the animation ends, because the UI thread is busy",
+        "Writing a shared value updates the UI thread but doesn't re-render the component"
+      ],
+      "correct": [3],
+      "explanation": "A **shared value** is a plain object whose changes are synced to the UI thread. Assigning `offset.value` drives the animated style but **doesn't trigger a React re-render**, so the label still shows what was read during the last render (and reading `.value` during render is discouraged anyway). If the number must appear as text, keep it in React state as well.",
+      "difficulty": "medium",
+      "tags": ["animations", "rerenders"],
+      "references": [
+        {
+          "title": "useSharedValue",
+          "url": "https://docs.swmansion.com/react-native-reanimated/docs/core/useSharedValue"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With Reanimated 4 and Gesture Handler 3, a pan gesture's callbacks run on the UI thread. Inside `onDeactivate` you need to call the React state setter `setDropped(true)`. Which approach works?",
+      "options": [
+        "Call scheduleOnRN(setDropped, true), imported from react-native-worklets",
+        "Wrap setDropped in useCallback, so the Babel plugin turns it into a worklet",
+        "Store setDropped in a shared value, then call it from the UI thread",
+        "Return setDropped(true) from useAnimatedStyle, which runs it on the JS thread"
+      ],
+      "correct": [0],
+      "explanation": "In Reanimated 4, `runOnJS` gave way to **`scheduleOnRN`** from `react-native-worklets`, which schedules a call on the React Native (JS) runtime; the arguments now follow the function instead of going in a second call. The function must be defined on the RN runtime, such as in the component body, which is where `setDropped` comes from. `useCallback` doesn't workletize anything, and the docs say never to store functions in shared values. (Gesture Handler 3's `runOnJS` option, which moves a gesture's callbacks to the JS thread, is another way.)",
+      "difficulty": "hard",
+      "tags": ["animations", "threads"],
+      "references": [
+        {
+          "title": "scheduleOnRN",
+          "url": "https://docs.swmansion.com/react-native-worklets/docs/threading/scheduleOnRN"
+        },
+        {
+          "title": "Migrating from Reanimated 3.x to 4.x",
+          "url": "https://docs.swmansion.com/react-native-reanimated/docs/guides/migration-from-3.x"
+        },
+        {
+          "title": "Integration with Reanimated",
+          "url": "https://docs.swmansion.com/react-native-gesture-handler/docs/fundamentals/reanimated-interactions"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Reanimated 4 supports only React Native's New Architecture, so an app still on the legacy architecture has to stay on Reanimated 3 or migrate.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. **Reanimated 4** dropped the legacy architecture and moved its worklet runtime into the separate `react-native-worklets` package, whose Babel plugin (`react-native-worklets/plugin`) replaces Reanimated's own. Reanimated 3, the last version for the legacy architecture, is no longer actively maintained.",
+      "difficulty": "easy",
+      "tags": ["animations"],
+      "references": [
+        {
+          "title": "Migrating from Reanimated 3.x to 4.x",
+          "url": "https://docs.swmansion.com/react-native-reanimated/docs/guides/migration-from-3.x"
+        },
+        {
+          "title": "Reanimated: Getting started",
+          "url": "https://docs.swmansion.com/react-native-reanimated/docs/fundamentals/getting-started"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Reanimated 4, how do you make a toast fade in when it mounts and fade out when it's removed?",
+      "options": [
+        "Set layout={FadeIn} on an Animated.View, which animates both the mount and the unmount",
+        "Wrap the toast in an Animated.View and set useNativeDriver to true on it",
+        "Animate opacity in useAnimatedStyle, which keeps running after the view unmounts",
+        "Pass entering={FadeIn} and exiting={FadeOut} to an Animated.View"
+      ],
+      "correct": [3],
+      "explanation": "Reanimated's **layout animations** use the `entering` and `exiting` props on an Animated component: `entering={FadeIn}` plays on mount, and `exiting={FadeOut}` keeps the view on screen until the exit animation finishes. An ordinary animated style can't do the exit, because the view is gone once React unmounts it. The `layout` prop is for **layout transitions** such as `LinearTransition`, when a view's size or position changes.",
+      "difficulty": "easy",
+      "tags": ["animations"],
+      "references": [
+        {
+          "title": "Entering/Exiting animations",
+          "url": "https://docs.swmansion.com/react-native-reanimated/docs/layout-animations/entering-exiting-animations"
+        },
+        {
+          "title": "Layout transitions",
+          "url": "https://docs.swmansion.com/react-native-reanimated/docs/layout-animations/layout-transitions"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In an app using Reanimated 4 and Gesture Handler 3, which of these run on the UI thread? Select all that apply.",
+      "options": [
+        "The callback of a useEffect that reads a shared value",
+        "The updater passed to useAnimatedStyle, when a shared value it reads changes",
+        "A function passed to scheduleOnRN from inside a worklet",
+        "The onUpdate callback of a gesture created with usePanGesture",
+        "A function with the 'worklet' directive that is passed to scheduleOnUI"
+      ],
+      "correct": [1, 3, 4],
+      "explanation": "**`useAnimatedStyle`** updaters are worklets that re-run on the UI thread (after one first run on the JS thread). Gesture Handler 3's hook gestures run their callbacks on the UI thread by default when Reanimated is installed, and `scheduleOnUI` runs a worklet there. `useEffect` is ordinary React code on the JS thread, and `scheduleOnRN` exists precisely to send a call back to the React Native (JS) runtime.",
+      "difficulty": "hard",
+      "tags": ["animations", "threads"],
+      "references": [
+        {
+          "title": "useAnimatedStyle",
+          "url": "https://docs.swmansion.com/react-native-reanimated/docs/core/useAnimatedStyle"
+        },
+        {
+          "title": "Integration with Reanimated",
+          "url": "https://docs.swmansion.com/react-native-gesture-handler/docs/fundamentals/reanimated-interactions"
+        },
+        {
+          "title": "Running worklet functions on the UI runtime",
+          "url": "https://docs.swmansion.com/react-native-worklets/docs/guides/running-on-the-ui-runtime/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This Reanimated 4 component is compiled by React Compiler. How do the Reanimated docs say its shared value should be read and written?",
+      "code": {
+        "lang": "tsx",
+        "source": "const progress = useSharedValue(0);\n\nconst style = useAnimatedStyle(() => ({\n  opacity: progress.value,\n}));\n\nconst show = () => {\n  progress.value = withTiming(1);\n};"
+      },
+      "options": [
+        "Keep using .value, but wrap the whole component in memo so the compiler leaves it alone",
+        "Use progress.get() and progress.set(withTiming(1)) instead of touching .value",
+        "Wrap each .value read in useMemo, so the compiler treats it as a stable value",
+        "Move the value into useState, since the compiler can't follow mutable objects"
+      ],
+      "correct": [1],
+      "explanation": "Reanimated's docs say to avoid reading and writing **`.value`** under React Compiler and to use **`get()`** and **`set()`** instead: they're the API that follows the compiler's rules, and `set` also accepts an updater such as `(v) => v + 1`. Caching a read with `useMemo` would freeze a stale number, and moving the value to state would re-render on every frame, which is what shared values avoid.",
+      "difficulty": "hard",
+      "tags": ["animations", "rerenders"],
+      "references": [
+        {
+          "title": "useSharedValue: React Compiler support",
+          "url": "https://docs.swmansion.com/react-native-reanimated/docs/core/useSharedValue#react-compiler-support"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "The JS thread is blocked by a 300 ms computation. Which of these keep moving smoothly during it? Select all that apply.",
+      "options": [
+        "Scrolling a ScrollView that the user is already dragging",
+        "A native-stack screen transition that has already started",
+        "An Animated.timing fade started earlier without the native driver",
+        "An Animated.timing fade started earlier with useNativeDriver: true",
+        "The pressed opacity of a TouchableOpacity tapped during the block"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "A **ScrollView** scrolls on the main thread (scroll events are sent to JS, but scrolling doesn't wait for them), native-stack transitions run on the UI thread, and a native-driven `Animated` animation was handed to native before it started. A JS-driven animation computes each frame on the JS thread, so it freezes, and a `TouchableOpacity` can't change its opacity until JS processes the touch events.",
+      "difficulty": "hard",
+      "tags": ["threads", "animations"],
+      "references": [
+        {
+          "title": "Performance: UI frame rate (main thread)",
+          "url": "https://reactnative.dev/docs/performance#ui-frame-rate-main-thread"
+        },
+        {
+          "title": "Performance: JS frame rate (JavaScript thread)",
+          "url": "https://reactnative.dev/docs/performance#js-frame-rate-javascript-thread"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`InteractionManager` was deprecated and has since been removed from React Native core. Which API does React Native point you to instead for deferring non-urgent JS work until the JS thread is idle?",
+      "options": [
+        "requestAnimationFrame, which schedules the work right before the next frame",
+        "setTimeout with a 0 ms delay, which runs the work on the next event-loop turn",
+        "requestIdleCallback, the web-standard API for running work when the thread is idle",
+        "queueMicrotask, which runs the work as soon as the current task finishes"
+      ],
+      "correct": [2],
+      "explanation": "Both the deprecation notice and the error that recent versions throw in development when you access `InteractionManager` point to the web-standard **`requestIdleCallback`**, and advise splitting long tasks into smaller ones. `requestAnimationFrame` is for code that animates a view over time, while a zero-delay timeout or a microtask runs soon whether or not an animation or touch is in progress.",
+      "difficulty": "medium",
+      "tags": ["threads"],
+      "references": [
+        {
+          "title": "Performance: Dropping JS thread FPS",
+          "url": "https://reactnative.dev/docs/performance#dropping-js-thread-fps-because-of-doing-a-lot-of-work-on-the-javascript-thread-at-the-same-time"
+        },
+        {
+          "title": "requestIdleCallback",
+          "url": "https://reactnative.dev/docs/global-requestIdleCallback"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why do the Reanimated docs advise against reading `sv.value` on the JS thread, for example inside a `useEffect`?",
+      "options": [
+        "It throws, because shared values can only be read from inside worklets",
+        "It subscribes the component, so every later change re-renders it",
+        "It blocks the JS thread until the value is fetched from the UI thread",
+        "It sends the value back to the UI thread, which restarts running animations"
+      ],
+      "correct": [2],
+      "explanation": "Reading a shared value from the React Native runtime is allowed but **synchronous**: the JS thread waits until the UI thread hands over the current value. That's usually negligible, but it adds up when the UI thread is busy or you read repeatedly. Reading doesn't subscribe the component to anything; shared values never trigger React re-renders.",
+      "difficulty": "hard",
+      "tags": ["threads", "animations"],
+      "references": [
+        {
+          "title": "Reanimated performance: Avoid reading shared values on the JS thread",
+          "url": "https://docs.swmansion.com/react-native-reanimated/docs/guides/performance#-avoid-reading-shared-values-on-the-js-thread"
+        },
+        {
+          "title": "useSharedValue",
+          "url": "https://docs.swmansion.com/react-native-reanimated/docs/core/useSharedValue"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Tapping a photo zooms it to full screen by animating the `Image`'s `width` and `height`. On iOS this drops UI frames. What do the React Native docs recommend?",
+      "options": [
+        "Animate transform: [{ scale }] instead, so the image isn't re-cropped and rescaled each frame",
+        "Set resizeMode to stretch, so the image skips its aspect-ratio math while it resizes",
+        "Keep width and height but set useNativeDriver: true, so the work leaves the JS thread",
+        "Prefetch the full-size image first, so each frame reads it from the memory cache"
+      ],
+      "correct": [0],
+      "explanation": "On iOS, every change to an `Image`'s width or height **re-crops and rescales** it from the original, which is expensive for large images. Animating **`transform: [{ scale }]`** avoids that work. The native driver wouldn't help with the original approach anyway, since it doesn't support layout properties like `width` and `height`.",
+      "difficulty": "medium",
+      "tags": ["images", "animations"],
+      "references": [
+        {
+          "title": "Performance: Animating the size of an image",
+          "url": "https://reactnative.dev/docs/performance#animating-the-size-of-an-image-drops-ui-thread-fps"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a FlashList of users, each row shows an `expo-image` avatar. During fast scrolling, a recycled row briefly shows the previous user's photo before the new one loads. Which prop on `Image` fixes this?",
+      "code": {
+        "lang": "tsx",
+        "source": "function UserRow({ user }: { user: User }) {\n  return (\n    <View style={styles.row}>\n      <Image source={user.avatarUrl} style={styles.avatar} />\n      <Text>{user.name}</Text>\n    </View>\n  );\n}"
+      },
+      "options": [
+        "cachePolicy=\"none\", so the image view never reuses a cached bitmap",
+        "recyclingKey={user.id}, which resets the view to blank or the placeholder when it changes",
+        "priority=\"high\", so the new avatar finishes loading before the cell is shown",
+        "transition={0}, so the new image replaces the old one without a cross-fade"
+      ],
+      "correct": [1],
+      "explanation": "A recycled cell keeps its native image view, which goes on showing the old bitmap until the new source loads. **`recyclingKey`** tells `expo-image` which item the view belongs to: when it changes, the view is cleared to blank (or the placeholder) before loading, which its docs call out for recycling lists like FlashList. Turning off caching would only make the new avatar slower to appear, and neither priority nor transition hides the old one.",
+      "difficulty": "medium",
+      "tags": ["images", "virtualization"],
+      "references": [
+        {
+          "title": "Image (expo-image): recyclingKey",
+          "url": "https://docs.expo.dev/versions/latest/sdk/image/#recyclingkey"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Rows in a list show 4000×3000 photos scaled down to 64×64 avatars, and memory climbs as the user scrolls. What's the most effective fix?",
+      "options": [
+        "Set resizeMode to contain, so the photos are decoded at the size of the view",
+        "Turn on removeClippedSubviews, so off-screen images are freed from memory",
+        "Wrap each row in memo, so the photos aren't decoded again on every re-render",
+        "Serve small thumbnails sized for the list, and load full photos on the detail screen"
+      ],
+      "correct": [3],
+      "explanation": "The React Native docs' advice for list items is to **use light components**: a cropped version or thumbnail as small as possible, with the full image on the detail screen. Decoding a 12-megapixel photo for a 64-point avatar wastes memory and bandwidth. `resizeMode` only changes how the image is fitted, and `removeClippedSubviews` detaches views without deallocating them, so it doesn't save much memory.",
+      "difficulty": "easy",
+      "tags": ["images", "flatlist"],
+      "references": [
+        {
+          "title": "Optimizing FlatList Configuration: Use light components",
+          "url": "https://reactnative.dev/docs/optimizing-flatlist-configuration#use-light-components"
+        },
+        {
+          "title": "Optimizing FlatList Configuration: removeClippedSubviews",
+          "url": "https://reactnative.dev/docs/optimizing-flatlist-configuration#removeclippedsubviews"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: On Android and iOS, `expo-image`'s default disk cache follows the `Cache-Control` and `Expires` headers of the image response.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. With the default **`cachePolicy` of `'disk'`**, `expo-image` on Android and iOS ignores those headers: Glide keeps up to 250 MB and evicts the least recently used images, and SDWebImage drops images that haven't been read for a week. Only on the web does the browser's HTTP cache follow them. To load an updated image from the same URL, add a version query parameter or set a new `cacheKey`.",
+      "difficulty": "easy",
+      "tags": ["images"],
+      "references": [
+        {
+          "title": "Image (expo-image): Caching images",
+          "url": "https://docs.expo.dev/versions/latest/sdk/image/#caching-images"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does Hermes improve startup time in a React Native release build?",
+      "options": [
+        "It saves a snapshot of the first screen's native views and restores it at launch",
+        "It downloads modules from the bundler on demand, so launch loads fewer files",
+        "It runs the bundle on the UI thread, which skips creating a separate JS thread",
+        "It compiles JavaScript to bytecode at build time, so launch doesn't parse source"
+      ],
+      "correct": [3],
+      "explanation": "In release builds, **Hermes compiles JavaScript to bytecode ahead of time** (the `.hbc` file). Bytecode is loaded into memory on demand and doesn't need to be parsed like plain JavaScript, so less work happens at launch. Hermes is the default engine. Development builds load plain JavaScript from Metro instead, which is one more reason to measure startup in a release build.",
+      "difficulty": "easy",
+      "tags": ["startup"],
+      "references": [
+        {
+          "title": "Optimizing JavaScript loading: Use Hermes",
+          "url": "https://reactnative.dev/docs/optimizing-javascript-loading#recommended-use-hermes"
+        },
+        {
+          "title": "Using Hermes",
+          "url": "https://reactnative.dev/docs/hermes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a release build, what does this change do for app startup?",
+      "code": {
+        "lang": "tsx",
+        "source": "import { lazy, Suspense } from \"react\";\n\nconst SettingsScreen = lazy(() => import(\"./SettingsScreen\"));\n\nexport function SettingsRoute() {\n  return (\n    <Suspense fallback={<Spinner />}>\n      <SettingsScreen />\n    </Suspense>\n  );\n}"
+      },
+      "options": [
+        "SettingsScreen's module is loaded and run only when it first renders, not at launch",
+        "SettingsScreen renders on a background thread, so launch doesn't wait for it",
+        "SettingsScreen is downloaded from a server the first time the user opens it",
+        "SettingsScreen renders at launch but stays hidden until the user opens it"
+      ],
+      "correct": [0],
+      "explanation": "**`lazy`** defers loading a component's code until it renders for the first time, so screens the user may never open add nothing to startup work, and `Suspense` shows the fallback meanwhile. The React Native docs suggest lazy-loading screen-level components so that adding screens doesn't slow launch. In a standard release build the code still ships inside the app; what's deferred is evaluating it, not a network download.",
+      "difficulty": "medium",
+      "tags": ["startup"],
+      "references": [
+        {
+          "title": "Optimizing JavaScript loading: Lazy-load large components",
+          "url": "https://reactnative.dev/docs/optimizing-javascript-loading#recommended-lazy-load-large-components"
+        },
+        {
+          "title": "lazy",
+          "url": "https://react.dev/reference/react/lazy"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In Expo projects, `require` calls aren't inlined by default, and you can turn it on with `inlineRequires: true` in Metro's `getTransformOptions`.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. Apps built with the React Native CLI get **inline requires** automatically, which delays evaluating each module until it's first used, but Expo projects don't by default. You opt in from `metro.config.js`. Watch for modules with side effects, since inlining changes the order in which modules run.",
+      "difficulty": "easy",
+      "tags": ["startup"],
+      "references": [
+        {
+          "title": "Optimizing JavaScript loading: Automatically inline require calls",
+          "url": "https://reactnative.dev/docs/optimizing-javascript-loading#advanced-automatically-inline-require-calls"
+        },
+        {
+          "title": "Metro configuration: getTransformOptions",
+          "url": "https://metrobundler.dev/docs/configuration#gettransformoptions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "After `SplashScreen` is lazy-loaded (or its `require` is inlined), code elsewhere crashes reading `global.logger`. Why?",
+      "code": {
+        "lang": "tsx",
+        "source": "// SplashScreen.tsx\nimport Logger from \"./utils/Logger\";\n\nglobal.logger = new Logger();\n\nexport function SplashScreen() {\n  return <Text>Loading…</Text>;\n}"
+      },
+      "options": [
+        "Hermes drops assignments to global from bytecode that is loaded lazily",
+        "The module now runs only when SplashScreen is first used, so global.logger is set too late",
+        "Lazily loaded modules run in a separate JS context, so their globals aren't visible elsewhere",
+        "Inlining moves the Logger import below the assignment, so new Logger() throws"
+      ],
+      "correct": [1],
+      "explanation": "Deferred loading changes **when a module is evaluated**. `global.logger = new Logger()` is a **module side effect**, so it now runs only when `SplashScreen` is first rendered or required, and anything that reads `global.logger` before then finds `undefined`. The React Native docs advise keeping modules free of side effects; set up the logger in your entry file instead.",
+      "difficulty": "hard",
+      "tags": ["startup"],
+      "references": [
+        {
+          "title": "Optimizing JavaScript loading: Avoid module side effects",
+          "url": "https://reactnative.dev/docs/optimizing-javascript-loading#tip-avoid-module-side-effects"
+        },
+        {
+          "title": "Optimizing JavaScript loading: Pitfalls of inline requires",
+          "url": "https://reactnative.dev/docs/optimizing-javascript-loading#pitfalls-of-inline-requires"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With the Perf Monitor on, tapping a filter shows the UI frame rate holding at 60 while the JS frame rate drops to 8. Where should you look first?",
+      "options": [
+        "Native view drawing, such as too many shadows being composited each frame",
+        "The network layer, since the filter's request is holding up the frame",
+        "JavaScript work on the JS thread, such as an expensive re-render after the tap",
+        "The GPU, since the UI thread can't keep up with the screen's refresh rate"
+      ],
+      "correct": [2],
+      "explanation": "The **Perf Monitor** shows two frame rates. The UI (main thread) rate is fine here, so native rendering keeps up; it's the **JS frame rate** that drops, so the cost is JavaScript, typically a large re-render or computation triggered by the tap. Network requests are asynchronous and don't hold a frame by themselves. Dev mode slows JS a lot, so confirm the problem in a release build before optimizing.",
+      "difficulty": "easy",
+      "tags": ["profiling", "threads"],
+      "references": [
+        {
+          "title": "Performance: JS frame rate (JavaScript thread)",
+          "url": "https://reactnative.dev/docs/performance#js-frame-rate-javascript-thread"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Each time the user opens and closes a chat screen, the app's JavaScript memory grows and never comes back down. Which React Native DevTools approach shows what is keeping that memory alive?",
+      "options": [
+        "Record a session in the React Profiler, then look for the commits that took the longest",
+        "Turn on \"Highlight updates when components render\" and watch which components flash",
+        "Record a trace in the Performance panel, then look for long tasks on the JS thread",
+        "Take heap snapshots in the Memory panel before and after a few open-close cycles, and compare"
+      ],
+      "correct": [3],
+      "explanation": "The **Memory** panel takes **heap snapshots** of the JavaScript heap. Comparing snapshots taken before and after several open-close cycles shows which objects keep accumulating, such as listeners or timers that a cleanup never removed, and each object's retainers show what still references it. The React Profiler and render highlighting show when and how long components render, and a Performance trace shows where JS time goes; none of them shows what memory is retained.",
+      "difficulty": "easy",
+      "tags": ["profiling"],
+      "references": [
+        {
+          "title": "React Native DevTools: Memory",
+          "url": "https://reactnative.dev/docs/react-native-devtools#memory"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about measuring React Native performance are true? Select all that apply.",
+      "options": [
+        "The React Profiler measures how long native views take to draw on the UI thread",
+        "JS thread performance is much worse in development mode, so measure in a release build",
+        "console.log calls can become a bottleneck on the JS thread in a bundled app",
+        "The Perf Monitor's UI frame rate counts only the frames in which React re-rendered",
+        "FlashList can look slower than FlatList in dev mode, because of its smaller render buffer"
+      ],
+      "correct": [1, 2, 4],
+      "explanation": "Dev mode does a lot of extra work for warnings and errors, so **always measure release builds**; FlashList's docs add that it can look slower than FlatList in dev mode because of a much smaller, fixed render window. Stray **`console.log`** calls are a real bottleneck in bundled apps. The **React Profiler** times React renders and commits, not native drawing (use Instruments or the Android Studio Profiler for that), and the UI frame rate covers the main thread whether or not React rendered.",
+      "difficulty": "medium",
+      "tags": ["profiling"],
+      "references": [
+        {
+          "title": "Performance: Running in development mode",
+          "url": "https://reactnative.dev/docs/performance#running-in-development-mode-devtrue"
+        },
+        {
+          "title": "FlashList: Performance",
+          "url": "https://shopify.github.io/flash-list/docs/fundamentals/performance#profiling"
+        },
+        {
+          "title": "React Native DevTools: React Profiler",
+          "url": "https://reactnative.dev/docs/react-native-devtools#react-profiler"
+        }
+      ]
+    }
+  ]
+}

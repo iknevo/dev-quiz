@@ -1,0 +1,926 @@
+{
+  "version": 1,
+  "category": "rn-testing",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "After upgrading a React Native app to 0.88, `jest` fails because it can't resolve the preset in this config. What is the fix?",
+      "code": {
+        "lang": "js",
+        "source": "module.exports = {\n  preset: \"react-native\",\n};"
+      },
+      "options": [
+        "Set testEnvironment to jsdom so Jest can load React Native's components",
+        "Add react-native to transformIgnorePatterns so Babel compiles it again",
+        "Install @react-native/jest-preset and point the preset field at that package",
+        "Install the jest-react-native package, which now provides the preset"
+      ],
+      "correct": [2],
+      "explanation": "The Jest preset moved out of `react-native` into its own package, **`@react-native/jest-preset`**, in React Native 0.85, and the old `react-native` entry point was removed in 0.87. The app template's `jest.config.js` now says `preset: \"@react-native/jest-preset\"`. `jest-react-native` is the long-retired predecessor of the built-in preset, and jsdom would replace the React Native environment the preset sets up with a browser one.",
+      "difficulty": "medium",
+      "tags": ["jest"],
+      "references": [
+        {
+          "title": "Testing React Native Apps",
+          "url": "https://jestjs.io/docs/tutorial-react-native#setup"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`some-chart-lib` ships untranspiled ES modules, so a teammate added a second pattern. Now the chart tests still fail with `SyntaxError: Cannot use import statement outside a module`, and so do tests that only import `react-native`. Why?",
+      "code": {
+        "lang": "js",
+        "source": "module.exports = {\n  preset: \"@react-native/jest-preset\",\n  transformIgnorePatterns: [\n    \"node_modules/(?!((jest-)?react-native|@react-native(-community)?)/)\",\n    \"node_modules/(?!some-chart-lib/)\",\n  ],\n};"
+      },
+      "options": [
+        "A file is skipped if it matches any pattern, so each lookahead excludes the package the other one lets through",
+        "Setting transformIgnorePatterns replaces the preset's transform map, so Babel no longer runs on any file",
+        "Patterns are applied in order and the last one wins, so only the files the last pattern names are compiled",
+        "Jest patterns don't support lookahead groups, so both entries are matched as plain text and match nothing"
+      ],
+      "correct": [0],
+      "explanation": "Jest leaves a file untransformed when its path matches **any** pattern in `transformIgnorePatterns`. `node_modules/react-native/…` passes the first pattern but matches the second (it isn't `some-chart-lib`), and the chart library matches the first, so neither gets compiled. Put every package in one negative lookahead instead: `node_modules/(?!((jest-)?react-native|@react-native(-community)?|some-chart-lib)/)`. There is no ordering; it's a plain any-match test, and the `transform` map is untouched.",
+      "difficulty": "hard",
+      "tags": ["jest", "errors"],
+      "references": [
+        {
+          "title": "Testing React Native Apps",
+          "url": "https://jestjs.io/docs/tutorial-react-native#transformignorepatterns-customization"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about component tests that Jest runs with the React Native preset are true? Select all that apply.",
+      "options": [
+        "They run in Node.js, not on a device, simulator or emulator",
+        "They can't catch a bug in the iOS or Android code behind a component",
+        "No layout is calculated, so an onLayout handler only runs when a test fires a layout event",
+        "The preset loads jsdom, so browser APIs such as document are available"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "The preset is a **Node environment that mimics React Native**, without any DOM or browser APIs, which also keeps Jest's startup fast. Only JavaScript runs: the iOS and Android code behind components is never exercised, so a bug there slips through, and there is no layout engine either, so `onLayout` never fires unless the test simulates it (RNTL has `fireEvent.layout`). Use end-to-end tests on a device for the native side.",
+      "difficulty": "easy",
+      "tags": ["jest", "testing-library"],
+      "references": [
+        {
+          "title": "Testing",
+          "url": "https://reactnative.dev/docs/testing-overview#component-tests"
+        },
+        {
+          "title": "Testing React Native Apps",
+          "url": "https://jestjs.io/docs/tutorial-react-native#environment"
+        },
+        {
+          "title": "Fire Event API",
+          "url": "https://callstack.github.io/react-native-testing-library/docs/api/events/fire-event#layout"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Jest refuses to run this test: \"The module factory of `jest.mock()` is not allowed to reference any out-of-scope variables.\" Which change makes the test pass?",
+      "code": {
+        "lang": "js",
+        "source": "import { checkout } from \"../src/checkout\";\n\nconst trackSpy = jest.fn();\n\njest.mock(\"../src/analytics\", () => ({ track: trackSpy }));\n\ntest(\"checkout is tracked\", () => {\n  checkout();\n  expect(trackSpy).toHaveBeenCalledWith(\"checkout\");\n});"
+      },
+      "options": [
+        "Rename trackSpy to mockTrack, since the mock prefix lets the factory use the spy as it is",
+        "Move the jest.mock call below the test, after trackSpy has definitely been created",
+        "Create the jest.fn() inside the factory, import track from ../src/analytics, and assert on that",
+        "Declare trackSpy with let instead of const so the factory reads its latest value"
+      ],
+      "correct": [2],
+      "explanation": "`jest.mock` calls are **hoisted** above the imports, so the factory runs as soon as `checkout` imports `analytics`, before `trackSpy` exists, wherever you write the call. Creating `jest.fn()` inside the factory and importing `track` in the test gives you the mocked function itself. A `mock` prefix only silences the compile-time check: the test then fails with `track is not a function`, because the factory ran before `const mockTrack = jest.fn()` did. A prefixed variable is safe only when the factory reads it lazily, as in `track: (...args) => mockTrack(...args)`.",
+      "difficulty": "hard",
+      "tags": ["jest"],
+      "references": [
+        {
+          "title": "ES6 Class Mocks",
+          "url": "https://jestjs.io/docs/es6-class-mocks#calling-jestmock-with-the-module-factory-parameter"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A test enables fake timers, calls `poll(check)` and then `jest.runAllTimers()`. What happens?",
+      "code": {
+        "lang": "js",
+        "source": "function poll(check) {\n  setTimeout(() => {\n    check();\n    poll(check);\n  }, 1000);\n}\n\njest.useFakeTimers();\npoll(check);\njest.runAllTimers();"
+      },
+      "options": [
+        "Only the timer that was pending when it was called runs, so check is called exactly once",
+        "Every callback schedules another timer, so Jest gives up after 100,000 timers with an infinite-loop error",
+        "Nothing runs until jest.advanceTimersByTime is called, because runAllTimers only flushes microtasks",
+        "The test hangs, because fake timers still wait for real time to pass between callbacks"
+      ],
+      "correct": [1],
+      "explanation": "`jest.runAllTimers()` keeps running timers until none are left, and a **recursive timer** always leaves a new one, so Jest stops with \"Aborting after running 100000 timers, assuming an infinite loop!\". Running exactly the timers that are pending is what `jest.runOnlyPendingTimers()` does (one call here), and `jest.advanceTimersByTime(3000)` would call `check` three times. Fake timers never wait for real time.",
+      "difficulty": "medium",
+      "tags": ["jest"],
+      "references": [
+        {
+          "title": "Timer Mocks",
+          "url": "https://jestjs.io/docs/timer-mocks#run-pending-timers"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a manual mock at `__mocks__/some-package.js`, in the folder next to `node_modules`, replaces that npm package in every test without a `jest.mock(\"some-package\")` call.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "Manual mocks of **node modules** placed in a `__mocks__` folder adjacent to `node_modules` (with the default `roots`) are applied automatically. That's a handy place for a native library's mock that every test needs. Mocks of your own modules, in a `__mocks__` folder next to the module, are only used after an explicit `jest.mock('./moduleName')`, and Node's built-in modules such as `fs` also need an explicit call.",
+      "difficulty": "medium",
+      "tags": ["jest"],
+      "references": [
+        {
+          "title": "Manual Mocks",
+          "url": "https://jestjs.io/docs/manual-mocks#mocking-node-modules"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This test was written for React Native Testing Library 13. Under RNTL 14, `screen` throws an error saying `render` has not been called. What is the fix?",
+      "code": {
+        "lang": "tsx",
+        "source": "import { render, screen } from \"@testing-library/react-native\";\n\ntest(\"greets the user\", () => {\n  render(<Greeting name=\"Ada\" />);\n  expect(screen.getByText(\"Hi Ada\")).toBeOnTheScreen();\n});"
+      },
+      "options": [
+        "Replace getByText with findByText, because every query became asynchronous in RNTL 14",
+        "Destructure getByText from the render result, because screen was removed in RNTL 14",
+        "Wrap the render call in act so React flushes the first commit before the assertion",
+        "Make the test function async and await render, which returns a promise in RNTL 14"
+      ],
+      "correct": [3],
+      "explanation": "RNTL 14 adopts React 19's async rendering: **`render` returns a promise** (as do `rerender`, `unmount`, `renderHook`, `fireEvent` and `act`), and `screen` is only set once it resolves. Without `await`, the assertion runs too early. `screen` is still the recommended way to query, the `getBy*` queries are still synchronous, and `render` already uses async `act` internally.",
+      "difficulty": "medium",
+      "tags": ["testing-library"],
+      "references": [
+        {
+          "title": "Migration to 14.x",
+          "url": "https://callstack.github.io/react-native-testing-library/docs/start/migration-v14#render-async-default"
+        },
+        {
+          "title": "render API",
+          "url": "https://callstack.github.io/react-native-testing-library/docs/api/render"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In React Native Testing Library, which query should you use to assert that an error message is **not** on the screen?",
+      "options": [
+        "getByText, which returns undefined when nothing matches",
+        "queryByText, which returns null when nothing matches",
+        "findByText, which resolves to null after its timeout",
+        "getAllByText, which returns an empty array when nothing matches"
+      ],
+      "correct": [1],
+      "explanation": "**`queryBy*`** returns the match or `null`, so `expect(screen.queryByText(\"Error\")).not.toBeOnTheScreen()` passes when the text is absent. `getBy*` and `getAllBy*` throw when nothing matches, and `findBy*` rejects after its timeout. Only `queryAllBy*` returns an empty array.",
+      "difficulty": "easy",
+      "tags": ["testing-library"],
+      "references": [
+        {
+          "title": "Queries",
+          "url": "https://callstack.github.io/react-native-testing-library/docs/api/queries#query-by"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "After `await render(<Profile />)`, the screen shows \"Loading\" until a timer fires 200 ms later. Which assertion waits for the greeting?",
+      "code": {
+        "lang": "tsx",
+        "source": "function Profile() {\n  const [name, setName] = useState<string | null>(null);\n\n  useEffect(() => {\n    const id = setTimeout(() => setName(\"Ada\"), 200);\n    return () => clearTimeout(id);\n  }, []);\n\n  return <Text>{name ? `Hello ${name}` : \"Loading\"}</Text>;\n}"
+      },
+      "options": [
+        "expect(await screen.findByText(\"Hello Ada\")).toBeOnTheScreen()",
+        "expect(screen.getByText(\"Hello Ada\")).toBeOnTheScreen()",
+        "expect(screen.queryByText(\"Hello Ada\")).toBeOnTheScreen()",
+        "expect(await screen.getByText(\"Hello Ada\")).toBeOnTheScreen()"
+      ],
+      "correct": [0],
+      "explanation": "**`findBy*`** queries return a promise that retries until one element matches, or rejects after the default 1000 ms, so they are made for content that appears after an async step. `getByText` throws at once because the text isn't there yet, and putting `await` in front doesn't help: the call throws before there is anything to await. `queryByText` returns `null` right away, which fails the assertion.",
+      "difficulty": "medium",
+      "tags": ["testing-library"],
+      "references": [
+        {
+          "title": "Queries",
+          "url": "https://callstack.github.io/react-native-testing-library/docs/api/queries#find-by"
+        },
+        {
+          "title": "Async utilities",
+          "url": "https://callstack.github.io/react-native-testing-library/docs/api/misc/async"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`screen.getByText(\"Save\")` finds the label, but the role query below throws. Why?",
+      "code": {
+        "lang": "tsx",
+        "source": "await render(\n  <Pressable onPress={onSave}>\n    <Text>Save</Text>\n  </Pressable>,\n);\n\nscreen.getByRole(\"button\", { name: \"Save\" });"
+      },
+      "options": [
+        "Role queries only match the core Button component, never Pressable or the Touchable components",
+        "The name option only matches an accessibilityLabel prop, and this Pressable doesn't set one",
+        "Pressable makes its view accessible but gives it no role, so nothing in the tree has the button role",
+        "Role queries need a testID on the element to tell it apart from the Text it contains"
+      ],
+      "correct": [2],
+      "explanation": "`*ByRole` matches the **`role` or `accessibilityRole` prop** of an accessibility element. `Pressable` renders a view that is already `accessible`, but it has no role until you give it one, so add `role=\"button\"` (or `accessibilityRole=\"button\"`). Then `getByRole(\"button\", { name: \"Save\" })` matches, with the accessible name computed from the text content. Role queries don't care which component sets the role, and they never need a `testID`. Setting the role also tells screen readers it's a button.",
+      "difficulty": "hard",
+      "tags": ["testing-library"],
+      "references": [
+        {
+          "title": "Queries",
+          "url": "https://callstack.github.io/react-native-testing-library/docs/api/queries#by-role"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Following React Native Testing Library's guidance, when should a component test find an element with `getByTestId`?",
+      "options": [
+        "Always first, because testID is the most stable selector and survives copy changes",
+        "Never, because RNTL ignores the testID prop outside of end-to-end test runners",
+        "Only for TextInput elements, which can't be found by their role or their text",
+        "Only when role, text or label queries can't reach it, because users never see a testID"
+      ],
+      "correct": [3],
+      "explanation": "Testing Library's principle is to query the way a user perceives the app: by **role, text, label or placeholder**. A `testID` doesn't resemble how the app is used, so `*ByTestId` is a last resort. Preferring test IDs is the advice for end-to-end tools like Detox, where they are stable and locale-agnostic. RNTL does support `testID`, and a `TextInput` can be found by its placeholder or display value.",
+      "difficulty": "easy",
+      "tags": ["testing-library", "e2e"],
+      "references": [
+        {
+          "title": "Queries",
+          "url": "https://callstack.github.io/react-native-testing-library/docs/api/queries#by-test-id"
+        },
+        {
+          "title": "Testing",
+          "url": "https://reactnative.dev/docs/testing-overview#testing-user-interactions"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about React Native Testing Library 14's `userEvent` and `fireEvent` are true? Select all that apply.",
+      "options": [
+        "user.press(element) emits pressIn and pressOut as well as calling onPress",
+        "fireEvent.press(element) calls only the onPress handler it finds",
+        "user.type(input, \"cd\") replaces the input's current text with \"cd\"",
+        "user.type works on any element with an onChangeText prop, including composite ones"
+      ],
+      "correct": [0, 1],
+      "explanation": "**User Event** reproduces the sequence of events React Native emits: a press goes through `pressIn` and `pressOut`, and typing focuses the input, sends `keyPress`, `change` and `changeText` for each character, then blurs. Typing **appends** to the existing text (use `user.clear()` first to replace it), and it only accepts host `TextInput` elements. `fireEvent` just calls the matching `onXxx` handler, walking up the tree, which is why the docs prefer User Event whenever it supports the interaction.",
+      "difficulty": "medium",
+      "tags": ["testing-library"],
+      "references": [
+        {
+          "title": "User Event interactions",
+          "url": "https://callstack.github.io/react-native-testing-library/docs/api/events/user-event"
+        },
+        {
+          "title": "Fire Event API",
+          "url": "https://callstack.github.io/react-native-testing-library/docs/api/events/fire-event"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which query finds the **outer** `Text` element rendered here?",
+      "code": {
+        "lang": "tsx",
+        "source": "await render(\n  <Text>\n    Total: <Text style={{ fontWeight: \"bold\" }}>42</Text>\n  </Text>,\n);"
+      },
+      "options": [
+        "screen.getByText(\"Total:\")",
+        "screen.getByText(\"Total: 42\")",
+        "screen.getByText(\"42\")",
+        "screen.getByText(/^Total:$/)"
+      ],
+      "correct": [1],
+      "explanation": "`*ByText` **joins nested `Text` children**, as React Native renders them inline, so the outer element's text is \"Total: 42\". By default a string must match an element's whole text, so \"Total:\" finds nothing, and the anchored regex `/^Total:$/` fails for the same reason. \"42\" does match, but only the inner `Text`. For a partial match, pass `{ exact: false }` or an unanchored regex such as `/Total/`.",
+      "difficulty": "hard",
+      "tags": ["testing-library"],
+      "references": [
+        {
+          "title": "Queries",
+          "url": "https://callstack.github.io/react-native-testing-library/docs/api/queries#by-text"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: to use matchers such as `toBeOnTheScreen()` with React Native Testing Library 14, you must install `@testing-library/jest-native` and add it to `setupFilesAfterEnv`.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "RNTL has **built-in Jest matchers** (`toBeOnTheScreen`, `toHaveTextContent`, `toBeDisabled`, `toBeVisible` and more), and they need no setup: they're registered as soon as you import from `@testing-library/react-native`. `@testing-library/jest-native` was the separate package that provided them before; it is deprecated in favor of the built-in ones.",
+      "difficulty": "easy",
+      "tags": ["testing-library"],
+      "references": [
+        {
+          "title": "Jest matchers",
+          "url": "https://callstack.github.io/react-native-testing-library/docs/api/jest-matchers"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What makes Detox a **gray-box** end-to-end testing framework?",
+      "options": [
+        "It monitors the app's network requests, timers and animations and waits until the app is idle",
+        "It renders components in Node.js with mocked native modules instead of on a device",
+        "It drives the app only through screenshots and image matching, with no access to it",
+        "It can call the app's React components and read their state directly from a test"
+      ],
+      "correct": [0],
+      "explanation": "Detox's native client inside the app **synchronizes** with it: before each step it waits for in-flight network requests, timers, animations, the main thread and the React Native threads to settle. A black-box tool can't see that state, which is why such tests end up full of sleeps. Detox still runs a real build on a device or simulator, and like any end-to-end tool it interacts with the UI, not with components or state.",
+      "difficulty": "easy",
+      "tags": ["e2e"],
+      "references": [
+        {
+          "title": "How Detox Works",
+          "url": "https://wix.github.io/Detox/docs/articles/how-detox-works"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In this Maestro flow, which React Native prop must the username field set for `id: \"username_input\"` to match it?",
+      "code": {
+        "lang": "yaml",
+        "source": "appId: com.example.shop\n---\n- launchApp\n- tapOn:\n    id: \"username_input\"\n- inputText: \"ada\""
+      },
+      "options": ["nativeID", "accessibilityLabel", "key", "testID"],
+      "correct": [3],
+      "explanation": "Maestro maps a component's **`testID`** to its `id` selector, and the docs recommend it over visible text, which breaks when the label changes or the app is translated. A plain string selector such as `tapOn: \"Log in\"` matches text instead. `key` exists only inside React and never reaches a native view, and `nativeID` serves other purposes, such as linking a label with `accessibilityLabelledBy`.",
+      "difficulty": "easy",
+      "tags": ["e2e"],
+      "references": [
+        {
+          "title": "React Native",
+          "url": "https://docs.maestro.dev/get-started/supported-platform/react-native"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The confirmation appears about 3 seconds after tapping Pay. What happens when this Maestro flow runs?",
+      "code": {
+        "lang": "yaml",
+        "source": "- tapOn: \"Pay\"\n- assertVisible: \"Payment confirmed\""
+      },
+      "options": [
+        "assertVisible checks once, so it fails unless a waitForAnimationToEnd step comes before it",
+        "Maestro waits until the app's JavaScript thread is idle before every step, so the text is already there",
+        "assertVisible keeps checking for up to about 7 seconds, so the step passes once the text appears",
+        "The step fails, because every Maestro assertion times out after 1 second unless it uses extendedWaitUntil"
+      ],
+      "correct": [2],
+      "explanation": "Maestro assertions are **fluent**: `assertVisible` polls the screen and only fails after about 7 seconds, so the flow needs no sleep. For something slower, `extendedWaitUntil` takes a custom timeout. Maestro is black-box: it watches the UI through the accessibility layer and can't see the JavaScript thread, which is the kind of synchronization Detox does from inside the app.",
+      "difficulty": "medium",
+      "tags": ["e2e"],
+      "references": [
+        {
+          "title": "assertVisible",
+          "url": "https://docs.maestro.dev/reference/commands-available/assertvisible"
+        },
+        {
+          "title": "Wait commands",
+          "url": "https://docs.maestro.dev/maestro-flows/flow-control-and-logic/wait-commands"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A Detox test runs `element(by.id(\"login-button\")).tap()` and fails because no element matches. What is wrong?",
+      "code": {
+        "lang": "tsx",
+        "source": "type Props = { title: string; onPress: () => void; testID?: string };\n\nfunction PrimaryButton({ title, onPress }: Props) {\n  return (\n    <Pressable onPress={onPress} style={styles.button}>\n      <Text>{title}</Text>\n    </Pressable>\n  );\n}\n\n// In LoginScreen:\n<PrimaryButton testID=\"login-button\" title=\"Log in\" onPress={logIn} />;"
+      },
+      "options": [
+        "Detox's by.id matches the nativeID prop, so the button should get nativeID instead",
+        "PrimaryButton never passes testID down to the Pressable, so no native view carries it",
+        "testID only works on View, so the button needs a View wrapper with the same testID",
+        "Detox can't see testID in release builds, so the test must run against a debug build"
+      ],
+      "correct": [1],
+      "explanation": "A `testID` on your own component does nothing until it is **forwarded to a native component** such as `View` or `Pressable`, which turns it into the accessibility identifier Detox's `by.id` matches. Here `PrimaryButton` drops the prop, so add `testID={testID}` to the `Pressable`. `Pressable` supports `testID` itself, and test IDs stay in release builds, which is what end-to-end tests usually run against.",
+      "difficulty": "hard",
+      "tags": ["e2e"],
+      "references": [
+        {
+          "title": "Adding test ID's to your components",
+          "url": "https://wix.github.io/Detox/docs/guide/test-id"
+        },
+        {
+          "title": "Matchers",
+          "url": "https://wix.github.io/Detox/docs/api/matchers"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements comparing Maestro and Detox are true? Select all that apply.",
+      "options": [
+        "Maestro tests the built app without any npm package added to the project",
+        "Detox test code runs in Node.js on the host, usually with Jest, and talks to the app on the device",
+        "Maestro flows are compiled into a test APK or iOS test bundle before they run",
+        "Detox tests are written as YAML flows, so they need no JavaScript test runner"
+      ],
+      "correct": [0, 1],
+      "explanation": "Maestro is **black-box**: it drives the final binary through the accessibility layer, needs nothing installed in the app, and runs YAML flows without compiling them. Detox is **gray-box**: its tests are JavaScript running in a Node.js process on the host machine, usually under Jest, and the app must be a native build that includes Detox's native client, which syncs with the app and executes the commands. YAML flows are Maestro's format, not Detox's.",
+      "difficulty": "medium",
+      "tags": ["e2e"],
+      "references": [
+        {
+          "title": "React Native",
+          "url": "https://docs.maestro.dev/get-started/supported-platform/react-native"
+        },
+        {
+          "title": "How Detox Works",
+          "url": "https://wix.github.io/Detox/docs/articles/how-detox-works"
+        },
+        {
+          "title": "What is Maestro?",
+          "url": "https://docs.maestro.dev/get-started/what-is-maestro"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a React Native 0.8x app running in development, how do you open the built-in JavaScript debugger?",
+      "options": [
+        "Press j in the terminal running Metro, or choose Open DevTools in the Dev Menu",
+        "Enable Debug JS Remotely in the Dev Menu, then open chrome://inspect in Chrome",
+        "Install the Flipper desktop app and enable its React Native plugin",
+        "Run adb logcat, which forwards the JavaScript runtime to Chrome's debugger"
+      ],
+      "correct": [0],
+      "explanation": "**React Native DevTools** is the built-in debugger: press `j` in the Metro terminal or pick \"Open DevTools\" from the Dev Menu. It replaced the older options: Remote JavaScript Debugging in Chrome was removed in React Native 0.79, and Flipper is no longer the recommended tool. `adb logcat` only prints the device's logs; it can't pause or inspect JavaScript.",
+      "difficulty": "easy",
+      "tags": ["debugging"],
+      "references": [
+        {
+          "title": "Debugging Basics",
+          "url": "https://reactnative.dev/docs/debugging#opening-devtools"
+        },
+        {
+          "title": "Other Debugging Methods",
+          "url": "https://reactnative.dev/docs/other-debugging-methods#remote-javascript-debugging-removed"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You want to find which component draws a banner on the device, then try different props on it without editing code. Which React Native DevTools panel do you use?",
+      "options": [
+        "Sources, by searching the bundle for the banner's text",
+        "Memory, by taking a heap snapshot and filtering for the banner",
+        "Console, by logging the banner's props from its render function",
+        "React Components, using Select element and then tapping the banner"
+      ],
+      "correct": [3],
+      "explanation": "The **React Components** panel shows the rendered component tree: click \"Select element\", tap anything in the app to jump to its component, and view or edit its props and state live in the right-hand pane. Sources is for reading code and setting breakpoints, Memory for heap snapshots, and logging from render needs a code change and only shows values.",
+      "difficulty": "easy",
+      "tags": ["debugging"],
+      "references": [
+        {
+          "title": "React Native DevTools",
+          "url": "https://reactnative.dev/docs/react-native-devtools#react-components"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "React Native DevTools is open. What happens when the user taps Checkout?",
+      "code": {
+        "lang": "tsx",
+        "source": "function CartButton({ items }: { items: Item[] }) {\n  const onPress = () => {\n    debugger;\n    checkout(items);\n  };\n\n  return <Button title=\"Checkout\" onPress={onPress} />;\n}"
+      },
+      "options": [
+        "Nothing pauses, because a debugger statement only works once you also set a breakpoint on that line",
+        "The app throws, because Hermes treats debugger statements in a bundle as a syntax error",
+        "Execution pauses on the debugger line in the Sources panel, and the app shows a Paused in Debugger overlay",
+        "Metro stops serving the bundle until you press a key in its terminal to resume the app"
+      ],
+      "correct": [2],
+      "explanation": "A **`debugger;` statement** acts as a breakpoint set from your editor, and it reaches the device right away through Fast Refresh. With DevTools attached, execution stops there: you can inspect the scope and call stack, step through `checkout`, and resume by tapping the \"Paused in Debugger\" overlay or using DevTools' controls. With no debugger attached, the statement does nothing.",
+      "difficulty": "medium",
+      "tags": ["debugging"],
+      "references": [
+        {
+          "title": "React Native DevTools",
+          "url": "https://reactnative.dev/docs/react-native-devtools#sources--breakpoints"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In React Native 0.83 or later, requests made with `fetch` show up in the DevTools Network panel, but those a third-party SDK makes through its own native HTTP client (OkHttp or URLSession, called from its native module) don't. Why?",
+      "options": [
+        "The Network panel only lists responses with a JSON or text body, and SDK traffic is usually binary",
+        "The panel records requests that go through React Native's own networking, and the SDK's native calls bypass it",
+        "Requests from native modules use certificate pinning, which hides them from any network inspector",
+        "Native requests are listed only after a reload, because DevTools attaches once the JavaScript bundle loads"
+      ],
+      "correct": [1],
+      "explanation": "The **Network panel** is fed by React Native's own networking stack: calls through `fetch()`, `XMLHttpRequest` (which axios uses) and `<Image>` report their events to DevTools, with timings, headers and response previews. A native module that makes its own HTTP calls never passes through that pipeline, so DevTools can't see the request unless the library reports it to React Native's network inspector. That's also why Expo apps keep a separate \"Expo Network\" panel for Expo Fetch. Response types and pinning don't matter, and reloading changes nothing for those requests.",
+      "difficulty": "hard",
+      "tags": ["debugging"],
+      "references": [
+        {
+          "title": "React Native DevTools",
+          "url": "https://reactnative.dev/docs/react-native-devtools"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this call do in a development build?",
+      "code": {
+        "lang": "js",
+        "source": "import { LogBox } from \"react-native\";\n\nLogBox.ignoreLogs([\"Require cycle:\", /deprecated prop .*/]);"
+      },
+      "options": [
+        "Matching messages stop showing LogBox notifications, but they still appear in the console",
+        "Matching messages are dropped everywhere, including the DevTools Console and Metro's output",
+        "Matching warnings become fatal errors, so they can't be ignored during development",
+        "Matching messages are hidden in release builds only, and development builds are unchanged"
+      ],
+      "correct": [0],
+      "explanation": "**`LogBox.ignoreLogs`** takes exact strings, substrings or regular expressions and disables the in-app notification for matching logs, which helps with noisy warnings from a dependency. The console calls still go through, which is why the docs treat the DevTools Console as the source of truth. `LogBox.ignoreAllLogs()` silences every notification, for example during a demo. LogBox doesn't exist in release builds at all.",
+      "difficulty": "medium",
+      "tags": ["debugging", "errors"],
+      "references": [
+        {
+          "title": "Debugging Basics",
+          "url": "https://reactnative.dev/docs/debugging#logbox"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "React Native DevTools shows \"Debugging connection was closed\". Which of these can cause it? Select all that apply.",
+      "options": [
+        "The app crashes on the native side",
+        "The Metro dev server is stopped",
+        "A new native build of the app is installed",
+        "You save a JavaScript file and Fast Refresh applies it",
+        "You open the Dev Menu on the device"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "DevTools talks to the app's JavaScript runtime **through Metro**, so it disconnects when the app closes or crashes natively, when a rebuilt app is installed, when Metro quits, or when a physical device is unplugged. Fix the cause, then choose \"Reconnect DevTools\". A Fast Refresh update keeps the same runtime and connection (that's how a new `debugger;` statement reaches the device), and the Dev Menu is just an in-app overlay.",
+      "difficulty": "medium",
+      "tags": ["debugging"],
+      "references": [
+        {
+          "title": "React Native DevTools",
+          "url": "https://reactnative.dev/docs/react-native-devtools#reconnecting-devtools"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A crash happens inside the Kotlin code of a native module you wrote. Which tool is meant for stepping through that code?",
+      "options": [
+        "React Native DevTools' Sources panel, with a breakpoint in the Kotlin file",
+        "LogBox, which expands the native frames when you tap the error",
+        "React Native DevTools' Profiler panel, which records native method calls",
+        "Android Studio's debugger, attached to the running app's process"
+      ],
+      "correct": [3],
+      "explanation": "React Native DevTools debugs **JavaScript and React**; it isn't meant to replace native tools. For Kotlin or Java code, launch the app from Android Studio, or attach its debugger to the running process (Run, then Attach to Process), and set breakpoints there. Xcode's Debug, then Attach to Process, plays the same role on iOS. Native logs are available with `adb logcat` or `npx react-native log-android`.",
+      "difficulty": "medium",
+      "tags": ["debugging"],
+      "references": [
+        {
+          "title": "Debugging Native Code",
+          "url": "https://reactnative.dev/docs/debugging-native-code#debugging-in-a-native-ide"
+        },
+        {
+          "title": "React Native DevTools",
+          "url": "https://reactnative.dev/docs/react-native-devtools"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With `count` equal to 0, this component crashes with \"Text strings must be rendered within a <Text> component\". Why?",
+      "code": {
+        "lang": "tsx",
+        "source": "function CartBadge({ count }: { count: number }) {\n  return <View>{count && <Text>{count} items</Text>}</View>;\n}"
+      },
+      "options": [
+        "A Text can't have a number child, so count must be converted with String(count) first",
+        "The space between {count} and items becomes a bare string that ends up outside the Text",
+        "count && … evaluates to 0, and React renders that number as text directly inside the View",
+        "A falsy child makes React unmount the View, which leaves the Text without a parent"
+      ],
+      "correct": [2],
+      "explanation": "`&&` returns its left operand when that is falsy, so the expression is **`0`**, and React renders numbers as text. Raw text is only allowed inside `<Text>`, so the 0 directly under `View` throws. Write `count > 0 && …` or a ternary that returns `null`. Numbers and spaces inside `<Text>` are fine. React Native Testing Library 14 always enforces this rule, so a component test with `count={0}` catches the bug.",
+      "difficulty": "medium",
+      "tags": ["errors", "testing-library"],
+      "references": [
+        {
+          "title": "render API",
+          "url": "https://callstack.github.io/react-native-testing-library/docs/api/render"
+        },
+        {
+          "title": "Text",
+          "url": "https://reactnative.dev/docs/text"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "During development, you save a file that has a syntax error. What does LogBox do?",
+      "options": [
+        "Shows a yellow banner and keeps running the previous version of the code",
+        "Opens a full-screen error that can't be dismissed and closes by itself once the fix is saved",
+        "Logs the error only in Metro's terminal, because syntax errors happen before the app runs",
+        "Shows a red badge with a count, which you can dismiss to keep using the app"
+      ],
+      "correct": [1],
+      "explanation": "A syntax error is a **fatal error**: your code can't run, so LogBox opens full screen at the error's location and can't be dismissed. Once you fix and save, Fast Refresh (or a reload) applies the change and LogBox goes away on its own. Badges and banners are for `console.error` and `console.warn` calls, which leave the app usable.",
+      "difficulty": "easy",
+      "tags": ["errors", "debugging"],
+      "references": [
+        {
+          "title": "Debugging Basics",
+          "url": "https://reactnative.dev/docs/debugging#fatal-errors"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In React Native 0.8x, how does LogBox show a `console.error` call compared with a `console.warn` call?",
+      "options": [
+        "Errors get a red notification with a count you can expand; warnings get a yellow banner pointing to DevTools",
+        "Both open a full-screen red box, but only an error stops the JavaScript thread",
+        "An error crashes the app in development; a warning is only printed in Metro's terminal",
+        "Both get the same yellow notification, and the level only shows in the DevTools Console"
+      ],
+      "correct": [0],
+      "explanation": "LogBox shows console errors and warnings as **on-screen notifications**: errors with a red badge and a count, which you tap to see details and page through other logs, and warnings with a yellow banner without details that prompts you to open React Native DevTools. Neither stops the app; only fatal errors take over the screen. While DevTools is open, LogBox hides everything except fatal errors.",
+      "difficulty": "easy",
+      "tags": ["errors", "debugging"],
+      "references": [
+        {
+          "title": "Debugging Basics",
+          "url": "https://reactnative.dev/docs/debugging#console-errors-and-warnings"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You added a plugin to `babel.config.js`, but after reloading, the app still runs code transformed without it. What fixes this?",
+      "options": [
+        "watchman watch-del-all, then reload from the Dev Menu",
+        "Turning Fast Refresh off and on again in the Dev Menu",
+        "npx react-native run-android, to rebuild the native app",
+        "npx react-native start --reset-cache"
+      ],
+      "correct": [3],
+      "explanation": "Metro **caches transformed modules** on disk, keyed by each file's contents and the transformer's own cache key, and React Native's Babel transformer doesn't put your `babel.config.js` in that key. So modules transformed before the change keep being served, and reloading only fetches the same cached output. Starting Metro with `--reset-cache` (or `npx expo start --clear` in Expo) throws the cache away and retransforms everything. Clearing Watchman helps when Metro misses file changes, and a native rebuild doesn't touch Metro's cache.",
+      "difficulty": "easy",
+      "tags": ["errors", "metro"],
+      "references": [
+        {
+          "title": "Troubleshooting",
+          "url": "https://metrobundler.dev/docs/troubleshooting"
+        },
+        {
+          "title": "Caching",
+          "url": "https://metrobundler.dev/docs/caching"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The app runs fine on devices, but every Jest test that imports `MapScreen` fails with this error, thrown when a map library it uses is imported. What is the fix?",
+      "code": {
+        "lang": "bash",
+        "source": "Invariant Violation: TurboModuleRegistry.getEnforcing(...): 'RNMapLibrary' could not be found. Verify that a module by this name is registered in the native binary."
+      },
+      "options": [
+        "Rebuild the app with Gradle and pod install so the module is registered in the native binary",
+        "Mock the library with jest.mock or its own Jest mock, because tests run without any native binary",
+        "Let Babel transform the library through transformIgnorePatterns so its native spec gets compiled",
+        "Run Jest with --clearCache, because its module registry predates installing the library"
+      ],
+      "correct": [1],
+      "explanation": "`TurboModuleRegistry.getEnforcing` throws when the runtime has no native module by that name. Under Jest there is **no native binary at all**: only JavaScript runs, in Node.js, and the React Native preset mocks only React Native's own modules, so a third-party library that looks up its Turbo Module at import time throws. Replace it with `jest.mock(\"…\")`, or the mock the library ships, in a setup file. Rebuilding changes the app on the device, which Jest never loads, and the error isn't a transform or cache problem.",
+      "difficulty": "hard",
+      "tags": ["errors", "jest"],
+      "references": [
+        {
+          "title": "Testing React Native Apps",
+          "url": "https://jestjs.io/docs/tutorial-react-native#mock-native-modules-using-jestmock"
+        },
+        {
+          "title": "Testing",
+          "url": "https://reactnative.dev/docs/testing-overview#mocking"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is Metro's job in a React Native app?",
+      "options": [
+        "It compiles your JavaScript into native Kotlin and Swift code at build time",
+        "It bundles your JavaScript and assets, and in development serves the bundle to the app as you edit",
+        "It's the JavaScript engine that runs your bundle on the device",
+        "It links native libraries into the Xcode and Gradle projects"
+      ],
+      "correct": [1],
+      "explanation": "**Metro** is React Native's bundler: it resolves every import, transforms each module with Babel, and serializes them into a bundle. In development the app downloads that bundle from Metro's server, which keeps it updated as you edit and powers Fast Refresh. The engine that runs the bundle is Hermes, and native libraries are linked by autolinking during the native build.",
+      "difficulty": "easy",
+      "tags": ["metro"],
+      "references": [
+        {
+          "title": "Concepts",
+          "url": "https://metrobundler.dev/docs/concepts"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a monorepo, `apps/mobile` imports `@acme/ui`, which is symlinked from `packages/ui`. The file exists on disk, yet Metro can't bundle it. What is this config missing?",
+      "code": {
+        "lang": "js",
+        "source": "// apps/mobile/metro.config.js\nconst { getDefaultConfig, mergeConfig } = require(\"@react-native/metro-config\");\n\nmodule.exports = mergeConfig(getDefaultConfig(__dirname), {});"
+      },
+      "options": [
+        "packages/ui (or the repo root) in watchFolders, since Metro only sees files under projectRoot and watchFolders",
+        "\"ui\" in resolver.sourceExts, so Metro knows which package folders it is allowed to import from",
+        "A config function instead of an object, because object configs can't follow symlinks in node_modules",
+        "resetCache: true, because Metro keeps the package list from the last npm install in its cache"
+      ],
+      "correct": [0],
+      "explanation": "Metro crawls only **`projectRoot` and `watchFolders`** and keeps a map of the files there; anything outside can't be part of a bundle, even when it exists on disk and a symlink points to it. `getDefaultConfig(__dirname)` makes `apps/mobile` the project root and leaves `watchFolders` at Metro's default, an empty list, so add the shared packages folder (or move `projectRoot` up). `sourceExts` lists file extensions, not packages, and a config function only changes how defaults are merged.",
+      "difficulty": "hard",
+      "tags": ["metro", "errors"],
+      "references": [
+        {
+          "title": "Concepts",
+          "url": "https://metrobundler.dev/docs/concepts#project-root-and-watch-folders"
+        },
+        {
+          "title": "Configuring Metro",
+          "url": "https://metrobundler.dev/docs/configuration#watchfolders"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "With Fast Refresh on, which edits lose a component's local state, either by remounting it or by a full reload? Select all that apply.",
+      "options": [
+        "Editing a class component",
+        "Editing a file that exports a component plus a constant that a non-React module imports",
+        "Changing the JSX of a function component that keeps its state in useState",
+        "Changing a style in a module that only exports function components"
+      ],
+      "correct": [0, 1],
+      "explanation": "Fast Refresh **preserves state only in function components and Hooks**, so a class component is remounted. When an edited file is also imported by modules outside the React tree, as with an exported constant used by a utility, Fast Refresh falls back to a full reload; moving the constant to its own file fixes that. Editing anything in a module that only exports components, styles and JSX included, re-renders with state intact.",
+      "difficulty": "medium",
+      "tags": ["metro"],
+      "references": [
+        {
+          "title": "Fast Refresh",
+          "url": "https://reactnative.dev/docs/fast-refresh#how-it-works"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The timer shows 42s. You change the label from \"Elapsed\" to \"Time\" and save. What does Fast Refresh do?",
+      "code": {
+        "lang": "tsx",
+        "source": "function Timer() {\n  const [seconds, setSeconds] = useState(0);\n\n  useEffect(() => {\n    console.log(\"effect ran\");\n    const id = setInterval(() => setSeconds((s) => s + 1), 1000);\n    return () => clearInterval(id);\n  }, []);\n\n  return <Text>Elapsed: {seconds}s</Text>;\n}"
+      },
+      "options": [
+        "Keeps seconds at 42 and skips the effect, because its dependency array is empty",
+        "Resets seconds to 0, because any edit to a component's code remounts it",
+        "Keeps seconds at 42 but starts a second interval without clearing the first one",
+        "Keeps seconds at 42 and re-runs the effect once, cleaning up the old interval first"
+      ],
+      "correct": [3],
+      "explanation": "Fast Refresh keeps **`useState` and `useRef` values** as long as the Hook calls keep their order and arguments, so `seconds` stays at 42. Hooks with dependencies, such as `useEffect`, always re-run during a refresh, and their dependency list is ignored, so even this empty-array effect runs again, after its cleanup clears the old interval. That's why effects should be written to survive an occasional re-run.",
+      "difficulty": "hard",
+      "tags": ["metro"],
+      "references": [
+        {
+          "title": "Fast Refresh",
+          "url": "https://reactnative.dev/docs/fast-refresh#fast-refresh-and-hooks"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: adding the comment `// @refresh reset` to a file makes Fast Refresh remount the components defined in that file on every edit.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "The **`// @refresh reset`** directive, placed anywhere in a file, tells Fast Refresh to remount that file's components on every edit, resetting their state. It's handy when you are tweaking something that only happens on mount, such as an entrance animation. It only affects that file; everywhere else, function components keep their state.",
+      "difficulty": "easy",
+      "tags": ["metro"],
+      "references": [
+        {
+          "title": "Fast Refresh",
+          "url": "https://reactnative.dev/docs/fast-refresh#tips"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An Android release build crashes with this stack trace. How do you turn the frames into file names and line numbers?",
+      "code": {
+        "lang": "bash",
+        "source": "E AndroidRuntime: com.facebook.react.common.JavascriptException: TypeError: undefined is not a function, js engine: hermes, stack:\nE AndroidRuntime: c@1:204518\nE AndroidRuntime: anonymous@1:198733"
+      },
+      "options": [
+        "Open the trace in React Native DevTools, which maps release frames back automatically",
+        "Use the source map from the latest commit on main, since offsets rarely change between builds",
+        "Pipe the trace into metro-symbolicate with the source map generated by that same build",
+        "Run adb logcat with the ReactNativeJS:V filter, which prints the unminified frames instead"
+      ],
+      "correct": [2],
+      "explanation": "Frames like `c@1:204518` are minified names and bytecode offsets. **Symbolication** maps them back with `npx metro-symbolicate <source map> < trace.txt`, and the map must come from the exact build that crashed, because small code changes shift offsets a lot. React Native DevTools is disabled in release builds, and logcat only repeats the same minified frames.",
+      "difficulty": "medium",
+      "tags": ["release"],
+      "references": [
+        {
+          "title": "Debugging Release Builds",
+          "url": "https://reactnative.dev/docs/debugging-release-builds#using-metro-symbolicate"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: if an Expo app runs without errors in development mode, running the same code in production mode with `npx expo start --no-dev --minify` can't surface any new errors.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "Production mode is a **different bundle**: it's minified, `__DEV__` is `false`, and development-only code paths are gone, so bugs can appear that development mode never showed. That's why Expo's docs suggest running `npx expo start --no-dev --minify` locally before shipping. When a production app does crash, an error reporting service such as Sentry or BugSnag gives you the stack traces and device details that a release build no longer shows on screen.",
+      "difficulty": "easy",
+      "tags": ["release", "errors"],
+      "references": [
+        {
+          "title": "Debugging runtime issues",
+          "url": "https://docs.expo.dev/debugging/runtime-issues/#production-errors"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Your CI uploads each release build's source map to your crash reporter. Android works, but iOS builds produce no source map to upload. The Xcode project still has the template's settings. Why?",
+      "options": [
+        "iOS source maps are off by default; the bundle build phase must export SOURCEMAP_FILE",
+        "Hermes on iOS compiles to bytecode, and bytecode bundles can't have a source map",
+        "Xcode puts the JavaScript source map inside the dSYM, which only TestFlight uploads",
+        "Metro only writes source maps for Android bundles, so iOS needs a separate tool"
+      ],
+      "correct": [0],
+      "explanation": "On Android, release builds **write a source map by default** (through the Hermes flags in `build.gradle`). On iOS they're disabled until you edit the \"Bundle React Native code and images\" build phase and add an `export SOURCEMAP_FILE=…` line, after which the Metro build output shows where the map was written. Hermes bytecode stacks are symbolicated with these maps too. dSYM files hold native debug symbols, not JavaScript maps.",
+      "difficulty": "hard",
+      "tags": ["release"],
+      "references": [
+        {
+          "title": "Debugging Release Builds",
+          "url": "https://reactnative.dev/docs/debugging-release-builds#enabling-source-maps"
+        },
+        {
+          "title": "Using Sentry",
+          "url": "https://docs.expo.dev/guides/using-sentry/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about a React Native 0.8x release build are true? Select all that apply.",
+      "options": [
+        "The Dev Menu, LogBox and React Native DevTools are disabled",
+        "__DEV__ is false, and blocks guarded by if (__DEV__) are stripped from the minified bundle",
+        "The app still downloads its JavaScript from Metro on the development machine",
+        "Fast Refresh still applies edits when the device is on the same Wi-Fi network"
+      ],
+      "correct": [0, 1],
+      "explanation": "A release build embeds a **minified bundle** in the app, so it never talks to Metro and Fast Refresh doesn't exist there. Debugging features (the Dev Menu, LogBox and DevTools) are turned off, and `__DEV__` is inlined as `false`, so development-only blocks are removed entirely. That's also why performance should be measured in release builds: development mode does a lot of extra work for warnings.",
+      "difficulty": "medium",
+      "tags": ["release", "debugging"],
+      "references": [
+        {
+          "title": "Debugging Basics",
+          "url": "https://reactnative.dev/docs/debugging"
+        },
+        {
+          "title": "__DEV__",
+          "url": "https://reactnative.dev/docs/global-__DEV__"
+        }
+      ]
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 Track `react-native` · "React Native" · icon `phone` · color `sw-10` · "Core components, navigation, native modules and Expo, performance and testing."
 
-**Pins:** React Native 0.8x with the **New Architecture** (the default since 0.76; the legacy architecture is gone from recent versions), React 19, Hermes, the current Expo SDK, React Navigation 7 and Expo Router. Avoid anything that only applies to the legacy bridge, except in questions that explicitly contrast old and new.
+**Pins:** React Native 0.8x with the **New Architecture** (the default since 0.76 and the only architecture since 0.82; 0.88 is current), React 19, Hermes, the current Expo SDK (58; Expo renamed EAS Build, Submit and Update to Expo Build, Submit and Update in November 2026, while the `eas` CLI, `eas.json` and `EAS_` variables kept their names), React Navigation 7 and Expo Router. Avoid anything that only applies to the legacy bridge, except in questions that explicitly contrast old and new.
 
 ## Sources
 
@@ -14,7 +14,7 @@ No licensed React Native question bank was found (`samsoul16/react-native-interv
 | [docs.expo.dev](https://docs.expo.dev), [reactnavigation.org](https://reactnavigation.org)                                                           | MIT       | Source of truth and references |
 | [docs.swmansion.com](https://docs.swmansion.com) (Reanimated, Gesture Handler), [callstack.github.io](https://callstack.github.io) (Testing Library) | MIT       | Facts and references           |
 
-**Reference hosts:** `reactnative.dev`, `docs.expo.dev`, `reactnavigation.org`, `docs.swmansion.com`, `callstack.github.io`, `react.dev`, `developer.mozilla.org`.
+**Reference hosts:** `reactnative.dev`, `docs.expo.dev`, `reactnavigation.org`, `docs.swmansion.com`, `callstack.github.io` and `oss.callstack.com` (Testing Library), `jestjs.io`, `wix.github.io` (Detox), `docs.maestro.dev`, `metrobundler.dev`, `shopify.github.io` (FlashList), `react.dev`, `developer.mozilla.org`.
 
 **Code:** `tsx`, and `json` for config.
 
@@ -52,8 +52,8 @@ No licensed React Native question bank was found (`samsoul16/react-native-interv
 - `new-architecture` (7): JSI, Fabric, Turbo Modules, Codegen, bridgeless mode, synchronous native calls.
 - `native-modules` (5): when you need native code, Expo Modules API vs. Turbo Modules, autolinking.
 - `expo` (6): Expo Go vs. development builds, prebuild and Continuous Native Generation, config plugins, `app.json`/`app.config`.
-- `eas` (5): EAS Build, EAS Submit, build profiles, credentials.
-- `updates` (5): over-the-air updates (EAS Update), runtime versions, what can't be updated over the air, store rules.
+- `eas` (5): Expo Build and Expo Submit (formerly EAS Build and EAS Submit, still run with the `eas` CLI), build profiles, credentials.
+- `updates` (5): over-the-air updates (Expo Update, formerly EAS Update), runtime versions, what can't be updated over the air, store rules.
 - `permissions` (4): requesting permissions at runtime, Info.plist and AndroidManifest entries, denied permissions.
 - `storage` (4): AsyncStorage, SecureStore, SQLite, MMKV and what each is for.
 - `env` (4): environment variables (`EXPO_PUBLIC_`), secrets don't belong in the bundle, app variants.
@@ -75,10 +75,22 @@ No licensed React Native question bank was found (`samsoul16/react-native-interv
 
 "Unit and component tests, end-to-end tests, debugging tools and common errors."
 
-- `jest` (6): Jest with the `react-native` preset, mocking native modules, timers.
+- `jest` (6): Jest with `@react-native/jest-preset` (the `react-native` preset was removed in 0.87), mocking native modules, timers.
 - `testing-library` (8): React Native Testing Library, `render`, `screen` queries by role and text, `userEvent`/`fireEvent`, async `findBy`.
 - `e2e` (5): Detox vs. Maestro, gray-box vs. black-box, test IDs.
 - `debugging` (7): React Native DevTools, console logs, breakpoints, network inspection, the error overlay (LogBox).
 - `errors` (6): red screens vs. yellow boxes, "Text strings must be rendered within a Text component", Metro cache issues, native build failures.
 - `metro` (4): what Metro does, resolution, Fast Refresh and its limits.
 - `release` (4): release vs. debug builds, source maps, crash reporting.
+
+## Attribution and provenance
+
+The questions were written with AI assistance for DevQuiz, against the official docs, and are all original: no question bank was adapted. A separate agent then fact-checked each file:
+
+- type-checked snippets against the real `react-native`, Expo, Reanimated and FlashList packages
+- ran React Navigation's routers, and Jest with React Native Testing Library in a React Native 0.88 project
+- read the React Native and library sources where the docs were silent
+
+A maintainer reviewed a sample.
+
+reactnative.dev can't be reached from the network these were written on. Its pages were read from their source in [facebook/react-native-website](https://github.com/facebook/react-native-website), and `bun run seed:links` confirms its links through that source, or through a Wayback Machine copy from the last year.
