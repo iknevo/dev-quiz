@@ -8,35 +8,36 @@ test("each track has its own section and mixed quiz", async ({ browser }) => {
   await signUp(admin, "Tara Tracks", "tara@e2e.dev");
   await setRole("tara@e2e.dev", "admin");
 
-  // A "Data" track with one category and one question, created in the admin.
+  // A "Lab" track with one category and one question, created in the admin. (Not
+  // "Data" or "SQL": the seed has those.)
   await admin.goto("/admin/tracks");
   await expect(async () => {
     await admin.getByRole("button", { name: "New track" }).click({ timeout: 1000 });
     await expect(admin.locator("#category-name")).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15_000 });
-  await admin.fill("#category-name", "Data");
+  await admin.fill("#category-name", "Lab");
   await admin.getByRole("switch").click();
   await admin.getByRole("button", { name: "Create", exact: true }).click();
   await expect(admin.getByText("Track created").first()).toBeVisible();
 
   await admin.goto("/admin/categories");
   await expect(async () => {
-    await admin.getByRole("button", { name: "Add to Data" }).click({ timeout: 1000 });
+    await admin.getByRole("button", { name: "Add to Lab" }).click({ timeout: 1000 });
     await expect(admin.locator("#category-name")).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15_000 });
-  await admin.fill("#category-name", "SQL");
+  await admin.fill("#category-name", "Lab work");
   await admin.getByRole("dialog").getByRole("switch").click();
   await admin.getByRole("button", { name: "Create", exact: true }).click();
   await expect(admin.getByText("Category created").first()).toBeVisible();
 
-  const sql = await db().collection("categories").findOne({ slug: "sql" });
-  const data = await db().collection("tracks").findOne({ slug: "data" });
+  const work = await db().collection("categories").findOne({ slug: "lab-work" });
+  const lab = await db().collection("tracks").findOne({ slug: "lab" });
 
-  expect(sql?.trackId.equals(data?._id)).toBe(true);
+  expect(work?.trackId.equals(lab?._id)).toBe(true);
   await db()
     .collection("questions")
     .insertOne({
-      categoryId: sql!._id,
+      categoryId: work!._id,
       type: "single",
       prompt: "What does SELECT DISTINCT remove?",
       code: null,
@@ -57,21 +58,25 @@ test("each track has its own section and mixed quiz", async ({ browser }) => {
       updatedAt: new Date(),
     });
 
-  // The play screen: one section per track, and Data's mix only draws from Data.
+  // The play screen: one section per track (the new one last), and Lab's mix only
+  // draws from Lab.
   const page = await browser.newPage();
 
   await page.goto("/play");
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Web development", "Data"]);
+  const sections = page.getByRole("heading", { level: 2 });
+
+  await expect(sections.first()).toHaveText("Web development");
+  await expect(sections.last()).toHaveText("Lab");
   await expect(page.getByRole("link", { name: /Mix Web development/ })).toBeVisible();
 
-  await page.goto("/play/mix?track=data");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mixed · Data");
+  await page.goto("/play/mix?track=lab");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mixed · Lab");
   await expect(page.getByRole("main")).toContainText("Any · 1");
 
   expect((await page.goto("/play/mix?track=nope"))?.status()).toBe(404);
 
   // Leave the shared database as later specs expect it.
   await db().collection("questions").deleteOne({ contentHash: "e2e-sql-distinct" });
-  await db().collection("categories").deleteOne({ _id: sql!._id });
-  await db().collection("tracks").deleteOne({ _id: data!._id });
+  await db().collection("categories").deleteOne({ _id: work!._id });
+  await db().collection("tracks").deleteOne({ _id: lab!._id });
 });

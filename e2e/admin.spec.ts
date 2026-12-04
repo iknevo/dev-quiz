@@ -19,7 +19,8 @@ test("admins manage content and users; a banned user learns why", async ({ brows
   await admin.fill("#category-name", "CSS Tricks");
   await expect(admin.locator("#category-slug")).toHaveValue("css-tricks");
   await admin.getByRole("button", { name: "Create", exact: true }).click();
-  await expect(admin.locator("tbody")).toContainText("CSS Tricks");
+  // One table per track, so look for the row rather than a single tbody.
+  await expect(admin.getByRole("row", { name: /CSS Tricks/ })).toBeVisible();
 
   await admin.goto("/admin/questions/new");
   await admin.fill("#q-prompt", "Which values are falsy in JavaScript?");

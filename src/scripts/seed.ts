@@ -1,7 +1,6 @@
 /**
- * Seed the categories and their questions (published): the 15 legacy React
- * questions and the h5bp front-end interview questions, adapted into
- * multiple choice (src/scripts/data/h5bp/README.md).
+ * Seed the tracks, categories and their questions (published), from the packs
+ * in src/scripts/data (one per track; see seed-data.ts and each pack's README).
  * Idempotent: categories match by slug and questions by content hash, and
  * existing documents are never overwritten, so admin edits survive a re-run.
  *
@@ -18,6 +17,7 @@ import {
 } from "@/features/core/types/import.schema";
 import { contentHash } from "@/features/core/utils/content-hash";
 import { ensureContentIndexes } from "@/features/core/utils/content-indexes";
+import { migrateCatalog } from "@/features/core/utils/migrate-catalog";
 import { migrateTracks } from "@/features/core/utils/migrate-tracks";
 import { ensureQuizIndexes } from "@/features/quiz/utils/quiz-indexes";
 
@@ -69,6 +69,17 @@ try {
         $setOnInsert: { ...category, trackId: track._id, order, createdAt: now, updatedAt: now },
       },
       { upsert: true }
+    );
+  }
+
+  // Databases seeded with the one-track catalog: React and Next.js move to
+  // Frontend frameworks, and the empty Frontend/Backend placeholders go.
+  const catalog = await migrateCatalog(db);
+
+  if (catalog.categoriesMoved || catalog.placeholdersDeleted.length) {
+    console.info(
+      `  catalog: ${catalog.categoriesMoved} moved to a new track, ` +
+        `deleted placeholders: ${catalog.placeholdersDeleted.join(", ") || "none"}`
     );
   }
 
