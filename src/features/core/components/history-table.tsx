@@ -1,4 +1,4 @@
-import type { HistoryEntry } from "../server/learner.service";
+import type { HistoryEntry } from "../server/player-stats.service";
 import Link from "next/link";
 
 import { PixelFrame } from "@/components/common/pixel-frame";
@@ -19,9 +19,19 @@ const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyl
 
 type History = { items: HistoryEntry[]; total: number; page: number; pageCount: number };
 
-const pageHref = (page: number) => (page <= 1 ? "/profile" : `/profile?page=${page}`);
-
-export function HistoryTable({ history }: { history: History }) {
+/**
+ * Finished quizzes with page links. `pageHref` builds the URL for a page.
+ * `linkResults` links rows to their results, which only the player can open.
+ */
+export function HistoryTable({
+  history,
+  pageHref,
+  linkResults = true,
+}: {
+  history: History;
+  pageHref: (page: number) => string;
+  linkResults?: boolean;
+}) {
   return (
     <PixelFrame title={`history.log · ${history.total}`}>
       {history.items.length === 0 ? (
@@ -41,21 +51,18 @@ export function HistoryTable({ history }: { history: History }) {
               {history.items.map((entry) => (
                 <TableRow key={entry.id}>
                   <TableCell>
-                    <Link
-                      href={`/quiz/${entry.id}/results`}
-                      className="flex items-center gap-3 underline-offset-4 hover:underline"
-                    >
-                      <CategoryIcon icon={entry.icon} color={entry.color} />
-                      <span className="flex flex-col">
-                        <span>{entry.label}</span>
-                        {entry.timed && (
-                          <span className="text-muted-foreground flex items-center gap-1 text-xs">
-                            <ClockIcon className="pixelated size-6" aria-hidden="true" />
-                            Timed
-                          </span>
-                        )}
-                      </span>
-                    </Link>
+                    {linkResults ? (
+                      <Link
+                        href={`/quiz/${entry.id}/results`}
+                        className="flex items-center gap-3 underline-offset-4 hover:underline"
+                      >
+                        <HistoryLabel entry={entry} />
+                      </Link>
+                    ) : (
+                      <div className="flex items-center gap-3">
+                        <HistoryLabel entry={entry} />
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {entry.score} / {entry.maxScore}
@@ -98,5 +105,22 @@ export function HistoryTable({ history }: { history: History }) {
         </>
       )}
     </PixelFrame>
+  );
+}
+
+function HistoryLabel({ entry }: { entry: HistoryEntry }) {
+  return (
+    <>
+      <CategoryIcon icon={entry.icon} color={entry.color} />
+      <span className="flex flex-col">
+        <span>{entry.label}</span>
+        {entry.timed && (
+          <span className="text-muted-foreground flex items-center gap-1 text-xs">
+            <ClockIcon className="pixelated size-6" aria-hidden="true" />
+            Timed
+          </span>
+        )}
+      </span>
+    </>
   );
 }

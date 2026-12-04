@@ -2,7 +2,11 @@ import "server-only";
 
 import { z } from "zod";
 
-import { getHistory, getOverview, getReviewSummary } from "./learner.service";
+import {
+  getHistory,
+  getOverview,
+  getReviewSummary,
+} from "@/features/core/server/player-stats.service";
 import { createTRPCRouter, learnerProcedure } from "@/services/trpc/init";
 
 export const learnerRouter = createTRPCRouter({

@@ -2,6 +2,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { getDashboard } from "./dashboard.service";
+import * as users from "./users.service";
 import * as categories from "@/features/core/server/categories.service";
 import * as questions from "@/features/core/server/questions.service";
 import { categoryInputSchema } from "@/features/core/types/category.schema";
@@ -90,7 +92,48 @@ const questionsRouter = createTRPCRouter({
     .mutation(({ input }) => questions.exportQuestions(input)),
 });
 
+const userIdInput = z.object({ userId: objectIdSchema });
+
+const usersRouter = createTRPCRouter({
+  list: adminProcedure
+    .input(
+      z.object({
+        q: z.string().max(100).nullish(),
+        role: z.enum(["admin", "user"]).nullish(),
+        status: z.enum(["active", "banned"]).nullish(),
+        page: z.int().min(1).default(1),
+      })
+    )
+    .query(({ input }) => users.listUsers(input)),
+
+  byId: adminProcedure
+    .input(z.object({ id: objectIdSchema, historyPage: z.int().min(1).default(1) }))
+    .query(({ input }) => users.getUserDetail(input.id, input.historyPage)),
+
+  setRole: adminProcedure
+    .input(userIdInput.extend({ role: z.enum(["admin", "user"]) }))
+    .mutation(({ ctx, input }) => users.setUserRole(ctx.session.user.id, input.userId, input.role)),
+
+  ban: adminProcedure
+    .input(
+      userIdInput.extend({
+        reason: z.string().trim().max(200).nullish(),
+        /** Days until the ban lifts; null bans until an admin lifts it. */
+        days: z.int().min(1).max(3650).nullish(),
+      })
+    )
+    .mutation(({ ctx, input }) => users.banUser(ctx.session.user.id, input.userId, input)),
+
+  unban: adminProcedure.input(userIdInput).mutation(({ input }) => users.unbanUser(input.userId)),
+
+  revokeSessions: adminProcedure
+    .input(userIdInput)
+    .mutation(({ ctx, input }) => users.revokeUserSessions(ctx.session.user.id, input.userId)),
+});
+
 export const adminRouter = createTRPCRouter({
   categories: categoriesRouter,
   questions: questionsRouter,
+  users: usersRouter,
+  dashboard: adminProcedure.query(() => getDashboard()),
 });

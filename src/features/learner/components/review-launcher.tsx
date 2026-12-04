@@ -1,7 +1,6 @@
 "use client";
 
 import { useStartReview } from "../hooks/use-start-review";
-import type { ReviewSummary } from "../server/learner.service";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -12,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 
 import { CategoryIcon } from "@/features/core/components/category-icon";
+import type { ReviewSummary } from "@/features/core/server/player-stats.service";
 import { useSfx } from "@/hooks/use-sfx";
 
 const SIZES = ["5", "10", "20"] as const;

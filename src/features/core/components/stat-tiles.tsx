@@ -1,12 +1,17 @@
-import type { Overview } from "../server/learner.service";
+import type { Overview } from "../server/player-stats.service";
 import Link from "next/link";
 
-export function StatTiles({ overview }: { overview: Overview }) {
+/** `links: false` drops the link to the viewer's own review page (admin views of other users). */
+export function StatTiles({ overview, links = true }: { overview: Overview; links?: boolean }) {
   const tiles = [
     { label: "Quizzes", value: overview.quizzes },
     { label: "Answered", value: overview.answered },
     { label: "Accuracy", value: overview.accuracy === null ? "—" : `${overview.accuracy}%` },
-    { label: "To review", value: overview.toReview, href: overview.toReview ? "/review" : null },
+    {
+      label: "To review",
+      value: overview.toReview,
+      href: links && overview.toReview ? "/review" : null,
+    },
   ];
 
   return (

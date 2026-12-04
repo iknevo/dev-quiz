@@ -1,0 +1,71 @@
+import { MIN_ANSWERS_TO_JUDGE, type QuestionToFix } from "../server/dashboard.service";
+import Link from "next/link";
+
+import { PixelFrame } from "@/components/common/pixel-frame";
+import { SegmentedProgress } from "@/components/common/segmented-progress";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
+/** The hardest published questions: worth checking for a wrong key or a misleading prompt. */
+export function QuestionsToFix({ questions }: { questions: QuestionToFix[] }) {
+  return (
+    <PixelFrame title="questions to fix">
+      {questions.length === 0 ? (
+        <p className="text-muted-foreground py-6 text-center">
+          Nothing yet. Questions show up here once they have {MIN_ANSWERS_TO_JUDGE}+ answers.
+        </p>
+      ) : (
+        <>
+          <p className="text-muted-foreground mb-3 text-sm">
+            Lowest accuracy first, among questions with at least {MIN_ANSWERS_TO_JUDGE} answers.
+            Very low accuracy often means a wrong answer key or a misleading prompt.
+          </p>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Question</TableHead>
+                <TableHead className="hidden md:table-cell">Category</TableHead>
+                <TableHead className="w-40">Accuracy</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {questions.map((q) => (
+                <TableRow key={q.id}>
+                  <TableCell className="max-w-md whitespace-normal">
+                    <Link
+                      href={`/admin/questions/${q.id}`}
+                      className="line-clamp-2 underline-offset-4 hover:underline"
+                    >
+                      {q.prompt}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">{q.category}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-col gap-1">
+                      <span className="text-sm tabular-nums">
+                        {q.accuracy}% <span className="text-muted-foreground">of {q.answered}</span>
+                      </span>
+                      <SegmentedProgress
+                        label={`${q.accuracy}% correct`}
+                        value={q.accuracy}
+                        max={100}
+                        segments={10}
+                        tone={q.accuracy < 30 ? "wrong" : q.accuracy < 60 ? "warning" : "success"}
+                      />
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
+      )}
+    </PixelFrame>
+  );
+}

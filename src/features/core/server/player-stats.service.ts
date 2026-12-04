@@ -1,5 +1,7 @@
 import "server-only";
 
+/** A player's stats and history: read by the learner area (their own) and admins (anyone's). */
+
 import type { ObjectId } from "mongodb";
 
 import { listPlayableCategories } from "@/features/core/server/categories.service";

@@ -7,9 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 
 import { protect } from "@/features/auth/utils/session";
-import { CategoryProgressList } from "@/features/learner/components/category-progress-list";
-import { HistoryTable } from "@/features/learner/components/history-table";
-import { StatTiles } from "@/features/learner/components/stat-tiles";
+import { CategoryProgressList } from "@/features/core/components/category-progress-list";
+import { HistoryTable } from "@/features/core/components/history-table";
+import { StatTiles } from "@/features/core/components/stat-tiles";
 import { caller } from "@/services/trpc/server";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -24,7 +24,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
   const history = await api.learner.history({ page });
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10">
+    <main id="main" className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10">
       <h1 className="text-3xl">Profile</h1>
       <PixelFrame title="player.dat">
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
@@ -64,7 +64,10 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
             <h2 id="history-heading" className="text-xl">
               History
             </h2>
-            <HistoryTable history={history} />
+            <HistoryTable
+              history={history}
+              pageHref={(n) => (n <= 1 ? "/profile" : `/profile?page=${n}`)}
+            />
           </section>
         </>
       )}

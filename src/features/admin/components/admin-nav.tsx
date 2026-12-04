@@ -4,10 +4,11 @@ import { cn } from "cn";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { ChartIcon, GridIcon, ListIcon, UploadIcon } from "@/components/icons";
+import { ChartIcon, GridIcon, ListIcon, UploadIcon, UsersIcon } from "@/components/icons";
 
 const LINKS = [
   { href: "/admin", label: "Dashboard", icon: ChartIcon, exact: true },
+  { href: "/admin/users", label: "Users", icon: UsersIcon },
   { href: "/admin/categories", label: "Categories", icon: GridIcon },
   { href: "/admin/questions", label: "Questions", icon: ListIcon },
   { href: "/admin/questions/import", label: "Import", icon: UploadIcon, exact: true },
