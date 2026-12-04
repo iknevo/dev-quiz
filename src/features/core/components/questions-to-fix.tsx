@@ -1,7 +1,12 @@
-import { MIN_ANSWERS_TO_JUDGE, type QuestionToFix } from "../server/dashboard.service";
+import {
+  FIX_ACCURACY_BELOW,
+  MIN_ANSWERS_TO_JUDGE,
+  type QuestionToFix,
+} from "../types/questions-to-fix.types";
 import Link from "next/link";
 
 import { PixelFrame } from "@/components/common/pixel-frame";
+import { RefreshButton } from "@/components/common/refresh-button";
 import { SegmentedProgress } from "@/components/common/segmented-progress";
 import {
   Table,
@@ -12,19 +17,28 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-/** The hardest published questions: worth checking for a wrong key or a misleading prompt. */
-export function QuestionsToFix({ questions }: { questions: QuestionToFix[] }) {
+/** Published questions most players get wrong: worth checking for a wrong key or a misleading prompt. */
+export function QuestionsToFix({
+  questions,
+  hrefFor = (id) => `/admin/questions/${id}`,
+}: {
+  questions: QuestionToFix[];
+  /** Where each question links: its admin edit page, or a contributor's "propose edit" page. */
+  hrefFor?: (id: string) => string;
+}) {
   return (
-    <PixelFrame title="questions to fix">
+    <PixelFrame title="questions to fix" actions={<RefreshButton />}>
       {questions.length === 0 ? (
         <p className="text-muted-foreground py-6 text-center">
-          Nothing yet. Questions show up here once they have {MIN_ANSWERS_TO_JUDGE}+ answers.
+          Nothing to fix. A question shows up here once it has {MIN_ANSWERS_TO_JUDGE}+ answers and
+          fewer than {FIX_ACCURACY_BELOW}% of them are correct.
         </p>
       ) : (
         <>
           <p className="text-muted-foreground mb-3 text-sm">
-            Lowest accuracy first, among questions with at least {MIN_ANSWERS_TO_JUDGE} answers.
-            Very low accuracy often means a wrong answer key or a misleading prompt.
+            Questions most players get wrong: under {FIX_ACCURACY_BELOW}% correct, with at least{" "}
+            {MIN_ANSWERS_TO_JUDGE} answers, lowest first. That often means a wrong answer key or a
+            misleading prompt.
           </p>
           <Table>
             <TableHeader>
@@ -39,7 +53,7 @@ export function QuestionsToFix({ questions }: { questions: QuestionToFix[] }) {
                 <TableRow key={q.id}>
                   <TableCell className="max-w-md whitespace-normal">
                     <Link
-                      href={`/admin/questions/${q.id}`}
+                      href={hrefFor(q.id)}
                       className="line-clamp-2 underline-offset-4 hover:underline"
                     >
                       {q.prompt}

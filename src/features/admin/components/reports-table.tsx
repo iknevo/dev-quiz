@@ -2,11 +2,12 @@
 
 import { useReportList, useSetReportStatus } from "../hooks/use-admin-reports";
 import { reportSearchParams, toReportListInput } from "../utils/report-search-params";
-import { toastError } from "../utils/toast-error";
 import Link from "next/link";
 import { useQueryStates } from "nuqs";
 
+import { PageHeader } from "@/components/common/page-header";
 import { PixelFrame } from "@/components/common/pixel-frame";
+import { RefreshButton } from "@/components/common/refresh-button";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import {
   CheckIcon,
@@ -27,12 +28,12 @@ import {
 } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 
-import { AdminPageHeader } from "./admin-page-header";
 import {
   REPORT_REASON_LABELS,
   REPORT_STATUSES,
   type ReportStatus,
 } from "@/features/core/types/report.types";
+import { toastError } from "@/utils/toast-error";
 
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 
@@ -45,7 +46,7 @@ const STATUS_LABELS: Record<ReportStatus, string> = {
 /** The inbox of players' question reports. */
 export function ReportsTable() {
   const [params, setParams] = useQueryStates(reportSearchParams);
-  const { data, isFetching, isError } = useReportList(toReportListInput(params));
+  const { data, isFetching, isError, refetch } = useReportList(toReportListInput(params));
   const setStatus = useSetReportStatus();
 
   const update = (id: string, status: ReportStatus) =>
@@ -63,7 +64,7 @@ export function ReportsTable() {
 
   return (
     <>
-      <AdminPageHeader
+      <PageHeader
         title="Reports"
         description="Problems players flagged on questions. Fix the question, then resolve the report."
       />
@@ -78,9 +79,7 @@ export function ReportsTable() {
 
       <PixelFrame
         title={`reports.${params.status} · ${data?.total ?? "…"}`}
-        actions={
-          isFetching && <span className="pixel-label animate-blink text-[10px]">loading</span>
-        }
+        actions={<RefreshButton onRefresh={refetch} refreshing={isFetching} />}
       >
         {isError ? (
           <p className="text-destructive-strong py-10 text-center">Couldn&apos;t load reports.</p>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
-import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
+import { PageHeader } from "@/components/common/page-header";
+
 import { QuestionForm } from "@/features/admin/components/question-form";
 import { protect } from "@/features/auth/utils/session";
 import { HydrateClient, prefetch, trpc } from "@/services/trpc/server";
@@ -14,7 +15,7 @@ export default async function NewQuestionPage() {
 
   return (
     <HydrateClient>
-      <AdminPageHeader title="New question" description="Write it, check the preview, save." />
+      <PageHeader title="New question" description="Write it, check the preview, save." />
       <QuestionForm />
     </HydrateClient>
   );

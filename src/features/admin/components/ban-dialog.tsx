@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { OptionSelect } from "@/components/common/option-select";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,8 +15,6 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-
-import { OptionSelect } from "./option-select";
 
 const DURATIONS = [
   { value: "1", label: "1 day" },

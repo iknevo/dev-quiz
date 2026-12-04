@@ -118,61 +118,82 @@ export const importAnswerShape = {
     value.options.every((o) => typeof o === "string"),
 };
 
+const questionFieldsShape = {
+  categoryId: objectIdSchema,
+  type: z.enum(QUESTION_TYPES),
+  prompt: promptSchema,
+  code: codeSchema.nullish(),
+  options: z.array(optionSchema),
+  correctOptionIds: z.array(z.string()),
+  explanation: explanationSchema,
+  difficulty: z.enum(DIFFICULTIES),
+  tags: tagsSchema.default([]),
+  references: referencesSchema.default([]),
+};
+
+type AnswerFields = {
+  options: { id: string; text: string }[];
+  correctOptionIds: string[];
+  type: QuestionType;
+};
+
+function checkAnswers(q: AnswerFields, ctx: z.RefinementCtx) {
+  const ids = q.options.map((o) => o.id);
+
+  if (new Set(ids).size !== ids.length) {
+    ctx.addIssue({ code: "custom", path: ["options"], message: "Option ids must be unique" });
+  }
+
+  // Blank options already have their own error.
+  const texts = q.options.map((o) => o.text.trim().toLowerCase()).filter(Boolean);
+
+  if (new Set(texts).size !== texts.length) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["options"],
+      message: "Two options have the same text",
+    });
+  }
+
+  const unknown = q.correctOptionIds.filter((id) => !ids.includes(id));
+
+  if (unknown.length > 0) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["correctOptionIds"],
+      message: "A correct answer points at a missing option",
+    });
+  }
+
+  for (const message of answerProblems({
+    type: q.type,
+    optionCount: q.options.length,
+    correctCount: new Set(q.correctOptionIds).size,
+  })) {
+    ctx.addIssue({
+      code: "custom",
+      path: [message.includes("correct") ? "correctOptionIds" : "options"],
+      message,
+    });
+  }
+}
+
 /** What an admin submits when creating or editing a question. */
 export const questionInputSchema = z
-  .object({
-    categoryId: objectIdSchema,
-    type: z.enum(QUESTION_TYPES),
-    prompt: promptSchema,
-    code: codeSchema.nullish(),
-    options: z.array(optionSchema),
-    correctOptionIds: z.array(z.string()),
-    explanation: explanationSchema,
-    difficulty: z.enum(DIFFICULTIES),
-    tags: tagsSchema.default([]),
-    references: referencesSchema.default([]),
-    status: z.enum(QUESTION_STATUSES).default("draft"),
-  })
-  .superRefine((q, ctx) => {
-    const ids = q.options.map((o) => o.id);
+  .object({ ...questionFieldsShape, status: z.enum(QUESTION_STATUSES).default("draft") })
+  .superRefine(checkAnswers, formAnswerShape);
 
-    if (new Set(ids).size !== ids.length) {
-      ctx.addIssue({ code: "custom", path: ["options"], message: "Option ids must be unique" });
-    }
+/**
+ * What a contributor proposes: a question without a status (an admin decides
+ * when it goes live). `categoryId: null` means the submission's own proposed
+ * category, which doesn't exist until it's approved.
+ */
+export const proposalInputSchema = z
+  .object({ ...questionFieldsShape, categoryId: objectIdSchema.nullable() })
+  .superRefine(checkAnswers, formAnswerShape);
 
-    // Blank options already have their own error.
-    const texts = q.options.map((o) => o.text.trim().toLowerCase()).filter(Boolean);
-
-    if (new Set(texts).size !== texts.length) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["options"],
-        message: "Two options have the same text",
-      });
-    }
-
-    const unknown = q.correctOptionIds.filter((id) => !ids.includes(id));
-
-    if (unknown.length > 0) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["correctOptionIds"],
-        message: "A correct answer points at a missing option",
-      });
-    }
-
-    for (const message of answerProblems({
-      type: q.type,
-      optionCount: q.options.length,
-      correctCount: new Set(q.correctOptionIds).size,
-    })) {
-      ctx.addIssue({
-        code: "custom",
-        path: [message.includes("correct") ? "correctOptionIds" : "options"],
-        message,
-      });
-    }
-  }, formAnswerShape);
+export type ProposalInput = z.input<typeof proposalInputSchema>;
+export type ProposalValues = z.output<typeof proposalInputSchema>;
 
 export type QuestionInput = z.input<typeof questionInputSchema>;
 export type QuestionValues = z.output<typeof questionInputSchema>;

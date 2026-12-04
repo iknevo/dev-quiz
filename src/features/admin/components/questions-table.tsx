@@ -7,18 +7,20 @@ import {
   useQuestionMutations,
   useQuestionTags,
 } from "../hooks/use-admin-questions";
-import { downloadJson } from "../utils/download-json";
 import {
   questionSearchParams,
   toQuestionFilter,
   toQuestionListInput,
 } from "../utils/question-search-params";
-import { toastError } from "../utils/toast-error";
 import Link from "next/link";
 import { useQueryStates } from "nuqs";
 import { useState } from "react";
 
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { OptionSelect } from "@/components/common/option-select";
+import { PageHeader } from "@/components/common/page-header";
 import { PixelFrame } from "@/components/common/pixel-frame";
+import { RefreshButton } from "@/components/common/refresh-button";
 import {
   ArchiveIcon,
   ChevronLeftIcon,
@@ -42,9 +44,6 @@ import {
 } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 
-import { AdminPageHeader } from "./admin-page-header";
-import { ConfirmDialog } from "./confirm-dialog";
-import { OptionSelect } from "./option-select";
 import { StatusBadge } from "./status-badge";
 import { DifficultyBadge } from "@/features/core/components/difficulty-badge";
 import {
@@ -53,6 +52,8 @@ import {
   type QuestionStatus,
 } from "@/features/core/types/content.constants";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { downloadJson } from "@/utils/download-json";
+import { toastError } from "@/utils/toast-error";
 
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 
@@ -62,7 +63,7 @@ export function QuestionsTable() {
   const [params, setParams] = useQueryStates(questionSearchParams);
   const debouncedQ = useDebouncedValue(params.q, 300);
   const input = toQuestionListInput({ ...params, q: debouncedQ });
-  const { data, isFetching, isError } = useQuestionList(input);
+  const { data, isFetching, isError, refetch } = useQuestionList(input);
   const { data: categories } = useAdminCategories();
   const { data: tags = [] } = useQuestionTags();
   const { setStatus, remove } = useQuestionMutations();
@@ -160,7 +161,7 @@ export function QuestionsTable() {
 
   return (
     <>
-      <AdminPageHeader
+      <PageHeader
         title="Questions"
         description="Write, review and publish the question bank."
         actions={
@@ -289,9 +290,7 @@ export function QuestionsTable() {
 
       <PixelFrame
         title={`questions.db · ${data?.total ?? "…"}`}
-        actions={
-          isFetching && <span className="pixel-label animate-blink text-[10px]">loading</span>
-        }
+        actions={<RefreshButton onRefresh={refetch} refreshing={isFetching} />}
       >
         {isError ? (
           <p className="text-destructive-strong py-10 text-center">Couldn&apos;t load questions.</p>

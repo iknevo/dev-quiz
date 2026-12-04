@@ -51,6 +51,16 @@ export async function listCategories(): Promise<CategoryWithCounts[]> {
   });
 }
 
+/** Published categories in display order: what contributors can add questions to. */
+export async function listPublishedCategories(): Promise<Category[]> {
+  const docs = await categoriesCollection()
+    .find({ isPublished: true })
+    .sort({ order: 1, name: 1 })
+    .toArray();
+
+  return docs.map(toCategory);
+}
+
 export async function getCategoryBySlug(slug: string) {
   return categoriesCollection().findOne({ slug });
 }

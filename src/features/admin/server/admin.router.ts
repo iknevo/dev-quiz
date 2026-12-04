@@ -7,10 +7,13 @@ import * as users from "./users.service";
 import * as categories from "@/features/core/server/categories.service";
 import * as questions from "@/features/core/server/questions.service";
 import * as reports from "@/features/core/server/reports.service";
+import * as submissions from "@/features/core/server/submissions.service";
 import { categoryInputSchema } from "@/features/core/types/category.schema";
 import { DIFFICULTIES, QUESTION_STATUSES } from "@/features/core/types/content.constants";
 import { objectIdSchema, questionInputSchema } from "@/features/core/types/question.schema";
 import { REPORT_STATUSES } from "@/features/core/types/report.types";
+import { applyDecisionsSchema } from "@/features/core/types/submission.types";
+import { ROLES } from "@/features/core/types/user.types";
 import { adminProcedure, createTRPCRouter } from "@/services/trpc/init";
 
 const idInput = z.object({ id: objectIdSchema });
@@ -101,7 +104,7 @@ const usersRouter = createTRPCRouter({
     .input(
       z.object({
         q: z.string().max(100).nullish(),
-        role: z.enum(["admin", "user"]).nullish(),
+        role: z.enum(ROLES).nullish(),
         status: z.enum(["active", "banned"]).nullish(),
         page: z.int().min(1).default(1),
       })
@@ -113,7 +116,7 @@ const usersRouter = createTRPCRouter({
     .query(({ input }) => users.getUserDetail(input.id, input.historyPage)),
 
   setRole: adminProcedure
-    .input(userIdInput.extend({ role: z.enum(["admin", "user"]) }))
+    .input(userIdInput.extend({ role: z.enum(ROLES) }))
     .mutation(({ ctx, input }) => users.setUserRole(ctx.session.user.id, input.userId, input.role)),
 
   ban: adminProcedure
@@ -150,10 +153,33 @@ const reportsRouter = createTRPCRouter({
     ),
 });
 
+const reviewRouter = createTRPCRouter({
+  list: adminProcedure
+    .input(
+      z.object({
+        status: z.enum(["pending", "changes_requested", "approved"]).default("pending"),
+        page: z.int().min(1).default(1),
+      })
+    )
+    .query(({ input }) => submissions.listQueue(input)),
+
+  byId: adminProcedure.input(idInput).query(({ input }) => submissions.getForReview(input.id)),
+
+  decide: adminProcedure
+    .input(applyDecisionsSchema)
+    .mutation(({ ctx, input }) => submissions.applyDecisions(ctx.session.user.id, input)),
+
+  pendingCount: adminProcedure.query(() => submissions.countPendingSubmissions()),
+
+  /** Open proposed edits of one question (shown on its edit page). */
+  openEdits: adminProcedure.input(idInput).query(({ input }) => submissions.openEditsOf(input.id)),
+});
+
 export const adminRouter = createTRPCRouter({
   categories: categoriesRouter,
   questions: questionsRouter,
   users: usersRouter,
   reports: reportsRouter,
+  review: reviewRouter,
   dashboard: adminProcedure.query(() => getDashboard()),
 });

@@ -1,7 +1,8 @@
 import type { Db } from "mongodb";
 
 /**
- * Indexes for the content collections, per-user question stats, bookmarks and question reports. Not server-only on purpose: the
+ * Indexes for the content collections, per-user question stats, bookmarks, question reports and
+ * contributors' submissions. Not server-only on purpose: the
  * `db:indexes` script and the integration tests call it with their own `Db`.
  */
 export async function ensureContentIndexes(db: Db) {
@@ -15,6 +16,7 @@ export async function ensureContentIndexes(db: Db) {
     { key: { tags: 1 }, name: "tags" },
     { key: { contentHash: 1 }, name: "content_hash" },
     { key: { updatedAt: -1, _id: -1 }, name: "recent" },
+    { key: { authorId: 1 }, name: "author" },
   ]);
 
   await db.collection("userQuestionStats").createIndexes([
@@ -37,5 +39,12 @@ export async function ensureContentIndexes(db: Db) {
     },
     { key: { status: 1, createdAt: -1 }, name: "status_recent" },
     { key: { questionId: 1, status: 1 }, name: "question_status" },
+  ]);
+
+  await db.collection("submissions").createIndexes([
+    { key: { authorId: 1, updatedAt: -1 }, name: "author_recent" },
+    { key: { status: 1, submittedAt: 1 }, name: "status_submitted" },
+    // Open edits on a question: the admin edit page's notice and "one open edit per contributor".
+    { key: { "items.targetId": 1, "items.status": 1 }, name: "item_target" },
   ]);
 }

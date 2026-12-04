@@ -16,11 +16,11 @@ import {
   getOverview,
   getWeakTopics,
 } from "@/features/core/server/player-stats.service";
-import type { UserDoc } from "@/features/core/types/user.types";
+import { type Role, type UserDoc, toRole } from "@/features/core/types/user.types";
 
 export const USERS_PAGE_SIZE = 20;
 
-export type UserRole = "admin" | "user";
+export type UserRole = Role;
 export type UserStatus = "active" | "banned";
 
 export type AdminUser = {
@@ -57,7 +57,7 @@ function toAdminUser(
     email: u.email,
     emailVerified: u.emailVerified,
     image: u.image ?? null,
-    role: u.role === "admin" ? "admin" : "user",
+    role: toRole(u.role),
     banned,
     banReason: banned ? (u.banReason ?? null) : null,
     banExpires: banned ? (u.banExpires ?? null) : null,
@@ -111,8 +111,9 @@ function toMongoFilter(filter: UserFilter): Filter<UserDoc> {
 
     and.push({ $or: [{ name: pattern }, { email: pattern }] });
   }
-  if (filter.role === "admin") and.push({ role: "admin" });
-  if (filter.role === "user") and.push({ role: { $ne: "admin" } });
+  // Players are anyone without a known higher role (Better Auth stores "user", old rows may have none).
+  if (filter.role === "user") and.push({ role: { $nin: ["contributor", "admin"] } });
+  else if (filter.role) and.push({ role: filter.role });
   if (filter.status === "banned") {
     and.push({ banned: true }, { $or: [{ banExpires: null }, { banExpires: { $gt: now } }] });
   }

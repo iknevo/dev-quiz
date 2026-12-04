@@ -155,7 +155,7 @@ describe("bans", () => {
 });
 
 describe("dashboard", () => {
-  it("counts users and lists the hardest well-answered questions first", async () => {
+  it("counts users and lists questions most players get wrong, hardest first", async () => {
     const admin = await makeUser("Ada Admin", { role: "admin" });
 
     await makeUser("Grace Hopper");
@@ -175,14 +175,16 @@ describe("dashboard", () => {
       file: {
         version: 1,
         category: "react",
-        questions: ["Easy one?", "Hard one?", "Too new?"].map((prompt) => ({
-          type: "single",
-          prompt,
-          options: ["A", "B"],
-          correct: [0],
-          explanation: "Because A is right.",
-          difficulty: "easy",
-        })),
+        questions: ["Easy one?", "Hard one?", "Tricky one?", "Coin flip?", "Too new?"].map(
+          (prompt) => ({
+            type: "single",
+            prompt,
+            options: ["A", "B"],
+            correct: [0],
+            explanation: "Because A is right.",
+            difficulty: "easy",
+          })
+        ),
       },
     });
 
@@ -193,15 +195,18 @@ describe("dashboard", () => {
 
     await set("Easy one?", 10, 9);
     await set("Hard one?", 10, 2);
+    await set("Tricky one?", 10, 4);
+    // Exactly half right isn't "most players get it wrong".
+    await set("Coin flip?", 10, 5);
     await set("Too new?", 2, 0);
 
     const dashboard = await api.admin.dashboard();
 
     expect(dashboard.users).toMatchObject({ total: 3, admins: 1, banned: 1, newThisWeek: 3 });
-    expect(dashboard.questions.published).toBe(3);
+    expect(dashboard.questions.published).toBe(5);
     expect(dashboard.questionsToFix.map((q) => [q.prompt, q.accuracy])).toEqual([
       ["Hard one?", 20],
-      ["Easy one?", 90],
+      ["Tricky one?", 40],
     ]);
   });
 });

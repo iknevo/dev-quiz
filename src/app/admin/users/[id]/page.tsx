@@ -12,6 +12,7 @@ import { UserActions } from "@/features/admin/components/user-actions";
 import { protect } from "@/features/auth/utils/session";
 import { CategoryProgressList } from "@/features/core/components/category-progress-list";
 import { HistoryTable } from "@/features/core/components/history-table";
+import { RoleBadge } from "@/features/core/components/role-badge";
 import { StatTiles } from "@/features/core/components/stat-tiles";
 import { WeakTopicsList } from "@/features/core/components/weak-topics-list";
 import { orNotFound } from "@/features/quiz/server/load";
@@ -59,7 +60,7 @@ export default async function UserDetailPage({
             </h1>
             <p className="text-muted-foreground break-all">{user.email}</p>
             <div className="flex flex-wrap gap-1">
-              <Badge variant={user.role === "admin" ? "accent" : "secondary"}>{user.role}</Badge>
+              <RoleBadge role={user.role} />
               {user.banned && <Badge variant="destructive">banned</Badge>}
               <Badge variant="outline">{user.emailVerified ? "verified" : "unverified"}</Badge>
             </div>

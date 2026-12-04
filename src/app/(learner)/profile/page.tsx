@@ -3,12 +3,12 @@ import Link from "next/link";
 
 import { PixelFrame } from "@/components/common/pixel-frame";
 import { PlayIcon } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 
 import { protect } from "@/features/auth/utils/session";
 import { CategoryProgressList } from "@/features/core/components/category-progress-list";
 import { HistoryTable } from "@/features/core/components/history-table";
+import { RoleBadge } from "@/features/core/components/role-badge";
 import { StatTiles } from "@/features/core/components/stat-tiles";
 import { WeakTopicsList } from "@/features/core/components/weak-topics-list";
 import { caller } from "@/services/trpc/server";
@@ -36,9 +36,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
           <dd className="break-all">{user.email}</dd>
           <dt className="pixel-label text-muted-foreground text-xs">Role</dt>
           <dd>
-            <Badge variant={user.role === "admin" ? "accent" : "secondary"}>
-              {user.role ?? "user"}
-            </Badge>
+            <RoleBadge role={user.role} />
           </dd>
         </dl>
       </PixelFrame>

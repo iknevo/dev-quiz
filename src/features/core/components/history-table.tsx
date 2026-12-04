@@ -2,6 +2,7 @@ import type { HistoryEntry } from "../server/player-stats.service";
 import Link from "next/link";
 
 import { PixelFrame } from "@/components/common/pixel-frame";
+import { RefreshButton } from "@/components/common/refresh-button";
 import { ChevronLeftIcon, ChevronRightIcon, ClockIcon } from "@/components/icons";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -33,7 +34,7 @@ export function HistoryTable({
   linkResults?: boolean;
 }) {
   return (
-    <PixelFrame title={`history.log · ${history.total}`}>
+    <PixelFrame title={`history.log · ${history.total}`} actions={<RefreshButton />}>
       {history.items.length === 0 ? (
         <p className="text-muted-foreground py-4 text-center">No finished quizzes yet.</p>
       ) : (

@@ -3,10 +3,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { FlagIcon } from "@/components/icons";
+import { PageHeader } from "@/components/common/page-header";
+import { FlagIcon, PencilIcon } from "@/components/icons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
-import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
 import { QuestionForm } from "@/features/admin/components/question-form";
 import { StatusBadge } from "@/features/admin/components/status-badge";
 import { protect } from "@/features/auth/utils/session";
@@ -29,7 +29,10 @@ export default async function EditQuestionPage({ params }: PageProps<"/admin/que
 
   if (!question) notFound();
 
-  const openReports = await api.admin.reports.openCount({ id });
+  const [openReports, openEdits] = await Promise.all([
+    api.admin.reports.openCount({ id }),
+    api.admin.review.openEdits({ id }),
+  ]);
 
   prefetch(trpc.admin.categories.list.queryOptions());
 
@@ -37,7 +40,7 @@ export default async function EditQuestionPage({ params }: PageProps<"/admin/que
 
   return (
     <HydrateClient>
-      <AdminPageHeader
+      <PageHeader
         title="Edit question"
         description={
           answered
@@ -53,6 +56,18 @@ export default async function EditQuestionPage({ params }: PageProps<"/admin/que
             Players have {openReports} open report{openReports === 1 ? "" : "s"} on this question.{" "}
             <Link href="/admin/reports" className="underline underline-offset-4">
               See reports
+            </Link>
+          </AlertDescription>
+        </Alert>
+      )}
+      {openEdits.length > 0 && (
+        <Alert>
+          <PencilIcon />
+          <AlertDescription>
+            Contributors proposed {openEdits.length} edit{openEdits.length === 1 ? "" : "s"} to this
+            question. Saving here makes {openEdits.length === 1 ? "it" : "them"} out of date.{" "}
+            <Link href={`/admin/review/${openEdits[0]}`} className="underline underline-offset-4">
+              Review {openEdits.length === 1 ? "it" : "the first"}
             </Link>
           </AlertDescription>
         </Alert>
