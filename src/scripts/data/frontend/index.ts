@@ -6,6 +6,8 @@ import angular from "./angular.json";
 import nextjs from "./nextjs.json";
 import react from "./react.json";
 import stateManagement from "./state-management.json";
+import svelte from "./svelte.json";
+import sveltekit from "./sveltekit.json";
 import tailwind from "./tailwind.json";
 import typescript from "./typescript.json";
 import vue from "./vue.json";
@@ -14,7 +16,7 @@ export const frontend = definePack({
   track: {
     name: "Frontend frameworks",
     slug: "frontend",
-    description: "React, Next.js, TypeScript, Vue, Angular, state management and Tailwind.",
+    description: "React, Next.js, TypeScript, Vue, Angular, Svelte, state management and Tailwind.",
     icon: "code",
     color: "sw-11",
     isPublished: true,
@@ -77,6 +79,22 @@ export const frontend = definePack({
       color: "sw-11",
       isPublished: true,
     },
+    {
+      name: "Svelte",
+      slug: "svelte",
+      description: "Runes, components, templates, snippets and shared state in Svelte 5.",
+      icon: "zap",
+      color: "sw-3",
+      isPublished: true,
+    },
+    {
+      name: "SvelteKit",
+      slug: "sveltekit",
+      description: "Routing, load functions, form actions, hooks and rendering in SvelteKit 3.",
+      icon: "box",
+      color: "sw-4",
+      isPublished: true,
+    },
   ],
   files: [
     { name: "react-legacy", data: reactLegacy, legacy: true },
@@ -87,6 +105,8 @@ export const frontend = definePack({
     { name: "frontend/angular", data: angular },
     { name: "frontend/state-management", data: stateManagement },
     { name: "frontend/tailwind", data: tailwind },
+    { name: "frontend/svelte", data: svelte },
+    { name: "frontend/sveltekit", data: sveltekit },
   ],
   tags: {
     react: ["rendering", "state", "effects", "refs", "memo", "context", "actions", "suspense"],
@@ -142,6 +162,27 @@ export const frontend = definePack({
       "practices",
       "performance",
     ],
+    svelte: [
+      "state",
+      "derived",
+      "effects",
+      "props",
+      "templates",
+      "events",
+      "snippets",
+      "shared-state",
+      "lifecycle",
+    ],
+    sveltekit: [
+      "routing",
+      "load",
+      "form-actions",
+      "server",
+      "hooks",
+      "rendering",
+      "navigation",
+      "config",
+    ],
   },
   referenceHosts: [
     "react.dev",
@@ -155,6 +196,7 @@ export const frontend = definePack({
     "tanstack.com",
     "zustand.docs.pmnd.rs",
     "tailwindcss.com",
+    "svelte.dev",
     "developer.mozilla.org",
   ],
 });
