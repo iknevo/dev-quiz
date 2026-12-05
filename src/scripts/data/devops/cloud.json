@@ -1,0 +1,939 @@
+{
+  "version": 1,
+  "category": "cloud",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "A team uploads its own web app code. The provider runs the servers, operating system and language runtime, and the team can change only a few hosting settings. Under the NIST definition, which service model is this?",
+      "options": [
+        "Infrastructure as a Service (IaaS)",
+        "Software as a Service (SaaS)",
+        "Platform as a Service (PaaS)",
+        "A private cloud deployment"
+      ],
+      "correct": [2],
+      "explanation": "In **PaaS**, the consumer deploys applications it created onto the provider's platform and controls those apps and possibly some hosting configuration, but not the network, servers, operating systems or storage beneath them. With IaaS the consumer would also manage the operating system; with SaaS it would only use an application the provider wrote. A private cloud is a deployment model (who the infrastructure serves), not a service model, so it can sit under any of the three.",
+      "difficulty": "easy",
+      "tags": ["models"],
+      "references": [
+        {
+          "title": "Platform as a Service (PaaS) - Glossary | CSRC",
+          "url": "https://csrc.nist.gov/glossary/term/platform_as_a_service"
+        },
+        {
+          "title": "Infrastructure as a Service (IaaS) - Glossary | CSRC",
+          "url": "https://csrc.nist.gov/glossary/term/infrastructure_as_a_service"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A company runs its API on virtual machines rented from a cloud provider (IaaS). A critical vulnerability is announced in the Linux kernel the VMs run. Who is responsible for patching it?",
+      "options": [
+        "The provider, because it runs the hypervisor beneath the VMs",
+        "The customer, because it controls each VM's guest operating system",
+        "The provider for security fixes, and the customer for feature updates",
+        "Nobody: cloud VMs pick up kernel patches from their image automatically"
+      ],
+      "correct": [1],
+      "explanation": "Under the **shared responsibility model**, the provider secures the physical hosts, network and hypervisor, while an IaaS customer manages the **guest operating system**, including updates and security patches, plus everything installed on it. The hypervisor is the provider's job, but the kernel inside the VM is not. An image only fixes the OS at the moment a VM is created; running VMs keep the kernel they booted with until someone patches or replaces them.",
+      "difficulty": "easy",
+      "tags": ["models"],
+      "references": [
+        {
+          "title": "Shared Responsibility Model - Amazon Web Services (AWS)",
+          "url": "https://aws.amazon.com/compliance/shared-responsibility-model/"
+        },
+        {
+          "title": "Shared responsibility in the cloud - Microsoft Azure",
+          "url": "https://learn.microsoft.com/en-us/azure/security/fundamentals/shared-responsibility"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A company moves its email and documents to a SaaS product. Which responsibilities stay with the company? Select all that apply.",
+      "options": [
+        "Patching the operating systems of the servers that run the product",
+        "Deciding who has an account and what each account may access",
+        "Securing the network equipment inside the provider's data centers",
+        "Classifying and protecting the data it stores in the product"
+      ],
+      "correct": [1, 3],
+      "explanation": "Even in SaaS, the customer always keeps its **data** and its **accounts and access management**: a weak password policy or an over-shared folder is the customer's problem, not the provider's. The operating systems, physical hosts and data-center network belong to the provider in SaaS, and the customer couldn't reach them even if it wanted to. The further a model moves from IaaS toward SaaS, the more the provider takes on, but data and identities never move.",
+      "difficulty": "medium",
+      "tags": ["models", "iam"],
+      "references": [
+        {
+          "title": "Shared responsibility in the cloud - Microsoft Azure",
+          "url": "https://learn.microsoft.com/en-us/azure/security/fundamentals/shared-responsibility"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: under the NIST definition of cloud computing, a private cloud must run in the organization's own data center.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. NIST defines a **private cloud** by who uses it: the infrastructure is provisioned for the exclusive use of one organization. It may be owned, managed and operated by that organization, a third party or both, and it may exist on or off premises. A dedicated environment hosted by a provider for one company is still a private cloud.",
+      "difficulty": "medium",
+      "tags": ["models"],
+      "references": [
+        {
+          "title": "Private cloud - Glossary | CSRC",
+          "url": "https://csrc.nist.gov/glossary/term/private_cloud"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A team compares running an HTTP API on a PaaS web app service with running the same handlers on a FaaS platform (serverless functions). Which difference is typical?",
+      "options": [
+        "FaaS runs code only when an event arrives, can scale to zero and bills per execution",
+        "FaaS requires the team to patch the function's operating system, while PaaS does not",
+        "FaaS keeps one long-running process per function, so in-memory state is shared by all requests",
+        "FaaS only accepts scheduled events, so an HTTP API must stay on the PaaS service"
+      ],
+      "correct": [0],
+      "explanation": "**Functions as a Service** runs small pieces of code in response to events (an HTTP request, a queue message, a file upload, a timer). When nothing arrives, a consumption plan can scale to zero instances and you pay only for executions. A PaaS app is a long-running process you deploy and keep warm, usually billed while it runs. In both models the provider manages the operating system, and functions run in many short-lived instances, so they don't share memory across requests.",
+      "difficulty": "medium",
+      "tags": ["models", "compute"],
+      "references": [
+        {
+          "title": "Azure Functions Scale and Hosting",
+          "url": "https://learn.microsoft.com/en-us/azure/azure-functions/functions-scale"
+        },
+        {
+          "title": "Event-driven scaling in Azure Functions",
+          "url": "https://learn.microsoft.com/en-us/azure/azure-functions/event-driven-scaling"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A nightly report job runs for about four hours in a single process. Why is a serverless function usually a poor fit for it?",
+      "options": [
+        "Functions can only be triggered by HTTP requests, so a nightly schedule isn't possible",
+        "Most platforms cap how long one invocation may run, far below four hours",
+        "Functions are billed for the whole day even when they sit idle between runs",
+        "Functions clear their memory every few seconds, so a long job can't keep data in RAM"
+      ],
+      "correct": [1],
+      "explanation": "Function platforms are built for short tasks, and most enforce a **maximum execution time** per invocation, from a few minutes to well under four hours depending on the provider and plan. The few plans that lift the cap still don't promise that a long run survives the platform scaling in or updating its hosts. A four-hour job belongs on a VM or a container job that runs to completion, or must be split into smaller steps. Functions can be triggered by timers, queues and many other events, not only HTTP, and they keep their memory for the length of an invocation.",
+      "difficulty": "easy",
+      "tags": ["compute"],
+      "references": [
+        {
+          "title": "Azure Functions Scale and Hosting: Function app timeout duration",
+          "url": "https://learn.microsoft.com/en-us/azure/azure-functions/functions-scale#timeout"
+        },
+        {
+          "title": "Lambda quotas",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A serverless function that hasn't been called for an hour takes 1.5 seconds to answer its next request, then about 40 ms for the requests right after. What is the slow first request called?",
+      "options": [
+        "A cache miss at the CDN that sits in front of the function's endpoint",
+        "A DNS lookup for the function's endpoint that resolvers hadn't cached",
+        "Throttling, because the function exceeded its concurrency limit",
+        "A cold start, as the platform sets up a new instance"
+      ],
+      "correct": [3],
+      "explanation": "After a period of idleness, a platform may scale a function to zero. The next request triggers a **cold start**: the platform downloads the code, starts the runtime and runs the function's initialization code before the handler. Later requests reuse that warm instance, so they are fast. Throttling rejects or delays requests over a limit, and it doesn't explain a one-off delay after idleness.",
+      "difficulty": "easy",
+      "tags": ["compute"],
+      "references": [
+        {
+          "title": "Understanding the Lambda execution environment lifecycle: Cold starts and latency",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html#cold-start-latency"
+        },
+        {
+          "title": "Event-driven scaling in Azure Functions",
+          "url": "https://learn.microsoft.com/en-us/azure/azure-functions/event-driven-scaling"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This function creates its database client inside the handler. Where should the client be created so that later invocations on the same warm instance can reuse it?",
+      "code": {
+        "lang": "js",
+        "source": "import { Pool } from \"pg\";\n\nexport const handler = async (event) => {\n  const pool = new Pool({ connectionString: process.env.DATABASE_URL });\n  const { rows } = await pool.query(\"SELECT * FROM orders WHERE id = $1\", [event.id]);\n  return rows[0];\n};"
+      },
+      "options": [
+        "At module scope, outside the handler, once per instance",
+        "Inside the handler, but with a longer connection timeout",
+        "In a separate function that the handler calls over HTTP for each query",
+        "Inside the handler, after the response has been returned to the caller"
+      ],
+      "correct": [0],
+      "explanation": "Code at **module scope** runs once, when an instance initializes; the handler runs on every invocation. Platforms reuse a warm instance for later requests, so a client created outside the handler keeps its connection pool and saves the setup cost on every call after the first. Keep only per-request data inside the handler. A longer timeout doesn't remove the work of reconnecting each time.",
+      "difficulty": "medium",
+      "tags": ["compute"],
+      "references": [
+        {
+          "title": "Best practices for working with AWS Lambda Event Functions",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/best-practices.html"
+        },
+        {
+          "title": "Understanding the Lambda execution environment lifecycle: Optimizing static initialization",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html#static-initialization"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Under steady traffic, this function's successive responses read 1, 2, 1, 3, 2, 4, 1. What explains the numbers?",
+      "code": {
+        "lang": "js",
+        "source": "let count = 0;\n\nexport const handler = async () => {\n  count += 1;\n  return { statusCode: 200, body: String(count) };\n};"
+      },
+      "options": [
+        "The platform resets every module-level variable before each new invocation",
+        "Concurrent requests share one process, so count += 1 loses updates in a race",
+        "Each instance keeps its own count, and instances come and go",
+        "A cache in front of the function returns stale responses for some of the requests"
+      ],
+      "correct": [2],
+      "explanation": "Module-level state lives in one **execution environment**. The platform runs as many instances as concurrency requires, each with its own copy of `count`, starts new ones at 0 and shuts old ones down from time to time. So the value depends on which instance served the request. If variables were reset every time, every response would be 1. Anything that must survive across requests belongs in a durable store, such as a database, not in function memory.",
+      "difficulty": "hard",
+      "tags": ["compute", "scaling"],
+      "references": [
+        {
+          "title": "Designing Lambda applications: Implement statelessness in functions",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/concepts-application-design.html#statelessness-functions"
+        },
+        {
+          "title": "Understanding the Lambda execution environment lifecycle: Optimizing static initialization",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html#static-initialization"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A team uses a managed Kubernetes service in the mode where it runs its own worker nodes. Which work does the provider typically take on? Select all that apply.",
+      "options": [
+        "Patching vulnerabilities in the team's own container images",
+        "Running the Kubernetes API server and keeping it available",
+        "Choosing CPU and memory requests for the team's pods",
+        "Deciding how many replicas each of the team's Deployments runs",
+        "Operating the store that holds the cluster's state, such as etcd"
+      ],
+      "correct": [1, 4],
+      "explanation": "A managed Kubernetes service runs the **control plane** for you: the API server, the scheduler, the controllers and the cluster state store behind them (etcd or a store that speaks its API), including their upgrades. In the mode where you manage the nodes, the worker machines are yours to size and configure, including how they get upgraded. Everything about your workloads stays your job in every mode: building and patching images, setting resource requests and choosing replica counts (or configuring an autoscaler to do it).",
+      "difficulty": "medium",
+      "tags": ["compute"],
+      "references": [
+        {
+          "title": "GKE cluster architecture",
+          "url": "https://docs.cloud.google.com/kubernetes-engine/docs/concepts/cluster-architecture"
+        },
+        {
+          "title": "Cluster Architecture | Kubernetes",
+          "url": "https://kubernetes.io/docs/concepts/architecture/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A photo-sharing app must store millions of user uploads, each fetched over HTTPS by a unique key and never edited. Which kind of cloud storage fits best?",
+      "options": [
+        "Block storage volumes attached to each of the app's servers",
+        "Object storage, with each file kept as an object under a key",
+        "A file share mounted over NFS by every one of the app servers",
+        "A managed relational database with one BLOB column per photo"
+      ],
+      "correct": [1],
+      "explanation": "**Object storage** (such as S3 or Cloud Storage) keeps each item as an object with metadata and a unique identifier, scales to huge numbers of objects, and is reached through an HTTP API, so servers, CDNs and even browsers can fetch uploads directly. It is also cheaper per GB than block storage. A block volume belongs to one server and must be managed like a disk. A shared file system or a database can hold files, but they cost more and scale worse for millions of write-once blobs.",
+      "difficulty": "easy",
+      "tags": ["storage"],
+      "references": [
+        {
+          "title": "What is Object Storage? Use cases & benefits | Google Cloud",
+          "url": "https://cloud.google.com/learn/what-is-object-storage"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A team runs PostgreSQL itself on a cloud VM. Where should the database's data directory live so it survives the VM being stopped and started?",
+      "options": [
+        "On the VM's local temporary disk, because it is the fastest option",
+        "In an object storage bucket that the database writes through an API",
+        "On a persistent block storage volume attached to the VM",
+        "In an archive storage class, to keep the per-GB price low"
+      ],
+      "correct": [2],
+      "explanation": "A database expects a disk: a file system with low-latency random reads and writes. A **persistent block storage volume** gives it exactly that, and its data outlives the VM's restarts. Local temporary (ephemeral) disks are faster, but their data is typically lost when the VM stops. Object storage has no file system for the database to write pages into, and archive classes are priced for data read once in a long while.",
+      "difficulty": "medium",
+      "tags": ["storage"],
+      "references": [
+        {
+          "title": "Choose a disk type | Compute Engine",
+          "url": "https://docs.cloud.google.com/compute/docs/disks"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Ten VMs running a legacy content system must read and write the same directory tree at the same time, using ordinary file paths. Which storage fits?",
+      "options": [
+        "A managed file share that every VM mounts over NFS or SMB",
+        "One block storage volume attached to all ten VMs at once",
+        "An object storage bucket, with each VM copying files it needs",
+        "Each VM's own local disk, kept in sync by a nightly job"
+      ],
+      "correct": [0],
+      "explanation": "**File storage** (such as EFS, Filestore or Azure Files) exposes a shared file system over standard protocols like NFS and SMB, and many clients can mount it concurrently, so existing code that uses paths keeps working. A block volume normally attaches to one VM; even where multi-attach exists, an ordinary file system on it isn't safe for several writers. Copying to and from a bucket or syncing nightly doesn't give the VMs one live directory tree.",
+      "difficulty": "easy",
+      "tags": ["storage"],
+      "references": [
+        {
+          "title": "What is Azure Files?",
+          "url": "https://learn.microsoft.com/en-us/azure/storage/files/storage-files-introduction"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "To save money, a team writes temporary exports straight into an archive storage class and deletes each one after 30 days. The bill is higher than with the standard class. What is the most likely cause?",
+      "options": [
+        "Archive classes charge a higher price per GB stored than the standard class",
+        "Archive classes keep three extra copies of each object, billed separately",
+        "Deleting objects is a paid operation in every class except the standard one",
+        "A minimum storage duration: early deletes are billed as if kept that long"
+      ],
+      "correct": [3],
+      "explanation": "Colder storage classes trade a low per-GB price for a **minimum storage duration** (often 90 to 365 days) and retrieval fees. Deleting, replacing or moving an object earlier is charged as if it had stayed the full minimum, so a 30-day object in a class with a long minimum pays for many months it never used. Archive classes are cheaper per GB stored, not dearer, which is why they look attractive. Short-lived data belongs in the standard class.",
+      "difficulty": "hard",
+      "tags": ["storage", "cost"],
+      "references": [
+        {
+          "title": "Storage pricing | Google Cloud",
+          "url": "https://cloud.google.com/storage/pricing"
+        },
+        {
+          "title": "Access tiers for blob data - Azure Storage",
+          "url": "https://learn.microsoft.com/en-us/azure/storage/blobs/access-tiers-overview"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: to change a few bytes inside a file kept in object storage, you typically upload a new version of the whole object.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. Objects are typically **immutable**: you can replace an object, but you can't edit bytes in the middle of it the way a program edits a file on a disk. Each replacement creates a new object under the same key. A few special types, such as Azure's page blobs built for VM disks, allow in-place writes, but ordinary objects don't. That's why workloads that rewrite small parts of large files, such as databases, use block or file storage instead.",
+      "difficulty": "easy",
+      "tags": ["storage"],
+      "references": [
+        {
+          "title": "About Cloud Storage objects: Object immutability",
+          "url": "https://docs.cloud.google.com/storage/docs/objects#immutability"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A team moves from PostgreSQL on its own VMs to a managed relational database service. Which tasks does the provider typically take over? Select all that apply.",
+      "options": [
+        "Adding indexes for the app's slow queries",
+        "Taking automated backups",
+        "Patching the database engine and its operating system",
+        "Designing the tables for new features",
+        "Setting up a standby and failing over when the primary fails"
+      ],
+      "correct": [1, 2, 4],
+      "explanation": "A **managed database** takes over the operational work: backups, engine and OS patching, and high availability with automatic failover, plus the hardware below it. What the data means and how it's queried stays with the team. Application optimization, such as indexing slow queries and designing the schema, is the customer's job even on a fully managed service. Some services offer index suggestions, but deciding on and owning them is still the team's work.",
+      "difficulty": "medium",
+      "tags": ["storage"],
+      "references": [
+        {
+          "title": "What is Amazon Relational Database Service (Amazon RDS)?",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An app must keep running if one data center loses power, and its database replicas need low-latency synchronous replication. Where should the replicas go?",
+      "options": [
+        "In several availability zones of the same region",
+        "In several regions on different continents",
+        "On several VMs in the same availability zone",
+        "In one zone, with nightly backups copied to another region"
+      ],
+      "correct": [0],
+      "explanation": "An **availability zone** is one or more data centers with their own power, cooling and networking, and zones in a region are linked by low-latency connections, so spreading replicas across zones survives a data-center failure while keeping synchronous replication practical. Regions on different continents add enough latency to make synchronous writes slow; multi-region setups guard against losing a whole region. VMs in one zone share that zone's fate, and nightly backups mean hours of lost data and a restore.",
+      "difficulty": "easy",
+      "tags": ["networking"],
+      "references": [
+        {
+          "title": "What Are Azure Availability Zones?",
+          "url": "https://learn.microsoft.com/en-us/azure/reliability/availability-zones-overview"
+        },
+        {
+          "title": "Regions and zones | Compute Engine",
+          "url": "https://docs.cloud.google.com/compute/docs/regions-zones"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "VMs in a private subnet must download OS updates from the internet, but must have no public IP addresses and accept no connections from it. What do they typically use?",
+      "options": [
+        "A public IP address on each VM, with a firewall rule for outbound traffic",
+        "A route from the private subnet straight to the internet gateway",
+        "A NAT gateway that lets them start outbound connections only",
+        "A peering connection between the private subnet and the internet"
+      ],
+      "correct": [2],
+      "explanation": "A **NAT gateway** translates the private VMs' addresses for outbound connections and lets the replies back in, but external hosts can't initiate a connection to the VMs. Giving each VM a public IP breaks the requirement, and a route straight to the internet gateway is what makes a subnet public: it only works for instances that have public addresses. Peering connects two private networks; it isn't a path to the internet.",
+      "difficulty": "medium",
+      "tags": ["networking"],
+      "references": [
+        {
+          "title": "NAT gateways - Amazon Virtual Private Cloud",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html"
+        },
+        {
+          "title": "Cloud NAT overview",
+          "url": "https://docs.cloud.google.com/nat/docs/overview"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: with a typical cloud firewall such as a security group, when an inbound rule allows a request in, the response is allowed back out even if no outbound rule matches it.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. Security groups and similar cloud firewall rules are **stateful**: they track connections, so return traffic for an allowed connection passes automatically, in either direction. Stateless filters, such as AWS network ACLs, are the exception: they need explicit rules for both the request and the response, including the client's ephemeral ports.",
+      "difficulty": "medium",
+      "tags": ["networking"],
+      "references": [
+        {
+          "title": "Control traffic to your AWS resources using security groups",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html"
+        },
+        {
+          "title": "VPC firewall rules | Cloud Next Generation Firewall",
+          "url": "https://docs.cloud.google.com/firewall/docs/firewalls"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "App servers in an autoscaling group get new private IPs whenever instances are replaced. How should the database's firewall rule allow them in on port 5432?",
+      "options": [
+        "Allow the subnet's CIDR range, which covers any IP the servers might get",
+        "Allow 0.0.0.0/0 on port 5432, since the database is in a private subnet",
+        "Update the rule with each new IP from a script run on instance startup",
+        "Allow traffic from the app servers' security group as the source"
+      ],
+      "correct": [3],
+      "explanation": "Clouds typically let a rule name a **group of instances as its source**: a security group in AWS, application security groups in Azure, service accounts or network tags in Google Cloud. Any instance in that group is allowed, whatever its IP, so autoscaling needs no rule changes. A subnet range also admits every other machine placed in that subnet, and 0.0.0.0/0 relies on routing alone for protection. Scripts that edit rules on startup are fragile and lag behind replacements.",
+      "difficulty": "hard",
+      "tags": ["networking", "iam"],
+      "references": [
+        {
+          "title": "Security group rules: Security group referencing",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html#security-group-referencing"
+        },
+        {
+          "title": "Azure Application Security Groups Overview",
+          "url": "https://learn.microsoft.com/en-us/azure/virtual-network/application-security-groups"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Tomorrow, a team will point `api.example.com` at a new load balancer. The A record has a TTL of 86,400 seconds. Why lower the TTL to 300 a day ahead of the switch?",
+      "options": [
+        "Resolvers cache the record for up to its TTL, so a short TTL makes them refetch it soon",
+        "A lower TTL makes the DNS provider push the new record to every resolver at once",
+        "Load balancers refuse traffic for records whose TTL is longer than five minutes",
+        "Lowering the TTL takes effect at once, so it can be done right before the switch"
+      ],
+      "correct": [0],
+      "explanation": "Recursive resolvers cache a record for up to its **TTL** before asking again. If the TTL is a day when you change the record, some clients keep using the old address for up to a day. Lowering it well ahead, at least one old TTL before the change, means that by switch time caches hold the record for only five minutes. That's also why the change can't be made at the last minute: caches still hold the old long TTL. DNS has no push to resolvers.",
+      "difficulty": "medium",
+      "tags": ["networking"],
+      "references": [
+        {
+          "title": "Values specific for simple records: TTL (seconds)",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-values-basic.html#rrsets-values-basic-ttl"
+        },
+        {
+          "title": "DNS Zones and Records Overview",
+          "url": "https://learn.microsoft.com/en-us/azure/dns/dns-zones-records"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "At peak, a stateless service needs 6 instances. It is spread across 3 availability zones. What is the fewest instances in total that can still handle peak if any one zone goes down?",
+      "options": [
+        "6, because the load balancer moves the traffic to the other zones",
+        "7, keeping one spare instance in addition to the 6 needed at peak",
+        "9, so that the 2 remaining zones still hold 6 instances",
+        "12, doubling capacity as with an active-passive setup"
+      ],
+      "correct": [2],
+      "explanation": "When a zone fails, its instances fail with it, and the load balancer can only spread traffic over what's left. Spread evenly, 9 instances put 3 in each zone, so losing any zone leaves 2 × 3 = **6**, enough for peak; the general rule is peak ÷ (zones − 1) per zone. With 7 or 8, some zone must hold at least 3, and losing it leaves 5 or fewer. Moving traffic doesn't create capacity, so 6 in total leaves only 4, and one spare isn't enough when a whole zone's worth of instances disappears at once. Doubling to 12 works, but it isn't the fewest.",
+      "difficulty": "hard",
+      "tags": ["networking", "scaling"],
+      "references": [
+        {
+          "title": "What Are Azure Availability Zones?",
+          "url": "https://learn.microsoft.com/en-us/azure/reliability/availability-zones-overview"
+        },
+        {
+          "title": "Regions and zones | Compute Engine",
+          "url": "https://docs.cloud.google.com/compute/docs/regions-zones"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Static files live in an object storage bucket served through a CDN. The team wants every request to go through the CDN, so its caching and access logs can't be bypassed. What is the usual setup?",
+      "options": [
+        "Make the bucket public and publish only the CDN's URL to users",
+        "Keep the bucket private, and let only the CDN read from it with its own credentials",
+        "Copy the files into the CDN and delete the bucket once caching is done",
+        "Put the bucket in a private subnet so that only the CDN's edge servers can route to it"
+      ],
+      "correct": [1],
+      "explanation": "The common pattern keeps the **bucket private** and grants read access only to the CDN, which signs or authenticates its requests to the origin (for example, CloudFront's origin access control). Users who find the bucket's own URL get access denied, so every request passes the CDN. A public bucket with an unpublished URL is still public. A CDN caches copies and drops them on expiry, so it needs an origin, and buckets are reached through the provider's API, not placed in subnets.",
+      "difficulty": "medium",
+      "tags": ["networking", "iam"],
+      "references": [
+        {
+          "title": "Restrict access to an Amazon S3 origin - Amazon CloudFront",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This policy, in AWS's JSON syntax, is the only one attached to an app's role. The app calls DeleteObject on `invoices/2026/a.pdf`. What happens?",
+      "code": {
+        "lang": "json",
+        "source": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"s3:GetObject\",\n      \"Resource\": \"arn:aws:s3:::invoices/*\"\n    }\n  ]\n}"
+      },
+      "options": [
+        "It succeeds, because the role has access to the invoices bucket",
+        "It fails: nothing allows DeleteObject, and unallowed actions are denied",
+        "It succeeds, because a policy with no Deny statement allows the other actions",
+        "It fails only if another policy explicitly denies DeleteObject"
+      ],
+      "correct": [1],
+      "explanation": "Cloud IAM systems **deny by default**: a request succeeds only if some policy explicitly allows that action on that resource. This policy allows only reading objects, so a delete is implicitly denied even though nothing mentions it. Access is granted per action, not per bucket, which is what makes least privilege possible: the role can read invoices and do nothing else.",
+      "difficulty": "easy",
+      "tags": ["iam"],
+      "references": [
+        {
+          "title": "How AWS enforcement code logic evaluates requests to allow or deny access",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A user has both of these statements, in AWS's JSON syntax, in policies attached to them. They call DeleteObject on `reports/q3.csv`. What happens?",
+      "code": {
+        "lang": "json",
+        "source": "[\n  {\n    \"Effect\": \"Allow\",\n    \"Action\": \"s3:*\",\n    \"Resource\": \"arn:aws:s3:::reports/*\"\n  },\n  {\n    \"Effect\": \"Deny\",\n    \"Action\": \"s3:DeleteObject\",\n    \"Resource\": \"arn:aws:s3:::reports/*\"\n  }\n]"
+      },
+      "options": [
+        "It succeeds, because the Allow statement is broader and comes first",
+        "It succeeds, because Allow statements always win over Deny statements",
+        "It depends on which of the two policies was attached most recently",
+        "It fails, because an explicit Deny overrides any Allow"
+      ],
+      "correct": [3],
+      "explanation": "In IAM evaluation, an **explicit deny always wins**: if any applicable policy denies the action, no allow can override it, whatever the order of statements or policies. That makes Deny useful as a guardrail, such as \"nobody deletes reports\", on top of broad grants. Google Cloud's deny policies and Azure's deny assignments follow the same rule: they're checked before allows, and they block access even when a role grants it.",
+      "difficulty": "medium",
+      "tags": ["iam"],
+      "references": [
+        {
+          "title": "How AWS enforcement code logic evaluates requests to allow or deny access",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html"
+        },
+        {
+          "title": "Deny policies | Identity and Access Management (IAM)",
+          "url": "https://docs.cloud.google.com/iam/docs/deny-overview"
+        },
+        {
+          "title": "List Azure deny assignments - Azure RBAC",
+          "url": "https://learn.microsoft.com/en-us/azure/role-based-access-control/deny-assignments"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An app on a cloud VM needs to read from the provider's object storage. What is the recommended way to give it credentials?",
+      "options": [
+        "Attach a role or service account to the VM for temporary credentials",
+        "Create an access key for an admin user and store it in an environment variable",
+        "Bake a long-lived access key into the VM image so every new instance has it",
+        "Make the bucket public, so the app needs no credentials at all"
+      ],
+      "correct": [0],
+      "explanation": "Attaching an identity to the VM (an IAM role through an instance profile, a Google service account, an Azure managed identity) lets the platform hand the app **temporary credentials**, which the SDK picks up and refreshes automatically. Nobody stores or rotates a secret. A long-lived key in an environment variable or image can leak through logs, backups or a shared image, and an admin key breaks least privilege on top of that. A public bucket exposes the data to everyone.",
+      "difficulty": "easy",
+      "tags": ["iam"],
+      "references": [
+        {
+          "title": "Use an IAM role to grant permissions to applications running on Amazon EC2 instances",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_switch-role-ec2.html"
+        },
+        {
+          "title": "Service accounts | Compute Engine",
+          "url": "https://docs.cloud.google.com/compute/docs/access/service-accounts"
+        },
+        {
+          "title": "Managed identities for Azure resources",
+          "url": "https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/overview"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A developer has no access to production data, but may launch VMs and attach any existing role to them, including one with full database access. Why does a security review flag this?",
+      "options": [
+        "Launching VMs costs money, so it should require a manager's approval",
+        "A role attached to a VM is ignored unless the user also has that role",
+        "Code they run on such a VM acts with the role's access, reaching the data",
+        "Roles can be attached only by the account's root user, so the setup is invalid"
+      ],
+      "correct": [2],
+      "explanation": "This is **privilege escalation** through a workload identity. Whoever can run code as a role effectively holds the role's permissions: the developer can launch a VM with the database role attached and query production from it. That's why providers gate this step separately (AWS's `iam:PassRole`, Google's permission to act as a service account) and recommend allowing only roles that grant no more than the user should have. The VM really does get the role's access; that's the point of attaching it.",
+      "difficulty": "hard",
+      "tags": ["iam"],
+      "references": [
+        {
+          "title": "Grant a user permissions to pass a role to an AWS service",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html"
+        },
+        {
+          "title": "Best practices for using service accounts securely: Privilege escalations",
+          "url": "https://docs.cloud.google.com/iam/docs/best-practices-service-accounts#privilege-escalations"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Compared with a long-lived access key stored in a config file, which are real advantages of the short-lived credentials a workload gets from an attached role? Select all that apply.",
+      "options": [
+        "A leaked credential stops working on its own when it expires",
+        "They can't be used from any machine other than the one they were issued to",
+        "They skip policy evaluation, so API calls are faster",
+        "No one has to store, distribute or manually rotate a secret"
+      ],
+      "correct": [0, 3],
+      "explanation": "**Short-lived credentials** expire after minutes or hours and are refreshed automatically, so a leaked copy is useful only briefly, and there's no secret to store, ship or rotate by hand. They are still bearer credentials: until they expire, anyone who steals them can typically use them from elsewhere, unless policy conditions restrict where requests come from. Every request is still checked against the role's policies, so they grant exactly what the role allows.",
+      "difficulty": "medium",
+      "tags": ["iam"],
+      "references": [
+        {
+          "title": "Security best practices in IAM: Require workloads to use temporary credentials",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html#bp-workloads-use-roles"
+        },
+        {
+          "title": "Use an IAM role to grant permissions to applications running on Amazon EC2 instances",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_switch-role-ec2.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A team moves its database VM from 8 vCPUs and 32 GB of RAM to 32 vCPUs and 128 GB of RAM. What is this kind of scaling called?",
+      "options": [
+        "Horizontal scaling, or scaling out",
+        "Vertical scaling, or scaling up",
+        "Autoscaling, because the VM's size changed",
+        "Elastic scaling, or scaling in"
+      ],
+      "correct": [1],
+      "explanation": "**Vertical scaling** (scaling up) gives one resource more capacity: a bigger VM. It needs no code changes, but it hits the largest size available and often needs a restart while the resource is redeployed. **Horizontal scaling** (scaling out) adds more instances instead, which needs an app that can run as several copies. Scaling in means removing instances, and autoscaling is about doing either automatically based on load.",
+      "difficulty": "easy",
+      "tags": ["scaling"],
+      "references": [
+        {
+          "title": "Autoscaling Guidance - Azure Architecture Center",
+          "url": "https://learn.microsoft.com/en-us/azure/architecture/best-practices/auto-scaling"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This HorizontalPodAutoscaler's Deployment runs 5 pods, and their average CPU use is 90% of their requests. How many replicas will the autoscaler ask for?",
+      "code": {
+        "lang": "yaml",
+        "source": "apiVersion: autoscaling/v2\nkind: HorizontalPodAutoscaler\nmetadata:\n  name: api\nspec:\n  scaleTargetRef:\n    apiVersion: apps/v1\n    kind: Deployment\n    name: api\n  minReplicas: 2\n  maxReplicas: 10\n  metrics:\n    - type: Resource\n      resource:\n        name: cpu\n        target:\n          type: Utilization\n          averageUtilization: 60"
+      },
+      "options": ["7", "8", "9", "10"],
+      "correct": [1],
+      "explanation": "The HPA computes **desiredReplicas = ceil(currentReplicas × currentMetric ÷ targetMetric)** = ceil(5 × 90 ÷ 60) = ceil(7.5) = **8**. It rounds up, so 7 would leave the pods above target. The ratio of 1.5 is well outside the default tolerance of 0.1, so it does scale, and 8 is within `maxReplicas`. Utilization is measured against each container's CPU *request*, not the node's capacity.",
+      "difficulty": "medium",
+      "tags": ["scaling"],
+      "references": [
+        {
+          "title": "Horizontal Pod Autoscaling: Algorithm details",
+          "url": "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/#algorithm-details"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Each pod's liveness probe calls `/health`, which runs a query against the shared database. The database is unreachable for five minutes. What happens in the Kubernetes cluster?",
+      "options": [
+        "The probes pause automatically while a dependency is down, so nothing changes",
+        "The pods are removed from the Service but keep running until the database returns",
+        "Only the first pod to fail is restarted, and the others keep serving",
+        "Every pod fails liveness and restarts repeatedly, which can't fix the database"
+      ],
+      "correct": [3],
+      "explanation": "A failing **liveness probe** makes the kubelet restart the container. When the probe depends on a shared database, every pod fails together and gets restarted over and over, adding startup load just as the database recovers. A dependency outage is what a **readiness probe** is for: a failing readiness probe removes the pod from its Services' endpoints without restarting it. Keep liveness checks local to the process, such as \"is the server's event loop responding\".",
+      "difficulty": "hard",
+      "tags": ["scaling"],
+      "references": [
+        {
+          "title": "Liveness, Readiness, and Startup Probes | Kubernetes",
+          "url": "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+        },
+        {
+          "title": "Configure Liveness, Readiness and Startup Probes | Kubernetes",
+          "url": "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: an autoscaler adds capacity as soon as a traffic spike starts, so a service needs no spare headroom for sudden surges.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. Autoscaling reacts to metrics after they rise, and each new instance must then boot, start the app and pass health checks, an **initialization or warm-up period** that can take minutes. Until then, the existing instances absorb the surge, so services keep headroom, scale on a lower utilization target, or schedule extra capacity ahead of known peaks.",
+      "difficulty": "easy",
+      "tags": ["scaling"],
+      "references": [
+        {
+          "title": "Understand autoscaler decisions: Delays in scaling out",
+          "url": "https://docs.cloud.google.com/compute/docs/autoscaler/understanding-autoscaler-decisions#delays_in_scaling_out"
+        },
+        {
+          "title": "Set the default instance warmup for an Auto Scaling group",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An autoscaled app saves each uploaded file to its server's local disk and stores the file path in the database. Users report that older uploads sometimes return 404. What is the fix?",
+      "options": [
+        "Enable sticky sessions so each user always reaches the server that has their files",
+        "Store uploads in object storage or another shared service",
+        "Give each server a larger local disk so that old files are never cleaned up",
+        "Copy every new upload to all running servers when it arrives"
+      ],
+      "correct": [1],
+      "explanation": "Each request may reach a different server, and the autoscaler deletes servers when it scales in, taking their disks with them. Twelve-factor **processes are stateless**: they never assume that something written to local disk or memory will be there for a later request, and anything that must persist goes to a backing service such as object storage or a database. Sticky sessions and copying files between servers still lose data when a server is removed, and they break as soon as a user changes devices or a new server starts.",
+      "difficulty": "medium",
+      "tags": ["scaling", "storage"],
+      "references": [
+        {
+          "title": "The Twelve-Factor App: VI. Processes",
+          "url": "https://12factor.net/processes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An HPA has scaled a Deployment to 12 replicas during a traffic peak. A CI job then runs `kubectl apply -f deployment.yaml`, and the manifest still says `replicas: 3`. What happens?",
+      "options": [
+        "It drops to 3 replicas until the HPA scales back up, so capacity dips mid-peak",
+        "The apply leaves replicas alone, because an HPA-managed Deployment ignores that field",
+        "The HPA lowers its maxReplicas to 3 so that it matches the manifest",
+        "The HPA rejects the change and keeps 12 replicas, since it owns the replica count"
+      ],
+      "correct": [0],
+      "explanation": "Applying the manifest sets `spec.replicas` back to 3, and Kubernetes scales the Deployment down right away; the HPA only scales back up on its following evaluations, and the cycle repeats on every deploy. Kubernetes recommends **removing `spec.replicas` from the manifest** of any Deployment an HPA manages, so the autoscaler is the only thing setting it. The HPA's own min and max come from its own object and don't change.",
+      "difficulty": "hard",
+      "tags": ["scaling", "compute"],
+      "references": [
+        {
+          "title": "Horizontal Pod Autoscaling: Migrating Deployments and StatefulSets to horizontal autoscaling",
+          "url": "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/#migrating-deployments-and-statefulsets-to-horizontal-autoscaling"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A Terraform configuration declares a web server resource with `count = 3`, and three servers exist. A teammate changes it to `count = 5` and applies. What does Terraform do?",
+      "options": [
+        "Creates 5 new servers, so 8 servers end up running",
+        "Destroys the 3 servers and creates 5 new ones in their place",
+        "Creates 2 more servers, so that 5 match the configuration",
+        "Fails, because count can't change once resources exist"
+      ],
+      "correct": [2],
+      "explanation": "Terraform is **declarative**: the configuration describes the end state, and Terraform plans the steps to get from what exists to what's declared. With 3 servers recorded and 5 declared, the plan creates instances `[3]` and `[4]` and leaves the others alone. An imperative script that says \"create 5 servers\" would add 5 each time it ran, which is the difference between the two approaches.",
+      "difficulty": "medium",
+      "tags": ["iac"],
+      "references": [
+        {
+          "title": "What is Terraform",
+          "url": "https://developer.hashicorp.com/terraform/intro"
+        },
+        {
+          "title": "count meta-argument reference",
+          "url": "https://developer.hashicorp.com/terraform/language/meta-arguments/count"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does Terraform use its state file for?",
+      "options": [
+        "To keep a backup copy of the data stored in the databases it creates",
+        "To record which real object, by ID, each resource block manages",
+        "To store the provider's login credentials between runs",
+        "To hold a history of every command that team members have run"
+      ],
+      "correct": [1],
+      "explanation": "**State** maps each resource block to the real object it manages, such as an instance ID, and stores metadata such as dependencies so Terraform can work out what to change or delete. Without it, Terraform couldn't tell which existing servers belong to which block. State does not back up the data inside resources, and it isn't a command log; it may hold sensitive values, but storing logins is not its purpose.",
+      "difficulty": "easy",
+      "tags": ["iac"],
+      "references": [
+        {
+          "title": "Purpose of Terraform State",
+          "url": "https://developer.hashicorp.com/terraform/language/state/purpose"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "During an incident, an engineer adds a port 22 rule through the provider's web console to a security group whose rules are all declared inline in one Terraform resource. Later, a teammate runs `terraform plan` with the unchanged configuration. What does the plan show?",
+      "options": [
+        "No changes, because the configuration itself wasn't edited",
+        "An error saying the state file is corrupted and must be rebuilt",
+        "The new rule written into the configuration files for review",
+        "A change that deletes the port 22 rule to match the code"
+      ],
+      "correct": [3],
+      "explanation": "A change made outside Terraform is **drift**. By default, `terraform plan` refreshes its view of the real resources, compares them with the configuration, and proposes actions that make reality match the code: here, deleting the manual rule. Terraform never edits your configuration files. To keep the rule, add it to the code; `terraform plan -refresh-only` shows drift without proposing to revert it. Terraform only sees drift in what it manages: had each rule been a separate resource, an extra rule created outside Terraform wouldn't appear in the plan at all.",
+      "difficulty": "medium",
+      "tags": ["iac"],
+      "references": [
+        {
+          "title": "Manage resource drift",
+          "url": "https://developer.hashicorp.com/terraform/tutorials/state/resource-drift"
+        },
+        {
+          "title": "terraform plan command reference",
+          "url": "https://developer.hashicorp.com/terraform/cli/commands/plan"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about Terraform state are true? Select all that apply.",
+      "options": [
+        "Terraform rebuilds the state from the configuration on every run, so losing it is harmless",
+        "Deleting the state file makes Terraform destroy the resources it was tracking on the next apply",
+        "It can contain secrets, such as database passwords, in plain text",
+        "With a locking backend, two concurrent applies can't both write the state"
+      ],
+      "correct": [2, 3],
+      "explanation": "State stores resource attributes, including **sensitive values in plain text**, so it belongs in a remote backend with access control. Backends that support **locking** lock state for every operation that could write it, so two applies can't corrupt it. Losing state doesn't destroy anything: Terraform simply forgets the objects, and the next plan proposes creating them again, which duplicates them or fails on name conflicts. That's why state is precious rather than rebuildable.",
+      "difficulty": "hard",
+      "tags": ["iac"],
+      "references": [
+        {
+          "title": "Manage sensitive data in your configuration",
+          "url": "https://developer.hashicorp.com/terraform/language/state/sensitive-data"
+        },
+        {
+          "title": "State: Locking",
+          "url": "https://developer.hashicorp.com/terraform/language/state/locking"
+        },
+        {
+          "title": "Purpose of Terraform State",
+          "url": "https://developer.hashicorp.com/terraform/language/state/purpose"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which workload is the best fit for spot (preemptible) VMs?",
+      "options": [
+        "A single primary database that must never be interrupted or restarted",
+        "A login service whose only instance handles all sign-ins",
+        "Batch video encoding whose jobs are retried if a VM disappears",
+        "A long migration that can't save its progress and takes 30 hours"
+      ],
+      "correct": [2],
+      "explanation": "**Spot VMs** are spare capacity sold at a steep discount, and the provider can reclaim them at short notice. They suit fault-tolerant, flexible work, such as queue workers whose interrupted jobs simply run again. A sole database or login instance would go down when reclaimed, and a long job without checkpoints would restart from scratch each time.",
+      "difficulty": "easy",
+      "tags": ["cost", "compute"],
+      "references": [
+        {
+          "title": "Spot VMs | Compute Engine",
+          "url": "https://docs.cloud.google.com/compute/docs/instances/spot"
+        },
+        {
+          "title": "Spot Instances - Amazon Elastic Compute Cloud",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-spot-instances.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A service runs 10 VMs around the clock all year and grows to 25 for about three hours on weekdays. Which purchasing mix usually costs least?",
+      "options": [
+        "Commit to 25 VMs for a year, so the peaks are always at the discounted rate",
+        "Run all 25 VMs on spot capacity, since it's the cheapest per hour",
+        "Commit to 10 VMs for the base, and run the peaks on demand",
+        "Keep everything on demand, since commitments lock the team in"
+      ],
+      "correct": [2],
+      "explanation": "**Committed-use or reserved** pricing gives a deep discount in exchange for paying for the commitment whether or not you use it, so it fits steady usage: the 10 VMs that never stop. The peaks run a few hours a day, so committing to them would mean paying for 15 idle VMs most of the time; on-demand covers them by the hour. Spot capacity can be reclaimed at any moment, which a user-facing base can't tolerate.",
+      "difficulty": "medium",
+      "tags": ["cost"],
+      "references": [
+        {
+          "title": "Committed use discounts (CUDs) for Compute Engine",
+          "url": "https://docs.cloud.google.com/compute/docs/instances/committed-use-discounts-overview"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "An app in region A stores files in a bucket in the same region. Which data transfers typically add a per-GB charge to its bill? Select all that apply.",
+      "options": [
+        "Users downloading files from the bucket over the internet",
+        "Users uploading files into the bucket from the internet",
+        "Replicating every new file to a bucket in region B",
+        "VMs in region A reading files from the bucket"
+      ],
+      "correct": [0, 2],
+      "explanation": "Clouds typically charge for **egress**: data leaving to the internet, and data crossing between regions. Inbound transfer from the internet is typically free, and traffic between services in the same region is often free too, so the same app can have a large bill from downloads while uploads cost nothing to transfer. Prices differ by provider, but the pattern holds, which is why keeping data in the same region as the compute that reads it cuts transfer costs.",
+      "difficulty": "hard",
+      "tags": ["cost", "networking"],
+      "references": [
+        {
+          "title": "Network pricing | Google Cloud",
+          "url": "https://cloud.google.com/vpc/network-pricing"
+        },
+        {
+          "title": "S3 Pricing",
+          "url": "https://aws.amazon.com/s3/pricing/"
+        }
+      ]
+    }
+  ]
+}

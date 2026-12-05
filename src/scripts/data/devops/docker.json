@@ -1,0 +1,933 @@
+{
+  "version": 1,
+  "category": "docker",
+  "questions": [
+    {
+      "type": "multiple",
+      "prompt": "Compared with a virtual machine, which statements are true of a container running on a Linux host? Select all that apply.",
+      "options": [
+        "It shares the host's kernel with the other containers on that machine",
+        "It starts without booting a guest operating system",
+        "It runs its own kernel, so an Alpine image brings an Alpine kernel",
+        "It runs on a hypervisor that emulates hardware for it"
+      ],
+      "correct": [0, 1],
+      "explanation": "A container is an isolated **process** on the host, so every container on a machine shares the **host kernel** and there is no operating system to boot, which is why it starts in about a second. A virtual machine runs on a hypervisor and boots a complete guest OS with its own kernel. An Alpine image supplies Alpine's files and libraries, not a kernel: `uname -r` inside it reports the host's kernel version.",
+      "difficulty": "easy",
+      "tags": ["concepts"],
+      "references": [
+        {
+          "title": "What is a container?",
+          "url": "https://docs.docker.com/learn/content/what-is-a-container/#containers-versus-virtual-machines"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You run `docker run -d nginx:alpine` three times. How do the three containers relate to the `nginx:alpine` image?",
+      "options": [
+        "Each gets a full private copy of the image's files, made when it starts",
+        "They share its read-only layers, and each adds its own writable layer",
+        "They share one writable layer, so a file written in one appears in the others",
+        "The first container consumes the image, so the other two pull it again"
+      ],
+      "correct": [1],
+      "explanation": "An **image** is an immutable stack of read-only layers; a **container** is a running instance of it. Each container uses those layers unchanged and gets its own thin **writable layer**, where anything it writes goes. Nothing is copied up front, which is why starting many containers from one image is cheap, and a write in one container is invisible to the others.",
+      "difficulty": "easy",
+      "tags": ["concepts", "layers"],
+      "references": [
+        {
+          "title": "What is a container?",
+          "url": "https://docs.docker.com/learn/content/what-is-a-container/#what-an-image-is"
+        },
+        {
+          "title": "Storage: Container layer basics",
+          "url": "https://docs.docker.com/engine/storage/#container-layer-basics"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Every server must start exactly the same image bytes, even if someone pushes a new build to the registry later. Which kind of image reference guarantees that?",
+      "options": [
+        "A digest reference such as nginx@sha256:7fc0…, since it names the exact content",
+        "A full version tag such as nginx:1.29.3-alpine, since release tags never move",
+        "The latest tag, since the registry keeps it on the newest stable build",
+        "Any tag combined with docker run --pull always, which checks the registry first"
+      ],
+      "correct": [0],
+      "explanation": "A **digest** is a hash of the image's content, so a digest reference always means exactly those bytes. **Tags are mutable** pointers: a publisher can move any tag, even a precise version tag, to a different image, for example after a rebuild for a security fix. `--pull always` only makes Docker fetch whatever the tag points to right now, which is the opposite of pinning.",
+      "difficulty": "medium",
+      "tags": ["concepts"],
+      "references": [
+        {
+          "title": "What is a container?",
+          "url": "https://docs.docker.com/learn/content/what-is-a-container/#where-images-come-from"
+        },
+        {
+          "title": "Building best practices: Pin base image versions",
+          "url": "https://docs.docker.com/build/building/best-practices/#pin-base-image-versions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the Open Container Initiative (OCI) standardize?",
+      "options": [
+        "The syntax of Dockerfiles, so every build tool accepts the same instructions",
+        "The Compose file format that describes multi-container applications",
+        "The API that orchestrators such as Kubernetes use to schedule containers",
+        "Image formats, how runtimes run containers, and how images are distributed"
+      ],
+      "correct": [3],
+      "explanation": "The OCI maintains three specifications: the **image spec**, the **runtime spec** and the **distribution spec** (the registry API). That shared format is what lets an image built with one tool be stored in other registries and run by other runtimes. Dockerfile syntax belongs to Docker's build tooling, the Compose format has its own specification, and scheduling is the orchestrator's job.",
+      "difficulty": "easy",
+      "tags": ["concepts"],
+      "references": [
+        {
+          "title": "About the Open Container Initiative",
+          "url": "https://opencontainers.org/about/overview/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`docker pull node:24-alpine` names no registry and no namespace. Which full reference does Docker pull?",
+      "options": [
+        "docker.io/node/node:24-alpine",
+        "docker.io/official/node:24-alpine",
+        "docker.io/library/node:24-alpine",
+        "registry.npmjs.org/node:24-alpine"
+      ],
+      "correct": [2],
+      "explanation": "When an image name has no registry host, Docker uses **Docker Hub** (`docker.io`). Docker Official Images such as `node`, `nginx` and `alpine` live in the **`library` namespace**, so the short name expands to `docker.io/library/node:24-alpine`. An image from a user or organization keeps its namespace (`mobywhale/todo-app`), and an image from another registry must name its host, such as `ghcr.io/…`.",
+      "difficulty": "easy",
+      "tags": ["concepts"],
+      "references": [
+        {
+          "title": "What is a container?",
+          "url": "https://docs.docker.com/learn/content/what-is-a-container/#where-images-come-from"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An image named `greet` is built from this Dockerfile. What does `docker run --rm greet docker` print?",
+      "code": {
+        "lang": "dockerfile",
+        "source": "FROM alpine:3.22\nENTRYPOINT [\"echo\", \"hello\"]\nCMD [\"world\"]"
+      },
+      "options": ["hello docker", "hello world docker", "docker", "hello world"],
+      "correct": [0],
+      "explanation": "With both in **exec form**, the command is the `ENTRYPOINT` followed by the `CMD`, so plain `docker run --rm greet` prints `hello world`. Arguments after the image name **replace `CMD`** but keep the `ENTRYPOINT`, so `docker` takes the place of `world`. Replacing the entrypoint itself takes `--entrypoint`.",
+      "difficulty": "medium",
+      "tags": ["dockerfile"],
+      "references": [
+        {
+          "title": "Dockerfile reference: Understand how CMD and ENTRYPOINT interact",
+          "url": "https://docs.docker.com/reference/dockerfile/#understand-how-cmd-and-entrypoint-interact"
+        },
+        {
+          "title": "Dockerfile reference: CMD",
+          "url": "https://docs.docker.com/reference/dockerfile/#cmd"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The `ENTRYPOINT` here is in shell form. What does `docker run --rm greet docker` print for an image built from this Dockerfile?",
+      "code": {
+        "lang": "dockerfile",
+        "source": "FROM alpine:3.22\nENTRYPOINT echo hello\nCMD [\"world\"]"
+      },
+      "options": ["hello docker", "hello world", "hello world docker", "hello"],
+      "correct": [3],
+      "explanation": "A **shell-form `ENTRYPOINT`** runs as `/bin/sh -c 'echo hello'`, and that form **ignores both `CMD` and any `docker run` arguments**: they are passed to `sh` as extra parameters that the `-c` string never uses. So the output is `hello` whether you add arguments or not. Use the exec form (`[\"echo\", \"hello\"]`) when the image should accept arguments; BuildKit flags shell-form entrypoints with a `JSONArgsRecommended` warning.",
+      "difficulty": "hard",
+      "tags": ["dockerfile"],
+      "references": [
+        {
+          "title": "Dockerfile reference: Shell form ENTRYPOINT example",
+          "url": "https://docs.docker.com/reference/dockerfile/#shell-form-entrypoint-example"
+        },
+        {
+          "title": "Dockerfile reference: Understand how CMD and ENTRYPOINT interact",
+          "url": "https://docs.docker.com/reference/dockerfile/#understand-how-cmd-and-entrypoint-interact"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the difference between `RUN` and `CMD` in a Dockerfile?",
+      "options": [
+        "RUN executes every time a container starts; CMD executes once while the image builds",
+        "Both execute during the build, but CMD's output is left out of the build log",
+        "RUN executes during the build and saves a layer; CMD sets the default command",
+        "RUN starts a long-running process at build time; CMD reattaches to it in each container"
+      ],
+      "correct": [2],
+      "explanation": "**`RUN`** executes a command while the image is being built and saves the resulting filesystem changes as a new layer, which is how you install packages. **`CMD`** runs nothing at build time: it records the default command that a container started from the image will run. Nothing keeps running between the build and the container, so a server has to be started by `CMD` or `ENTRYPOINT`.",
+      "difficulty": "easy",
+      "tags": ["dockerfile"],
+      "references": [
+        {
+          "title": "Dockerfile reference: CMD",
+          "url": "https://docs.docker.com/reference/dockerfile/#cmd"
+        },
+        {
+          "title": "Dockerfile reference: RUN",
+          "url": "https://docs.docker.com/reference/dockerfile/#run"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This image is built with `docker build -t app .` and no build arguments. What does `docker run --rm app` print?",
+      "code": {
+        "lang": "dockerfile",
+        "source": "FROM alpine:3.22\nARG APP_VERSION=1.0\nENV MODE=production\nRUN echo \"building $APP_VERSION\"\nCMD [\"sh\", \"-c\", \"echo version=$APP_VERSION mode=$MODE\"]"
+      },
+      "options": [
+        "version= mode=production",
+        "version=1.0 mode=production",
+        "version=1.0 mode=",
+        "version= mode="
+      ],
+      "correct": [0],
+      "explanation": "An **`ARG`** exists only while the image builds: the `RUN` step sees `APP_VERSION=1.0`, but it isn't set in the containers started from the image, so their shell finds it empty (`docker history` still records the value, so never pass secrets this way). An **`ENV`** is saved in the image and set in every container started from it. To carry a build argument into the container, copy it: `ENV APP_VERSION=$APP_VERSION`.",
+      "difficulty": "medium",
+      "tags": ["dockerfile"],
+      "references": [
+        {
+          "title": "Dockerfile reference: ARG",
+          "url": "https://docs.docker.com/reference/dockerfile/#arg"
+        },
+        {
+          "title": "Dockerfile reference: ENV",
+          "url": "https://docs.docker.com/reference/dockerfile/#env"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the `RUN` step print when this image is built with no build arguments?",
+      "code": {
+        "lang": "dockerfile",
+        "source": "ARG ALPINE_VERSION=3.22\nFROM alpine:${ALPINE_VERSION}\nRUN echo \"version: [$ALPINE_VERSION]\""
+      },
+      "options": [
+        "version: [3.22]",
+        "version: []",
+        "Nothing, because the build fails on an undefined variable after FROM",
+        "version: [$ALPINE_VERSION], because RUN doesn't expand build arguments"
+      ],
+      "correct": [1],
+      "explanation": "An **`ARG` declared before the first `FROM`** is outside every build stage: `FROM` can use it, but instructions inside the stage can't, and an undeclared variable expands to an empty string rather than failing. To use it in the stage, declare it again with no value, `ARG ALPINE_VERSION`, right after `FROM`; it then inherits the default `3.22`. Build arguments are passed to `RUN` as environment variables, so the shell does expand them once they're in scope.",
+      "difficulty": "hard",
+      "tags": ["dockerfile"],
+      "references": [
+        {
+          "title": "Dockerfile reference: Understand how ARG and FROM interact",
+          "url": "https://docs.docker.com/reference/dockerfile/#understand-how-arg-and-from-interact"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these can `ADD` do that `COPY` can't? Select all that apply.",
+      "options": [
+        "Extract a local .tar.gz archive into the destination directory",
+        "Download a file from an HTTPS URL into the image",
+        "Set the owner of the copied files with --chown",
+        "Copy files out of an earlier build stage with --from",
+        "Leave out the files that .dockerignore excludes"
+      ],
+      "correct": [0, 1],
+      "explanation": "`ADD` **extracts local tar archives** (gzip, bzip2, xz or uncompressed) and can **fetch remote URLs** and Git repositories; `COPY` only copies files as they are. Both support `--chown` and both read from the build context, so both respect `.dockerignore`. `--from` belongs to `COPY` (and `RUN --mount`), not `ADD`. Docker's best practices recommend `COPY` unless you need what only `ADD` does, so nothing gets unpacked by surprise.",
+      "difficulty": "medium",
+      "tags": ["dockerfile"],
+      "references": [
+        {
+          "title": "Dockerfile reference: Adding local tar archives",
+          "url": "https://docs.docker.com/reference/dockerfile/#adding-local-tar-archives"
+        },
+        {
+          "title": "Building best practices: ADD or COPY",
+          "url": "https://docs.docker.com/build/building/best-practices/#add-or-copy"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `RUN pwd` print during this build?",
+      "code": {
+        "lang": "dockerfile",
+        "source": "FROM alpine:3.22\nWORKDIR /app\nWORKDIR src\nRUN pwd"
+      },
+      "options": [
+        "/src",
+        "/app",
+        "Nothing: the build fails because /app/src was never created",
+        "/app/src"
+      ],
+      "correct": [3],
+      "explanation": "A **relative `WORKDIR`** is resolved against the previous `WORKDIR`, so `src` after `/app` means `/app/src`. `WORKDIR` also **creates the directory** if it doesn't exist, so no `mkdir` is needed. It sets the working directory for later `RUN`, `COPY`, `ADD`, `CMD` and `ENTRYPOINT` instructions.",
+      "difficulty": "easy",
+      "tags": ["dockerfile"],
+      "references": [
+        {
+          "title": "Dockerfile reference: WORKDIR",
+          "url": "https://docs.docker.com/reference/dockerfile/#workdir"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In a Dockerfile, `RUN mkdir /app && cd /app` makes the later `RUN` instructions start in `/app`.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. Each `RUN` starts a **new shell** in a fresh build container, and only its **filesystem changes** are saved in the layer. `/app` still exists afterward, but the shell's current directory (like its unexported variables) is gone, so the next `RUN pwd` prints `/`. Use **`WORKDIR /app`** to change the directory for every later instruction.",
+      "difficulty": "easy",
+      "tags": ["dockerfile"],
+      "references": [
+        {
+          "title": "Dockerfile reference: WORKDIR",
+          "url": "https://docs.docker.com/reference/dockerfile/#workdir"
+        },
+        {
+          "title": "Dockerfile reference: RUN",
+          "url": "https://docs.docker.com/reference/dockerfile/#run"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You edit only `server.js` and rebuild an image from this Dockerfile. Which steps run again instead of coming from the cache?",
+      "code": {
+        "lang": "dockerfile",
+        "source": "FROM node:24-alpine\nWORKDIR /app\nCOPY . .\nRUN npm ci\nCMD [\"node\", \"server.js\"]"
+      },
+      "options": [
+        "Only COPY . ., because the text of RUN npm ci hasn't changed",
+        "COPY . . and RUN npm ci, because a cache miss invalidates every later step",
+        "Every step, because any change in the build context invalidates the whole cache",
+        "Only RUN npm ci, because COPY instructions are never cached"
+      ],
+      "correct": [1],
+      "explanation": "`COPY` is cached by a checksum of the files it copies, so editing `server.js` makes `COPY . .` miss. **Once one step misses, every step after it is rebuilt**, so the dependency install runs again on every code change. Copy `package.json` and `package-lock.json` first, run `npm ci`, and only then `COPY . .`: order instructions from least to most frequently changed.",
+      "difficulty": "medium",
+      "tags": ["layers"],
+      "references": [
+        {
+          "title": "Build cache invalidation",
+          "url": "https://docs.docker.com/build/cache/invalidation/#general-rules"
+        },
+        {
+          "title": "Docker build cache",
+          "url": "https://docs.docker.com/build/cache/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "CI builds this Dockerfile with `--build-arg GIT_SHA=<commit>` for every commit. `RUN npm ci` never mentions `GIT_SHA`, yet it rebuilds every time. Why?",
+      "code": {
+        "lang": "dockerfile",
+        "source": "FROM node:24-alpine\nWORKDIR /app\nARG GIT_SHA\nCOPY package.json package-lock.json ./\nRUN npm ci\nCOPY . .\nRUN echo \"$GIT_SHA\" > version.txt"
+      },
+      "options": [
+        "An ARG with no default value disables the build cache for the rest of the stage",
+        "Build arguments are part of the build context, so the COPY above it misses first",
+        "BuildKit never caches RUN npm ci, because what it installs depends on the network",
+        "Each RUN after an ARG gets it as an environment variable, so a new value misses"
+      ],
+      "correct": [3],
+      "explanation": "Build arguments are passed to **every later `RUN` as environment variables**, so a `RUN` after `ARG GIT_SHA` counts as a different command when the value changes, whether or not it uses it. The `ARG` line itself and the `COPY` of the lockfiles stay cached; the miss starts at `RUN npm ci` and carries through to the end. Declare `ARG GIT_SHA` just before the step that needs it.",
+      "difficulty": "hard",
+      "tags": ["layers", "dockerfile"],
+      "references": [
+        {
+          "title": "Dockerfile reference: Impact on build caching",
+          "url": "https://docs.docker.com/reference/dockerfile/#impact-on-build-caching"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A project's `.dockerignore` lists `node_modules` and `.env`. What does that do?",
+      "options": [
+        "Keeps those paths out of the build context, so COPY can't add them",
+        "Deletes those paths from the image after each COPY instruction finishes",
+        "Hides those paths from the running container but keeps them in the image",
+        "Makes docker push skip the layers that contain those paths"
+      ],
+      "correct": [0],
+      "explanation": "A **`.dockerignore`** file filters the **build context**, the set of files sent to the builder, so matching paths are never available to `COPY` or `ADD`. That keeps secrets such as `.env` and host-built `node_modules` out of the image, makes the context smaller, and stops changes to ignored files from invalidating `COPY . .`. Nothing is deleted afterward: excluded files simply never reach the build.",
+      "difficulty": "easy",
+      "tags": ["layers", "security"],
+      "references": [
+        {
+          "title": "Build context: .dockerignore files",
+          "url": "https://docs.docker.com/build/concepts/context/#dockerignore-files"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about the image this Dockerfile produces are true? Select all that apply.",
+      "code": {
+        "lang": "dockerfile",
+        "source": "FROM node:24-alpine AS build\nWORKDIR /app\nCOPY . .\nRUN npm ci && npm run build\n\nFROM nginx:alpine\nCOPY --from=build /app/dist /usr/share/nginx/html"
+      },
+      "options": [
+        "Its base is nginx:alpine, the stage the final FROM starts",
+        "Its /usr/share/nginx/html holds the files copied from the build stage",
+        "It still contains Node.js, because the build stage's layers sit under the nginx layers",
+        "It is about as large as node:24-alpine and nginx:alpine put together"
+      ],
+      "correct": [0, 1],
+      "explanation": "In a **multi-stage build**, the image is the **last stage**: its own base plus whatever `COPY --from` brings across. The `build` stage's layers, Node.js included, are left behind, so here the result is about the size of `nginx:alpine` (about 69 MB unpacked, against about 172 MB for `node:24-alpine`). That is the usual way to keep compilers and dev dependencies out of production images.",
+      "difficulty": "medium",
+      "tags": ["layers"],
+      "references": [
+        {
+          "title": "Multi-stage builds",
+          "url": "https://docs.docker.com/build/building/multi-stage/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`alpine:3.22` is about 8 MB. Roughly how large is an image built from this Dockerfile?",
+      "code": {
+        "lang": "dockerfile",
+        "source": "FROM alpine:3.22\nRUN head -c 50000000 /dev/urandom > /tmp/big.bin\nRUN rm /tmp/big.bin"
+      },
+      "options": [
+        "About 8 MB, because the file is gone from the final filesystem",
+        "About 33 MB, because layers are compressed when the image is stored",
+        "About 58 MB, because the layer with the 50 MB file still ships with it",
+        "About 108 MB, because rm stores a second copy of the file to mark it deleted"
+      ],
+      "correct": [2],
+      "explanation": "Layers are **immutable** and an image is the sum of all of them: the second `RUN` can't change the layer the first one wrote, so it only adds a tiny layer that marks the file as deleted. The 50 MB layer still ships with the image, and `docker history` shows it. Create and delete temporary files **in the same `RUN`** (that version is about 8 MB), or build them in an earlier stage of a multi-stage build.",
+      "difficulty": "hard",
+      "tags": ["layers"],
+      "references": [
+        {
+          "title": "Storage drivers: Images and layers",
+          "url": "https://docs.docker.com/engine/storage/drivers/#images-and-layers"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "After a full build of this Dockerfile, you run `touch server.js`, which changes only its modification time, and build again. What happens to `COPY . .`?",
+      "code": {
+        "lang": "dockerfile",
+        "source": "FROM node:24-alpine\nWORKDIR /app\nCOPY package.json package-lock.json ./\nRUN npm ci\nCOPY . .\nCMD [\"node\", \"server.js\"]"
+      },
+      "options": [
+        "It is CACHED, because the cache checksum ignores modification times",
+        "It runs again, because the modification time of server.js changed",
+        "It runs again, and RUN npm ci does too, because the context changed",
+        "It is CACHED only if server.js is listed in .dockerignore"
+      ],
+      "correct": [0],
+      "explanation": "For `COPY` and `ADD`, the builder compares a **checksum of the files' contents and metadata**, and the **modification time is left out** of it. A `touch` changes nothing that counts, so the step and everything after it come from the cache. Change a byte of the file and `COPY . .` reruns, though `RUN npm ci` above it still stays cached.",
+      "difficulty": "medium",
+      "tags": ["layers"],
+      "references": [
+        {
+          "title": "Build cache invalidation",
+          "url": "https://docs.docker.com/build/cache/invalidation/#general-rules"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `--rm` do in `docker run --rm alpine:3.22 echo hi`?",
+      "options": [
+        "Deletes the alpine:3.22 image once the container has finished",
+        "Replaces any existing container started from the same image",
+        "Mounts the container's filesystem read-only, so it can't change files",
+        "Deletes the container automatically once its main process exits"
+      ],
+      "correct": [3],
+      "explanation": "By default a container that exits is only **stopped**: it stays in `docker ps -a` with its filesystem, so you can inspect it or `docker start` it again. **`--rm` removes the container** when it exits, which suits one-off commands that would otherwise pile up. The image is never touched; read-only root filesystems are a separate flag, `--read-only`.",
+      "difficulty": "easy",
+      "tags": ["runtime"],
+      "references": [
+        {
+          "title": "docker container run: Clean up (--rm)",
+          "url": "https://docs.docker.com/reference/cli/docker/container/run/#rm"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: A process running as PID 1 in a container is terminated by the `SIGTERM` that `docker stop` sends, even if it never installs a `SIGTERM` handler.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. Linux treats **PID 1** in a PID namespace specially: signals whose action is the default are **ignored**, so a process with no `SIGTERM` handler keeps running. `docker stop` then waits out its grace period (10 seconds by default) and sends `SIGKILL`, and the container exits with code 137. Handle `SIGTERM` in the app, or run with **`--init`** so a small init process is PID 1 and forwards the signal.",
+      "difficulty": "hard",
+      "tags": ["runtime"],
+      "references": [
+        {
+          "title": "docker container run: Attach to STDIN/STDOUT/STDERR",
+          "url": "https://docs.docker.com/reference/cli/docker/container/run/#attach"
+        },
+        {
+          "title": "docker container run: Specify an init process",
+          "url": "https://docs.docker.com/reference/cli/docker/container/run/#init"
+        },
+        {
+          "title": "docker container stop: Stop container with timeout",
+          "url": "https://docs.docker.com/reference/cli/docker/container/stop/#timeout"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`app.py` shuts down cleanly when it receives `SIGTERM`. With this `CMD`, what happens when you run `docker stop` on the container?",
+      "code": {
+        "lang": "dockerfile",
+        "source": "FROM python:3.12-alpine\nWORKDIR /app\nCOPY app.py .\nCMD python app.py; echo \"app exited\""
+      },
+      "options": [
+        "Python receives SIGTERM, shuts down cleanly, and the container exits within a second",
+        "Docker waits 10 seconds, then sends SIGKILL: the shell doesn't forward SIGTERM",
+        "Docker sends SIGTERM to every process in the container, so Python exits right away",
+        "The shell passes SIGTERM on to Python, then runs echo before the container exits"
+      ],
+      "correct": [1],
+      "explanation": "A **shell-form `CMD`** runs as `/bin/sh -c '…'`. Because `echo` must run after Python exits, the shell stays as **PID 1** with Python as its child, and `docker stop` signals only PID 1. The shell has no `SIGTERM` handler, so as PID 1 it ignores the signal and passes nothing on; after the 10-second grace period Docker sends `SIGKILL` (exit code 137). Many shells (BusyBox `sh`, bash and dash among them) replace themselves with a lone command, so `CMD python app.py` may happen to work, but the **exec form** `CMD [\"python\", \"app.py\"]` is the reliable fix.",
+      "difficulty": "medium",
+      "tags": ["runtime", "dockerfile"],
+      "references": [
+        {
+          "title": "Dockerfile reference: Shell form ENTRYPOINT example",
+          "url": "https://docs.docker.com/reference/dockerfile/#shell-form-entrypoint-example"
+        },
+        {
+          "title": "docker container stop: Stop container with timeout",
+          "url": "https://docs.docker.com/reference/cli/docker/container/stop/#timeout"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A web app in a container writes its log only to `/var/log/app.log`. What does `docker logs` show for that container?",
+      "options": [
+        "The contents of /var/log/app.log, which Docker follows by default",
+        "The file's contents, but only once the container has stopped",
+        "Nothing from that file: it shows the main process's stdout and stderr",
+        "Every file under /var/log, which Docker collects from each running container"
+      ],
+      "correct": [2],
+      "explanation": "**`docker logs`** shows what the container's main process writes to **stdout and stderr**; it never reads files inside the container. Log to the standard streams, or link the file to them: the official `nginx` image does exactly that, with `access.log` linked to `/dev/stdout` and `error.log` to `/dev/stderr`.",
+      "difficulty": "medium",
+      "tags": ["runtime"],
+      "references": [
+        {
+          "title": "View container logs",
+          "url": "https://docs.docker.com/engine/logging/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A container named `web` is running. Which command opens a shell inside that same container?",
+      "options": [
+        "docker run -it web sh",
+        "docker attach web sh",
+        "docker exec -it web sh",
+        "docker start -i web sh"
+      ],
+      "correct": [2],
+      "explanation": "**`docker exec`** starts an extra process in a container that is already running, here an interactive shell. `docker run` always creates a **new** container, and would look for an image called `web`. `docker attach` connects your terminal to the main process's streams and takes no command, and `docker start` restarts a stopped container.",
+      "difficulty": "easy",
+      "tags": ["runtime"],
+      "references": [
+        {
+          "title": "docker container exec",
+          "url": "https://docs.docker.com/reference/cli/docker/container/exec/"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: A file that a container writes outside any volume is still there after `docker stop` and then `docker start` on that same container.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. Files written outside volumes go to the container's **writable layer**, which belongs to the container and lasts until the container is **removed** with `docker rm` (or `--rm`). Stopping and starting keeps it. What trips people up is `docker run` again: that creates a new container with a fresh writable layer, so the file seems to vanish. Use a volume for data that must outlive the container.",
+      "difficulty": "easy",
+      "tags": ["storage"],
+      "references": [
+        {
+          "title": "Storage: Container layer basics",
+          "url": "https://docs.docker.com/engine/storage/#container-layer-basics"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "After this container exits, which of the data it wrote still exists?",
+      "code": {
+        "lang": "bash",
+        "source": "docker run --rm \\\n  -v /scratch \\\n  -v appdata:/data \\\n  alpine:3.22 sh -c 'echo x > /scratch/a; echo y > /data/b'"
+      },
+      "options": [
+        "Both volumes and their files, because --rm never removes volumes",
+        "Neither, because --rm removes every volume the container mounted",
+        "Only the appdata volume, and it's empty, since volume writes are discarded on exit",
+        "Only the appdata volume, holding b; the anonymous /scratch volume is removed"
+      ],
+      "correct": [3],
+      "explanation": "`--rm` removes the container and its **anonymous volumes** (those created from a bare container path such as `-v /scratch`), as `docker rm -v` would. **Named volumes** such as `appdata` are never removed with a container: they persist until you delete them with `docker volume rm`. Without `--rm`, both volumes would survive `docker rm`.",
+      "difficulty": "hard",
+      "tags": ["storage"],
+      "references": [
+        {
+          "title": "docker container run: Clean up (--rm)",
+          "url": "https://docs.docker.com/reference/cli/docker/container/run/#rm"
+        },
+        {
+          "title": "Volumes: Named and anonymous volumes",
+          "url": "https://docs.docker.com/engine/storage/volumes/#named-and-anonymous-volumes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The volume `site` doesn't exist yet, and `./empty` is an empty directory on the host. What do the two `ls` commands print?",
+      "code": {
+        "lang": "bash",
+        "source": "docker run --rm -v site:/usr/share/nginx/html nginx:alpine \\\n  ls /usr/share/nginx/html\n\ndocker run --rm -v \"$PWD/empty\":/usr/share/nginx/html nginx:alpine \\\n  ls /usr/share/nginx/html"
+      },
+      "options": [
+        "The first prints 50x.html and index.html; the second prints nothing",
+        "Both print 50x.html and index.html",
+        "The first prints nothing; the second prints 50x.html and index.html",
+        "Both print nothing, because a mount always hides what the image had there"
+      ],
+      "correct": [0],
+      "explanation": "When an **empty volume** is mounted over a directory that has files in the image, Docker **copies those files into the volume** first (turn this off with `volume-nocopy`). A **bind mount** never copies: it **obscures** the image's directory, so the container sees the empty host folder. That is why bind-mounting a project folder over `/app` hides the `node_modules` the image installed there.",
+      "difficulty": "hard",
+      "tags": ["storage"],
+      "references": [
+        {
+          "title": "Volumes: Mounting a volume over existing data",
+          "url": "https://docs.docker.com/engine/storage/volumes/#mounting-a-volume-over-existing-data"
+        },
+        {
+          "title": "Bind mounts: Bind-mounting over existing data",
+          "url": "https://docs.docker.com/engine/storage/bind-mounts/#bind-mounting-over-existing-data"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A container decrypts a key into a scratch directory. The key must never be written to the writable layer or a volume on disk, and it should vanish when the container stops. Which mount fits?",
+      "options": [
+        "A named volume",
+        "A tmpfs mount",
+        "An anonymous volume",
+        "A bind mount of the host's /tmp"
+      ],
+      "correct": [1],
+      "explanation": "A **tmpfs mount** lives in the **host's memory**: nothing goes to the container's writable layer or to a volume, and its contents are discarded when the container stops (`docker run --tmpfs /path`, Linux only). Named and anonymous volumes are stored on disk and outlive the container, and a bind mount of `/tmp` writes to the host's own filesystem. tmpfs data can still reach swap, and it counts against the container's memory limit.",
+      "difficulty": "medium",
+      "tags": ["storage", "security"],
+      "references": [
+        {
+          "title": "tmpfs mounts",
+          "url": "https://docs.docker.com/engine/storage/tmpfs/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these `docker run` options give the container a bind mount of a host directory? Select all that apply.",
+      "options": [
+        "-v /home/ada/src:/app/src",
+        "--mount type=bind,src=/home/ada/src,dst=/app/src",
+        "-v src:/app/src",
+        "--tmpfs /app/src",
+        "--mount type=volume,src=src,dst=/app/src"
+      ],
+      "correct": [0, 1],
+      "explanation": "With `-v`, a first field that is a **host path** (starting with `/`) makes a **bind mount**, while a plain name such as `src` names a Docker **volume**, which Docker creates if needed. `--mount` spells the choice out with `type=bind` or `type=volume`, which makes it the more explicit syntax. `--tmpfs` mounts memory-backed storage, not a host directory.",
+      "difficulty": "medium",
+      "tags": ["storage"],
+      "references": [
+        {
+          "title": "Bind mounts: Options for --volume",
+          "url": "https://docs.docker.com/engine/storage/bind-mounts/#options-for---volume"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An image is built from this Dockerfile and started with `docker run -d --name web site`. Which statement about port 80 is true?",
+      "code": {
+        "lang": "dockerfile",
+        "source": "FROM nginx:alpine\nCOPY site/ /usr/share/nginx/html/\nEXPOSE 80"
+      },
+      "options": [
+        "No port is published; EXPOSE only records that the app listens on port 80",
+        "Port 80 is published on every host interface, because of the EXPOSE line",
+        "Port 80 is published on 127.0.0.1 only, so just the host can reach it",
+        "Port 80 is published on a random high host port, as with docker run -P"
+      ],
+      "correct": [0],
+      "explanation": "**`EXPOSE` doesn't publish anything**: it is metadata telling whoever runs the image which ports the app uses. To make the port reachable from outside the host, publish it at run time with `-p` (for example `-p 8080:80`), or with `-P`, which maps every exposed port to a random high port on the host.",
+      "difficulty": "easy",
+      "tags": ["networking"],
+      "references": [
+        {
+          "title": "Dockerfile reference: EXPOSE",
+          "url": "https://docs.docker.com/reference/dockerfile/#expose"
+        },
+        {
+          "title": "Port publishing and mapping",
+          "url": "https://docs.docker.com/engine/network/port-publishing/#publishing-ports"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The app in an image listens on port 3000. After `docker run -d -p 8080:3000 app`, which URL opens it in a browser on the Docker host?",
+      "options": [
+        "http://localhost:3000",
+        "http://localhost:80",
+        "http://localhost:3000/8080",
+        "http://localhost:8080"
+      ],
+      "correct": [3],
+      "explanation": "A `-p` mapping is **`host:container`**: `-p 8080:3000` forwards port 8080 on the host to port 3000 inside the container, so the browser uses 8080. Port 3000 exists only inside the container's network namespace. Prefix an address, as in `-p 127.0.0.1:8080:3000`, to accept connections from the host alone.",
+      "difficulty": "easy",
+      "tags": ["networking", "runtime"],
+      "references": [
+        {
+          "title": "Port publishing and mapping",
+          "url": "https://docs.docker.com/engine/network/port-publishing/#publishing-ports"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Two containers started with plain `docker run`, without `--network`, can't reach each other by container name, but they can once both join a network made with `docker network create`.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. Containers without `--network` join the **default bridge**, which has no name resolution: they can reach each other only by IP address (or the legacy `--link`). A **user-defined bridge** network runs Docker's embedded DNS, so containers on it resolve each other by **name** or alias. Compose relies on the same thing: it creates a network for each project, which is how services reach each other by service name.",
+      "difficulty": "medium",
+      "tags": ["networking"],
+      "references": [
+        {
+          "title": "Bridge network driver: Differences between user-defined bridges and the default bridge",
+          "url": "https://docs.docker.com/engine/network/drivers/bridge/#differences-between-user-defined-bridges-and-the-default-bridge"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Both containers are on the `shop` network. Which URL should the second command use to reach nginx in `api`?",
+      "code": {
+        "lang": "bash",
+        "source": "docker network create shop\ndocker run -d --name api --network shop -p 4180:80 nginx:alpine\ndocker run --rm --network shop alpine:3.22 wget -qO- <URL>"
+      },
+      "options": [
+        "http://api:4180/",
+        "http://api:80/",
+        "http://localhost:4180/",
+        "http://shop:80/"
+      ],
+      "correct": [1],
+      "explanation": "Containers on the same network talk to each other's **container ports** directly, by name, so it's `api:80`. The published port 4180 is opened **on the host**, for clients outside Docker; nothing listens on 4180 at `api`'s own address, so `api:4180` is refused. Inside a container, `localhost` is that container itself, and `shop` is a network, not a host name.",
+      "difficulty": "hard",
+      "tags": ["networking"],
+      "references": [
+        {
+          "title": "Bridge network driver: Differences between user-defined bridges and the default bridge",
+          "url": "https://docs.docker.com/engine/network/drivers/bridge/#differences-between-user-defined-bridges-and-the-default-bridge"
+        },
+        {
+          "title": "Port publishing and mapping",
+          "url": "https://docs.docker.com/engine/network/port-publishing/#publishing-ports"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With this `compose.yaml`, the API often crashes on startup with \"connection refused\" from `db`. Why?",
+      "code": {
+        "lang": "yaml",
+        "source": "services:\n  db:\n    image: postgres:18\n  api:\n    build: .\n    depends_on:\n      - db"
+      },
+      "options": [
+        "docker compose up ignores depends_on, which applies only to docker compose run",
+        "api and db sit on separate networks unless each service lists the same networks key",
+        "Compose waits for the db container to run, not for Postgres to accept connections",
+        "depends_on starts both containers together and only orders their shutdown"
+      ],
+      "correct": [2],
+      "explanation": "Short-syntax **`depends_on`** controls **order only**: Compose starts `db` first and starts `api` as soon as the `db` container is running, while Postgres may still be initializing. To wait for readiness, give `db` a `healthcheck` and use `condition: service_healthy`, and keep retrying connections in the app anyway. All services in a project share its default network, so no `networks` key is needed.",
+      "difficulty": "medium",
+      "tags": ["compose"],
+      "references": [
+        {
+          "title": "Control startup and shutdown order in Compose",
+          "url": "https://docs.docker.com/compose/how-tos/startup-order/"
+        },
+        {
+          "title": "Workload specification: depends_on",
+          "url": "https://docs.docker.com/reference/compose-file/workload-spec/#depends_on"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The `db` health check keeps failing until `db` is marked unhealthy. What does `docker compose up -d` do with this file?",
+      "code": {
+        "lang": "yaml",
+        "source": "services:\n  db:\n    image: postgres:18\n    healthcheck:\n      test: [\"CMD\", \"pg_isready\", \"-U\", \"postgres\"]\n      interval: 2s\n      retries: 5\n  api:\n    build: .\n    depends_on:\n      db:\n        condition: service_healthy"
+      },
+      "options": [
+        "It never starts api, and exits with a dependency-unhealthy error for db",
+        "It starts api anyway once the retries run out, printing a warning about db",
+        "It keeps waiting for db to turn healthy until you press Ctrl+C",
+        "It restarts db until the health check passes, and then starts api"
+      ],
+      "correct": [0],
+      "explanation": "With **`condition: service_healthy`**, Compose starts `api` only after `db`'s `healthcheck` reports healthy. If `db` turns **unhealthy** instead, `up` stops with `dependency failed to start: container … is unhealthy` and exit code 1, leaving `api` created but not started. Compose doesn't restart unhealthy containers on its own; that needs a restart policy or an orchestrator.",
+      "difficulty": "hard",
+      "tags": ["compose"],
+      "references": [
+        {
+          "title": "Workload specification: depends_on",
+          "url": "https://docs.docker.com/reference/compose-file/workload-spec/#depends_on"
+        },
+        {
+          "title": "Control startup and shutdown order in Compose",
+          "url": "https://docs.docker.com/compose/how-tos/startup-order/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A `.env` file next to this `compose.yaml` contains `TAG=3.22` and `API_KEY=secret123`. What does the `app` container print?",
+      "code": {
+        "lang": "yaml",
+        "source": "services:\n  app:\n    image: alpine:${TAG}\n    command: [\"sh\", \"-c\", \"echo key=[$$API_KEY]\"]"
+      },
+      "options": ["key=[secret123]", "key=[]", "key=[$API_KEY]", "key=[${API_KEY}]"],
+      "correct": [1],
+      "explanation": "Compose reads the project's **`.env` file for interpolation** in `compose.yaml`, which is why `${TAG}` becomes `alpine:3.22`. It doesn't put those variables in the container's environment, so the shell finds `API_KEY` unset (`$$` escapes the `$` so the container's shell, not Compose, expands it). To pass the variables in, add **`env_file: .env`** or list them under `environment`.",
+      "difficulty": "medium",
+      "tags": ["compose"],
+      "references": [
+        {
+          "title": "Set, use, and manage variables in a Compose file with interpolation",
+          "url": "https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/#env-file"
+        },
+        {
+          "title": "Set environment variables within your container's environment",
+          "url": "https://docs.docker.com/compose/how-tos/environment-variables/set-environment-variables/#use-the-env_file-attribute"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these does `docker compose down` remove when run with no extra flags? Select all that apply.",
+      "options": [
+        "The containers of the project's services",
+        "The default network Compose created for the project",
+        "Named volumes declared in the top-level volumes section",
+        "Images that Compose built for the services"
+      ],
+      "correct": [0, 1],
+      "explanation": "By default, **`docker compose down`** removes the services' containers and the networks Compose created, including the project's default network. **Named volumes survive**, so a database keeps its data across `down` and `up`. Add **`-v`** to remove named volumes (and anonymous ones), or `--rmi` to remove images too.",
+      "difficulty": "easy",
+      "tags": ["compose", "storage"],
+      "references": [
+        {
+          "title": "docker compose down",
+          "url": "https://docs.docker.com/reference/cli/docker/compose/down/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A service has `build: .`. You change its Dockerfile and run `docker compose up -d` again, but the container still runs the old code. Why?",
+      "options": [
+        "Compose rebuilds images only when compose.yaml itself has changed",
+        "The old container keeps running until you run docker compose restart",
+        "Compose caches each Dockerfile for 24 hours unless you pass --no-cache",
+        "Compose reuses the image it built earlier; up --build rebuilds it"
+      ],
+      "correct": [3],
+      "explanation": "`docker compose up` builds a service's image only if it **doesn't exist yet**; after that it reuses the image even when the Dockerfile or source changes. Rebuild with **`docker compose up --build`** or `docker compose build`. `restart` restarts the existing containers with the same image, so it doesn't help.",
+      "difficulty": "medium",
+      "tags": ["compose"],
+      "references": [
+        {
+          "title": "docker compose build",
+          "url": "https://docs.docker.com/reference/cli/docker/compose/build/"
+        },
+        {
+          "title": "docker compose up",
+          "url": "https://docs.docker.com/reference/cli/docker/compose/up/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these Dockerfile and runtime choices limit the damage if the app in a container is compromised? Select all that apply.",
+      "options": [
+        "Add a USER instruction so the process doesn't run as root",
+        "Use a minimal final image, so fewer tools and packages are there to abuse",
+        "Run it with --privileged, which locks down access to host devices",
+        "Tag the image latest, so the running container picks up security patches"
+      ],
+      "correct": [0, 1],
+      "explanation": "Without a `USER` instruction, containers run as **root** (`docker run --rm alpine:3.22 id` prints `uid=0(root)`), so create an unprivileged user and switch to it. A **minimal image**, such as a multi-stage final stage, leaves an attacker fewer shells, package managers and vulnerable libraries. `--privileged` does the opposite: it grants the container access to all host devices. A tag never changes a running container: patches arrive only when you rebuild and redeploy.",
+      "difficulty": "medium",
+      "tags": ["security", "dockerfile"],
+      "references": [
+        {
+          "title": "Building best practices: USER",
+          "url": "https://docs.docker.com/build/building/best-practices/#user"
+        },
+        {
+          "title": "Building best practices: Choose the right base image",
+          "url": "https://docs.docker.com/build/building/best-practices/#choose-the-right-base-image"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This image is built with `docker build --build-arg NPM_TOKEN=… .` and pushed. The `RUN` step deletes `.npmrc` in the same layer. Can someone who pulls the image recover the token?",
+      "code": {
+        "lang": "dockerfile",
+        "source": "FROM node:24-alpine\nWORKDIR /app\nARG NPM_TOKEN\nCOPY package.json package-lock.json ./\nRUN echo \"//registry.npmjs.org/:_authToken=${NPM_TOKEN}\" > .npmrc \\\n    && npm ci \\\n    && rm .npmrc"
+      },
+      "options": [
+        "Yes: docker history shows the RUN step's build arguments, token included",
+        "No: a file created and deleted within one RUN step never reaches any layer",
+        "No: ARG values are never stored in the image, which is how they differ from ENV",
+        "Yes: the deleted .npmrc can be restored from the layer that RUN produced"
+      ],
+      "correct": [0],
+      "explanation": "The file is indeed gone from the layer, but **`docker history`** lists each `RUN` with the build arguments it used: here `RUN |1 NPM_TOKEN=… /bin/sh -c …`, token in plain text. BuildKit even warns with `SecretsUsedInArgOrEnv`. Pass secrets as **build secrets** instead (`RUN --mount=type=secret,id=npm_token,env=NPM_TOKEN` with `docker build --secret id=npm_token,env=NPM_TOKEN`), which exist only while that one step runs.",
+      "difficulty": "hard",
+      "tags": ["security", "layers"],
+      "references": [
+        {
+          "title": "Build secrets",
+          "url": "https://docs.docker.com/build/building/secrets/"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,929 @@
+{
+  "version": 1,
+  "category": "algorithms",
+  "questions": [
+    {
+      "type": "multiple",
+      "prompt": "An algorithm takes exactly `f(n) = 3n² + 5n` steps on an input of size n. Which statements are true? Select all that apply.",
+      "options": [
+        "f(n) is O(n²)",
+        "f(n) is O(n³)",
+        "f(n) is Θ(n²)",
+        "f(n) is Ω(n³)",
+        "f(n) is Θ(n³)"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**Big O is only an upper bound**: f(n) ≤ c·g(n) for every large enough n. Since 3n² + 5n ≤ 4n² once n ≥ 5, f is O(n²), and any faster-growing function, such as n³, is a valid but loose upper bound too. **Θ** means the bound holds from above and below: f sits between 3n² and 4n², so it is Θ(n²) but not Θ(n³). **Ω** is a lower bound, and n³ eventually outgrows f, so f is not Ω(n³).",
+      "difficulty": "medium",
+      "tags": ["big-o"],
+      "references": [
+        {
+          "title": "Big O notation",
+          "url": "https://en.wikipedia.org/wiki/Big_O_notation#Family_of_Bachmann%E2%80%93Landau_notations"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the time complexity of `stats` on a list of n numbers?",
+      "code": {
+        "lang": "python",
+        "source": "def stats(nums):\n    total = 0\n    for x in nums:\n        total += x\n    biggest = nums[0]\n    for x in nums:\n        if x > biggest:\n            biggest = x\n    return total, biggest"
+      },
+      "options": [
+        "O(n²), because the function contains two loops",
+        "O(n), because the two passes add up to 2n steps",
+        "O(2n), which is a slower class than O(n)",
+        "O(n log n), because the second loop compares items"
+      ],
+      "correct": [1],
+      "explanation": "The loops run **one after the other**, not one inside the other, so the work is n + n = 2n steps. Big O **drops constant factors**, so 2n is O(n): doubling the input still only doubles the time. Sequential loops add their costs and nested loops multiply them, which is why two loops alone don't make a function O(n²).",
+      "difficulty": "easy",
+      "tags": ["big-o"],
+      "references": [
+        {
+          "title": "Big O notation: Multiplication by a constant",
+          "url": "https://en.wikipedia.org/wiki/Big_O_notation#Multiplication_by_a_constant"
+        },
+        {
+          "title": "Big O notation: Sum",
+          "url": "https://en.wikipedia.org/wiki/Big_O_notation#Sum"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the tightest Big O bound on the running time of `count_steps(n)`?",
+      "code": {
+        "lang": "python",
+        "source": "def count_steps(n):\n    steps = 0\n    for i in range(n):\n        j = n\n        while j > 1:\n            j //= 2\n            steps += 1\n    return steps"
+      },
+      "options": ["O(n²)", "O(n log n)", "O(log n)", "O(n)"],
+      "correct": [1],
+      "explanation": "The outer loop runs n times. The inner loop **halves `j`** on every pass, so it runs about log₂ n times, and it does so for every `i`. n × log n gives **O(n log n)**: for n = 16,000 the function counts 208,000 steps, nowhere near the 256 million of a quadratic loop. O(n²) is still a valid upper bound, just not a tight one: nested loops only multiply out to n² when both of them run about n times.",
+      "difficulty": "medium",
+      "tags": ["big-o"],
+      "references": [
+        {
+          "title": "Time complexity: Quasilinear time",
+          "url": "https://en.wikipedia.org/wiki/Time_complexity#Quasilinear_time"
+        },
+        {
+          "title": "Time complexity: Logarithmic time",
+          "url": "https://en.wikipedia.org/wiki/Time_complexity#Logarithmic_time"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the time complexity of `count_pairs` on a list of n items?",
+      "code": {
+        "lang": "python",
+        "source": "def count_pairs(items):\n    pairs = 0\n    n = len(items)\n    for i in range(n):\n        for j in range(i + 1, n):\n            if items[i] == items[j]:\n                pairs += 1\n    return pairs"
+      },
+      "options": [
+        "O(n log n), because the inner loop gets shorter each time",
+        "O(n), because each pair of items is compared only once",
+        "O(n²), because it makes about n²/2 comparisons",
+        "O(n²/2), which is a faster class than O(n²)"
+      ],
+      "correct": [2],
+      "explanation": "The inner loop runs n−1, n−2, …, 1, 0 times, which adds up to **n(n−1)/2** comparisons. That is still a quadratic polynomial, and dropping the ½ and the lower-order term leaves **O(n²)**. A shrinking inner loop gives O(n log n) only when it shrinks geometrically, by halving, not by one step at a time.",
+      "difficulty": "easy",
+      "tags": ["big-o"],
+      "references": [
+        {
+          "title": "Big O notation: Multiplication by a constant",
+          "url": "https://en.wikipedia.org/wiki/Big_O_notation#Multiplication_by_a_constant"
+        },
+        {
+          "title": "Time complexity: Polynomial time",
+          "url": "https://en.wikipedia.org/wiki/Time_complexity#Polynomial_time"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The outer loop of `work` runs about log₂ n times, and its inner loop runs up to n times. What is the tightest Big O bound on the running time of `work(n)`?",
+      "code": {
+        "lang": "python",
+        "source": "def work(n):\n    steps = 0\n    i = 1\n    while i < n:\n        for _ in range(i):\n            steps += 1\n        i *= 2\n    return steps"
+      },
+      "options": ["O(n log n)", "O(log n)", "O(n²)", "O(n)"],
+      "correct": [3],
+      "explanation": "The inner loop runs i times, and i takes the values 1, 2, 4, … while it stays below n. That **geometric series** adds up to less than 2n (1 + 2 + 4 + … + 2ᵏ = 2ᵏ⁺¹ − 1), so the total is **O(n)**: for n = 16,000 the function counts 16,383 steps. Multiplying the number of outer passes by the longest inner pass, log n × n, gives a true but loose upper bound; the tight bound comes from adding up what each pass really does.",
+      "difficulty": "hard",
+      "tags": ["big-o"],
+      "references": [
+        {
+          "title": "Time complexity: Linear time",
+          "url": "https://en.wikipedia.org/wiki/Time_complexity#Linear_time"
+        },
+        {
+          "title": "Big O notation: Sum",
+          "url": "https://en.wikipedia.org/wiki/Big_O_notation#Sum"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Called as `find(xs, t, 0, len(xs) - 1)` on a sorted list of n items, how much extra memory does this function use in CPython in the worst case?",
+      "code": {
+        "lang": "python",
+        "source": "def find(xs, target, lo, hi):\n    if lo > hi:\n        return -1\n    mid = (lo + hi) // 2\n    if xs[mid] == target:\n        return mid\n    if xs[mid] < target:\n        return find(xs, target, mid + 1, hi)\n    return find(xs, target, lo, mid - 1)"
+      },
+      "options": [
+        "O(log n), one stack frame per pending call",
+        "O(1), because it never copies the list",
+        "O(n), because each call holds its own slice of the list",
+        "O(n log n), because every level stores its own bounds"
+      ],
+      "correct": [0],
+      "explanation": "It passes indices instead of slices, so no list is copied, but each call waits for the one it makes to return, and **every pending call keeps a stack frame**. The range halves on each call, so at most about log₂ n frames are alive at once: **O(log n) space**. A `while lo <= hi` loop that updates two variables does the same search in O(1) extra space.",
+      "difficulty": "hard",
+      "tags": ["big-o", "recursion", "searching"],
+      "references": [
+        {
+          "title": "Binary search: Space complexity",
+          "url": "https://en.wikipedia.org/wiki/Binary_search#Space_complexity"
+        },
+        {
+          "title": "Recursion (computer science): Stack space",
+          "url": "https://en.wikipedia.org/wiki/Recursion_(computer_science)#Stack_space"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`bits` is a binary counter stored lowest bit first, starting at all zeros. A single call can flip every bit. Over n calls, what is the tightest bound on the **amortized** cost of one call?",
+      "code": {
+        "lang": "python",
+        "source": "def increment(bits):\n    i = 0\n    while i < len(bits) and bits[i] == 1:\n        bits[i] = 0\n        i += 1\n    if i < len(bits):\n        bits[i] = 1"
+      },
+      "options": [
+        "O(log n), the cost of the worst call so far",
+        "O(n), since later calls flip more bits than early ones",
+        "O(1), since n calls flip fewer than 2n bits in all",
+        "O(√n), since long carries become rarer as it grows"
+      ],
+      "correct": [2],
+      "explanation": "**Amortized cost** is the total cost of a sequence of operations divided by their number. Bit 0 flips on every call, bit 1 on every second call, bit 2 on every fourth, and so on, so n calls flip fewer than n + n/2 + n/4 + … = 2n bits: **O(1) per call, amortized**. A single unlucky call, such as the one that turns 0111 into 1000, still costs O(log n); amortized analysis bounds the whole sequence, not each call.",
+      "difficulty": "hard",
+      "tags": ["big-o"],
+      "references": [
+        {
+          "title": "Potential method: Binary counter",
+          "url": "https://en.wikipedia.org/wiki/Potential_method#Binary_counter"
+        },
+        {
+          "title": "Amortized analysis",
+          "url": "https://en.wikipedia.org/wiki/Amortized_analysis"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: an O(n) algorithm is faster than an O(n²) algorithm for every input size n.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "Big O describes **growth rate** as n gets large, and it hides constant factors and lower-order terms. An algorithm that takes 1,000n steps is slower than one that takes n² steps for every n below 1,000; the linear one only wins once n is large enough. That's why simple quadratic sorts such as insertion sort are still used for very small arrays inside faster hybrid sorts.",
+      "difficulty": "easy",
+      "tags": ["big-o"],
+      "references": [
+        {
+          "title": "Big O notation",
+          "url": "https://en.wikipedia.org/wiki/Big_O_notation#Family_of_Bachmann%E2%80%93Landau_notations"
+        },
+        {
+          "title": "Insertion sort",
+          "url": "https://en.wikipedia.org/wiki/Insertion_sort"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Binary search over a collection should take O(log n) time. Which conditions does that require? Select all that apply.",
+      "options": [
+        "The items are sorted by the same order the search compares with",
+        "Any item can be read by its index in constant time",
+        "The items contain no duplicates",
+        "The number of items is a power of two",
+        "Every item is hashable"
+      ],
+      "correct": [0, 1],
+      "explanation": "Binary search throws away half the remaining range after each comparison, which is only valid if the items are **sorted** by the order the comparisons use. It also jumps straight to the middle element, which needs **random access**: on a linked list, reaching the middle costs O(n), so the comparisons stay O(log n) but the walking doesn't. Duplicates are fine (they only decide which match is found), any length works, and hashing is what hash tables need, not binary search.",
+      "difficulty": "easy",
+      "tags": ["searching"],
+      "references": [
+        {
+          "title": "Binary search",
+          "url": "https://en.wikipedia.org/wiki/Binary_search"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This binary search returns -1 for some targets that are in the list. Which call shows the bug?",
+      "code": {
+        "lang": "python",
+        "source": "def search(xs, target):\n    lo, hi = 0, len(xs) - 1\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if xs[mid] == target:\n            return mid\n        if xs[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid - 1\n    return -1"
+      },
+      "options": [
+        "search([1, 3, 5], 3)",
+        "search([1, 3, 5, 7], 5)",
+        "search([5], 5)",
+        "search([], 5)"
+      ],
+      "correct": [2],
+      "explanation": "With `hi = len(xs) - 1`, the range `lo..hi` is **inclusive**, so a range where `lo == hi` still holds one candidate. `while lo < hi` stops before checking it, and `search([5], 5)` never enters the loop at all. The fix is `while lo <= hi`. The first two calls hit their target at a `mid` before the range shrinks to one item, and -1 is the right answer for an empty list.",
+      "difficulty": "medium",
+      "tags": ["searching"],
+      "references": [
+        {
+          "title": "Binary search: Implementation issues",
+          "url": "https://en.wikipedia.org/wiki/Binary_search#Implementation_issues"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "from bisect import bisect_left, bisect_right\n\nxs = [1, 2, 2, 2, 3]\nprint(bisect_left(xs, 2), bisect_right(xs, 2))"
+      },
+      "options": ["1 4", "1 3", "2 2", "0 4"],
+      "correct": [0],
+      "explanation": "Both functions return an **insertion point** that keeps the list sorted. `bisect_left` returns the position before any items equal to `x` (index 1), and `bisect_right` the position just after them (index 4), not the index of the last 2. Their difference, 3, is how many 2s the list holds. To test membership, take `i = bisect_left(xs, x)` and check `i < len(xs) and xs[i] == x`.",
+      "difficulty": "medium",
+      "tags": ["searching"],
+      "references": [
+        {
+          "title": "bisect — Array bisection algorithm",
+          "url": "https://docs.python.org/3/library/bisect.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You need to check, just once, whether a value appears in an unsorted list of a million numbers. Which approach gives a correct answer with the least work?",
+      "options": [
+        "Sort the list first, so the search itself is only O(log n)",
+        "Binary search the list as it is, which takes O(log n)",
+        "Sort it, then binary search, for O(n log n) in total",
+        "Scan the items in order, which takes O(n) in total"
+      ],
+      "correct": [3],
+      "explanation": "Binary search needs sorted input, and **sorting costs O(n log n)**, more than the O(n) of checking every item once. Sorting (or building a set) pays off only when the same data is searched many times, so its cost is spread over all the lookups. Binary search on unsorted data is fast but wrong: it can miss values that are there.",
+      "difficulty": "easy",
+      "tags": ["searching"],
+      "references": [
+        {
+          "title": "Linear search: Application",
+          "url": "https://en.wikipedia.org/wiki/Linear_search#Application"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A list of orders, already sorted by time, is sorted again by customer. Which algorithms, as usually implemented, keep each customer's orders in time order? Select all that apply.",
+      "options": [
+        "Merge sort",
+        "Heap sort",
+        "Insertion sort",
+        "In-place quicksort",
+        "Selection sort"
+      ],
+      "correct": [0, 2],
+      "explanation": "Keeping items with equal keys in their original order is called **stability**. Merge sort takes from the left half on ties, and insertion sort never moves an item past an equal one, so both are stable. Heap sort, the usual in-place quicksort partitions and swap-based selection sort move items long distances by swapping, which can carry one order past another with the same customer. JavaScript's `Array.prototype.sort`, for example, has been required to be stable since ES2019.",
+      "difficulty": "medium",
+      "tags": ["sorting"],
+      "references": [
+        {
+          "title": "Sorting algorithm: Stability",
+          "url": "https://en.wikipedia.org/wiki/Sorting_algorithm#Stability"
+        },
+        {
+          "title": "Array.prototype.sort()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/sort#sort_stability"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How many comparisons does this quicksort make on a list of n items that is already sorted?",
+      "code": {
+        "lang": "python",
+        "source": "def quicksort(xs):\n    if len(xs) <= 1:\n        return xs\n    pivot = xs[0]\n    smaller = [x for x in xs[1:] if x < pivot]\n    larger = [x for x in xs[1:] if x >= pivot]\n    return quicksort(smaller) + [pivot] + quicksort(larger)"
+      },
+      "options": [
+        "On the order of n log n, the same as on shuffled input",
+        "On the order of n, since no item ever has to move at all",
+        "On the order of n², since each call removes only the pivot",
+        "On the order of log n, since every pivot is already in its final place"
+      ],
+      "correct": [2],
+      "explanation": "With the first item as the pivot, a sorted list puts **everything in `larger`** and nothing in `smaller`, so each call removes only one item. The calls handle n, n−1, n−2, … items, and adding up their linear scans gives **Θ(n²)**, quicksort's worst case; on shuffled input the splits are balanced on average and it takes O(n log n). The recursion also goes n levels deep, so in CPython sorting 2,000 already sorted items raises `RecursionError`. A random or median-of-three pivot avoids this.",
+      "difficulty": "medium",
+      "tags": ["sorting"],
+      "references": [
+        {
+          "title": "Quicksort: Worst-case analysis",
+          "url": "https://en.wikipedia.org/wiki/Quicksort#Worst-case_analysis"
+        },
+        {
+          "title": "Quicksort: Choice of pivot",
+          "url": "https://en.wikipedia.org/wiki/Quicksort#Choice_of_pivot"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What extra memory does a standard top-down merge sort of an array need, beyond the input itself?",
+      "options": [
+        "O(1), because it sorts in place like heap sort",
+        "O(n), for the buffer used to merge two halves",
+        "O(log n), only for the recursion stack",
+        "O(n log n), for a full copy at every level"
+      ],
+      "correct": [1],
+      "explanation": "Merging two sorted halves of an array needs a **temporary buffer** of up to n items, so array merge sort uses **O(n) auxiliary space**, plus O(log n) for the recursion. That's the price of its guaranteed O(n log n) time and its stability. Heap sort sorts in place with O(1) extra memory but isn't stable, and merge sort on a linked list can relink nodes instead of copying them.",
+      "difficulty": "easy",
+      "tags": ["sorting"],
+      "references": [
+        {
+          "title": "Merge sort",
+          "url": "https://en.wikipedia.org/wiki/Merge_sort"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why must every comparison-based sort make Ω(n log n) comparisons in the worst case?",
+      "options": [
+        "Each item must be moved about log n times before it reaches its final position",
+        "There are n! possible orders, and each yes/no comparison can at best halve them",
+        "Recursion needs log n levels, and every one of those levels has to compare all n items",
+        "The result must be checked, and checking that n items are in order takes n log n"
+      ],
+      "correct": [1],
+      "explanation": "Sorting n distinct items means telling apart **n! possible input orders**. A comparison has two outcomes, so k comparisons can distinguish at most 2ᵏ cases, and 2ᵏ ≥ n! means k ≥ log₂(n!), which grows as n log n (about 8,530 for n = 1,000). The argument doesn't depend on how an algorithm is structured, so it covers every comparison sort, recursive or not. Counting sort escapes it because it never compares two items, and checking that a list is sorted takes only n − 1 comparisons.",
+      "difficulty": "hard",
+      "tags": ["sorting", "big-o"],
+      "references": [
+        {
+          "title": "Comparison sort: Number of comparisons required to sort a list",
+          "url": "https://en.wikipedia.org/wiki/Comparison_sort#Number_of_comparisons_required_to_sort_a_list"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "For which input is this counting sort a poor choice?",
+      "code": {
+        "lang": "python",
+        "source": "def counting_sort(xs):\n    counts = [0] * (max(xs) + 1)\n    for x in xs:\n        counts[x] += 1\n    out = []\n    for value, c in enumerate(counts):\n        out.extend([value] * c)\n    return out"
+      },
+      "options": [
+        "A million test scores, each an integer from 0 to 100",
+        "Ten integers, each somewhere between 0 and a billion",
+        "A million bytes read from a file, each from 0 to 255",
+        "Fifty thousand ages that are already almost sorted"
+      ],
+      "correct": [1],
+      "explanation": "Counting sort takes **O(n + k)** time and space, where k is the range of the values; here the `counts` list has one slot per possible value up to the maximum. Ten numbers up to a billion mean allocating and scanning a billion counters to sort ten items, where a comparison sort needs a few dozen comparisons. With a million scores from 0 to 100, k is tiny and counting sort beats any O(n log n) sort. Existing order makes no difference to it.",
+      "difficulty": "medium",
+      "tags": ["sorting"],
+      "references": [
+        {
+          "title": "Counting sort",
+          "url": "https://en.wikipedia.org/wiki/Counting_sort"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: heap sort sorts an array in O(n log n) time even in its worst case, using only O(1) extra memory.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "**Heap sort** first rearranges the array into a max-heap in place, then repeatedly swaps the largest item to the end and sifts the new root down, each sift costing O(log n). No input order makes it slower, so its worst case is O(n log n), unlike quicksort's O(n²), and unlike array merge sort it needs no buffer. Its trade-offs are that it isn't stable and is usually slower than a well-tuned quicksort in practice.",
+      "difficulty": "easy",
+      "tags": ["sorting"],
+      "references": [
+        {
+          "title": "Heapsort",
+          "url": "https://en.wikipedia.org/wiki/Heapsort"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A list of 100,000 items is sorted except that a few pairs of neighbors are swapped. Which of these algorithms sorts it in O(n) time?",
+      "options": [
+        "Insertion sort",
+        "Selection sort",
+        "Heap sort",
+        "Quicksort with the first item as pivot"
+      ],
+      "correct": [0],
+      "explanation": "Insertion sort shifts each item left past the larger items before it, so its work is n plus the number of **inversions** (out-of-order pairs). A nearly sorted list has few inversions, so it runs in about O(n), and on a fully sorted list it makes n − 1 comparisons. Selection sort scans the whole unsorted part for every position, O(n²) whatever the input, heap sort stays O(n log n), which is not O(n), and a first-item pivot sends quicksort to its O(n²) worst case on sorted data.",
+      "difficulty": "medium",
+      "tags": ["sorting"],
+      "references": [
+        {
+          "title": "Insertion sort: Best, worst, and average cases",
+          "url": "https://en.wikipedia.org/wiki/Insertion_sort#Best,_worst,_and_average_cases"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this log?",
+      "code": {
+        "lang": "ts",
+        "source": "const nums = [10, 9, 1, 100];\nnums.sort();\nconsole.log(nums);"
+      },
+      "options": ["[1, 9, 10, 100]", "[1, 10, 100, 9]", "[100, 10, 9, 1]", "[10, 9, 1, 100]"],
+      "correct": [1],
+      "explanation": "Without a compare function, `sort` **converts the elements to strings** and compares them by UTF-16 code units, so \"10\" and \"100\" come before \"9\", just as \"ab\" comes before \"b\". It sorts in place, so `nums` itself changes. For numbers, pass a comparator: `nums.sort((a, b) => a - b)` gives `[1, 9, 10, 100]`.",
+      "difficulty": "easy",
+      "tags": ["sorting"],
+      "references": [
+        {
+          "title": "Array.prototype.sort()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/sort"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this runs in CPython?",
+      "code": {
+        "lang": "python",
+        "source": "def countdown(n):\n    print(n)\n    countdown(n - 1)\n\n\ncountdown(3)"
+      },
+      "options": [
+        "It prints 3, 2, 1 and stops when n reaches 0",
+        "It keeps printing numbers forever, since nothing ever stops it",
+        "It raises RecursionError before printing anything",
+        "It prints 3, 2, 1, 0, -1, … until it raises RecursionError"
+      ],
+      "correct": [3],
+      "explanation": "Nothing in the function ends the recursion: it needs a **base case** such as `if n == 0: return` before the recursive call. Every call adds a frame to the call stack, and CPython caps the depth (1,000 by default; see `sys.getrecursionlimit()`), so after roughly a thousand lines of output it raises `RecursionError` instead of running forever.",
+      "difficulty": "easy",
+      "tags": ["recursion"],
+      "references": [
+        {
+          "title": "Recursion (computer science): Base case",
+          "url": "https://en.wikipedia.org/wiki/Recursion_(computer_science)#Base_case"
+        },
+        {
+          "title": "Built-in Exceptions: RecursionError",
+          "url": "https://docs.python.org/3/builtins/exceptions.html#RecursionError"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: the recursive call here is a tail call, so CPython reuses the stack frame and this prints 50005000.",
+      "code": {
+        "lang": "python",
+        "source": "def total(n, acc=0):\n    if n == 0:\n        return acc\n    return total(n - 1, acc + n)\n\n\nprint(total(10_000))"
+      },
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "The call is in **tail position**: nothing is left to do after it returns. Some languages turn such calls into jumps, but **CPython doesn't eliminate tail calls**, so every call keeps its own frame, and 10,000 nested calls exceed the default recursion limit of 1,000 and raise `RecursionError`. In Python, write this as a loop. The \"tail-calling interpreter\" added in Python 3.14 concerns how CPython dispatches its own bytecode, not calls in your code.",
+      "difficulty": "medium",
+      "tags": ["recursion"],
+      "references": [
+        {
+          "title": "Tail call: Language support",
+          "url": "https://en.wikipedia.org/wiki/Tail_call#Language_support"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "from functools import cache\n\ncalls = 0\n\n\n@cache\ndef fib(n):\n    global calls\n    calls += 1\n    return n if n < 2 else fib(n - 1) + fib(n - 2)\n\n\nfib(30)\nprint(calls)"
+      },
+      "options": ["30", "2692537", "31", "59"],
+      "correct": [2],
+      "explanation": "`functools.cache` stores each result keyed by its arguments, so the body runs **once per distinct `n`**: fib(30) down to fib(0) is 31 values. Every repeated call, such as the second fib(28), is answered by a dictionary lookup that never reaches `calls += 1`. Without the decorator, the body runs 2,692,537 times, because both branches keep recomputing the same smaller values.",
+      "difficulty": "medium",
+      "tags": ["recursion", "dynamic-programming"],
+      "references": [
+        {
+          "title": "functools.cache",
+          "url": "https://docs.python.org/3/library/functools.html#functools.cache"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "def show(n):\n    if n == 0:\n        return\n    show(n - 1)\n    print(n, end=\" \")\n\n\nshow(3)"
+      },
+      "options": ["3 2 1", "1 2 3", "3 2 1 0", "0 1 2 3"],
+      "correct": [1],
+      "explanation": "Each call **recurses before it prints**, so show(3) waits on show(2), which waits on show(1), which waits on show(0), the base case that returns without printing. The prints run as the stack **unwinds**, innermost call first: 1, 2, 3. With `print` above the recursive call, each call would print on the way down instead, giving 3 2 1.",
+      "difficulty": "easy",
+      "tags": ["recursion"],
+      "references": [
+        {
+          "title": "Recursion (computer science): Order of execution",
+          "url": "https://en.wikipedia.org/wiki/Recursion_(computer_science)#Order_of_execution"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A recursive function that walks a linked list raises `RecursionError` in CPython once the list passes about 1,000 nodes, and lists can grow to millions of nodes. Which fix is the most robust?",
+      "options": [
+        "Call sys.setrecursionlimit(200_000) and keep the recursion",
+        "Add functools.cache so repeated calls skip the recursion",
+        "Restructure the function so its recursive call is a tail call",
+        "Rewrite the walk as a loop that tracks the current node"
+      ],
+      "correct": [3],
+      "explanation": "A **loop** keeps its state in a variable (or, for trees, in an explicit stack on the heap), so its depth isn't limited at all. Raising the recursion limit only moves the wall to the next number, here 200,000 nodes, keeps a frame alive per node, and the `sys` docs warn that a too-high limit can crash the interpreter. Caching doesn't help because each node is visited once, and CPython doesn't optimize tail calls, so restructuring alone doesn't reduce the depth.",
+      "difficulty": "hard",
+      "tags": ["recursion"],
+      "references": [
+        {
+          "title": "sys.setrecursionlimit",
+          "url": "https://docs.python.org/3/library/sys.html#sys.setrecursionlimit"
+        },
+        {
+          "title": "Recursion (computer science): Stack space",
+          "url": "https://en.wikipedia.org/wiki/Recursion_(computer_science)#Stack_space"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Breadth-first search visits nodes in order of their distance, in edges, from the start. Which structure holds the nodes that are waiting to be visited?",
+      "options": [
+        "A queue, first in, first out",
+        "A stack, last in, first out",
+        "A priority queue ordered by path cost",
+        "A hash set of the nodes seen so far"
+      ],
+      "correct": [0],
+      "explanation": "BFS takes nodes from a **FIFO queue**: the start's neighbors (distance 1) all go in before any of their neighbors (distance 2), so nodes come out level by level. Swap the queue for a stack and the same loop becomes a depth-first search. A priority queue ordered by path cost is Dijkstra's algorithm, needed when edges have different weights, and the seen set stops nodes from being queued twice but doesn't decide the order.",
+      "difficulty": "easy",
+      "tags": ["graph-traversal"],
+      "references": [
+        {
+          "title": "Breadth-first search",
+          "url": "https://en.wikipedia.org/wiki/Breadth-first_search"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "graph = {\"A\": [\"B\", \"C\"], \"B\": [\"D\"], \"C\": [\"D\"], \"D\": []}\nstack, seen, order = [\"A\"], set(), []\nwhile stack:\n    node = stack.pop()\n    if node in seen:\n        continue\n    seen.add(node)\n    order.append(node)\n    stack.extend(graph[node])\nprint(order)"
+      },
+      "options": [
+        "['A', 'B', 'C', 'D']",
+        "['A', 'B', 'D', 'C']",
+        "['A', 'C', 'B', 'D']",
+        "['A', 'C', 'D', 'B']"
+      ],
+      "correct": [3],
+      "explanation": "`stack.pop()` takes the **last** item pushed, so after A pushes B and then C, C is visited first, then C's neighbor D, and only then B, whose neighbor D is already in `seen`. That is a **depth-first** order: it follows one branch to the end before backing up. With a `deque` and `popleft()` instead, the same loop is a breadth-first search and prints `['A', 'B', 'C', 'D']`.",
+      "difficulty": "medium",
+      "tags": ["graph-traversal"],
+      "references": [
+        {
+          "title": "Depth-first search",
+          "url": "https://en.wikipedia.org/wiki/Depth-first_search"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Edge C → B has a negative weight. What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import heapq\n\n\ndef dijkstra(graph, start):\n    dist, done = {start: 0}, set()\n    heap = [(0, start)]\n    while heap:\n        d, u = heapq.heappop(heap)\n        if u in done:\n            continue\n        done.add(u)\n        for v, w in graph[u]:\n            if d + w < dist.get(v, float(\"inf\")):\n                dist[v] = d + w\n                heapq.heappush(heap, (dist[v], v))\n    return dist\n\n\ng = {\"A\": [(\"B\", 1), (\"C\", 3)], \"B\": [(\"D\", 1)], \"C\": [(\"B\", -3)], \"D\": []}\nprint(dijkstra(g, \"A\")[\"D\"])"
+      },
+      "options": ["1", "2", "0", "Nothing: the loop never ends"],
+      "correct": [1],
+      "explanation": "The cheapest path to D is A → C → B → D, costing 3 − 3 + 1 = 1. But Dijkstra's algorithm **finalizes the closest unfinished node** at each step: it expands B at distance 1 and settles D at 2 before it pops C. When C then lowers B's distance to 0, B has already been expanded, so the improvement never reaches D, and the result is 2. That greedy step is only safe when **no edge weight is negative**; Bellman–Ford handles negative edges.",
+      "difficulty": "hard",
+      "tags": ["graph-traversal"],
+      "references": [
+        {
+          "title": "Dijkstra's algorithm: Negative edge issues",
+          "url": "https://en.wikipedia.org/wiki/Dijkstra%27s_algorithm#Negative_edge_issues"
+        },
+        {
+          "title": "Bellman–Ford algorithm",
+          "url": "https://en.wikipedia.org/wiki/Bellman%E2%80%93Ford_algorithm"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "from collections import deque\n\n\ndef topo(graph):\n    indegree = {node: 0 for node in graph}\n    for node in graph:\n        for nxt in graph[node]:\n            indegree[nxt] += 1\n    queue = deque(n for n in graph if indegree[n] == 0)\n    order = []\n    while queue:\n        node = queue.popleft()\n        order.append(node)\n        for nxt in graph[node]:\n            indegree[nxt] -= 1\n            if indegree[nxt] == 0:\n                queue.append(nxt)\n    return order\n\n\nprint(topo({\"a\": [\"b\"], \"b\": [\"c\"], \"c\": [\"b\", \"d\"], \"d\": []}))"
+      },
+      "options": [
+        "['a']",
+        "['a', 'b', 'c', 'd']",
+        "['a', 'b', 'd']",
+        "Nothing: the while loop never ends"
+      ],
+      "correct": [0],
+      "explanation": "This is **Kahn's algorithm**: it repeatedly outputs a node with no remaining incoming edges. Once `a` is output, `b` still has an edge from `c`, and `c` one from `b`: they form a **cycle**, so neither ever reaches in-degree 0, and `d` waits behind `c`. The queue empties with only `['a']` in the result. An order shorter than the graph is how Kahn's algorithm reports a cycle: if `len(order) < len(graph)`, no topological order exists.",
+      "difficulty": "medium",
+      "tags": ["graph-traversal"],
+      "references": [
+        {
+          "title": "Topological sorting: Kahn's algorithm",
+          "url": "https://en.wikipedia.org/wiki/Topological_sorting#Kahn's_algorithm"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in a graph where every edge has the same positive weight, breadth-first search finds the same shortest-path distances as Dijkstra's algorithm.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "When every edge costs the same w, a path's cost is w times its number of edges, so the cheapest path is the one with the **fewest edges**, which is exactly what BFS finds. BFS does it in O(V + E) with a plain queue, while Dijkstra with a binary heap pays O(log V) per priority-queue operation for the same answer. Dijkstra is worth its cost only when edge weights differ.",
+      "difficulty": "easy",
+      "tags": ["graph-traversal"],
+      "references": [
+        {
+          "title": "Breadth-first search: Applications",
+          "url": "https://en.wikipedia.org/wiki/Breadth-first_search#Applications"
+        },
+        {
+          "title": "Dijkstra's algorithm",
+          "url": "https://en.wikipedia.org/wiki/Dijkstra%27s_algorithm"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about breadth-first search (BFS) and depth-first search (DFS) are true? Select all that apply.",
+      "options": [
+        "With an adjacency list, both run in O(V + E) time",
+        "DFS finds a cycle in a directed graph when it meets an edge to a node still on its current path",
+        "DFS finds a path with the fewest edges if it stops the first time it reaches the target",
+        "BFS uses less memory than DFS on every graph"
+      ],
+      "correct": [0, 1],
+      "explanation": "Each traversal handles every node once and looks at every edge once (twice in an undirected graph), so both are **O(V + E)**. In a directed graph, an edge back to a node that DFS hasn't finished yet, one still on the current path, closes a **cycle**; the DFS-based topological sort uses this to reject cyclic graphs. DFS reaches nodes along whichever branch it tries first, so the first path it finds can be long; only BFS guarantees the fewest edges. Neither always uses less memory: BFS holds a whole frontier, which is large on wide graphs, while DFS holds one path, which is long on deep ones.",
+      "difficulty": "hard",
+      "tags": ["graph-traversal"],
+      "references": [
+        {
+          "title": "Depth-first search",
+          "url": "https://en.wikipedia.org/wiki/Depth-first_search"
+        },
+        {
+          "title": "Topological sorting: Depth-first search",
+          "url": "https://en.wikipedia.org/wiki/Topological_sorting#Depth-first_search"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Memoization pays off when a naive recursive solution solves the same subproblem many times. Which of these have such **overlapping subproblems**? Select all that apply.",
+      "options": [
+        "fib(n) computed as fib(n - 1) + fib(n - 2)",
+        "Merge sort, which sorts each half separately",
+        "Counting the paths through a grid that move only right or down",
+        "Binary search, which recurses into one half",
+        "The length of the longest common subsequence of two strings"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "In Fibonacci, grid paths and LCS, different branches of the recursion reach the **same arguments** again (fib(n − 2) is needed by both fib(n) and fib(n − 1)), so caching each answer cuts exponential work down to polynomial. Merge sort's halves are disjoint and binary search makes one call per level, so no subproblem repeats: that's divide and conquer, and memoizing it would only cost memory. **Dynamic programming** applies when a problem has both overlapping subproblems and optimal substructure.",
+      "difficulty": "easy",
+      "tags": ["dynamic-programming"],
+      "references": [
+        {
+          "title": "Dynamic programming: Computer science",
+          "url": "https://en.wikipedia.org/wiki/Dynamic_programming#Computer_science"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`ways` is meant to count the ways to make an amount from the coins, ignoring order. What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "def ways(coins, amount):\n    dp = [1] + [0] * amount\n    for a in range(1, amount + 1):\n        for c in coins:\n            if c <= a:\n                dp[a] += dp[a - c]\n    return dp[amount]\n\n\nprint(ways([1, 2, 5], 5))"
+      },
+      "options": ["4", "5", "9", "3"],
+      "correct": [2],
+      "explanation": "With the amount in the outer loop, `dp[a]` tries every coin as the **last coin**, so 1+2+2, 2+1+2 and 2+2+1 are counted separately: it counts ordered sequences, and there are 9 that make 5. The 4 unordered ways (5, 2+2+1, 2+1+1+1 and 1+1+1+1+1) come from swapping the loops, coins outer: each coin is then added only after the earlier coins are done, so every combination is built in one fixed order. In a DP, the loop order is part of what a table entry means.",
+      "difficulty": "hard",
+      "tags": ["dynamic-programming"],
+      "references": [
+        {
+          "title": "Dynamic programming",
+          "url": "https://en.wikipedia.org/wiki/Dynamic_programming"
+        },
+        {
+          "title": "Change-making problem",
+          "url": "https://en.wikipedia.org/wiki/Change-making_problem"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "def lcs(a, b):\n    dp = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]\n    for i in range(1, len(a) + 1):\n        for j in range(1, len(b) + 1):\n            if a[i - 1] == b[j - 1]:\n                dp[i][j] = dp[i - 1][j - 1] + 1\n            else:\n                dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])\n    return dp[-1][-1]\n\n\nprint(lcs(\"ABCD\", \"ACBD\"))"
+      },
+      "options": ["2", "4", "1", "3"],
+      "correct": [3],
+      "explanation": "`dp[i][j]` is the length of the **longest common subsequence** of the first i characters of `a` and the first j of `b`. A match extends the diagonal entry by 1; otherwise the entry takes the better of dropping the last character of either string. \"ABCD\" and \"ACBD\" share \"ABD\" and \"ACD\", 3 characters in the same order though not adjacent, but not all four, because B and C come in opposite orders. The table has (m + 1)(n + 1) entries, so this takes O(mn) time.",
+      "difficulty": "medium",
+      "tags": ["dynamic-programming"],
+      "references": [
+        {
+          "title": "Longest common subsequence",
+          "url": "https://en.wikipedia.org/wiki/Longest_common_subsequence"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A memoized recursive function (top-down) and a loop that fills a table (bottom-up) solve the same DP problem. Which statement about them is true?",
+      "options": [
+        "Top-down solves only the subproblems the answer needs",
+        "Bottom-up always has a better time complexity than top-down",
+        "Top-down can't be used when subproblems overlap",
+        "Bottom-up has to recurse, so it can hit the recursion limit"
+      ],
+      "correct": [0],
+      "explanation": "**Top-down** starts from the question and recurses, so it computes only the subproblems it actually reaches, at the cost of recursion depth (a `RecursionError` risk in Python) and call overhead. **Bottom-up** fills the table with loops, in an order where each entry's dependencies come first, and may compute entries the answer never uses. Both solve each subproblem once, so their asymptotic time is usually the same.",
+      "difficulty": "medium",
+      "tags": ["dynamic-programming"],
+      "references": [
+        {
+          "title": "Dynamic programming: Computer science",
+          "url": "https://en.wikipedia.org/wiki/Dynamic_programming#Computer_science"
+        },
+        {
+          "title": "Memoization",
+          "url": "https://en.wikipedia.org/wiki/Memoization"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`best` should solve the 0/1 knapsack problem: each item, given as (weight, value), can be taken at most once. What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "def best(items, capacity):\n    dp = [0] * (capacity + 1)\n    for weight, value in items:\n        for c in range(weight, capacity + 1):\n            dp[c] = max(dp[c], dp[c - weight] + value)\n    return dp[capacity]\n\n\nprint(best([(3, 4), (4, 5)], 6))"
+      },
+      "options": ["5", "9", "8", "4"],
+      "correct": [2],
+      "explanation": "The capacity loop runs **upward**, so when `dp[6]` reads `dp[3]`, that entry already includes the (3, 4) item from the same pass, and the item gets counted twice: 4 + 4 = 8. That's the answer to the unbounded knapsack problem, where items can repeat. For 0/1 knapsack, loop downward with `range(capacity, weight - 1, -1)`, so each read sees only earlier items; that prints 5, since both items together weigh 7.",
+      "difficulty": "hard",
+      "tags": ["dynamic-programming"],
+      "references": [
+        {
+          "title": "Knapsack problem",
+          "url": "https://en.wikipedia.org/wiki/Knapsack_problem#Definition"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print, and is it the best answer?",
+      "code": {
+        "lang": "python",
+        "source": "def greedy(coins, amount):\n    picked = []\n    for c in sorted(coins, reverse=True):\n        while amount >= c:\n            amount -= c\n            picked.append(c)\n    return picked\n\n\nprint(greedy([1, 3, 4], 6))"
+      },
+      "options": [
+        "[4, 1, 1], the fewest coins possible",
+        "[3, 3], because greedy finds the optimum here",
+        "[1, 1, 1, 1, 1, 1], because it starts small",
+        "[4, 1, 1], although [3, 3] uses fewer coins"
+      ],
+      "correct": [3],
+      "explanation": "A **greedy** algorithm takes the largest coin that fits at every step and never reconsiders: 4, then 1, then 1. But 3 + 3 makes 6 with two coins; taking the 4 looked best locally and ruled out the optimum. Greedy is optimal only for **canonical** coin systems, such as the US one; for arbitrary coins, finding the fewest coins needs dynamic programming.",
+      "difficulty": "medium",
+      "tags": ["techniques", "dynamic-programming"],
+      "references": [
+        {
+          "title": "Change-making problem: Greedy method",
+          "url": "https://en.wikipedia.org/wiki/Change-making_problem#Greedy_method"
+        },
+        {
+          "title": "Greedy algorithm",
+          "url": "https://en.wikipedia.org/wiki/Greedy_algorithm"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`pair_sum` looks for two numbers that add up to `target` in O(n) time. Why does it require `nums` to be sorted?",
+      "code": {
+        "lang": "python",
+        "source": "def pair_sum(nums, target):\n    lo, hi = 0, len(nums) - 1\n    while lo < hi:\n        s = nums[lo] + nums[hi]\n        if s == target:\n            return lo, hi\n        if s < target:\n            lo += 1\n        else:\n            hi -= 1\n    return None"
+      },
+      "options": [
+        "Moving lo right only raises the sum; moving hi left only lowers it",
+        "Sorted input lets it stop early, so unsorted input is only slower",
+        "Sorting puts equal numbers together, so no index is used twice",
+        "Python compares numbers faster when they are already stored in order"
+      ],
+      "correct": [0],
+      "explanation": "In a sorted list, if the sum is too small, no partner for `nums[lo]` can reach the target, since every remaining candidate is at most `nums[hi]`, so `lo` can move right for good; symmetrically, a sum that is too big rules out `nums[hi]`. Each step **discards one index safely**, giving at most n steps and O(1) space. On unsorted input that reasoning breaks and pairs get missed: `pair_sum([6, 1, 9, 3], 10)` returns `None` although 1 + 9 = 10.",
+      "difficulty": "medium",
+      "tags": ["techniques"],
+      "references": [
+        {
+          "title": "3SUM: Quadratic algorithm",
+          "url": "https://en.wikipedia.org/wiki/3SUM#Quadratic_algorithm"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The inner `while` loop sits inside a `for` loop. With set operations taking O(1) on average, what is the time complexity of `longest_unique` on a string of length n?",
+      "code": {
+        "lang": "python",
+        "source": "def longest_unique(s):\n    seen = set()\n    left = best = 0\n    for right, ch in enumerate(s):\n        while ch in seen:\n            seen.remove(s[left])\n            left += 1\n        seen.add(ch)\n        best = max(best, right - left + 1)\n    return best"
+      },
+      "options": [
+        "O(n²), since the while loop may run n times for each character",
+        "O(n log n), since the window shrinks by halves",
+        "O(n), since left only moves forward, n times at most",
+        "O(n·k), where k is the size of the alphabet"
+      ],
+      "correct": [2],
+      "explanation": "This is a **sliding window**: `right` adds each character once, and `left` drops characters from the other end. `left` never moves back, so across the whole run the `while` body executes at most n times in total, not n times per character. That's about 2n steps (with O(1) average-time set operations), so **O(n)**; for n = 100,000 it counts under 200,000 steps. Nested loops are quadratic only when the inner one can start over.",
+      "difficulty": "hard",
+      "tags": ["techniques", "big-o"],
+      "references": [
+        {
+          "title": "Amortized analysis",
+          "url": "https://en.wikipedia.org/wiki/Amortized_analysis"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A divide-and-conquer algorithm splits a problem into two or more smaller subproblems of the same kind, solves them recursively and combines the results. Which of these work that way? Select all that apply.",
+      "options": [
+        "Merge sort",
+        "Insertion sort",
+        "Quicksort",
+        "Breadth-first search",
+        "Karatsuba multiplication"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "**Merge sort** splits the array in half, sorts both halves and merges them; **quicksort** partitions around a pivot and sorts both sides; **Karatsuba** multiplies two large numbers using three multiplications of half-size numbers. Insertion sort grows a sorted prefix one item at a time and BFS expands a frontier level by level, so neither splits the work into independent parts. Binary search, with a single subproblem per step, is sometimes called divide and conquer, but decrease and conquer is the more precise name.",
+      "difficulty": "easy",
+      "tags": ["techniques", "sorting"],
+      "references": [
+        {
+          "title": "Divide-and-conquer algorithm",
+          "url": "https://en.wikipedia.org/wiki/Divide-and-conquer_algorithm"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "def combos(nums, target):\n    out = []\n\n    def go(start, path, remaining):\n        if remaining == 0:\n            out.append(path[:])\n            return\n        for i in range(start, len(nums)):\n            if nums[i] > remaining:\n                break\n            path.append(nums[i])\n            go(i, path, remaining - nums[i])\n            path.pop()\n\n    go(0, [], target)\n    return out\n\n\nprint(combos([2, 3, 5], 8))"
+      },
+      "options": [
+        "[[2, 2, 2, 2], [2, 3, 3], [3, 5]]",
+        "[[3, 5]]",
+        "[[2, 2, 2, 2], [2, 3, 3], [3, 3, 2], [3, 5], [5, 3]]",
+        "[[2, 2, 2, 2], [2, 3, 3]]"
+      ],
+      "correct": [0],
+      "explanation": "This is **backtracking**: `path` grows one number at a time, each exact sum is recorded, and `path.pop()` undoes the last choice before the next one is tried. Recursing with `i`, not `i + 1`, lets a number repeat, and starting each loop at `start` keeps every path non-decreasing, so 3 + 5 isn't found again as 5 + 3. Because `nums` is sorted, `break` **prunes** the rest of the loop as soon as one number is too big for what remains.",
+      "difficulty": "medium",
+      "tags": ["techniques", "recursion"],
+      "references": [
+        {
+          "title": "Backtracking",
+          "url": "https://en.wikipedia.org/wiki/Backtracking"
+        }
+      ]
+    }
+  ]
+}

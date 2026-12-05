@@ -1,0 +1,958 @@
+{
+  "version": 1,
+  "category": "git",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "In this session, `app.js`, a file Git already tracks, is staged and then edited again before the commit. Which version of `app.js` does the commit record?",
+      "code": {
+        "lang": "bash",
+        "source": "$ echo 'console.log(2)' > app.js\n$ git add app.js\n$ echo 'console.log(3)' > app.js\n$ git status --short\nMM app.js\n$ git commit -q -m \"Log two\""
+      },
+      "options": [
+        "The console.log(3) version, since commit reads files from the working tree",
+        "Both versions, recorded as two commits made one after the other",
+        "The console.log(2) version, the one copied into the index by git add",
+        "Neither: Git refuses to commit a file that also has unstaged edits"
+      ],
+      "correct": [2],
+      "explanation": "`git add` copies the file's content at that moment into the **index** (the staging area), and `git commit` builds the commit from the index, not from the working tree. The second edit exists only in the working tree, which is why `git status --short` shows `MM`: modified in the index, and modified again on disk. Run `git add app.js` again before committing to include it.",
+      "difficulty": "medium",
+      "tags": ["model", "basics"],
+      "references": [
+        {
+          "title": "Git - Recording Changes to the Repository",
+          "url": "https://git-scm.com/book/en/v2/Git-Basics-Recording-Changes-to-the-Repository#_staging_modified_files"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You're on `main` in a normal (not detached) state. What does this file tell you about `HEAD`?",
+      "code": {
+        "lang": "bash",
+        "source": "$ cat .git/HEAD\nref: refs/heads/main"
+      },
+      "options": [
+        "HEAD stores a full copy of the files in the latest commit on main",
+        "HEAD points to the main branch on the remote, as of the last fetch",
+        "HEAD always points at the first commit that was made on main",
+        "HEAD names the current branch, and that branch points to a commit"
+      ],
+      "correct": [3],
+      "explanation": "`HEAD` is normally a **symbolic reference**: the file holds the name of the current branch rather than a commit hash. The branch ref (`refs/heads/main`) holds the hash of its latest commit, so when you commit, Git moves `main` and `HEAD` follows along. The remote's branch is a separate ref, `refs/remotes/origin/main`.",
+      "difficulty": "easy",
+      "tags": ["model"],
+      "references": [
+        {
+          "title": "Git - Git References",
+          "url": "https://git-scm.com/book/en/v2/Git-Internals-Git-References#ref_the_ref"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You detach `HEAD` at a tag, commit an experiment, then switch back to `main`. Which statement about commit `9497c53` is true now?",
+      "code": {
+        "lang": "bash",
+        "source": "$ git switch --detach v1.0\nHEAD is now at d253370 Commit 2\n$ git add fix.txt\n$ git commit -q -m \"Try a fix\"\n$ git switch main\nWarning: you are leaving 1 commit behind, not connected to\nany of your branches:\n\n  9497c53 Try a fix\n\nIf you want to keep it by creating a new branch, this may be a good time\nto do so with:\n\n git branch <new-branch-name> 9497c53\n\nSwitched to branch 'main'"
+      },
+      "options": [
+        "It was moved onto main, the branch you switched back to",
+        "It was deleted as you left it, as detached commits are temporary",
+        "The v1.0 tag moved forward and now points at it",
+        "It still exists, and creating a branch at 9497c53 would keep it"
+      ],
+      "correct": [3],
+      "explanation": "In **detached HEAD** state, `HEAD` holds a commit hash instead of a branch name, so a new commit moves only `HEAD`: no branch advances, and tags never move by themselves. After you switch away nothing refers to the commit, but it isn't deleted. You can still reach it by hash or through `git reflog`, and `git branch <name> 9497c53` keeps it for good. Garbage collection removes unreachable commits only later, once no reflog entry protects them.",
+      "difficulty": "medium",
+      "tags": ["model", "branching"],
+      "references": [
+        {
+          "title": "Git - git-checkout Documentation",
+          "url": "https://git-scm.com/docs/git-checkout#_detached_head"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Git stores each commit as the list of changes made since its parent commit.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "Each commit is a **snapshot**: it points to a tree describing every file as it was at that moment, and files that didn't change simply point to the content already stored. The diffs that `git show` or `git log -p` print are computed on the fly by comparing two snapshots. Packfiles do delta-compress objects on disk to save space, but that's a storage detail, not the data model.",
+      "difficulty": "easy",
+      "tags": ["model"],
+      "references": [
+        {
+          "title": "Git - What is Git?",
+          "url": "https://git-scm.com/book/en/v2/Getting-Started-What-is-Git%3F#_snapshots_not_differences"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about Git's object database are true? Select all that apply.",
+      "options": [
+        "A blob stores a file's content, but not the file's name",
+        "Renaming a file without editing it makes Git store a new blob for it",
+        "A tree lists names and file modes, each pointing to a blob or another tree",
+        "A lightweight tag is an object that stores a message and points to a commit",
+        "An annotated tag is an object of its own, with a tagger, a date and a message"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "Objects are named by the hash of their content. A **blob** is only content, so a renamed but unchanged file reuses the same blob: the new **tree** lists the old blob under the new name, since trees hold the names, modes and hashes of their blobs and subtrees. An annotated tag (`git tag -a`) is a tag object with a tagger, date and message, while a lightweight tag is only a ref that holds a commit hash.",
+      "difficulty": "hard",
+      "tags": ["model", "tools"],
+      "references": [
+        {
+          "title": "Git - Git Objects",
+          "url": "https://git-scm.com/book/en/v2/Git-Internals-Git-Objects#_tree_objects"
+        },
+        {
+          "title": "Git - Tagging",
+          "url": "https://git-scm.com/book/en/v2/Git-Basics-Tagging#_annotated_tags"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "After staging an edit, why does `git diff` print nothing while `git diff --staged` shows the change?",
+      "code": {
+        "lang": "bash",
+        "source": "$ git add readme.md\n$ git diff\n$ git diff --staged\ndiff --git a/readme.md b/readme.md\nindex 7898192..422c2b7 100644\n--- a/readme.md\n+++ b/readme.md\n@@ -1 +1,2 @@\n a\n+b"
+      },
+      "options": [
+        "git diff compares the working tree with the index, and the two now match",
+        "git diff compares with the last commit, but it skips files that are staged",
+        "git diff only reports files that Git isn't tracking yet",
+        "git diff --staged reads the remote, while plain git diff stays local"
+      ],
+      "correct": [0],
+      "explanation": "Plain `git diff` shows what you could still stage: the difference between the **working tree and the index**. After `git add`, both hold the same content, so there's nothing to show. `git diff --staged` (a synonym of `--cached`) compares the index with `HEAD`, which is what the next commit would contain. Neither command talks to a remote.",
+      "difficulty": "easy",
+      "tags": ["basics"],
+      "references": [
+        {
+          "title": "Git - git-diff Documentation",
+          "url": "https://git-scm.com/docs/git-diff#_description"
+        },
+        {
+          "title": "Git - Recording Changes to the Repository",
+          "url": "https://git-scm.com/book/en/v2/Git-Basics-Recording-Changes-to-the-Repository#_git_diff_staged"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`config.local.json` was committed weeks ago. You add it to `.gitignore`, but Git still reports your edits to it. What makes Git stop tracking it while keeping your copy on disk?",
+      "code": {
+        "lang": "bash",
+        "source": "$ echo config.local.json > .gitignore\n$ git status --short\n M config.local.json\n?? .gitignore"
+      },
+      "options": [
+        "Run git add .gitignore, which reapplies the ignore rules to tracked files",
+        "Nothing more: the new rule takes effect with the next commit you make",
+        "Run git rm --cached config.local.json, then commit that change",
+        "Run git clean -X, which drops ignored files from the index only"
+      ],
+      "correct": [2],
+      "explanation": "**`.gitignore` only affects untracked files**: once a file is tracked, Git keeps reporting its changes whatever the ignore rules say. `git rm --cached` removes the file from the index but leaves it on disk; once that removal is committed, the file is untracked and the rule keeps it from being added again. `git clean -X` is something else entirely: it deletes ignored, untracked files from the working tree.",
+      "difficulty": "medium",
+      "tags": ["basics"],
+      "references": [
+        {
+          "title": "Git - gitignore Documentation",
+          "url": "https://git-scm.com/docs/gitignore#_notes"
+        },
+        {
+          "title": "Git - gitfaq Documentation",
+          "url": "https://git-scm.com/docs/gitfaq#files-in-gitignore-are-tracked"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: `git commit -a` also commits new files that you have never added with `git add`.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "`-a` automatically stages files Git already **tracks** that were modified or deleted, and then commits. A brand-new file is untracked, so it's left out until you `git add` it once; after that, `-a` picks up its later changes.",
+      "difficulty": "easy",
+      "tags": ["basics"],
+      "references": [
+        {
+          "title": "Git - git-commit Documentation",
+          "url": "https://git-scm.com/docs/git-commit#Documentation/git-commit.txt--a"
+        },
+        {
+          "title": "Git - Recording Changes to the Repository",
+          "url": "https://git-scm.com/book/en/v2/Git-Basics-Recording-Changes-to-the-Repository#_skipping_the_staging_area"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "With this `.gitignore` at the repository root, which of the listed paths does Git ignore? Select all that apply.",
+      "code": {
+        "lang": "bash",
+        "source": "$ cat .gitignore\nlogs/\n!logs/keep.log\n/build\n*.tmp\n!notes.tmp"
+      },
+      "options": ["logs/keep.log", "build/out.js", "src/build/x.js", "notes.tmp", "src/c.tmp"],
+      "correct": [0, 1, 4],
+      "explanation": "`logs/` excludes the whole directory, and **a file can't be re-included if a parent directory is excluded**: Git doesn't look inside `logs/`, so `!logs/keep.log` has no effect (`logs/*` followed by the negation would work). The leading slash anchors `/build` to the root, so `src/build/x.js` isn't matched, while `*.tmp` has no slash and matches at any depth, catching `src/c.tmp`. `!notes.tmp` works because only the file itself was excluded, not a directory above it.",
+      "difficulty": "hard",
+      "tags": ["basics"],
+      "references": [
+        {
+          "title": "Git - gitignore Documentation",
+          "url": "https://git-scm.com/docs/gitignore#_pattern_format"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `git branch feature` do in a repository whose working tree is 2 GB?",
+      "options": [
+        "Copies the working tree into a hidden folder kept for the new branch",
+        "Writes a small ref pointing at the current commit; no files are copied",
+        "Creates the branch and switches the working tree over to it right away",
+        "Duplicates every commit in the history under the new branch name"
+      ],
+      "correct": [1],
+      "explanation": "A **branch is a movable pointer** to a commit: creating one writes a ref containing the current commit's hash, so it's instant whatever the size of the repository. `git branch` doesn't switch to the new branch either; `HEAD` stays on your current branch until you switch.",
+      "difficulty": "easy",
+      "tags": ["branching"],
+      "references": [
+        {
+          "title": "Git - Branches in a Nutshell",
+          "url": "https://git-scm.com/book/en/v2/Git-Branching-Branches-in-a-Nutshell#_create_new_branch"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Git 2.23 and later, which two commands do the same thing?",
+      "options": [
+        "git switch -c feature and git checkout -b feature",
+        "git switch feature and git branch feature",
+        "git switch -c feature and git branch --move feature",
+        "git checkout feature and git restore feature"
+      ],
+      "correct": [0],
+      "explanation": "`git switch -c` (`--create`) creates a branch at the current commit and switches to it, exactly like the older **`git checkout -b`**. `git switch` and `git restore` split `checkout`'s two jobs: changing branches and restoring files. `git branch feature` only creates the branch without switching, and `git branch -m` renames one.",
+      "difficulty": "easy",
+      "tags": ["branching"],
+      "references": [
+        {
+          "title": "Git - git-switch Documentation",
+          "url": "https://git-scm.com/docs/git-switch#Documentation/git-switch.txt---createnew-branch"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`main` has no commits of its own since `feature` branched off. What did this merge do?",
+      "code": {
+        "lang": "bash",
+        "source": "$ git switch main\nSwitched to branch 'main'\n$ git merge feature\nUpdating 5d52b43..fa20715\nFast-forward\n app.txt | 2 ++\n 1 file changed, 2 insertions(+)"
+      },
+      "options": [
+        "It created a merge commit whose parents are 5d52b43 and fa20715",
+        "It copied feature's two commits onto main, giving them new hashes",
+        "It moved the main pointer forward to fa20715, creating no commit",
+        "It deleted the feature branch after moving its commits to main"
+      ],
+      "correct": [2],
+      "explanation": "When the current branch is an ancestor of the branch being merged, there's nothing to combine, so Git does a **fast-forward**: it moves `main` to `feature`'s tip and creates no commit. Both branches now point at `fa20715`, and `feature` still exists until you delete it.",
+      "difficulty": "easy",
+      "tags": ["branching", "merging"],
+      "references": [
+        {
+          "title": "Git - git-merge Documentation",
+          "url": "https://git-scm.com/docs/git-merge#_fast_forward_merge"
+        },
+        {
+          "title": "Git - Basic Branching and Merging",
+          "url": "https://git-scm.com/book/en/v2/Git-Branching-Basic-Branching-and-Merging#_basic_branching"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`notes.txt` is identical on `main` and `feature`. What happens to your uncommitted edit to it when you run the switch?",
+      "code": {
+        "lang": "bash",
+        "source": "$ git status --short\n M notes.txt\n$ git switch feature"
+      },
+      "options": [
+        "Git refuses to switch until you commit or stash the edit",
+        "The edit comes along to feature, still uncommitted",
+        "The edit is discarded, and notes.txt matches feature's version",
+        "The edit is committed to main automatically before the switch"
+      ],
+      "correct": [1],
+      "explanation": "**Switching doesn't require a clean working tree.** Git only rewrites files that differ between the two branches; `notes.txt` doesn't, so your edit stays in the working tree and you take it with you. Git refuses only when the switch would overwrite a local change, that is, when the file you edited also differs between the branches.",
+      "difficulty": "medium",
+      "tags": ["branching"],
+      "references": [
+        {
+          "title": "Git - git-switch Documentation",
+          "url": "https://git-scm.com/docs/git-switch#_description"
+        },
+        {
+          "title": "Git - Basic Branching and Merging",
+          "url": "https://git-scm.com/book/en/v2/Git-Branching-Basic-Branching-and-Merging#_basic_branching"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You're on `main`, and `exp` has no upstream branch. Why does Git refuse to delete `exp`?",
+      "code": {
+        "lang": "bash",
+        "source": "$ git branch -d exp\nerror: the branch 'exp' is not fully merged\nhint: If you are sure you want to delete it, run 'git branch -D exp'\nhint: Disable this message with \"git config set advice.forceDeleteBranch false\""
+      },
+      "options": [
+        "exp has uncommitted changes that deleting it would throw away",
+        "exp was never pushed, and Git keeps branches missing from the remote",
+        "exp is checked out in another worktree, so it can't be deleted",
+        "exp has a commit that main doesn't contain, which would be orphaned"
+      ],
+      "correct": [3],
+      "explanation": "`git branch -d` deletes a branch only if it's **fully merged**: into its upstream if it has one, otherwise into `HEAD`. `exp` holds a commit that `main` doesn't contain, and removing the only ref to it would leave it unreachable. `-D` forces the deletion. Uncommitted changes belong to the working tree, not to a branch, so they never block this, and a branch checked out elsewhere gives a different error.",
+      "difficulty": "medium",
+      "tags": ["branching"],
+      "references": [
+        {
+          "title": "Git - git-branch Documentation",
+          "url": "https://git-scm.com/docs/git-branch#Documentation/git-branch.txt--d"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`main` and `feature` have both gained commits since they split. Which three commits does a three-way merge of them compare?",
+      "options": [
+        "The tips of main and feature, and their most recent common ancestor",
+        "The tip of feature and the two commits just before it on that branch",
+        "The tip of main, the tip of feature, and the repository's first commit",
+        "The tips of main and feature, and the remote's latest commit on main"
+      ],
+      "correct": [0],
+      "explanation": "A three-way merge uses the two branch tips and their **merge base**, the best common ancestor (`git merge-base main feature` prints it). Comparing each side with the base tells Git who changed what: a region changed on one side only is taken from that side, and a region changed differently on both sides is a conflict. The remote plays no part.",
+      "difficulty": "easy",
+      "tags": ["merging"],
+      "references": [
+        {
+          "title": "Git - Basic Branching and Merging",
+          "url": "https://git-scm.com/book/en/v2/Git-Branching-Basic-Branching-and-Merging#_basic_merging"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You edited `site.conf` to keep `color=green` and deleted the conflict markers, but `git status` still lists it under Unmerged paths. What completes the merge?",
+      "code": {
+        "lang": "bash",
+        "source": "$ git merge feature\nAuto-merging site.conf\nCONFLICT (content): Merge conflict in site.conf\nAutomatic merge failed; fix conflicts and then commit the result.\n$ cat site.conf\ntitle=Shop\n<<<<<<< HEAD\ncolor=red\n=======\ncolor=green\n>>>>>>> feature\nsize=10"
+      },
+      "options": [
+        "git merge --continue right away, since the markers are gone",
+        "git restore site.conf, then git commit",
+        "git merge feature again, which now merges cleanly",
+        "git add site.conf, then git commit or git merge --continue"
+      ],
+      "correct": [3],
+      "explanation": "Git doesn't read the file to decide whether a conflict is fixed: **staging it with `git add` marks it resolved** (it would accept leftover markers too, so check first). Until then the index holds the base, ours and theirs versions of the file, and both `git merge --continue` and `git commit` refuse because of unmerged files. Once every conflicted file is staged, either one creates the merge commit.",
+      "difficulty": "medium",
+      "tags": ["merging"],
+      "references": [
+        {
+          "title": "Git - git-merge Documentation",
+          "url": "https://git-scm.com/docs/git-merge#_how_to_resolve_conflicts"
+        },
+        {
+          "title": "Git - Basic Branching and Merging",
+          "url": "https://git-scm.com/book/en/v2/Git-Branching-Basic-Branching-and-Merging#_basic_merge_conflicts"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`main` had no new commits since `login` branched off at `Initial commit`. Which command, run on `main`, produced this history?",
+      "code": {
+        "lang": "bash",
+        "source": "$ git log --oneline --graph\n*   e45a2fc Merge branch 'login'\n|\\\n| * 45f2e72 Validate login\n| * 8d32d0e Add login form\n|/\n* c44306e Initial commit"
+      },
+      "options": [
+        "git merge login",
+        "git merge --squash login, then git commit",
+        "git merge --no-ff login",
+        "git rebase login"
+      ],
+      "correct": [2],
+      "explanation": "Because `main` was an ancestor of `login`, a plain `git merge login` would have fast-forwarded `main` to `45f2e72` with no merge commit. **`--no-ff`** forces a merge commit even then, which keeps the branch's commits visible as a group. `--squash` would give one ordinary single-parent commit, and `git rebase login` would also just move `main` forward.",
+      "difficulty": "medium",
+      "tags": ["merging"],
+      "references": [
+        {
+          "title": "Git - git-merge Documentation",
+          "url": "https://git-scm.com/docs/git-merge#Documentation/git-merge.txt---no-ff"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about this squash merge are true? Select all that apply.",
+      "code": {
+        "lang": "bash",
+        "source": "$ git switch main\n$ git merge --squash search\nUpdating c44306e..b78d29b\nFast-forward\nSquash commit -- not updating HEAD\n s.js | 2 ++\n 1 file changed, 2 insertions(+)\n create mode 100644 s.js\n$ git commit -q -m \"Add search (squashed)\""
+      },
+      "options": [
+        "Before git commit ran, the combined changes were staged but not committed",
+        "The new commit has two parents: the old main tip and the tip of search",
+        "Afterwards, git branch -d search refuses because search isn't fully merged",
+        "search's two commits now appear in git log on main",
+        "The merge command itself moved HEAD to search's tip, b78d29b"
+      ],
+      "correct": [0, 2],
+      "explanation": "**`--squash`** produces the merged working tree and index but doesn't commit, move `HEAD` or record the other branch, even when the output says Fast-forward. The commit you make next is an ordinary single-parent commit, so `main`'s history doesn't contain `search`'s commits and Git doesn't consider `search` merged: `git branch -d` refuses and `-D` is needed. That's expected in a squash workflow, where the branch is discarded once its changes land as one commit.",
+      "difficulty": "hard",
+      "tags": ["merging"],
+      "references": [
+        {
+          "title": "Git - git-merge Documentation",
+          "url": "https://git-scm.com/docs/git-merge#Documentation/git-merge.txt---squash"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: if both branches made exactly the same change to the same line since their merge base, a three-way merge takes that change without reporting a conflict.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "A conflict happens only when the two sides changed the same region **differently**. Here both sides agree when compared with the merge base, so Git takes the shared result: the git-merge docs list areas where both sides changed the same way among the cleanly resolved ones. Changes to different parts of the same file merge cleanly too.",
+      "difficulty": "medium",
+      "tags": ["merging"],
+      "references": [
+        {
+          "title": "Git - git-merge Documentation",
+          "url": "https://git-scm.com/docs/git-merge#_how_conflicts_are_presented"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You're on `feature` and run `git rebase main`. What does Git do?",
+      "options": [
+        "Creates a merge commit on feature that joins it with main's latest tip",
+        "Moves main's new commits onto feature, leaving main without them",
+        "Replays feature's own commits on top of main's tip as new commits",
+        "Moves the main branch pointer forward to feature's latest commit"
+      ],
+      "correct": [2],
+      "explanation": "**Rebasing** takes the commits on `feature` that aren't on `main` and reapplies them one by one on top of `main`'s current tip. They become new commits with new hashes, since each has a new parent, and `feature` ends up pointing at the last of them. `main` itself doesn't move, and no merge commit is made.",
+      "difficulty": "easy",
+      "tags": ["rebasing"],
+      "references": [
+        {
+          "title": "Git - Rebasing",
+          "url": "https://git-scm.com/book/en/v2/Git-Branching-Rebasing#_the_basic_rebase"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You rebased `feature`, which two teammates had already pulled and built on, and force-pushed it. What problem does that create for them?",
+      "options": [
+        "Their next git pull fails for good until they delete and re-clone the repository",
+        "Their work is built on the old commits; merging the new branch duplicates them",
+        "Nothing, because a force push also updates every clone that had pulled the branch",
+        "Their next git fetch deletes all the local commits they based on the old history"
+      ],
+      "correct": [1],
+      "explanation": "Rebasing replaces commits with new ones, but your teammates' work is still built on the **originals**. If they merge the rewritten branch (`git pull --no-rebase`), their history holds both the old and the new versions of the same changes, and pushing it brings the old ones back. Hence the rule: **don't rebase commits that others have built on**. To recover, each of them rebases only their own commits onto the new branch.",
+      "difficulty": "medium",
+      "tags": ["rebasing", "remotes"],
+      "references": [
+        {
+          "title": "Git - Rebasing",
+          "url": "https://git-scm.com/book/en/v2/Git-Branching-Rebasing#_rebase_peril"
+        },
+        {
+          "title": "Git - git-rebase Documentation",
+          "url": "https://git-scm.com/docs/git-rebase#_recovering_from_upstream_rebase"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You run `git rebase -i main` on `feature`, save this todo list, and type a new message for the reworded commit. What does `feature` hold afterwards?",
+      "code": {
+        "lang": "bash",
+        "source": "# The todo list as saved in the editor\npick 8ed2647 Add parser\nfixup 5a780bb Fix typo\nreword fb42ff9 add tests\ndrop b648348 Debug logging"
+      },
+      "options": [
+        "Three commits: Add parser, Fix typo, and the tests commit with its new message",
+        "Two commits: Add parser with the typo fix folded in, then the tests commit",
+        "Two commits, and the first one's message combines Add parser and Fix typo",
+        "Four commits, since drop only hides Debug logging from git log"
+      ],
+      "correct": [1],
+      "explanation": "**`fixup`** folds a commit into the one above it and discards its message (`squash` does the same but offers both messages for editing). `reword` keeps the commit's changes and stops so you can edit its message, and `drop` removes the commit and its changes from the branch. Two commits remain, both with new hashes since both were rewritten.",
+      "difficulty": "medium",
+      "tags": ["rebasing"],
+      "references": [
+        {
+          "title": "Git - git-rebase Documentation",
+          "url": "https://git-scm.com/docs/git-rebase#_interactive_mode"
+        },
+        {
+          "title": "Git - Rewriting History",
+          "url": "https://git-scm.com/book/en/v2/Git-Tools-Rewriting-History#_squashing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`ui` was branched from `api`, and `api` was then squash-merged into `main`. Which command moves only `Add UI` and `Style UI` onto `main`?",
+      "code": {
+        "lang": "bash",
+        "source": "$ git log --oneline --graph --all\n* 003d645 (main) Add API client (#12)\n| * d4681e7 (HEAD -> ui) Style UI\n| * f6905b9 Add UI\n| * d553464 (api) Handle API errors\n| * 314dd63 Add API client\n|/\n* edd42f3 Initial commit"
+      },
+      "options": [
+        "git rebase --onto main api ui",
+        "git rebase main ui",
+        "git rebase --onto api main ui",
+        "git cherry-pick main..ui"
+      ],
+      "correct": [0],
+      "explanation": "`git rebase --onto <newbase> <upstream> <branch>` replays the commits of `<branch>` that aren't in `<upstream>` on top of `<newbase>`. **`--onto main api ui`** therefore takes only the two UI commits and puts them on `main`. A plain `git rebase main ui` replays everything `main` lacks, including the original API commits whose changes `main` already has in squashed form, so it typically stops on a conflict as early as `Add API client`; `git cherry-pick main..ui` picks the same four commits.",
+      "difficulty": "hard",
+      "tags": ["rebasing"],
+      "references": [
+        {
+          "title": "Git - git-rebase Documentation",
+          "url": "https://git-scm.com/docs/git-rebase#_transplanting_a_topic_branch_with_onto"
+        },
+        {
+          "title": "Git - Rebasing",
+          "url": "https://git-scm.com/book/en/v2/Git-Branching-Rebasing#_more_interesting_rebases"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On `feature`, `git rebase main` stops on a conflict in `site.conf`. Which version does `git restore --ours site.conf` put in the working tree?",
+      "options": [
+        "The version from feature, the branch you had checked out",
+        "The version from main, the branch being rebased onto",
+        "The version from the merge base of main and feature",
+        "None: --ours is refused while a rebase is in progress"
+      ],
+      "correct": [1],
+      "explanation": "A rebase checks out `main` and replays your commits onto it one at a time, so during a rebase **\"ours\" is the branch being rebased onto** and \"theirs\" is your commit being replayed: the reverse of a merge run from `feature`. The docs for `git restore` and `git checkout` both point out this swap for `git rebase` and `git pull --rebase`. To keep your own side of this conflict, use `--theirs`.",
+      "difficulty": "hard",
+      "tags": ["rebasing", "merging"],
+      "references": [
+        {
+          "title": "Git - git-checkout Documentation",
+          "url": "https://git-scm.com/docs/git-checkout#Documentation/git-checkout.txt---ours"
+        },
+        {
+          "title": "Git - git-restore Documentation",
+          "url": "https://git-scm.com/docs/git-restore#Documentation/git-restore.txt---ours"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in `git rebase -i HEAD~3`, if you change only the last line's `pick` to `reword`, the two commits before it keep their original hashes.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "By default a rebase **fast-forwards over commits it wouldn't change**: a commit whose parent and content stay the same is reused instead of recreated. Here only the reworded commit gets a new hash. Pass `--no-ff` (also spelled `--force-rebase`) if you want every commit recreated anyway.",
+      "difficulty": "hard",
+      "tags": ["rebasing"],
+      "references": [
+        {
+          "title": "Git - git-rebase Documentation",
+          "url": "https://git-scm.com/docs/git-rebase#Documentation/git-rebase.txt---no-ff"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You ran `git add .` and staged `secrets.env` by mistake. Which command unstages it and leaves the file's contents untouched?",
+      "options": [
+        "git restore --worktree secrets.env",
+        "git restore --staged secrets.env",
+        "git rm secrets.env",
+        "git reset --hard secrets.env"
+      ],
+      "correct": [1],
+      "explanation": "**`git restore --staged`** restores the index entry from `HEAD`, undoing the `git add` without touching the working tree. `git restore --worktree` (the default when neither option is given) does the opposite: it overwrites the working-tree file from the index, which unstages nothing and would discard unstaged edits. `git rm` refuses a file with staged changes (and `-f` would delete it), and `git reset --hard` doesn't accept paths at all.",
+      "difficulty": "easy",
+      "tags": ["undoing", "basics"],
+      "references": [
+        {
+          "title": "Git - git-restore Documentation",
+          "url": "https://git-scm.com/docs/git-restore#Documentation/git-restore.txt---staged"
+        },
+        {
+          "title": "Git - Undoing Things",
+          "url": "https://git-scm.com/book/en/v2/Git-Basics-Undoing-Things#_unstaging_a_staged_file_with_git_restore"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "After this command, where are the changes that `Add cart` made?",
+      "code": {
+        "lang": "bash",
+        "source": "$ git log --oneline\ndba7296 Add cart\n2bb2f34 Initial commit\n$ git reset --soft HEAD~1"
+      },
+      "options": [
+        "Staged: in the index, ready to be committed again",
+        "Unstaged: in the working tree, but not in the index",
+        "Gone from both the index and the working tree",
+        "Still committed: --soft only rewrites the commit message"
+      ],
+      "correct": [0],
+      "explanation": "A reset first moves the current branch to the target commit, and **`--soft` stops there**: the index and the working tree are untouched, so everything `Add cart` changed now shows under Changes to be committed. The default, `--mixed`, would also reset the index and leave the changes unstaged, and `--hard` would discard them from the working tree too.",
+      "difficulty": "medium",
+      "tags": ["undoing"],
+      "references": [
+        {
+          "title": "Git - git-reset Documentation",
+          "url": "https://git-scm.com/docs/git-reset#Documentation/git-reset.txt---soft"
+        },
+        {
+          "title": "Git - Reset Demystified",
+          "url": "https://git-scm.com/book/en/v2/Git-Tools-Reset-Demystified#_step_1_move_head"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "You run `git reset --hard HEAD~1` while a tracked file has uncommitted edits and a new untracked file, `scratch.txt`, sits in the working tree. Which statements are true? Select all that apply.",
+      "options": [
+        "The current branch now points at the parent of its old tip",
+        "The uncommitted edits to the tracked file are lost",
+        "scratch.txt is deleted, the same way git clean would delete it",
+        "Git records a new commit that undoes the old tip's changes",
+        "Files tracked only in the removed commit disappear from the working tree"
+      ],
+      "correct": [0, 1, 4],
+      "explanation": "**`--hard`** moves the branch, then makes the index and the tracked files match the target commit: uncommitted edits to tracked files are overwritten, and files tracked in the old tip but not in the target are removed. Untracked files such as `scratch.txt` are left alone (deleting those is `git clean`'s job). No commit is created; recording an undo commit is what `git revert` does.",
+      "difficulty": "hard",
+      "tags": ["undoing"],
+      "references": [
+        {
+          "title": "Git - git-reset Documentation",
+          "url": "https://git-scm.com/docs/git-reset#Documentation/git-reset.txt---hard"
+        },
+        {
+          "title": "Git - Reset Demystified",
+          "url": "https://git-scm.com/book/en/v2/Git-Tools-Reset-Demystified#_step_3_updating_the_working_directory_hard"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A bad commit is already on the shared `main` branch, and teammates have pulled it. What's the safe way to undo its changes?",
+      "options": [
+        "git reset --hard to its parent, then git push --force",
+        "Delete it with git rebase -i, then git push --force-with-lease",
+        "git revert on that commit, then push the new commit",
+        "git commit --amend to replace it, then git push --force"
+      ],
+      "correct": [2],
+      "explanation": "**`git revert`** records a new commit that applies the inverse of the bad one, so history only grows and anyone who has pulled can simply pull again. `reset`, interactive rebase and `--amend` all rewrite history instead, which needs a force push and breaks the work of everyone who built on the old commits (and `--amend` can only replace the latest commit anyway).",
+      "difficulty": "easy",
+      "tags": ["undoing"],
+      "references": [
+        {
+          "title": "Git - git Documentation",
+          "url": "https://git-scm.com/docs/git#_reset_restore_and_revert"
+        },
+        {
+          "title": "Git - git-revert Documentation",
+          "url": "https://git-scm.com/docs/git-revert#_description"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You forgot to include a test file in your last commit. What does this do?",
+      "code": {
+        "lang": "bash",
+        "source": "$ git log --oneline -1\n76a8917 Add routes\n$ git add routes.test.js\n$ git commit --amend --no-edit"
+      },
+      "options": [
+        "Adds a second commit, also named Add routes, right after 76a8917",
+        "Edits 76a8917 in place, so the commit keeps its original hash",
+        "Replaces 76a8917 with a new commit that also has the test file",
+        "Only rewrites the message of 76a8917, leaving the file staged"
+      ],
+      "correct": [2],
+      "explanation": "**`--amend`** doesn't modify the old commit, since commits are immutable: it builds a new commit from the current index with the same parent and, because of `--no-edit`, the same message, then points the branch at it. The new commit gets a different hash, which is why amending a commit you've already pushed rewrites shared history.",
+      "difficulty": "easy",
+      "tags": ["undoing"],
+      "references": [
+        {
+          "title": "Git - git-commit Documentation",
+          "url": "https://git-scm.com/docs/git-commit#Documentation/git-commit.txt---amend"
+        },
+        {
+          "title": "Git - Rewriting History",
+          "url": "https://git-scm.com/book/en/v2/Git-Tools-Rewriting-History#_git_amend"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You reset two commits away by mistake. Which command brings both of them back?",
+      "code": {
+        "lang": "bash",
+        "source": "$ git reset --hard HEAD~2\nHEAD is now at d2b745a Add routes\n$ git reflog -4\nd2b745a HEAD@{0}: reset: moving to HEAD~2\nd5c45c0 HEAD@{1}: commit: Add payments\n4d95a4d HEAD@{2}: commit: Add checkout\nd2b745a HEAD@{3}: commit (amend): Add routes"
+      },
+      "options": [
+        "git reset --hard HEAD@{2}",
+        "git revert HEAD@{0}",
+        "git reflog delete HEAD@{0}",
+        "git reset --hard HEAD@{1}"
+      ],
+      "correct": [3],
+      "explanation": "The **reflog** records every position `HEAD` has had in this repository. `HEAD@{1}` is where it was one move ago: `d5c45c0`, `Add payments`, whose parent is `Add checkout`, so resetting there restores both commits. `HEAD@{2}` would only bring back `Add checkout`, and deleting a reflog entry only erases the record without moving any branch.",
+      "difficulty": "medium",
+      "tags": ["undoing"],
+      "references": [
+        {
+          "title": "Git - git-reflog Documentation",
+          "url": "https://git-scm.com/docs/git-reflog#_description"
+        },
+        {
+          "title": "Git - Revision Selection",
+          "url": "https://git-scm.com/book/en/v2/Git-Tools-Revision-Selection#_git_reflog"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You reverted the merge of `feature` into `main` with `git revert -m 1`. After fixing a bug on `feature`, you merge it again. What does `main` get?",
+      "options": [
+        "All of feature's changes again, since each new merge starts over from scratch",
+        "Nothing, as Git refuses to merge a branch whose earlier merge was reverted",
+        "A conflict in every file that the original, reverted merge had touched",
+        "Only the fix; the earlier changes stay reverted until you revert the revert"
+      ],
+      "correct": [3],
+      "explanation": "Reverting a merge undoes its changes but leaves the history saying that `feature`'s commits are merged. The next merge brings in only commits that aren't already ancestors of `main`, here just the fix, so the original work stays reverted. The git-revert docs warn that reverting a merge **declares you'll never want its changes**; to get them back, revert the revert commit.",
+      "difficulty": "hard",
+      "tags": ["undoing", "merging"],
+      "references": [
+        {
+          "title": "Git - git-revert Documentation",
+          "url": "https://git-scm.com/docs/git-revert#Documentation/git-revert.txt--mparent-number"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "What does a plain `git fetch origin` do, with default configuration? Select all that apply.",
+      "options": [
+        "Updates remote-tracking branches such as origin/main",
+        "Merges the fetched commits into your current branch",
+        "Leaves your current branch and working tree unchanged",
+        "Removes remote-tracking branches whose branch was deleted on the remote",
+        "Downloads only the commits of the branch you have checked out"
+      ],
+      "correct": [0, 2],
+      "explanation": "**`git fetch`** downloads the objects you don't have and moves your remote-tracking refs (`origin/main` and the others) to where the remote's branches are. It never touches your own branches or files: integrating is a separate step (`git merge` or `git rebase`, or `git pull`, which fetches and then runs one of them). Stale remote-tracking branches are removed only with `--prune` (or `fetch.prune`), and the default refspec fetches every branch.",
+      "difficulty": "easy",
+      "tags": ["remotes"],
+      "references": [
+        {
+          "title": "Git - git-fetch Documentation",
+          "url": "https://git-scm.com/docs/git-fetch#Documentation/git-fetch.txt---prune"
+        },
+        {
+          "title": "Git - Remote Branches",
+          "url": "https://git-scm.com/book/en/v2/Git-Branching-Remote-Branches#_remote_branches"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A teammate pushed to `main` a minute ago, and you haven't fetched since. Why doesn't `git status` mention their commit?",
+      "code": {
+        "lang": "bash",
+        "source": "$ git status\nOn branch main\nYour branch is ahead of 'origin/main' by 2 commits.\n  (use \"git push\" to publish your local commits)"
+      },
+      "options": [
+        "It compares with your local origin/main, last updated by your last fetch",
+        "It counts only commits you made yourself; teammates' commits never appear",
+        "It asks the server, but it reports only your side of a divergence",
+        "Pushed commits show up only once the remote's cache refreshes"
+      ],
+      "correct": [0],
+      "explanation": "Ahead and behind counts compare your branch with its **remote-tracking branch**, a local ref that only a fetch (or a pull) updates. `git status` never contacts the server, so it can't know about the new commit. After `git fetch`, the same command reports that the branches have diverged, with 2 and 1 different commits.",
+      "difficulty": "medium",
+      "tags": ["remotes"],
+      "references": [
+        {
+          "title": "Git - Remote Branches",
+          "url": "https://git-scm.com/book/en/v2/Git-Branching-Remote-Branches#_tracking_branches"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What history does `main` have after this pull?",
+      "code": {
+        "lang": "bash",
+        "source": "$ git fetch\n$ git log --oneline --graph --all\n* eb5ec08 (HEAD -> main) Ada: add d\n* 7b1754d Ada: add c\n| * 165acef (origin/main, origin/HEAD) Bob: add b\n|/\n* 0f1152c Initial commit\n$ git pull --rebase\nSuccessfully rebased and updated refs/heads/main."
+      },
+      "options": [
+        "Initial commit, Ada: add c, Ada: add d, Bob: add b, in a straight line",
+        "Initial commit, Bob: add b, Ada: add c, Ada: add d, in a straight line",
+        "Both lines of work, joined by a new merge commit on top",
+        "Initial commit and Bob: add b, with Ada's two commits saved in a stash"
+      ],
+      "correct": [1],
+      "explanation": "`git pull --rebase` fetches, then **rebases your local commits onto the updated upstream branch**: Bob's commit comes first, and your two commits are replayed after it with new hashes. No merge commit is created, so the history stays linear; a merging pull (`--no-rebase`) would add the merge commit instead.",
+      "difficulty": "medium",
+      "tags": ["remotes", "rebasing"],
+      "references": [
+        {
+          "title": "Git - git-pull Documentation",
+          "url": "https://git-scm.com/docs/git-pull#_description"
+        },
+        {
+          "title": "Git - Rebasing",
+          "url": "https://git-scm.com/book/en/v2/Git-Branching-Rebasing#_rebase_rebase"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You amended a commit and push with `--force-with-lease`. Why is the push rejected?",
+      "code": {
+        "lang": "bash",
+        "source": "$ git commit -q --amend -m \"Ada: add d (reworded)\"\n$ git push --force-with-lease\nTo ../origin.git\n ! [rejected]        main -> main (stale info)\nerror: failed to push some refs to '../origin.git'"
+      },
+      "options": [
+        "The remote rejects every forced update to main because it's the default branch",
+        "Your lease on origin/main expired because your last fetch was over a day ago",
+        "The amended commit kept the old message, so Git sees nothing new to push",
+        "The remote's main has moved past your origin/main since your last fetch"
+      ],
+      "correct": [3],
+      "explanation": "**`--force-with-lease`** lets a forced update through only if the remote branch still points where your remote-tracking ref says it does. A teammate pushed after your last fetch, so that expectation is out of date (stale info), and the push stops instead of deleting their commit. Fetch, integrate their work, then push again.",
+      "difficulty": "medium",
+      "tags": ["remotes"],
+      "references": [
+        {
+          "title": "Git - git-push Documentation",
+          "url": "https://git-scm.com/docs/git-push#Documentation/git-push.txt---force-with-lease"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Your editor runs `git fetch` in the background. A teammate pushes, the editor fetches, and then you run `git push --force-with-lease` without looking at their commit. What happens?",
+      "options": [
+        "The push succeeds, and their commit is overwritten on the remote",
+        "The push is rejected as stale, because your branch lacks their commit",
+        "Git merges their commit into yours before making the forced push",
+        "The push waits until you run git pull, then retries by itself"
+      ],
+      "correct": [0],
+      "explanation": "The lease is checked against your **remote-tracking ref**, and the background fetch already moved it to the teammate's commit, so the remote matches what Git expects and the force push goes through, dropping their work. The git-push docs warn about this case. Adding **`--force-if-includes`** (Git 2.30+) closes the gap: it rejects the push unless the remote-tracking tip is reachable from your branch's reflog, meaning you actually integrated it.",
+      "difficulty": "hard",
+      "tags": ["remotes"],
+      "references": [
+        {
+          "title": "Git - git-push Documentation",
+          "url": "https://git-scm.com/docs/git-push#Documentation/git-push.txt---force-with-lease"
+        },
+        {
+          "title": "Git - git-push Documentation",
+          "url": "https://git-scm.com/docs/git-push#Documentation/git-push.txt---force-if-includes"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `git stash` are true with default options? Select all that apply.",
+      "options": [
+        "git stash pop drops the entry from the stash list once it applies cleanly",
+        "git stash apply restores which changes were staged, along with the changes",
+        "If git stash pop stops on a conflict, the entry stays in the stash list",
+        "git stash also saves new files that were never added with git add",
+        "git stash apply leaves the entry in the stash list"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "Both commands reapply a stash entry; **`pop` then drops it, while `apply` keeps it**. If `pop` hits a conflict it keeps the entry so nothing is lost, and you run `git stash drop` after resolving. Without `--index`, neither restores what was staged: everything comes back unstaged. And `git stash` saves only tracked changes by default; untracked files need `-u` (`--include-untracked`).",
+      "difficulty": "hard",
+      "tags": ["tools"],
+      "references": [
+        {
+          "title": "Git - git-stash Documentation",
+          "url": "https://git-scm.com/docs/git-stash#Documentation/git-stash.txt-pop--index-q--quietstash"
+        },
+        {
+          "title": "Git - git-stash Documentation",
+          "url": "https://git-scm.com/docs/git-stash#Documentation/git-stash.txt---index"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A crash fix landed on `main`, and `release` needs it without `main`'s other new commits. What does this do?",
+      "code": {
+        "lang": "bash",
+        "source": "$ git switch release\n$ git cherry-pick fe62328"
+      },
+      "options": [
+        "Merges main into release, bringing in every commit up to fe62328",
+        "Applies the change fe62328 introduced as a new commit on release",
+        "Moves commit fe62328 from main to release, removing it from main",
+        "Makes release point at fe62328, the very same commit as main's fix"
+      ],
+      "correct": [1],
+      "explanation": "**`git cherry-pick`** takes the change a commit introduced (its diff against its parent) and records it as a new commit on the current branch, with the same message and author but a new hash, since the parent differs. `main` is left as it was, and none of its other commits come along. With `-x`, Git appends a cherry picked from commit line to the message to record where the copy came from.",
+      "difficulty": "easy",
+      "tags": ["tools"],
+      "references": [
+        {
+          "title": "Git - git-cherry-pick Documentation",
+          "url": "https://git-scm.com/docs/git-cherry-pick#_description"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A bug appeared somewhere in the 1,000 commits since `v1.0`, which worked. With `git bisect`, about how many commits will you need to test?",
+      "options": [
+        "About 32, the square root of the number of commits",
+        "About 500 on average, checking them one by one from the newest",
+        "About 100, since bisect samples every tenth commit",
+        "About 10, since each answer halves the remaining range"
+      ],
+      "correct": [3],
+      "explanation": "**`git bisect`** runs a binary search: each commit you mark good or bad halves the range of suspects, so 1,000 commits take about log2(1000), roughly 10 tests. Git prints its estimate as it goes (here, roughly 9 steps left after it checks out the first midpoint). `git bisect run <script>` can do the marking for you from the script's exit code.",
+      "difficulty": "medium",
+      "tags": ["tools"],
+      "references": [
+        {
+          "title": "Git - git-bisect Documentation",
+          "url": "https://git-scm.com/docs/git-bisect#_description"
+        },
+        {
+          "title": "Git - Debugging with Git",
+          "url": "https://git-scm.com/book/en/v2/Git-Tools-Debugging-with-Git#_binary_search"
+        }
+      ]
+    }
+  ]
+}
