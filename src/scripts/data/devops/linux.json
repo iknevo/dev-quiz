@@ -1,0 +1,965 @@
+{
+  "version": 1,
+  "category": "linux",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "What do the last two commands print?",
+      "code": {
+        "lang": "bash",
+        "source": "echo hello > data.txt\nln data.txt hard.txt\nln -s data.txt soft.txt\nrm data.txt\ncat hard.txt\ncat soft.txt"
+      },
+      "options": [
+        "Both print hello, because each link keeps its own copy of the data",
+        "hard.txt prints hello; soft.txt fails with No such file or directory",
+        "hard.txt fails with No such file or directory; soft.txt prints hello",
+        "Both fail, because removing data.txt also removes every link to it"
+      ],
+      "correct": [1],
+      "explanation": "A **hard link** is a second name for the same inode: `ls -li` shows both names with one inode number and a link count of 2. `rm` removes one name, and the data stays until no name is left. A **symbolic link** only stores the path `data.txt`, so once that name is gone it's a dangling link. Neither kind of link holds a copy of the data.",
+      "difficulty": "easy",
+      "tags": ["filesystem"],
+      "references": [
+        {
+          "title": "symlink(7) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man7/symlink.7.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Run in an empty directory, the last line fails with No such file or directory. Why?",
+      "code": {
+        "lang": "bash",
+        "source": "echo hi > data.txt\nmkdir links\nln -s data.txt links/d\ncat links/d"
+      },
+      "options": [
+        "ln -s checked the target from inside links/, found nothing and didn't create the link",
+        "Symbolic links need an absolute target, so a relative one is stored as an empty path",
+        "A relative target is resolved from the link's directory, so it means links/data.txt",
+        "A symbolic link can't point outside its own directory, so following it is refused"
+      ],
+      "correct": [2],
+      "explanation": "`ln -s` stores the target text exactly as given and never checks it. When the link is followed, a **relative target is resolved from the directory that contains the link**, not from where `ln` ran, so `links/d` points to `links/data.txt`, which doesn't exist. Write `ln -s ../data.txt links/d`, or use GNU `ln -sr data.txt links/d`, which works out the relative path for you.",
+      "difficulty": "hard",
+      "tags": ["filesystem"],
+      "references": [
+        {
+          "title": "ln(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/ln.1.html"
+        },
+        {
+          "title": "symlink(7) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man7/symlink.7.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "On a Linux system laid out per the Filesystem Hierarchy Standard, which pairings of directory and contents are right? Select all that apply.",
+      "options": [
+        "/etc holds the system-wide configuration files for this machine",
+        "/var/log holds log files written by the system and its services",
+        "/usr holds each user's home directory and personal files",
+        "/tmp holds scratch files that the system may clear at any time",
+        "/opt holds the kernel's live information about each running process"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "`/etc` is for machine-local configuration, `/var` for data that changes while the system runs (logs in `/var/log`), and `/tmp` for files that can disappear at any time, for example at boot. Despite its name, **`/usr` isn't for users**: it holds shareable, read-only programs and data such as `/usr/bin`, while home directories live under `/home`. Per-process information is in the virtual `/proc` filesystem; `/opt` is for add-on packages.",
+      "difficulty": "easy",
+      "tags": ["filesystem"],
+      "references": [
+        {
+          "title": "hier(7) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man7/hier.7.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The current directory holds `notes.txt` and a `src/` folder with `a.txt` and `b.txt`. What does this print?",
+      "code": {
+        "lang": "bash",
+        "source": "find . -name *.txt"
+      },
+      "options": [
+        "Only ./notes.txt, because the shell expanded the pattern before find ran",
+        "./notes.txt, ./src/a.txt and ./src/b.txt, in the order find visits them",
+        "Nothing, because find needs -iname instead of -name to match wildcards",
+        "An error, because find refuses any pattern that isn't wrapped in quotes"
+      ],
+      "correct": [0],
+      "explanation": "Bash performs **pathname expansion** before running a command, so the unquoted `*.txt` became `notes.txt` and find received `-name notes.txt`. With two `.txt` files in the current directory, find would get an extra argument and fail with `paths must precede expression`; with none, the pattern would pass through unchanged and happen to work. Quote it (`-name '*.txt'`) so find does the matching in every directory.",
+      "difficulty": "medium",
+      "tags": ["filesystem"],
+      "references": [
+        {
+          "title": "find(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/find.1.html"
+        },
+        {
+          "title": "bash(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html#EXPANSION"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What mode does `ls -l` show for `report.txt`?",
+      "code": {
+        "lang": "bash",
+        "source": "touch report.txt\nchmod 640 report.txt\nls -l report.txt"
+      },
+      "options": ["-rwxr-----", "-r--rw----", "-rw-r--r--", "-rw-r-----"],
+      "correct": [3],
+      "explanation": "Each octal digit is a sum of **read (4), write (2) and execute (1)**, and the digits go user, group, others. 6 is 4 + 2, so the owner gets `rw-`; 4 gives the group `r--`; 0 leaves others with nothing. Execute needs an odd digit, such as 7 or 5.",
+      "difficulty": "easy",
+      "tags": ["permissions"],
+      "references": [
+        {
+          "title": "chmod(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/chmod.1.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What modes do `f` and `d` get?",
+      "code": {
+        "lang": "bash",
+        "source": "umask 027\ntouch f\nmkdir d\nls -ld f d"
+      },
+      "options": [
+        "f is -rwxr-x--- and d is drwxr-x---",
+        "f is -rw-r----- and d is drwxr-x---",
+        "f is -rw-r----- and d is drw-r-----",
+        "f is ----w-rwx and d is d---w-rwx"
+      ],
+      "correct": [1],
+      "explanation": "The **umask** lists permission bits to remove from the mode a program asks for. `touch` asks for 666 (read and write for everyone) and `mkdir` for 777, so masking 027 leaves 640 for the file and 750 for the directory. The mask only clears bits: the file lacks execute because `touch` never asked for it. Reading 027 as the mode itself gives the `----w-rwx` mistake.",
+      "difficulty": "medium",
+      "tags": ["permissions"],
+      "references": [
+        {
+          "title": "umask(2) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man2/umask.2.html"
+        },
+        {
+          "title": "mkdir(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/mkdir.1.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "You own the directory `box/`, which holds the readable file `known.txt`. After this `chmod`, which commands succeed for you? Select all that apply.",
+      "code": {
+        "lang": "bash",
+        "source": "chmod 100 box   # d--x------"
+      },
+      "options": ["ls box", "cat box/known.txt", "cd box", "touch box/new.txt"],
+      "correct": [1, 2],
+      "explanation": "On a directory, **execute means search**: it lets you pass through the directory and reach entries whose names you already know, so `cd box` and `cat box/known.txt` work. Listing the names needs read permission, so `ls box` gets Permission denied, and creating an entry needs write permission as well. With `r--` alone it's the reverse: a plain `ls` lists the names, but no file inside can be opened.",
+      "difficulty": "hard",
+      "tags": ["permissions"],
+      "references": [
+        {
+          "title": "path_resolution(7) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man7/path_resolution.7.html"
+        },
+        {
+          "title": "chmod(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/chmod.1.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: To delete a file, you need write permission on the file itself.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. Deleting removes a name from a directory, so `rm` needs **write and execute permission on the directory**, not on the file. In a directory you can write to, `rm -f` deletes a read-only (`444`) file, while in a `555` directory even a file you could edit can't be removed. The **sticky bit**, as on `/tmp`, adds a rule: only the file's owner, the directory's owner or root may delete it.",
+      "difficulty": "easy",
+      "tags": ["permissions"],
+      "references": [
+        {
+          "title": "unlink(2) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man2/unlink.2.html#ERRORS"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Run by a regular user who is allowed to use sudo, this fails with Permission denied. Why?",
+      "code": {
+        "lang": "bash",
+        "source": "sudo echo \"maintenance tonight\" > /etc/motd"
+      },
+      "options": [
+        "echo is a shell builtin, and sudo can't give a builtin root privileges",
+        "sudo only grants write access to /etc when it's given the -E option",
+        "Your own shell opens /etc/motd for the redirection before sudo starts",
+        "sudo raises only the first word's rights, so the redirection is skipped"
+      ],
+      "correct": [2],
+      "explanation": "**Redirections are performed by the shell that parses the line**, before the command runs. Your unprivileged shell tries to open `/etc/motd` for writing and fails, so `sudo` never starts. Do the write as root instead: `echo \"maintenance tonight\" | sudo tee /etc/motd`, since `tee` copies its input to the files it's given, or `sudo sh -c '…'`. Being a builtin isn't the problem: sudo runs the external `/usr/bin/echo`.",
+      "difficulty": "medium",
+      "tags": ["permissions", "redirection"],
+      "references": [
+        {
+          "title": "sudo(8) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man8/sudo.8.html#EXAMPLES"
+        },
+        {
+          "title": "tee(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/tee.1.html"
+        },
+        {
+          "title": "Redirections (Bash Reference Manual)",
+          "url": "https://www.gnu.org/software/bash/manual/html_node/Redirections.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`ls -l` shows this for `/usr/bin/passwd`. What does the `s` in the owner's execute position mean?",
+      "code": {
+        "lang": "bash",
+        "source": "-rwsr-xr-x 1 root root 80856 Mar 14 10:12 /usr/bin/passwd"
+      },
+      "options": [
+        "Only the owner may delete or rename the file, even inside shared directories",
+        "The file is a symbolic link that points to the real passwd program elsewhere",
+        "The program can only be started through sudo by members of the root group",
+        "Whoever runs it, the program runs with the effective user ID of its owner, root"
+      ],
+      "correct": [3],
+      "explanation": "That `s` is the **set-user-ID** bit with execute also set (`chmod u+s`, or a leading 4 as in `4755`). When anyone runs the file, the kernel sets the process's effective user ID to the file owner's, which is how `passwd` can update root-owned password files for a normal user. Restricting deletion is the sticky bit, shown as `t` in the others' execute position. That power is also the risk: a bug in a setuid-root program can become a privilege escalation.",
+      "difficulty": "easy",
+      "tags": ["permissions"],
+      "references": [
+        {
+          "title": "execve(2) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man2/execve.2.html"
+        },
+        {
+          "title": "chmod(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/chmod.1.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which signals can a process neither catch, block nor ignore? Select all that apply.",
+      "options": ["SIGTERM", "SIGKILL", "SIGINT", "SIGSTOP", "SIGHUP"],
+      "correct": [1, 3],
+      "explanation": "**SIGKILL and SIGSTOP** are handled by the kernel alone: the process is killed or stopped with no chance to run any code. SIGTERM (what `kill` sends by default), SIGINT (Ctrl+C) and SIGHUP can all be trapped, which is why you send SIGTERM first and SIGKILL only if the process doesn't exit. Ctrl+Z sends SIGTSTP, a catchable cousin of SIGSTOP.",
+      "difficulty": "medium",
+      "tags": ["processes"],
+      "references": [
+        {
+          "title": "signal(7) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man7/signal.7.html"
+        },
+        {
+          "title": "kill(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/kill.1.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You start `bash worker.sh &`, send it one signal, then run `wait $!; echo $?`. What prints after `kill -TERM`, and what after `kill -KILL`?",
+      "code": {
+        "lang": "bash",
+        "source": "# worker.sh\ntrap 'echo \"cleanup\"; exit 3' TERM\nsleep 100 &\nwait $!"
+      },
+      "options": [
+        "TERM: cleanup, then 3. KILL: no cleanup, then 137",
+        "TERM: cleanup, then 3. KILL: cleanup, then 137",
+        "TERM: cleanup, then 143. KILL: no cleanup, then 9",
+        "TERM: only 143. KILL: only 137, as wait ignores traps"
+      ],
+      "correct": [0],
+      "explanation": "SIGTERM can be trapped: `wait` returns early, the trap prints `cleanup`, and `exit 3` sets the status. **SIGKILL can't be trapped**, so the script dies without running any cleanup, and Bash reports a process killed by signal n as **128 + n**: 128 + 9 = 137. Without the trap, SIGTERM would give 143 (128 + 15). After the SIGKILL, the parent shell may also print a `Killed` notice, and the orphaned `sleep 100` keeps running.",
+      "difficulty": "hard",
+      "tags": ["processes", "scripting"],
+      "references": [
+        {
+          "title": "bash(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html#EXIT_STATUS"
+        },
+        {
+          "title": "signal(7) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man7/signal.7.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You started a long build in the foreground and pressed Ctrl+Z. What state is the build in, and how do you let it carry on while you use the prompt?",
+      "options": [
+        "Killed by SIGINT; rerun it with & at the end of the line",
+        "Stopped by SIGTSTP; bg resumes it as a background job",
+        "Still running in the background; jobs shows its output",
+        "Paused until you log out; nohup resumes it in the background"
+      ],
+      "correct": [1],
+      "explanation": "Ctrl+Z sends **SIGTSTP**, which stops the foreground job and gives you the prompt back; a stopped process does no work. `bg` lets it continue in the background, `fg` brings it back to the foreground, and `jobs` lists your jobs. Ctrl+C is the key that sends SIGINT, which usually ends the program.",
+      "difficulty": "easy",
+      "tags": ["processes"],
+      "references": [
+        {
+          "title": "bash(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html#JOB_CONTROL"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`ps` lists a process in state `Z`, shown as `[worker] <defunct>`. What is it?",
+      "options": [
+        "A process stuck in uninterruptible disk I/O, which SIGKILL can't end right now",
+        "A process whose parent died, so init adopted it and now runs it with root rights",
+        "A process that has exited, whose parent hasn't yet collected its status with wait",
+        "A process stopped by Ctrl+Z or SIGSTOP, which is waiting for SIGCONT to carry on"
+      ],
+      "correct": [2],
+      "explanation": "A **zombie** has already terminated: the kernel keeps only its PID and exit status until the parent calls `wait()`. Killing it does nothing, since it's already dead; it goes away when the parent waits, or when the parent exits and init adopts and reaps it. State `D` is uninterruptible sleep and `T` is stopped. A parent that never waits can pile up zombies until the process table is full.",
+      "difficulty": "medium",
+      "tags": ["processes"],
+      "references": [
+        {
+          "title": "wait(2) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man2/wait.2.html#NOTES"
+        },
+        {
+          "title": "ps(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/ps.1.html#PROCESS_STATE_CODES"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The script below receives `kill -TERM` one second into its `sleep`. What happens?",
+      "code": {
+        "lang": "bash",
+        "source": "#!/usr/bin/env bash\ntrap 'echo \"cleanup\"; exit 3' TERM\nsleep 30\necho \"after sleep\""
+      },
+      "options": [
+        "cleanup prints at once and the script exits with 3, while sleep keeps on running",
+        "after sleep prints at once, because a trap only interrupts the current command",
+        "The script dies at once with 143, because traps are disabled while a child runs",
+        "cleanup prints about 29 seconds later, when sleep ends, and the script exits with 3"
+      ],
+      "correct": [3],
+      "explanation": "Bash **defers a trap while a foreground command runs**: the handler fires only once that command has finished. The signal went to the script's process, not to `sleep`, so the sleep runs its full 30 seconds; then the trap prints `cleanup` and exits before `after sleep`. To react at once, run `sleep 30 &` and then `wait $!`: `wait` returns as soon as a trapped signal arrives. This matters for container entrypoint scripts that must stop on SIGTERM.",
+      "difficulty": "hard",
+      "tags": ["processes", "scripting"],
+      "references": [
+        {
+          "title": "Signals (Bash Reference Manual)",
+          "url": "https://www.gnu.org/software/bash/manual/html_node/Signals.html"
+        },
+        {
+          "title": "bash(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html#SIGNALS"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`report.txt` exists and `missing.txt` doesn't. What appears on the terminal, and what ends up in `out.txt`?",
+      "code": {
+        "lang": "bash",
+        "source": "ls report.txt missing.txt 2>&1 >out.txt"
+      },
+      "options": [
+        "The error message on the terminal; out.txt holds only report.txt",
+        "Nothing on the terminal; out.txt holds report.txt and the error",
+        "report.txt on the terminal; out.txt holds only the error message",
+        "Both lines on the terminal; out.txt is created but stays empty"
+      ],
+      "correct": [0],
+      "explanation": "Redirections apply **left to right**, and `2>&1` points stderr at wherever stdout points *at that moment*: here, still the terminal. Only afterwards is stdout sent to the file. To capture both, write `>out.txt 2>&1`, or Bash's `&>out.txt`. The order used here has its uses: `cmd 2>&1 >/dev/null | grep …` pipes only the errors.",
+      "difficulty": "medium",
+      "tags": ["redirection"],
+      "references": [
+        {
+          "title": "Redirections (Bash Reference Manual)",
+          "url": "https://www.gnu.org/software/bash/manual/html_node/Redirections.html"
+        },
+        {
+          "title": "bash(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html#REDIRECTION"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the last line print?",
+      "code": {
+        "lang": "bash",
+        "source": "echo one > log.txt\necho two > log.txt\necho three >> log.txt\ncat log.txt"
+      },
+      "options": [
+        "one, two and three, each on its own line",
+        "three alone, since the last redirection wins",
+        "one and three, since > won't overwrite a file",
+        "two and three, each on its own line"
+      ],
+      "correct": [3],
+      "explanation": "**`>` truncates** the file (or creates it) before the command writes, so `two` replaces `one`. **`>>` appends** to the end, so `three` follows `two`. Bash's `set -o noclobber` makes `>` refuse to overwrite an existing file (`>|` forces it), but that option is off by default.",
+      "difficulty": "easy",
+      "tags": ["redirection"],
+      "references": [
+        {
+          "title": "Redirections (Bash Reference Manual)",
+          "url": "https://www.gnu.org/software/bash/manual/html_node/Redirections.html#Appending-Redirected-Output"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A cron job runs `find / -name '*.conf'`. You want to keep its results on stdout but throw away the Permission denied messages. Which command does that?",
+      "options": [
+        "find / -name '*.conf' >/dev/null",
+        "find / -name '*.conf' 2>/dev/null",
+        "find / -name '*.conf' | /dev/null",
+        "find / -name '*.conf' &>/dev/null"
+      ],
+      "correct": [1],
+      "explanation": "Error messages go to **file descriptor 2, stderr**, so `2>/dev/null` discards only them; `/dev/null` accepts any write and throws it away. A bare `>` redirects descriptor 1, which would drop the results and keep the errors, and `&>` discards both. `/dev/null` isn't a program, so it can't sit on the right of a pipe.",
+      "difficulty": "easy",
+      "tags": ["redirection"],
+      "references": [
+        {
+          "title": "bash(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html#REDIRECTION"
+        },
+        {
+          "title": "Redirections (Bash Reference Manual)",
+          "url": "https://www.gnu.org/software/bash/manual/html_node/Redirections.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "bash",
+        "source": "name=Ada\ncat <<'EOF'\nHi $name, today is $(date +%A)\nEOF"
+      },
+      "options": [
+        "Hi Ada, today is followed by the current weekday",
+        "Hi Ada, today is $(date +%A), as only variables expand",
+        "Hi $name, today is $(date +%A), exactly as written",
+        "Hi , today is followed by the weekday, as name isn't exported"
+      ],
+      "correct": [2],
+      "explanation": "Quoting any part of the delimiter (`'EOF'`, `\"EOF\"` or `\\EOF`) turns off all expansion in a **here-document**, so its body is passed on literally. With a bare `EOF`, the body acts like a double-quoted string: `$name` and `$(date +%A)` are both expanded. The current shell does that expansion, so `name` doesn't need to be exported. The quoted form suits generated scripts and templates that contain `$`.",
+      "difficulty": "medium",
+      "tags": ["redirection"],
+      "references": [
+        {
+          "title": "Redirections (Bash Reference Manual)",
+          "url": "https://www.gnu.org/software/bash/manual/html_node/Redirections.html#Here-Documents"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `fruits.txt` contain afterwards?",
+      "code": {
+        "lang": "bash",
+        "source": "printf 'pear\\napple\\nfig\\n' > fruits.txt\nsort fruits.txt > fruits.txt"
+      },
+      "options": [
+        "Nothing: the shell emptied the file before sort read it",
+        "apple, fig, pear: sort reads the whole file before writing",
+        "pear, apple, fig: sort refuses to write over its own input",
+        "Six lines: the sorted three appended after the original"
+      ],
+      "correct": [0],
+      "explanation": "The shell sets up `> fruits.txt` before it starts `sort`, and **`>` truncates the file** right away, so sort reads an empty file and writes nothing. Any `cmd file > file` has the same problem. Write to a temporary file and `mv` it into place, or let sort open the output itself: GNU `sort -o fruits.txt fruits.txt` works, because sort has read all of its input before it writes.",
+      "difficulty": "medium",
+      "tags": ["redirection"],
+      "references": [
+        {
+          "title": "bash(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html#REDIRECTION"
+        },
+        {
+          "title": "sort(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/sort.1.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a Bash 5 script with default options, what does the last line print?",
+      "code": {
+        "lang": "bash",
+        "source": "count=0\nprintf 'a\\nb\\nc\\n' | while read -r line; do\n  count=$((count + 1))\ndone\necho \"count=$count\""
+      },
+      "options": ["count=3", "count=0", "count=2", "count=1"],
+      "correct": [1],
+      "explanation": "**Each command of a multi-command pipeline runs in a subshell**, including a `while` loop at its end. The loop does count to 3, but in its own copy of the variables, which disappears when the pipeline ends, so the script's `count` is still 0. Feed the loop with a redirection instead (`done < file`, or `done < <(printf …)`), or set `shopt -s lastpipe`, which runs the last command in the current shell when job control is off, as it is in scripts.",
+      "difficulty": "hard",
+      "tags": ["redirection", "scripting"],
+      "references": [
+        {
+          "title": "bash(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html#SHELL_GRAMMAR"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "bash",
+        "source": "printf 'GET\\nPOST\\nGET\\nGET\\n' | uniq -c"
+      },
+      "options": [
+        "3 GET, then 1 POST",
+        "1 POST, then 3 GET",
+        "1 GET, 1 POST, 1 GET and 1 GET",
+        "1 GET, then 1 POST, then 2 GET"
+      ],
+      "correct": [3],
+      "explanation": "**`uniq` only merges adjacent duplicate lines**, so the first GET is counted apart from the two at the end. That's why counting pipelines sort first: `sort | uniq -c | sort -rn` groups equal lines, counts them, then lists the most frequent first (here 3 GET, then 1 POST).",
+      "difficulty": "easy",
+      "tags": ["text"],
+      "references": [
+        {
+          "title": "uniq(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/uniq.1.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the `awk` command print?",
+      "code": {
+        "lang": "bash",
+        "source": "printf 'alice 30\\nbob 12\\nalice 8\\n' > sales.txt\nawk '$2 > 10 { sum += $2 } END { print NR, sum }' sales.txt"
+      },
+      "options": ["2 42", "3 50", "3 42", "2 50"],
+      "correct": [2],
+      "explanation": "awk splits each line into **fields** on whitespace, so `$2` is the number. The pattern `$2 > 10` runs the action only for the lines with 30 and 12, giving 42. **`NR`** counts every record read, matched or not, so in the `END` block it's 3. awk variables start empty, which counts as 0 in arithmetic, so `sum` needs no setup.",
+      "difficulty": "medium",
+      "tags": ["text"],
+      "references": [
+        {
+          "title": "Fields (The GNU Awk User's Guide)",
+          "url": "https://www.gnu.org/software/gawk/manual/html_node/Fields.html"
+        },
+        {
+          "title": "gawk(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/gawk.1.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What do the last two commands print?",
+      "code": {
+        "lang": "bash",
+        "source": "printf 'port 80 and 443\\nno numbers\\nretry 3\\n' > log.txt\ngrep -cE '[0-9]+' log.txt\ngrep -oE '[0-9]+' log.txt | wc -l"
+      },
+      "options": ["2, then 3", "3, then 3", "2, then 2", "3, then 2"],
+      "correct": [0],
+      "explanation": "**`grep -c` counts matching lines**, not matches: two lines contain a number. **`-o` prints each match on its own line**, so 80, 443 and 3 become three lines for `wc -l` to count. `-E` selects extended regular expressions, where `+` means one or more without a backslash.",
+      "difficulty": "medium",
+      "tags": ["text"],
+      "references": [
+        {
+          "title": "grep(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/grep.1.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print with GNU sed?",
+      "code": {
+        "lang": "bash",
+        "source": "echo \"2026-12-05\" | sed 's/-/\\//'"
+      },
+      "options": ["2026/12/05", "2026/12-05", "2026-12/05", "2026\\/12\\/05"],
+      "correct": [1],
+      "explanation": "With no flags, **`s` replaces only the first match on each line**. Add the `g` flag (`s/-/\\//g`) to replace every match. The backslash escapes the `/` that would otherwise end the pattern; choosing another delimiter, as in `s|-|/|g`, avoids the escape.",
+      "difficulty": "easy",
+      "tags": ["text"],
+      "references": [
+        {
+          "title": "The \"s\" Command (sed, a stream editor)",
+          "url": "https://www.gnu.org/software/sed/manual/html_node/The-_0022s_0022-Command.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Some file names under `d/` contain spaces, such as `my notes.tmp`. Which commands delete every `.tmp` file there? Select all that apply.",
+      "options": [
+        "find d -name '*.tmp' | xargs rm",
+        "find d -name '*.tmp' -print0 | xargs -0 rm",
+        "rm $(find d -name '*.tmp')",
+        "find d -name '*.tmp' -exec rm {} +",
+        "find d -name '*.tmp' -delete"
+      ],
+      "correct": [1, 3, 4],
+      "explanation": "`-print0` ends each name with a null byte, and **`xargs -0`** splits only on that, so spaces and even newlines survive. `-exec rm {} +` and GNU find's `-delete` hand over the names directly, with no splitting at all. Plain `xargs` splits its input on blanks (and treats quotes specially), so `rm` gets `d/my` and `notes.tmp`. The unquoted `$(find …)` is word-split the same way.",
+      "difficulty": "hard",
+      "tags": ["text", "filesystem"],
+      "references": [
+        {
+          "title": "xargs(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/xargs.1.html"
+        },
+        {
+          "title": "find(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/find.1.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "bash",
+        "source": "echo 'Ada,\"London, UK\",36' | cut -d, -f2"
+      },
+      "options": ["\"London, UK\"", "London, UK", " UK\"", "\"London"],
+      "correct": [3],
+      "explanation": "**`cut` splits on every delimiter character** and knows nothing about CSV quoting, so the comma inside the quotes starts field 3, and field 2 is `\"London`. For real CSV, use a CSV-aware tool, such as Python's `csv` module, rather than `cut` or `awk -F,`.",
+      "difficulty": "medium",
+      "tags": ["text"],
+      "references": [
+        {
+          "title": "cut(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/cut.1.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The file `my notes.txt` exists. What does this `rm` do?",
+      "code": {
+        "lang": "bash",
+        "source": "file=\"my notes.txt\"\nrm $file"
+      },
+      "options": [
+        "Removes my notes.txt, since the variable holds the whole name",
+        "Removes my notes.txt, then warns that the name contains a space",
+        "Tries to remove two files, my and notes.txt, and fails on both",
+        "Fails with a syntax error, because $file needs braces around it"
+      ],
+      "correct": [2],
+      "explanation": "An unquoted expansion undergoes **word splitting**: the shell splits the value on the characters in `IFS` (space, tab and newline by default), so `rm` receives two arguments. `\"$file\"` keeps it as one word. Quote every expansion unless you want splitting, and pathname expansion, which also applies to unquoted results.",
+      "difficulty": "easy",
+      "tags": ["scripting"],
+      "references": [
+        {
+          "title": "bash(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html#EXPANSION"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What do the three `count` calls print?",
+      "code": {
+        "lang": "bash",
+        "source": "count() { echo \"$#\"; }\nset -- \"a b\" c\ncount \"$@\"\ncount \"$*\"\ncount $@"
+      },
+      "options": ["2, 1 and 3", "2, 2 and 3", "1, 2 and 3", "2, 1 and 2"],
+      "correct": [0],
+      "explanation": "**`\"$@\"`** expands to each positional parameter as its own word, keeping `a b` intact: 2 arguments. **`\"$*\"`** joins them into one word, separated by the first character of `IFS`: 1 argument. Unquoted, `$@` (like `$*`) is split again on whitespace into `a`, `b` and `c`: 3. `\"$@\"` is the form to use when passing arguments on to another command.",
+      "difficulty": "hard",
+      "tags": ["scripting"],
+      "references": [
+        {
+          "title": "Special Parameters (Bash Reference Manual)",
+          "url": "https://www.gnu.org/software/bash/manual/html_node/Special-Parameters.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this script print?",
+      "code": {
+        "lang": "bash",
+        "source": "#!/usr/bin/env bash\nset -e\ndeploy() {\n  false\n  echo \"after false\"\n}\nif deploy; then echo \"deploy ok\"; fi\necho \"end\""
+      },
+      "options": [
+        "Nothing: set -e exits at false",
+        "end only: the if sees deploy fail",
+        "after false and end, not deploy ok",
+        "after false, deploy ok and end"
+      ],
+      "correct": [3],
+      "explanation": "**`set -e` is ignored for a command tested by `if`**, `while`, `&&` or `||`, and that extends to everything inside a function called there. So `false` doesn't stop `deploy`, and the function returns the status of its last command, `echo`, which is 0. Called on a line of its own, `deploy` would end the script at `false`. Don't count on `set -e` inside functions that are also used as conditions: check failures explicitly, as in `false || return`.",
+      "difficulty": "hard",
+      "tags": ["scripting"],
+      "references": [
+        {
+          "title": "The Set Builtin (Bash Reference Manual)",
+          "url": "https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`status` is an empty string. What happens when the `if` line runs?",
+      "code": {
+        "lang": "bash",
+        "source": "status=\"\"\nif [ $status = ok ]; then echo yes; else echo no; fi"
+      },
+      "options": [
+        "It prints no, since an empty string doesn't equal ok, and that's all",
+        "[ reports unary operator expected, and the else branch prints no",
+        "It prints yes, because [ treats an empty variable as matching anything",
+        "The script stops with an unbound variable error, as status is empty"
+      ],
+      "correct": [1],
+      "explanation": "Unquoted, the empty `$status` vanishes before `[` runs, so that command receives only `= ok ]` and complains. It exits with status 2, which `if` treats as false. Quote it (`[ \"$status\" = ok ]`) or use **`[[ ]]`**, a Bash keyword that doesn't word-split variables, so `[[ $status = ok ]]` just fails the comparison. An unbound variable error needs `set -u` and an unset, not empty, variable.",
+      "difficulty": "medium",
+      "tags": ["scripting"],
+      "references": [
+        {
+          "title": "Conditional Constructs (Bash Reference Manual)",
+          "url": "https://www.gnu.org/software/bash/manual/html_node/Conditional-Constructs.html#index-_005b_005b"
+        },
+        {
+          "title": "bash(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html#SHELL_BUILTIN_COMMANDS"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Under `set -e`, a script stops at `grep -q TODO notes.txt` when no line of the file matches, because grep then exits with status 1.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. grep exits **0 when a line is selected, 1 when none is, and 2 on an error** such as a missing file. `set -e` treats any non-zero status of an untested command as a failure, so 'no match' ends the script. When no match is a normal outcome, test it: `if grep -q TODO notes.txt; then …`, or append `|| true`.",
+      "difficulty": "medium",
+      "tags": ["scripting", "text"],
+      "references": [
+        {
+          "title": "grep(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/grep.1.html#EXIT_STATUS"
+        },
+        {
+          "title": "The Set Builtin (Bash Reference Manual)",
+          "url": "https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In Bash, `[[ 10 < 9 ]]` succeeds (exit status 0).",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. Inside `[[ ]]`, **`<` and `>` compare strings** in the current locale's sort order, and `10` sorts before `9` because its first character, `1`, does. For numbers, use `-lt` and `-gt` (`[[ 10 -lt 9 ]]`) or arithmetic `(( 10 < 9 ))`; both are false.",
+      "difficulty": "medium",
+      "tags": ["scripting"],
+      "references": [
+        {
+          "title": "Conditional Constructs (Bash Reference Manual)",
+          "url": "https://www.gnu.org/software/bash/manual/html_node/Conditional-Constructs.html#index-_005b_005b"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The current directory has no `.csv` files. With Bash's default options, what does this loop print?",
+      "code": {
+        "lang": "bash",
+        "source": "for f in *.csv; do\n  echo \"file: $f\"\ndone"
+      },
+      "options": [
+        "Nothing at all",
+        "file: and an empty name, once",
+        "file: *.csv, once",
+        "An error: no match for *.csv"
+      ],
+      "correct": [2],
+      "explanation": "When a pattern matches nothing, Bash **leaves the word unchanged** by default, so the loop runs once with the literal `*.csv`. `shopt -s nullglob` removes unmatched patterns, so the loop runs zero times, and `shopt -s failglob` turns no match into an error. Without either, guard the body with `[[ -e $f ]] || continue`.",
+      "difficulty": "medium",
+      "tags": ["scripting"],
+      "references": [
+        {
+          "title": "bash(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html#EXPANSION"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `report` print?",
+      "code": {
+        "lang": "bash",
+        "source": "fetch() { echo \"data\"; return 3; }\nreport() {\n  local out=$(fetch)\n  echo \"status=$?\"\n}\nreport"
+      },
+      "options": ["status=0", "status=3", "status=1", "status=data"],
+      "correct": [0],
+      "explanation": "`$?` holds the status of the last command, which here is **`local` itself**: it returns 0 unless the name is invalid or read-only, so the failure of `$(fetch)` is lost, and `set -e` wouldn't notice it either. Declare and assign separately (`local out; out=$(fetch)`) and `$?` is 3. A function's `return` only sets a status from 0 to 255; data comes back on stdout, which `$( )` captures.",
+      "difficulty": "hard",
+      "tags": ["scripting"],
+      "references": [
+        {
+          "title": "bash(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html#SHELL_BUILTIN_COMMANDS"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A Bash 5 script starts with `set -euo pipefail`. Which statements are true? Select all that apply.",
+      "options": [
+        "Expanding a variable that was never set is an error that stops the script",
+        "Expanding a variable that is set to the empty string also stops the script",
+        "In cmd1 | cmd2, pipefail stops cmd2 as soon as cmd1 exits with a failure",
+        "A command that fails on the left of && doesn't stop the script",
+        "${name:-default} still stops the script when name is unset"
+      ],
+      "correct": [0, 3],
+      "explanation": "**`-u`** treats unset variables as errors, but an empty variable is set, and `${name:-default}` supplies a fallback without tripping it. **`-e`** skips commands whose status is being tested, including every command of an `&&` or `||` list except the last. **`pipefail`** changes only the exit status a pipeline reports, so it fails when any of its commands fails; it never cuts a command short, and `cmd2` still runs to the end after `cmd1` fails.",
+      "difficulty": "hard",
+      "tags": ["scripting"],
+      "references": [
+        {
+          "title": "The Set Builtin (Bash Reference Manual)",
+          "url": "https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What do the two `bash -c` lines print?",
+      "code": {
+        "lang": "bash",
+        "source": "region=eu\nbash -c 'echo \"[$region]\"'\nexport region\nbash -c 'echo \"[$region]\"'"
+      },
+      "options": ["[eu] then [eu]", "[] then []", "[eu] then []", "[] then [eu]"],
+      "correct": [3],
+      "explanation": "A plain assignment creates a **shell variable**, visible only in the current shell. `export` marks it for the **environment**, which is copied into every program the shell starts from then on, so the second child sees it. The copy goes one way: a child can't change its parent's variables. `region=eu bash -c …` would set it for that one command only.",
+      "difficulty": "easy",
+      "tags": ["environment"],
+      "references": [
+        {
+          "title": "bash(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html#ENVIRONMENT"
+        },
+        {
+          "title": "environ(7) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man7/environ.7.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In your project folder, `deploy.sh` is executable, yet typing `deploy.sh` gives command not found, while `./deploy.sh` works. Why?",
+      "options": [
+        "A .sh file must be started through a path so that Bash picks a matching shell",
+        "Bash looks up a bare name only in PATH, which doesn't hold the current directory",
+        "The file has no shebang line, and ./ tells Bash to treat it as a Bash script",
+        "Bash checks PATH and the current directory, but only for names without .sh"
+      ],
+      "correct": [1],
+      "explanation": "A command name without a slash is looked up in the directories listed in **`PATH`** (after functions and builtins), and the current directory normally isn't one of them. A name that contains a slash, like `./deploy.sh`, is run from that path directly. Leaving `.` out of `PATH` is deliberate: otherwise a file planted in a directory you `cd` into could stand in for a command like `ls`.",
+      "difficulty": "easy",
+      "tags": ["environment"],
+      "references": [
+        {
+          "title": "bash(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html#COMMAND_EXECUTION"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You added `export EDITOR=vim` to `~/.bashrc`. New terminal tabs have it, but it's missing after you `ssh` into the same machine. `~/.bash_profile` exists and doesn't mention `.bashrc`. Why?",
+      "options": [
+        "ssh sessions read only /etc/profile and skip every file in your home directory",
+        "Exports in ~/.bashrc only apply to graphical sessions, never to remote ones",
+        "ssh starts a login shell, which reads ~/.bash_profile instead of ~/.bashrc",
+        "ssh drops every environment variable that isn't listed in ~/.ssh/config"
+      ],
+      "correct": [2],
+      "explanation": "An interactive **login shell**, which is what ssh gives you, reads `/etc/profile` and then the first of `~/.bash_profile`, `~/.bash_login` and `~/.profile` that exists. An interactive shell that isn't a login shell, as most terminal emulators start on Linux, reads `~/.bashrc` instead. The usual fix is a line in `~/.bash_profile` that sources `~/.bashrc`. Scripts, which are non-interactive, read neither.",
+      "difficulty": "medium",
+      "tags": ["environment"],
+      "references": [
+        {
+          "title": "Bash Startup Files (Bash Reference Manual)",
+          "url": "https://www.gnu.org/software/bash/manual/html_node/Bash-Startup-Files.html"
+        },
+        {
+          "title": "bash(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html#INVOCATION"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On a Linux server, which command lists the TCP ports that are listening, along with the process that owns each socket?",
+      "options": ["ss -ltnp", "ip addr show", "ps -ef --forest", "curl -I localhost"],
+      "correct": [0],
+      "explanation": "`ss` shows sockets: **`-l` listening only, `-t` TCP, `-n` numeric ports instead of service names, `-p` the owning process**; other users' processes only show up when you run it as root. `ip addr` lists network interfaces and their addresses, `ps` lists processes but not their sockets, and `curl` tests one port by connecting to it.",
+      "difficulty": "easy",
+      "tags": ["networking"],
+      "references": [
+        {
+          "title": "ss(8) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man8/ss.8.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: To log in to a server with an SSH key, you copy your private key into `~/.ssh/authorized_keys` on the server.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. **`authorized_keys` lists public keys**, the `.pub` file that `ssh-keygen` writes next to the private key. When you connect, the client proves it holds the matching private key without sending it, and the server checks that the public key is listed. The private key never leaves your machine and should be readable only by you.",
+      "difficulty": "easy",
+      "tags": ["networking"],
+      "references": [
+        {
+          "title": "ssh(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/ssh.1.html#AUTHENTICATION"
+        },
+        {
+          "title": "sshd(8) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man8/sshd.8.html#AUTHORIZED_KEYS_FILE_FORMAT"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The server answers `/missing` with 404 Not Found. What do the two `echo` lines print?",
+      "code": {
+        "lang": "bash",
+        "source": "curl -s -o /dev/null http://127.0.0.1:4173/missing\necho \"plain: $?\"\ncurl -sf -o /dev/null http://127.0.0.1:4173/missing\necho \"with -f: $?\""
+      },
+      "options": [
+        "plain: 22 and with -f: 0",
+        "plain: 1 and with -f: 22",
+        "plain: 0 and with -f: 0",
+        "plain: 0 and with -f: 22"
+      ],
+      "correct": [3],
+      "explanation": "By default **curl fails only on transfer problems**, such as DNS errors, refused connections or timeouts. A 404 is a completed transfer, so curl exits 0 even though the body is an error page. **`-f` (`--fail`)** turns HTTP status 400 and above into exit code 22 and skips the error body, which is what scripts and health checks want. Use `-w '%{http_code}'` when you need the status code itself.",
+      "difficulty": "medium",
+      "tags": ["networking", "scripting"],
+      "references": [
+        {
+          "title": "curl(1) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man1/curl.1.html#EXIT_CODES"
+        }
+      ]
+    }
+  ]
+}

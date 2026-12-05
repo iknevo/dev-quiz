@@ -1,0 +1,885 @@
+{
+  "version": 1,
+  "category": "data-structures",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "Why can an array return `items[i]` in constant time, no matter how large `i` is?",
+      "options": [
+        "Its elements are equal-sized and contiguous, so the address is base + i × size",
+        "Each read walks from the start, but the CPU performs that walk in one instruction",
+        "The array keeps a hash of every index, so a read is a single hash table probe",
+        "The runtime caches recently read indexes, so later reads skip the search"
+      ],
+      "correct": [0],
+      "explanation": "An array stores its elements **contiguously**, each taking the same number of bytes, so the address of element `i` is the base address plus `i` times the element size: one multiplication and one addition, whatever `i` is. That is **random access**. No search or hashing is involved; walking from the start is what a linked list has to do. A CPython list is an array of equal-sized references, which is why `a[i]` is O(1) there too.",
+      "difficulty": "easy",
+      "tags": ["arrays"],
+      "references": [
+        {
+          "title": "Array (data structure)",
+          "url": "https://en.wikipedia.org/wiki/Array_(data_structure)#One-dimensional_arrays"
+        },
+        {
+          "title": "Design and History FAQ",
+          "url": "https://docs.python.org/3/faq/design.html#how-are-lists-implemented-in-cpython"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In CPython 3.12+, this prints a number under 100: a million appends reallocate the list's storage fewer than 100 times. What makes `append` amortized O(1)?",
+      "code": {
+        "lang": "python",
+        "source": "import sys\n\nitems = []\nresizes = 0\nlast = sys.getsizeof(items)\nfor i in range(1_000_000):\n    items.append(i)\n    size = sys.getsizeof(items)\n    if size != last:\n        resizes += 1\n        last = size\nprint(resizes)"
+      },
+      "options": [
+        "Each resize adds a fixed block of spare slots, so the number of copies stays constant",
+        "Each resize grows capacity in proportion to its size, so all the copying sums to O(n)",
+        "Resizing always extends the block in place, so the existing items are never copied",
+        "New items go into a separate chunk linked to the old one, so nothing ever moves"
+      ],
+      "correct": [1],
+      "explanation": "A dynamic array **over-allocates**: when it fills up, it grows by a fraction of its current size (CPython adds about 12.5%), so resizes get rarer as the list grows and their number is only logarithmic in n. The items copied across all resizes form a geometric series that sums to O(n), so n appends cost O(n) in total and each is **amortized O(1)**, even though the append that triggers a resize is O(n). Growing by a fixed k slots would resize n/k times and make n appends O(n²). The allocator can sometimes extend a block in place, but that isn't guaranteed and the bound doesn't rely on it.",
+      "difficulty": "medium",
+      "tags": ["arrays"],
+      "references": [
+        {
+          "title": "Dynamic array",
+          "url": "https://en.wikipedia.org/wiki/Dynamic_array#Geometric_expansion_and_amortized_cost"
+        },
+        {
+          "title": "Design and History FAQ",
+          "url": "https://docs.python.org/3/faq/design.html#how-are-lists-implemented-in-cpython"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "For a CPython `list` of n items, which of these operations are O(1), counting amortized O(1)? Select all that apply.",
+      "options": [
+        "lst.pop() with no argument",
+        "len(lst)",
+        "x in lst",
+        "del lst[len(lst) // 2]",
+        "lst.remove(lst[-1])"
+      ],
+      "correct": [0, 1],
+      "explanation": "`pop()` removes from the end, so nothing shifts (amortized, because the list may occasionally shrink its storage), and `len` reads a stored count. `x in lst` compares items one by one, O(n), and deleting from the middle shifts the n/2 items after it. **`remove(x)` searches by value from the front**, so even passing it the last item scans the whole list, and if an equal value appears earlier, that earlier one is removed instead.",
+      "difficulty": "medium",
+      "tags": ["arrays"],
+      "references": [
+        {
+          "title": "Time complexity of operations on built-in types",
+          "url": "https://docs.python.org/3.14/builtins/time-complexity.html#list"
+        },
+        {
+          "title": "5. Data Structures",
+          "url": "https://docs.python.org/3/tutorial/datastructures.html#more-on-lists"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`remove_at` deletes `items[i]` in O(1), where `del items[i]` is O(n). What does it give up?",
+      "code": {
+        "lang": "python",
+        "source": "def remove_at(items, i):\n    items[i] = items[-1]\n    items.pop()\n\n\ntasks = [\"a\", \"b\", \"c\", \"d\", \"e\"]\nremove_at(tasks, 1)\nprint(tasks)"
+      },
+      "options": [
+        "Nothing, but the last item now appears twice: ['a', 'e', 'c', 'd', 'e']",
+        "Safety at the end: calling it with i set to the last index raises IndexError",
+        "The order of the other items: tasks ends up as ['a', 'e', 'c', 'd']",
+        "Its speed: pop() still shifts every item after i, so it is O(n) after all"
+      ],
+      "correct": [2],
+      "explanation": "Overwriting slot `i` with the last item and popping the end moves one element instead of shifting everything after `i`, so removal is O(1) (amortized, as `pop` may shrink the list). The price is **order**: the former last item now sits at `i`. That's fine for a bag whose order doesn't matter, such as pending jobs or live game objects, and wrong for a list that must stay sorted or in insertion order. `pop()` with no argument shifts nothing, and when `i` is the last index the item is copied onto itself and then popped.",
+      "difficulty": "hard",
+      "tags": ["arrays"],
+      "references": [
+        {
+          "title": "Time complexity of operations on built-in types",
+          "url": "https://docs.python.org/3.14/builtins/time-complexity.html#list"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A dynamic array doubles its capacity when full and halves it as soon as it drops to half full. What happens when a program alternates push and pop right at a capacity boundary?",
+      "options": [
+        "Each push and pop stays amortized O(1), since doubling and halving are both geometric",
+        "Only the pushes copy anything, because a pop just decrements the length",
+        "It stops shrinking after the first halving, so the copying cost is paid only once",
+        "It resizes on almost every operation, each time copying about n items"
+      ],
+      "correct": [3],
+      "explanation": "With capacity 1,024 and 1,024 items, one push doubles the capacity and copies 1,024 items; the next pop leaves it exactly half full, so it halves and copies 1,024 again, and so on: every operation costs O(n). The fix is **hysteresis**: shrink only well below the grow threshold, for example halve when a quarter full, so each resize is followed by enough cheap operations to pay for it and mixed pushes and pops stay amortized O(1). In a simulation of 8,000 alternating operations, the half-full rule copied about 8 million items and the quarter-full rule only the 1,024 of the first resize.",
+      "difficulty": "hard",
+      "tags": ["arrays"],
+      "references": [
+        {
+          "title": "Dynamic array",
+          "url": "https://en.wikipedia.org/wiki/Dynamic_array#Geometric_expansion_and_amortized_cost"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Both lists keep a head and a tail pointer. Which operations are O(1) on a doubly linked list but O(n) on a singly linked list? Select all that apply.",
+      "options": [
+        "Removing the last node",
+        "Unlinking a node, given only a reference to that node",
+        "Appending a node after the tail",
+        "Inserting a node before the head",
+        "Finding the first node with a given value"
+      ],
+      "correct": [0, 1],
+      "explanation": "Unlinking a node means updating its **predecessor's** `next` pointer. A doubly linked node stores `prev`, so the predecessor is one step away; a singly linked list has to walk from the head to find it, O(n). Removing the tail is the same problem: the tail pointer gives you the last node, but the node before it, which becomes the new tail, takes a walk. (The trick of copying the next node's value into it and unlinking that next node instead isn't a real unlink: it fails on the tail and moves data between nodes.) Appending at the tail and inserting at the head are O(1) in both, and searching by value is O(n) in both.",
+      "difficulty": "medium",
+      "tags": ["linked-lists"],
+      "references": [
+        {
+          "title": "Linked list",
+          "url": "https://en.wikipedia.org/wiki/Linked_list#Doubly_linked_vs._singly_linked"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: inserting a value at index i of a linked list with n nodes takes O(1) time, whereas a dynamic array needs O(n).",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "The splice itself is O(1): point the new node at its successor and the predecessor at the new node. But reaching index i means following i `next` pointers from the head, so the whole insert is **O(i)**, O(n) in the worst case, no better asymptotically than shifting an array. A linked list wins when you already hold a reference to the spot, for example while iterating, or at the head (and at the tail if it keeps a tail pointer).",
+      "difficulty": "medium",
+      "tags": ["linked-lists"],
+      "references": [
+        {
+          "title": "Linked list",
+          "url": "https://en.wikipedia.org/wiki/Linked_list#Linked_lists_vs._dynamic_arrays"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This is Floyd's cycle detection on a singly linked list. Once both pointers are inside a cycle, why can't `fast` keep jumping over `slow` forever?",
+      "code": {
+        "lang": "python",
+        "source": "def has_cycle(head):\n    slow = fast = head\n    while fast and fast.next:\n        slow = slow.next\n        fast = fast.next.next\n        if slow is fast:\n            return True\n    return False"
+      },
+      "options": [
+        "fast visits every node of the cycle on each lap, so it must land on slow's node at some point",
+        "Each step fast gains one node on slow, so the gap shrinks to zero instead of skipping it",
+        "Both pointers always meet at the node where the cycle starts, which each of them has to pass",
+        "The loop compares the nodes' values, and some value is bound to repeat inside a cycle"
+      ],
+      "correct": [1],
+      "explanation": "Measure the gap as how far `fast` is behind `slow` along the cycle. Each iteration `slow` moves one node and `fast` two, so the gap drops by exactly **one**, and a gap that shrinks one at a time reaches 0 instead of jumping past it; they meet no later than the step on which `slow` completes its first lap of the cycle. `fast` alone doesn't visit every node (in a cycle of even length it only lands on every other one), and the meeting point is usually not the cycle's start: finding the start takes a second phase. `is` compares identity, not values, and the whole check uses O(1) extra memory, unlike storing visited nodes in a set.",
+      "difficulty": "hard",
+      "tags": ["linked-lists"],
+      "references": [
+        {
+          "title": "Cycle detection",
+          "url": "https://en.wikipedia.org/wiki/Cycle_detection#Floyd's_tortoise_and_hare"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Summing a million numbers is O(n) whether they sit in an array or a linked list, yet the array loop usually runs several times faster. What's the main reason?",
+      "options": [
+        "Linked list nodes are allocated on the stack, which is slower to read than the heap",
+        "Each step through a linked list restarts from the head, making the loop O(n²)",
+        "Array elements are contiguous, so each cache line fetched holds the next few values",
+        "Arrays are kept in CPU registers, while linked list nodes stay in main memory"
+      ],
+      "correct": [2],
+      "explanation": "Big-O hides constant factors, and here memory access dominates. An array's elements are **contiguous**, so one cache-line load serves several elements and the hardware prefetcher can stream the rest: this is **locality of reference**. Linked list nodes may be scattered across the heap, so each `next` pointer can be a cache miss, and the CPU can't fetch node k+1 before it has read node k's pointer. A list iterator follows each pointer once, so the loop is still O(n); restarting from the head only happens if you index a linked list by position inside a loop.",
+      "difficulty": "medium",
+      "tags": ["linked-lists", "arrays"],
+      "references": [
+        {
+          "title": "Linked list",
+          "url": "https://en.wikipedia.org/wiki/Linked_list#Linked_lists_vs._dynamic_arrays"
+        },
+        {
+          "title": "Array (data structure)",
+          "url": "https://en.wikipedia.org/wiki/Array_(data_structure)#Efficiency"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these are naturally handled with a stack (last in, first out)? Select all that apply.",
+      "options": [
+        "An editor's undo history, where each undo reverts the latest change",
+        "Returning from nested function calls to each caller in turn",
+        "Serving print jobs in the order they were submitted",
+        "Visiting a tree level by level, from the root downwards",
+        "Backtracking out of a dead end in a maze to the last junction"
+      ],
+      "correct": [0, 1, 4],
+      "explanation": "A stack hands back the **most recent** item first. Undo reverts the latest change, the call stack returns to the most recent caller, and backtracking goes back to the latest junction, which is how depth-first search works. Print jobs in submission order and level-order traversal need **first in, first out**: a queue.",
+      "difficulty": "easy",
+      "tags": ["stacks-queues"],
+      "references": [
+        {
+          "title": "Stack (abstract data type)",
+          "url": "https://en.wikipedia.org/wiki/Stack_(abstract_data_type)#Applications_of_stacks"
+        },
+        {
+          "title": "Undo",
+          "url": "https://en.wikipedia.org/wiki/Undo#Linear_undo"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "def balanced(text):\n    pairs = {\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}\n    stack = []\n    for ch in text:\n        if ch in \"([{\":\n            stack.append(ch)\n        elif ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n    return not stack\n\n\nprint(balanced(\"{[]}\"), balanced(\"([)]\"), balanced(\"(()\"))"
+      },
+      "options": ["True True False", "True False True", "True True True", "True False False"],
+      "correct": [3],
+      "explanation": "Each closing bracket must match the **most recent** unmatched opener, which is the top of the stack. In `([)]` the `)` arrives while `[` is on top, so it fails even though every bracket has a partner: counting the brackets of each kind isn't enough. `(()` gets through the loop but leaves a `(` on the stack, and the final `not stack` turns that into False.",
+      "difficulty": "medium",
+      "tags": ["stacks-queues"],
+      "references": [
+        {
+          "title": "Stack (abstract data type)",
+          "url": "https://en.wikipedia.org/wiki/Stack_(abstract_data_type)"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Each doubling of `n` makes this loop about four times slower. Which change makes it run in linear time?",
+      "code": {
+        "lang": "python",
+        "source": "import time\n\nfor n in (50_000, 100_000, 200_000):\n    queue = list(range(n))\n    start = time.perf_counter()\n    while queue:\n        queue.pop(0)\n    print(n, round(time.perf_counter() - start, 2))"
+      },
+      "options": [
+        "Use collections.deque and popleft(), which removes from the front in O(1)",
+        "Preallocate the list with [None] * n so that it never needs to resize",
+        "Replace queue.pop(0) with del queue[0], which skips returning the item",
+        "Sort the list first so that pop(0) can locate the front by binary search"
+      ],
+      "correct": [0],
+      "explanation": "`pop(0)` removes the first slot of a contiguous array, so every remaining item **shifts left** by one: O(n) per call and O(n²) for the loop, which is why doubling n quadruples the time (0.18 s, 0.82 s and 3.5 s on one machine). `collections.deque` is built for both ends: `popleft()` and `append()` are O(1), and the same loop over a deque took milliseconds. `del queue[0]` shifts exactly the same items as `pop(0)`, and resizing has nothing to do with it.",
+      "difficulty": "medium",
+      "tags": ["stacks-queues", "arrays"],
+      "references": [
+        {
+          "title": "5. Data Structures",
+          "url": "https://docs.python.org/3/tutorial/datastructures.html#using-lists-as-queues"
+        },
+        {
+          "title": "collections — Container datatypes",
+          "url": "https://docs.python.org/3/library/collections.html#collections.deque"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this log?",
+      "code": {
+        "lang": "ts",
+        "source": "const stack: string[] = [];\nconst queue: string[] = [];\n\nfor (const job of [\"a\", \"b\", \"c\"]) {\n  stack.push(job);\n  queue.push(job);\n}\nstack.push(\"d\");\n\nconsole.log(stack.pop(), stack.pop(), queue.shift());"
+      },
+      "options": ["a b a", "d c a", "d c d", "c d a"],
+      "correct": [1],
+      "explanation": "`push` and `pop` both work on the **end** of the array, so `stack` behaves as a stack: the last item pushed, `d`, comes off first, then `c`. `shift` removes from the **front**, so `queue` behaves as a queue and returns the first item added, `a`. `d` was only pushed onto `stack`, never onto `queue`.",
+      "difficulty": "easy",
+      "tags": ["stacks-queues"],
+      "references": [
+        {
+          "title": "Array.prototype.pop()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/pop"
+        },
+        {
+          "title": "Array.prototype.shift()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/shift"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This queue is built from two arrays used as stacks. What does `dequeue` cost?",
+      "code": {
+        "lang": "ts",
+        "source": "class Queue<T> {\n  private inbox: T[] = [];\n  private outbox: T[] = [];\n\n  enqueue(item: T): void {\n    this.inbox.push(item);\n  }\n\n  dequeue(): T | undefined {\n    if (this.outbox.length === 0) {\n      while (this.inbox.length > 0) {\n        this.outbox.push(this.inbox.pop()!);\n      }\n    }\n    return this.outbox.pop();\n  }\n}"
+      },
+      "options": [
+        "O(n) on every call, since it moves the whole inbox over to the outbox each time",
+        "O(1) in the worst case, since push and pop on an array are both constant time",
+        "O(n) now and then but O(1) amortized, since each item is moved across only once",
+        "O(log n) amortized, since each transfer halves the number of items left to move"
+      ],
+      "correct": [2],
+      "explanation": "Items are pushed onto `inbox` and moved to `outbox` only when `outbox` is empty; popping them all reverses their order, so the oldest item ends up on top. A dequeue that triggers a transfer costs O(n), but each item is pushed and popped at most twice in its life, once per array, so any n operations cost O(n) in total: **amortized O(1)** per dequeue. Moving the whole inbox on every call would be O(n) each time, but the `if` runs the transfer only when `outbox` is empty.",
+      "difficulty": "hard",
+      "tags": ["stacks-queues"],
+      "references": [
+        {
+          "title": "Queue (abstract data type)",
+          "url": "https://en.wikipedia.org/wiki/Queue_(abstract_data_type)#Amortized_queue"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A hash table resolves collisions by chaining, with a linked list per bucket. Its hash function returns the same value for every key. What does looking up one of n keys cost?",
+      "options": [
+        "O(1), since the hash is still computed in constant time",
+        "O(log n), since each bucket's chain is kept in sorted order",
+        "O(1) amortized, since resizing spreads the keys out again",
+        "O(n), since every key ends up in the same bucket's chain"
+      ],
+      "correct": [3],
+      "explanation": "The O(1) average assumes the hash function spreads keys evenly, so chains stay short. If every key hashes to one value, every key lands in **one bucket**, and a lookup walks a chain of n entries: **O(n) in the worst case**, like a linked list. Resizing doesn't help, because equal hashes land in the same bucket at any table size. That's why the quality of the hash function matters, and why some implementations turn long chains into balanced trees to cap the worst case at O(log n).",
+      "difficulty": "easy",
+      "tags": ["hash-tables"],
+      "references": [
+        {
+          "title": "Hash table",
+          "url": "https://en.wikipedia.org/wiki/Hash_table#Separate_chaining"
+        },
+        {
+          "title": "Time complexity of operations on built-in types",
+          "url": "https://docs.python.org/3.14/builtins/time-complexity.html#dict"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this runs?",
+      "code": {
+        "lang": "python",
+        "source": "cache = {}\ncache[[1, 2]] = \"seen\"\nprint(cache)"
+      },
+      "options": [
+        "It raises TypeError, because a list is unhashable",
+        "It prints {[1, 2]: 'seen'}, keying the entry by the list's identity",
+        "It prints {(1, 2): 'seen'}, after converting the list to a tuple",
+        "It prints {1: 'seen', 2: 'seen'}, with one entry per item"
+      ],
+      "correct": [0],
+      "explanation": "Dict keys and set members must be **hashable**: their hash must never change during their lifetime. A list is mutable, so it has no hash, and the assignment raises TypeError naming the unhashable type. If a key could change after insertion, its hash would change too and the entry would sit in the wrong place. Convert it yourself with `tuple(...)`: `cache[(1, 2)]` works, as long as everything inside the tuple is hashable as well.",
+      "difficulty": "easy",
+      "tags": ["hash-tables"],
+      "references": [
+        {
+          "title": "Glossary",
+          "url": "https://docs.python.org/3/glossary.html#term-hashable"
+        },
+        {
+          "title": "Design and History FAQ",
+          "url": "https://docs.python.org/3/faq/design.html#why-must-dictionary-keys-be-immutable"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "class Point:\n    def __init__(self, x, y):\n        self.x, self.y = x, y\n\n    def __eq__(self, other):\n        return (self.x, self.y) == (other.x, other.y)\n\n    def __hash__(self):\n        return hash((self.x, self.y))\n\n\np = Point(1, 2)\nseen = {p}\np.x = 5\nprint(p in seen, Point(1, 2) in seen)"
+      },
+      "options": ["True True", "False False", "True False", "False True"],
+      "correct": [1],
+      "explanation": "A set files each element under the hash it had **when it was added**, here `hash((1, 2))`. After `p.x = 5`, `p in seen` hashes `(5, 2)` and looks in a different slot, so it doesn't find `p`, even though it's the same object. `Point(1, 2)` looks in the right slot, but the element stored there now compares unequal, because `p` is now (5, 2). The entry is stranded. That's why a hashable object's hash must never change: base `__hash__` only on fields that can't change, for example in a frozen dataclass.",
+      "difficulty": "hard",
+      "tags": ["hash-tables"],
+      "references": [
+        {
+          "title": "Design and History FAQ",
+          "url": "https://docs.python.org/3/faq/design.html#why-must-dictionary-keys-be-immutable"
+        },
+        {
+          "title": "3. Data model",
+          "url": "https://docs.python.org/3/reference/datamodel.html#object.__hash__"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in Python, instances of a class that defines `__eq__` but not `__hash__` can't be used as dict keys or set members.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "Defining `__eq__` without `__hash__` sets the class's `__hash__` to **None**, so `hash()` on an instance, or putting one in a set or dict, raises TypeError. Python does this on purpose: the inherited identity-based hash would give two equal objects different hashes, breaking the rule that objects which compare equal must hash equal. Define `__hash__` from the same fields `__eq__` compares, and keep them immutable. A class that defines neither keeps the default identity-based equality and hash, so its instances are hashable.",
+      "difficulty": "medium",
+      "tags": ["hash-tables"],
+      "references": [
+        {
+          "title": "3. Data model",
+          "url": "https://docs.python.org/3/reference/datamodel.html#object.__hash__"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a hash table with open addressing, where every entry lives in the slot array itself, why can't deleting a key just mark its slot as empty?",
+      "options": [
+        "Other keys with the same hash share that slot's linked list and would be lost along with it",
+        "The keys after it would need new hash values, since a key's hash depends on neighboring slots",
+        "Lookups stop at the first empty slot, so keys stored past it on the same probe path would vanish",
+        "An empty slot pushes the load factor below its minimum, which forces the table to shrink at once"
+      ],
+      "correct": [2],
+      "explanation": "With open addressing, a key that collides is stored further along its **probe sequence**, and a lookup keeps probing until it finds the key or reaches an empty slot, which means 'not here'. Emptying a slot in the middle of a probe path makes the keys beyond it unreachable. Implementations instead leave a **tombstone** that lookups skip and inserts may reuse, cleared at the next rebuild, or, with linear probing, move later entries back to close the gap. Per-bucket linked lists belong to the other scheme, separate chaining, where deleting just unlinks a node.",
+      "difficulty": "hard",
+      "tags": ["hash-tables"],
+      "references": [
+        {
+          "title": "Linear probing",
+          "url": "https://en.wikipedia.org/wiki/Linear_probing#Deletion"
+        },
+        {
+          "title": "Open addressing",
+          "url": "https://en.wikipedia.org/wiki/Open_addressing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "When a hash table's bucket array grows from 8 to 16 slots, why must every entry be reinserted rather than copied to the same index?",
+      "options": [
+        "Reinserting sorts the keys, which keeps every bucket's chain in order for faster lookups",
+        "Same-index copies would work; reinserting only exists to clear out deleted entries",
+        "Python picks a new hash seed on every resize, so each key's hash value changes",
+        "A key's slot is its hash modulo the table size, so many keys now belong elsewhere"
+      ],
+      "correct": [3],
+      "explanation": "A key's bucket depends on its hash **and the table size**, for example `hash % size`. Going from 8 to 16 slots, a key with hash 13 moves from slot 5 to slot 13, so an entry left at its old index would be looked for in the wrong place. Resizing therefore reinserts every entry, an O(n) step that stays amortized O(1) per insert because the size grows geometrically. The key's hash itself doesn't change: Python chooses its string-hashing seed once per process, not per resize.",
+      "difficulty": "easy",
+      "tags": ["hash-tables"],
+      "references": [
+        {
+          "title": "Hash table",
+          "url": "https://en.wikipedia.org/wiki/Hash_table#Dynamic_resizing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this log?",
+      "code": {
+        "lang": "ts",
+        "source": "const stock = new Map<{ sku: string }, number>();\n\nstock.set({ sku: \"A1\" }, 5);\nstock.set({ sku: \"A1\" }, 7);\n\nconsole.log(stock.get({ sku: \"A1\" }), stock.size);"
+      },
+      "options": ["7 1", "5 2", "undefined 2", "undefined 1"],
+      "correct": [2],
+      "explanation": "A `Map` compares object keys by **identity** (the SameValueZero rule), not by their contents. Each `{ sku: \"A1\" }` literal creates a new object, so the two `set` calls add two separate entries, and `get` with a third new object finds neither. To key by value, use a primitive such as the string `\"A1\"`, or keep a reference to one key object and reuse it.",
+      "difficulty": "easy",
+      "tags": ["hash-tables"],
+      "references": [
+        {
+          "title": "Map",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Map#key_equality"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which traversal of a binary search tree visits its keys in ascending order?",
+      "options": [
+        "Pre-order: the node, then the left subtree, then the right subtree",
+        "In-order: left subtree, then the node, then the right subtree",
+        "Post-order: left subtree, then right subtree, then the node",
+        "Level order: the root, then each level from left to right"
+      ],
+      "correct": [1],
+      "explanation": "In a BST, every key in a node's left subtree is smaller than the node and every key in its right subtree is larger. **In-order** traversal visits the whole left subtree, then the node, then the right subtree, so at every node the smaller keys come out before it and the larger ones after: the output is sorted, in O(n). Pre-order and level order both start with the root, which is usually not the smallest key.",
+      "difficulty": "easy",
+      "tags": ["trees"],
+      "references": [
+        {
+          "title": "Binary search tree",
+          "url": "https://en.wikipedia.org/wiki/Binary_search_tree#Traversal"
+        },
+        {
+          "title": "Tree traversal",
+          "url": "https://en.wikipedia.org/wiki/Tree_traversal#In-order,_LNR"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "class Node:\n    def __init__(self, val, left=None, right=None):\n        self.val, self.left, self.right = val, left, right\n\n\ndef walk(node):\n    if node is None:\n        return []\n    return [node.val] + walk(node.left) + walk(node.right)\n\n\ntree = Node(\"A\", Node(\"B\", Node(\"D\"), Node(\"E\")), Node(\"C\", None, Node(\"F\")))\nprint(\" \".join(walk(tree)))"
+      },
+      "options": ["A B D E C F", "A B C D E F", "D B E A C F", "D E B F C A"],
+      "correct": [0],
+      "explanation": "`walk` emits each node **before** its subtrees: that's **pre-order** (node, left, right). It prints A, then A's whole left subtree in pre-order (B, D, E), then the right subtree (C, F). Level order would give A B C D E F, finishing each depth before the next. Moving `[node.val]` between the two recursive calls gives in-order, and moving it to the end gives post-order.",
+      "difficulty": "medium",
+      "tags": ["trees"],
+      "references": [
+        {
+          "title": "Tree traversal",
+          "url": "https://en.wikipedia.org/wiki/Tree_traversal#Pre-order,_NLR"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "def insert(node, key):\n    if node is None:\n        return {\"key\": key, \"left\": None, \"right\": None}\n    side = \"left\" if key < node[\"key\"] else \"right\"\n    node[side] = insert(node[side], key)\n    return node\n\n\ndef height(node):\n    return 0 if node is None else 1 + max(height(node[\"left\"]), height(node[\"right\"]))\n\n\nroot = None\nfor key in [10, 20, 30, 40, 50, 60, 70]:\n    root = insert(root, key)\nprint(height(root))"
+      },
+      "options": ["3", "4", "6", "7"],
+      "correct": [3],
+      "explanation": "A plain BST doesn't rebalance. Inserting keys in **ascending order** puts each new key in the right subtree of the previous one, so the tree degenerates into a chain of 7 nodes, and `height`, which counts the nodes on the longest path, returns 7. Searches in it take O(n), like a linked list. The same keys inserted as 40, 20, 60, 10, 30, 50, 70 give a balanced tree of height 3; self-balancing trees such as AVL and red-black trees keep the height O(log n) whatever the insertion order.",
+      "difficulty": "medium",
+      "tags": ["trees"],
+      "references": [
+        {
+          "title": "Binary search tree",
+          "url": "https://en.wikipedia.org/wiki/Binary_search_tree#Overview"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "AVL trees and red-black trees both guarantee O(log n) search, insert and delete. How do they differ?",
+      "options": [
+        "Red-black trees fall back to O(n) on sorted input, while AVL trees stay logarithmic",
+        "AVL trees rebalance only on delete, while red-black trees rebalance only on insert",
+        "AVL trees are balanced more strictly, so they're shorter and suit lookup-heavy loads",
+        "Red-black trees keep keys only in their leaves, while AVL trees keep one in every node"
+      ],
+      "correct": [2],
+      "explanation": "An AVL tree keeps the heights of each node's two subtrees within **one** of each other, which bounds its height at about 1.44 log₂ n; a red-black tree only guarantees that no root-to-leaf path is more than twice as long as another, allowing about 2 log₂ n. The shorter AVL tree needs fewer comparisons per lookup, which is why it tends to win on read-heavy workloads, while the looser red-black rules can mean fewer rotations on updates (an AVL delete may rotate at every level). Both rebalance on insert and delete, and neither degrades on sorted input; that is the plain BST's weakness.",
+      "difficulty": "hard",
+      "tags": ["trees"],
+      "references": [
+        {
+          "title": "AVL tree",
+          "url": "https://en.wikipedia.org/wiki/AVL_tree#Comparison_to_other_structures"
+        },
+        {
+          "title": "Red–black tree",
+          "url": "https://en.wikipedia.org/wiki/Red%E2%80%93black_tree#Properties"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A tool computes the total size of every folder in a directory tree, and a folder's total needs its subfolders' totals first. Which traversal order fits?",
+      "options": [
+        "Pre-order, visiting each folder before any of its subfolders",
+        "Post-order, visiting each folder after all of its subfolders",
+        "Level order, visiting the tree one depth at a time from the top",
+        "In-order, visiting a folder between its first and other subfolders"
+      ],
+      "correct": [1],
+      "explanation": "**Post-order** finishes every child before its parent, so when a folder is visited all its subfolder totals are already known. The same order is used to delete a tree (free the children before the node that points to them) and to evaluate an expression tree. Pre-order and level order reach a folder before its contents, which suits printing an indented listing, not adding up sizes.",
+      "difficulty": "easy",
+      "tags": ["trees"],
+      "references": [
+        {
+          "title": "Tree traversal",
+          "url": "https://en.wikipedia.org/wiki/Tree_traversal#Post-order,_LRN"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A BST node with two children is deleted. Which key normally takes its place, so that the BST ordering still holds?",
+      "options": [
+        "Its left child's key",
+        "The largest key in its right subtree",
+        "Its right child's key",
+        "The smallest key in its right subtree"
+      ],
+      "correct": [3],
+      "explanation": "The replacement must be larger than everything to its left and smaller than everything to its right. The **in-order successor**, the smallest key in the right subtree (go right once, then left as far as possible), fits exactly, and it has no left child, so removing it from its old spot is the easy leaf or one-child case. The in-order predecessor, the largest key in the left subtree, works equally well. The largest key in the right subtree would be bigger than the keys left behind in that subtree, breaking the order.",
+      "difficulty": "medium",
+      "tags": ["trees"],
+      "references": [
+        {
+          "title": "Binary search tree",
+          "url": "https://en.wikipedia.org/wiki/Binary_search_tree#Deletion"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A binary tree has 15 nodes. Height counts edges, so a lone root has height 0. Which statements are true? Select all that apply.",
+      "options": [
+        "It has exactly 14 edges",
+        "Its height is at most 3",
+        "Its height is at least 3",
+        "It has exactly 8 leaves"
+      ],
+      "correct": [0, 2],
+      "explanation": "Every node except the root has exactly one edge to its parent, so n nodes means **n − 1 edges**. A tree of height h holds at most 2^(h+1) − 1 nodes, so 15 nodes need a height of at least 3; the perfect tree of height 3 holds exactly 15. There's no useful upper bound: a chain of 15 nodes has height 14. Eight leaves holds only for that perfect tree; the chain has one leaf.",
+      "difficulty": "medium",
+      "tags": ["trees"],
+      "references": [
+        {
+          "title": "Binary tree",
+          "url": "https://en.wikipedia.org/wiki/Binary_tree#Properties_of_binary_trees"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import heapq\n\nheap = []\nfor x in [5, 3, 8, 1, 4]:\n    heapq.heappush(heap, x)\nprint(heap)\nprint(heapq.heappop(heap), heap)"
+      },
+      "options": [
+        "[1, 3, 4, 5, 8], then 1 [3, 4, 5, 8]",
+        "[8, 5, 4, 3, 1], then 8 [5, 4, 3, 1]",
+        "[1, 3, 8, 5, 4], then 1 [3, 4, 8, 5]",
+        "[1, 3, 8, 5, 4], then 4 [1, 3, 8, 5]"
+      ],
+      "correct": [2],
+      "explanation": "A heap only promises that each parent is ≤ its children (`heap[k] <= heap[2*k+1]` and `heap[2*k+2]`), not a sorted list. Each push appends the item and sifts it up past larger parents: 1 rises to the root, while 4 stays under its parent 3, giving [1, 3, 8, 5, 4]. `heappop` returns the root, the smallest item, then moves the last item (4) to the root and sifts it down below its smaller child 3, giving [3, 4, 8, 5]. These functions build a min-heap, so 8 never comes out first.",
+      "difficulty": "medium",
+      "tags": ["heaps"],
+      "references": [
+        {
+          "title": "heapq — Heap queue algorithm",
+          "url": "https://docs.python.org/3/library/heapq.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why is building a heap with `heapq.heapify(items)` O(n), while pushing the same n items one at a time with `heappush` is O(n log n) in the worst case?",
+      "options": [
+        "heapify sorts the list with Timsort first, which runs in linear time on most real data",
+        "heapify orders only the top few levels and leaves each later pop to fix the rest",
+        "heappush compares each new item with every item already in the heap to find its place",
+        "heapify sifts down from the last parent, and most nodes sit low, with short paths down"
+      ],
+      "correct": [3],
+      "explanation": "`heapify` works bottom-up, sifting each parent down, starting from the last one. Half the nodes are leaves and need no work, a quarter sit one level up and move at most one step, and so on; all these short paths add up to O(n). Pushing one at a time sifts each new item **up** from the bottom, up to log n levels, so n pushes are O(n log n) in the worst case, for example when items arrive in decreasing order. Counting comparisons for a million items: on the same descending input, about 1.5 million for `heapify` and 18 million for the pushes. On random input pushes are cheap on average (about 2.3 comparisons each), but only `heapify` guarantees linear time.",
+      "difficulty": "hard",
+      "tags": ["heaps"],
+      "references": [
+        {
+          "title": "heapq — Heap queue algorithm",
+          "url": "https://docs.python.org/3/library/heapq.html#heapq.heapify"
+        },
+        {
+          "title": "Binary heap",
+          "url": "https://en.wikipedia.org/wiki/Binary_heap#Building_a_heap_(Heapify)"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`top_k` keeps the k largest of n streamed numbers in a min-heap. What is the tightest bound on its worst-case running time?",
+      "code": {
+        "lang": "python",
+        "source": "import heapq\n\n\ndef top_k(stream, k):\n    heap = []\n    for x in stream:\n        if len(heap) < k:\n            heapq.heappush(heap, x)\n        elif x > heap[0]:\n            heapq.heapreplace(heap, x)\n    return sorted(heap, reverse=True)"
+      },
+      "options": [
+        "O(n log n), since every number passes through the heap",
+        "O(n log k), since the heap never holds more than k items",
+        "O(n · k), since each number is compared with all k kept values",
+        "O(n + k), since reading heap[0] takes constant time"
+      ],
+      "correct": [1],
+      "explanation": "The heap is capped at k items, so each push or replace costs O(log k), and n numbers cost **O(n log k)** at worst, plus O(k log k) for the final sort. It's a **min-heap** on purpose: its root is the smallest of the current top k, the one to evict when a bigger number arrives, and a number below the root is rejected after a single comparison. For k much smaller than n this beats sorting everything, and it needs only O(k) memory.",
+      "difficulty": "medium",
+      "tags": ["heaps"],
+      "references": [
+        {
+          "title": "heapq — Heap queue algorithm",
+          "url": "https://docs.python.org/3/library/heapq.html#heapq.heapreplace"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in a binary min-heap of n items, reading the minimum is O(1), while removing it is O(log n).",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "The minimum is always the root, `heap[0]`, so reading it is **O(1)**. Removing it moves the last item to the root and sifts it down, at most one swap per level, and a binary heap is a complete tree about log₂ n levels tall, so removal is **O(log n)**. A cheap peek plus logarithmic insert and remove is what makes a heap the usual priority queue.",
+      "difficulty": "easy",
+      "tags": ["heaps"],
+      "references": [
+        {
+          "title": "heapq — Heap queue algorithm",
+          "url": "https://docs.python.org/3/library/heapq.html"
+        },
+        {
+          "title": "Binary heap",
+          "url": "https://en.wikipedia.org/wiki/Binary_heap#Extract"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A road network has 100,000 intersections, each joined to about 4 others. Why is an adjacency list a better fit than an adjacency matrix?",
+      "options": [
+        "A matrix stores all V² pairs, 10 billion here, while a list stores only real edges",
+        "An adjacency matrix can't represent undirected edges, which two-way roads need",
+        "A list can tell whether two intersections are joined in O(1), a matrix only in O(V)",
+        "A matrix has to be rebuilt from scratch every time a single road is added"
+      ],
+      "correct": [0],
+      "explanation": "An adjacency matrix has V² cells whether or not the edges exist: 10¹⁰ here, about 1.25 GB even at one bit per cell. An adjacency list stores each vertex's neighbors, **O(V + E)** space, here a few hundred thousand entries. Road networks are **sparse** (E is a small multiple of V), which is when lists win. The matrix's real advantage runs the other way: it answers 'are u and v joined?' in O(1), while a list scans u's neighbors, and adding an edge is O(1) in both.",
+      "difficulty": "easy",
+      "tags": ["graphs"],
+      "references": [
+        {
+          "title": "Adjacency list",
+          "url": "https://en.wikipedia.org/wiki/Adjacency_list#Trade-offs"
+        },
+        {
+          "title": "Graph (abstract data type)",
+          "url": "https://en.wikipedia.org/wiki/Graph_(abstract_data_type)#Common_data_structures_for_graph_representation"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "roads = [(\"a\", \"b\", 5), (\"a\", \"c\", 2), (\"b\", \"c\", 1), (\"c\", \"d\", 7)]\n\ngraph = {}\nfor u, v, km in roads:\n    graph.setdefault(u, []).append((v, km))\n    graph.setdefault(v, []).append((u, km))\n\nprint(len(graph), sum(len(edges) for edges in graph.values()))"
+      },
+      "options": ["4 4", "3 4", "4 8", "8 8"],
+      "correct": [2],
+      "explanation": "The graph is **undirected**, so each road is stored twice, once in each endpoint's list, and the list entries add up to **2E** = 8. Each entry is a (neighbor, weight) pair, which is how a weighted adjacency list carries edge weights. `d` never appears as a first element but becomes a key through the second `setdefault`, so there are 4 vertices. A directed graph would store each edge once, in its source's list.",
+      "difficulty": "medium",
+      "tags": ["graphs"],
+      "references": [
+        {
+          "title": "Adjacency list",
+          "url": "https://en.wikipedia.org/wiki/Adjacency_list#Trade-offs"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Build tasks depend on each other: `test` needs `compile`, which needs `fetch`. Why must the dependency graph be a DAG for a valid build order to exist?",
+      "options": [
+        "Only trees have such an order, and a DAG is a tree in which each task has one parent",
+        "Only acyclic graphs can be stored as adjacency lists, which build tools rely on",
+        "Without cycles every task can run in parallel, so the order stops mattering",
+        "A cycle would make a task finish before itself, so no order satisfies every edge"
+      ],
+      "correct": [3],
+      "explanation": "A build order is a **topological ordering**: every edge must point from an earlier task to a later one. If the edges formed a cycle (a needs b, b needs a), some task would have to come before itself, so no ordering exists; a directed graph has a topological ordering exactly when it is acyclic. A DAG isn't a tree: a task may depend on several others and be needed by several, as long as no chain of dependencies loops back.",
+      "difficulty": "easy",
+      "tags": ["graphs"],
+      "references": [
+        {
+          "title": "Directed acyclic graph",
+          "url": "https://en.wikipedia.org/wiki/Directed_acyclic_graph#Topological_ordering"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A directed graph is stored as an adjacency list in which each vertex lists the targets of its outgoing edges. What does finding every vertex with an edge into v cost?",
+      "options": [
+        "O(deg v), by reading v's own list, which records edges in both directions",
+        "O(V + E), scanning every vertex's list, unless a reversed list is also kept",
+        "O(log V), by binary searching the lists, which are kept sorted by vertex",
+        "O(1), by reading the in-degree counter that the adjacency list maintains for v"
+      ],
+      "correct": [1],
+      "explanation": "In a directed adjacency list, v's list holds only its **out-neighbors**. An edge u → v is recorded in u's list, so finding v's in-neighbors means scanning every list: **O(V + E)**. Algorithms that need both directions often keep a second, reversed adjacency list, spending extra space for O(in-degree) lookups. In an undirected graph the problem doesn't arise, because each edge is stored in both endpoints' lists; an adjacency matrix answers it with one column scan, O(V).",
+      "difficulty": "medium",
+      "tags": ["graphs"],
+      "references": [
+        {
+          "title": "Adjacency list",
+          "url": "https://en.wikipedia.org/wiki/Adjacency_list"
+        },
+        {
+          "title": "Directed graph",
+          "url": "https://en.wikipedia.org/wiki/Directed_graph#Indegree_and_outdegree"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: an undirected graph with V vertices and exactly V − 1 edges is always a tree.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "Every tree with V vertices has V − 1 edges, but the count alone doesn't make a tree. Four vertices with a triangle on three of them and the fourth left isolated have 3 = V − 1 edges, yet contain a cycle and fall into two components. V − 1 edges **plus** connected, or V − 1 edges **plus** no cycles, does make a tree; with that edge count, either condition implies the other.",
+      "difficulty": "hard",
+      "tags": ["graphs", "trees"],
+      "references": [
+        {
+          "title": "Tree (graph theory)",
+          "url": "https://en.wikipedia.org/wiki/Tree_(graph_theory)#Definitions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A trie built by `build` holds n words. How does the cost of `has_prefix(trie, prefix)` grow?",
+      "code": {
+        "lang": "python",
+        "source": "def build(words):\n    root = {}\n    for word in words:\n        node = root\n        for ch in word:\n            node = node.setdefault(ch, {})\n        node[\"$\"] = True\n    return root\n\n\ndef has_prefix(root, prefix):\n    node = root\n    for ch in prefix:\n        if ch not in node:\n            return False\n        node = node[ch]\n    return True"
+      },
+      "options": [
+        "With the number of stored words, like a scan of a list",
+        "With log n, like a search in a balanced binary search tree",
+        "With the total number of characters in all the stored words",
+        "With the length of the prefix, whatever the number of words"
+      ],
+      "correct": [3],
+      "explanation": "A trie follows one edge per character, so checking a prefix of length m takes **O(m)** steps, each a dict lookup that is O(1) on average, however many words are stored: a million words starting with \"ca\" cost the same two steps as ten. That's why tries suit autocomplete. Listing the matching words then costs time proportional to the size of that subtree. A balanced BST of the words would need O(log n) string comparisons for the same check.",
+      "difficulty": "easy",
+      "tags": ["tries-sets"],
+      "references": [
+        {
+          "title": "Trie",
+          "url": "https://en.wikipedia.org/wiki/Trie#Searching"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`parent` encodes a union-find forest: each element points at its parent, and a root points at itself. What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "parent = [0, 0, 1, 2, 3]\n\n\ndef find(x):\n    if parent[x] != x:\n        parent[x] = find(parent[x])\n    return parent[x]\n\n\nprint(find(4), parent)"
+      },
+      "options": [
+        "0 [0, 0, 1, 2, 3]",
+        "0 [0, 0, 1, 2, 0]",
+        "0 [0, 0, 0, 0, 0]",
+        "3 [0, 0, 1, 2, 3]"
+      ],
+      "correct": [2],
+      "explanation": "`find(4)` follows 4 → 3 → 2 → 1 → 0 to the root, 0. As the recursion unwinds, **path compression** points every node it passed straight at the root, not just the one it started from, so 1, 2, 3 and 4 all end up pointing at 0 and later finds on any of them take one step. Combined with union by rank or size, this makes each operation run in nearly constant amortized time (the inverse Ackermann function).",
+      "difficulty": "hard",
+      "tags": ["tries-sets"],
+      "references": [
+        {
+          "title": "Disjoint-set data structure",
+          "url": "https://en.wikipedia.org/wiki/Disjoint-set_data_structure#Finding_set_representatives"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "For a Python `set` of n items, which of these are O(1) on average? Select all that apply.",
+      "options": ["s.add(x)", "min(s)", "x in s", "s.discard(x)", "sorted(s)"],
+      "correct": [0, 2, 3],
+      "explanation": "A set is a hash table with keys and no values: `add`, `in` and `discard` hash the item and go straight to its slot, **O(1) on average** (O(n) in the degenerate case where all items collide). A hash table keeps no order, so `min(s)` has to look at every item, O(n), and `sorted(s)` is O(n log n). When you need fast membership and a fast minimum together, pair the set with a heap or use a sorted structure.",
+      "difficulty": "easy",
+      "tags": ["tries-sets", "hash-tables"],
+      "references": [
+        {
+          "title": "Time complexity of operations on built-in types",
+          "url": "https://docs.python.org/3.14/builtins/time-complexity.html#set-frozenset"
+        }
+      ]
+    }
+  ]
+}

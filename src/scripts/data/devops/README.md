@@ -6,18 +6,20 @@ Track `devops` · "DevOps & tools" · icon `cloud` · color `sw-3` · "Git, Linu
 
 ## Sources
 
-| Source                                                                                                      | License               | Use                                               |
-| ----------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------- |
-| [git-scm.com](https://git-scm.com/docs) (reference and Pro Git)                                             | GPL / CC BY-NC-SA 3.0 | Facts and references only: write your own wording |
-| [docs.docker.com](https://docs.docker.com)                                                                  | Apache 2.0            | Source of truth and references                    |
-| [docs.github.com](https://docs.github.com)                                                                  | CC BY 4.0             | Source of truth and references                    |
-| [GNU Bash manual](https://www.gnu.org/software/bash/manual/), [man7.org](https://man7.org/linux/man-pages/) | GFDL / various        | Facts and references                              |
-| [FAQGURU/FAQGURU](https://github.com/FAQGURU/FAQGURU) (git, aws topics)                                     | MIT                   | Adapt                                             |
-| [12factor.net](https://12factor.net)                                                                        | MIT                   | Facts and references                              |
+| Source                                                                                                                                | License                 | Use                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------- |
+| [git-scm.com](https://git-scm.com/docs) (reference and Pro Git)                                                                       | GPL / CC BY-NC-SA 3.0   | Facts and references only: write your own wording |
+| [docs.docker.com](https://docs.docker.com)                                                                                            | Apache 2.0              | Source of truth and references                    |
+| [docs.github.com](https://docs.github.com)                                                                                            | CC BY 4.0               | Source of truth and references                    |
+| [GNU Bash manual](https://www.gnu.org/software/bash/manual/), [man7.org](https://man7.org/linux/man-pages/)                           | GFDL / various          | Facts and references                              |
+| [FAQGURU/FAQGURU](https://github.com/FAQGURU/FAQGURU) (git, aws topics)                                                               | MIT                     | Adapt                                             |
+| [12factor.net](https://12factor.net)                                                                                                  | MIT                     | Facts and references                              |
+| [NIST SP 800-145](https://csrc.nist.gov/pubs/sp/800/145/final), [HashiCorp Terraform docs](https://developer.hashicorp.com/terraform) | US government / various | Facts and references                              |
+| AWS, Google Cloud and Microsoft Learn concept pages                                                                                   | proprietary             | Facts and references only: write your own wording |
 
 Not used: `bregman-arie/devops-exercises` (CC BY-NC-ND forbids derivatives).
 
-**Reference hosts:** `git-scm.com`, `docs.docker.com`, `docs.github.com`, `gnu.org`, `man7.org`, `12factor.net`, `kubernetes.io`, `opencontainers.org`, `sre.google`.
+**Reference hosts:** `git-scm.com`, `docs.docker.com`, `docs.github.com`, `gnu.org`, `man7.org`, `12factor.net`, `kubernetes.io`, `opencontainers.org`, `sre.google`, `csrc.nist.gov` (the NIST definition of cloud computing), `developer.hashicorp.com` (Terraform concepts), and `docs.aws.amazon.com`, `aws.amazon.com`, `cloud.google.com` and `learn.microsoft.com` for concept pages only (the shared responsibility model, storage classes, availability zones): the question itself stays vendor-neutral.
 
 **Code:** `bash`, `dockerfile`, `yaml` (Compose, Actions workflows).
 
@@ -86,3 +88,14 @@ Not used: `bregman-arie/devops-exercises` (CC BY-NC-ND forbids derivatives).
 - `scaling` (5): autoscaling, horizontal vs. vertical, stateless services, health checks.
 - `iac` (4): infrastructure as code, declarative vs. imperative, drift, Terraform concepts.
 - `cost` (3): pay-as-you-go, egress costs, reserved vs. on-demand vs. spot.
+
+## Attribution and provenance
+
+The questions were written with AI assistance for DevQuiz, against the official docs, and are all original: no question bank was adapted. A separate agent then fact-checked each file:
+
+- ran every Git command in throwaway repositories (with local bare remotes), and every Bash snippet in a clean shell with GNU tools
+- built and ran every Dockerfile and Compose example with Docker Engine and Compose v2, and showed their real output
+- parsed every GitHub Actions workflow and checked it against the GitHub docs (Actions can't run locally)
+- checked every cloud claim against at least two providers, so the questions stay vendor-neutral
+
+A maintainer reviewed a sample. Pro Git and the GNU manuals are copyleft, and the cloud vendors' pages are proprietary, so they supplied facts only.

@@ -56,3 +56,7 @@ Track `cs` · "CS fundamentals" · icon `lightbulb` · color `sw-4` · "Data str
 - `structural` (6): adapter, decorator, facade, proxy, composite.
 - `behavioral` (7): strategy, observer, command, state, template method, iterator.
 - `principles` (3): DRY, KISS, YAGNI, coupling and cohesion, dependency injection.
+
+## Attribution and provenance
+
+The questions were written with AI assistance for DevQuiz, against Wikipedia, the Python docs, MDN and Martin Fowler's articles, and are all original: no question bank was adapted. A separate agent then fact-checked each file: it ran every snippet (Python 3.12 and 3.14, Node.js 24, TypeScript in strict mode), confirmed every complexity by counting operations as the input grew, and built a counterexample for every "this fails" claim (Dijkstra with a negative edge, greedy change, quicksort on sorted input). A maintainer reviewed a sample. Wikipedia is CC BY-SA, so it supplied facts only.

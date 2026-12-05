@@ -1,0 +1,880 @@
+{
+  "version": 1,
+  "category": "oop-patterns",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "The loop calls `s.area()` on values typed as `Shape`. What decides which `area` implementation runs for each element?",
+      "code": {
+        "lang": "ts",
+        "source": "interface Shape {\n  area(): number;\n}\n\nclass Circle implements Shape {\n  constructor(private readonly r: number) {}\n  area() {\n    return Math.PI * this.r ** 2;\n  }\n}\n\nclass Square implements Shape {\n  constructor(private readonly side: number) {}\n  area() {\n    return this.side ** 2;\n  }\n}\n\nconst shapes: Shape[] = [new Circle(1), new Square(2)];\nfor (const s of shapes) console.log(s.area().toFixed(2));"
+      },
+      "options": [
+        "The runtime class of each object, looked up at the moment of the call",
+        "The declared type Shape[], which binds the call once at compile time",
+        "The order in which Circle and Square are declared in the file",
+        "An overload that TypeScript picks for each element while type checking"
+      ],
+      "correct": [0],
+      "explanation": "This is **subtype polymorphism** through **dynamic dispatch**: the method is chosen at run time from the object that actually receives the call, so the circle runs `Circle.area` and the square runs `Square.area`. The `Shape` annotation can't choose anything, because TypeScript erases types before the code runs; it only checks that every element has an `area()` method. Code written against the interface keeps working when a new shape class is added.",
+      "difficulty": "easy",
+      "tags": ["pillars"],
+      "references": [
+        {
+          "title": "Dynamic dispatch",
+          "url": "https://en.wikipedia.org/wiki/Dynamic_dispatch"
+        },
+        {
+          "title": "Polymorphism (computer science)",
+          "url": "https://en.wikipedia.org/wiki/Polymorphism_(computer_science)#Subtyping"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Account` keeps `#balance` private and changes it only through `deposit` and `withdraw`. What does this encapsulation buy the class?",
+      "code": {
+        "lang": "ts",
+        "source": "class Account {\n  #balance = 0;\n\n  deposit(amount: number) {\n    this.#check(amount);\n    this.#balance += amount;\n  }\n\n  withdraw(amount: number) {\n    this.#check(amount);\n    if (amount > this.#balance) throw new RangeError(\"Insufficient funds\");\n    this.#balance -= amount;\n  }\n\n  #check(amount: number) {\n    if (!Number.isFinite(amount) || amount <= 0) {\n      throw new RangeError(\"Amount must be a positive number\");\n    }\n  }\n}"
+      },
+      "options": [
+        "Subclasses of Account can reuse these checks without having to rewrite them",
+        "It can ensure the balance never goes negative, since each change is checked",
+        "Callers can swap in another account type at runtime without editing code",
+        "A private field is stored more compactly, so reading it is a bit faster"
+      ],
+      "correct": [1],
+      "explanation": "**Encapsulation** hides an object's internal state so that only its own methods can change it. Because nothing outside `Account` can assign `#balance`, every change passes through `#check` and the funds test, so the class can enforce its **invariant** (a balance that is never negative) in one place. Reuse by subclasses is what inheritance offers, and swapping implementations behind one interface is polymorphism; hiding the field doesn't make it faster.",
+      "difficulty": "easy",
+      "tags": ["pillars"],
+      "references": [
+        {
+          "title": "Encapsulation (computer programming)",
+          "url": "https://en.wikipedia.org/wiki/Encapsulation_(computer_programming)#Information_hiding"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: `tsc --strict` rejects the last line of this code, because `secret` is declared `private`.",
+      "code": {
+        "lang": "ts",
+        "source": "class Token {\n  private secret = \"s3cr3t\";\n}\n\nconst t = new Token();\nconsole.log(t[\"secret\"]);"
+      },
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False: it compiles and prints `s3cr3t`. TypeScript's `private` is **soft private**: it is enforced only during type checking, and even then the checker allows bracket-notation access like `t[\"secret\"]`. After compilation it's an ordinary property that any JavaScript can read (dot access, `t.secret`, is what `tsc` rejects). For privacy that holds at run time, use a JavaScript private field such as `#secret`, which has neither escape hatch.",
+      "difficulty": "medium",
+      "tags": ["pillars"],
+      "references": [
+        {
+          "title": "TypeScript: Documentation - Classes",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/classes.html#private"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`CsvExporter` forgot to implement `export`. When does Python report the mistake?",
+      "code": {
+        "lang": "python",
+        "source": "from abc import ABC, abstractmethod\n\n\nclass Exporter(ABC):\n    @abstractmethod\n    def export(self, rows): ...\n\n    def run(self, rows):\n        return self.export(rows)\n\n\nclass CsvExporter(Exporter):\n    def write_header(self): ...\n\n\nprint(\"class defined\")\nexporter = CsvExporter()"
+      },
+      "options": [
+        "When the class CsvExporter statement runs, before any instance is made",
+        "On the CsvExporter() call, with a TypeError naming the abstract method",
+        "Only when run() calls export(), which then raises NotImplementedError",
+        "Never: the inherited export just runs its ... body and returns None"
+      ],
+      "correct": [1],
+      "explanation": "An **abstract base class** declares the operations every concrete subclass must provide. With `abc.ABC` and `@abstractmethod`, Python lets the incomplete subclass be defined (the program prints `class defined`) but refuses to **instantiate** it: `CsvExporter()` raises `TypeError: Can't instantiate abstract class CsvExporter without an implementation for abstract method 'export'`. So the error comes earlier than the first call to `export`, but not at class definition time. `NotImplementedError` is only raised if you write it into a method body yourself.",
+      "difficulty": "medium",
+      "tags": ["pillars"],
+      "references": [
+        {
+          "title": "abc — Abstract Base Classes",
+          "url": "https://docs.python.org/3/library/abc.html#abc.abstractmethod"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this code log?",
+      "code": {
+        "lang": "ts",
+        "source": "class Base {\n  constructor() {\n    console.log(this.describe());\n  }\n\n  describe(): string {\n    return \"base\";\n  }\n}\n\nclass Derived extends Base {\n  label = \"derived\";\n\n  override describe(): string {\n    return this.label;\n  }\n}\n\nnew Derived();"
+      },
+      "options": [
+        "base",
+        "derived",
+        "undefined",
+        "A TypeError, because this isn't ready inside the constructor"
+      ],
+      "correct": [2],
+      "explanation": "Two rules interact. The call `this.describe()` is **dynamically dispatched**, so even inside `Base`'s constructor it runs `Derived`'s override. But JavaScript initializes classes in order: base fields, base constructor, then **derived fields**, then the derived constructor. When the override reads `this.label`, the field initializer hasn't run yet, so it logs `undefined`. `this` is usable in `Base` (no TypeError), which is why calling overridable methods from a constructor is a known trap.",
+      "difficulty": "hard",
+      "tags": ["pillars"],
+      "references": [
+        {
+          "title": "TypeScript: Documentation - Classes",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/classes.html#initialization-order"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Car` extends `Engine` only to reuse `start()`. Besides sharing the code, what does `extends` declare here?",
+      "code": {
+        "lang": "ts",
+        "source": "class Engine {\n  start() {\n    console.log(\"vroom\");\n  }\n}\n\nclass Car extends Engine {\n  drive() {\n    this.start();\n  }\n}\n\nconst e: Engine = new Car();"
+      },
+      "options": [
+        "That Car reuses Engine's code and nothing more, with no tie between the types",
+        "That every Engine holds a Car instance, created when the engine starts",
+        "That Engine now depends on Car, so a change to Car can break Engine",
+        "That Car is a subtype of Engine, so it's accepted anywhere an Engine is"
+      ],
+      "correct": [3],
+      "explanation": "Inheritance is more than code reuse: it makes the subclass a **subtype**, an \"is-a\" relationship. Here `const e: Engine = new Car()` compiles, and every public `Engine` method becomes part of `Car`'s API. A car *has* an engine rather than *being* one, so **composition** (a private `engine: Engine` field that `drive()` calls) reuses `start()` without that false claim and lets you supply a different engine. Inheritance doesn't create an instance of anything, and the dependency runs from `Car` to `Engine`, not back.",
+      "difficulty": "easy",
+      "tags": ["composition"],
+      "references": [
+        {
+          "title": "Composition over inheritance",
+          "url": "https://en.wikipedia.org/wiki/Composition_over_inheritance"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this code log?",
+      "code": {
+        "lang": "ts",
+        "source": "class Bag {\n  protected items: string[] = [];\n\n  add(item: string) {\n    this.items.push(item);\n  }\n\n  addAll(items: string[]) {\n    for (const item of items) this.add(item);\n  }\n}\n\nclass CountingBag extends Bag {\n  count = 0;\n\n  override add(item: string) {\n    this.count++;\n    super.add(item);\n  }\n\n  override addAll(items: string[]) {\n    this.count += items.length;\n    super.addAll(items);\n  }\n}\n\nconst bag = new CountingBag();\nbag.addAll([\"a\", \"b\", \"c\"]);\nconsole.log(bag.count);"
+      },
+      "options": ["3", "6", "0", "9"],
+      "correct": [1],
+      "explanation": "`CountingBag.addAll` adds 3, then calls `super.addAll`, which calls `this.add` for each item. That call is dispatched to the override, which adds 1 three more times: 6. The subclass silently depends on an implementation detail, that `Bag.addAll` is built on `add`. If a later version of `Bag` changed that, the count would change without any edit to `CountingBag`. This is the **fragile base class** problem. Wrapping a `Bag` in a field instead of extending it avoids it, because the wrapper only sees the public methods it calls.",
+      "difficulty": "hard",
+      "tags": ["composition"],
+      "references": [
+        {
+          "title": "Fragile base class",
+          "url": "https://en.wikipedia.org/wiki/Fragile_base_class"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Following the advice to favor composition over inheritance means a well-designed object-oriented system uses no class inheritance at all.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. The advice is to **favor** composition: reach for it first when the goal is reusing behavior, because it keeps classes loosely coupled and lets parts be swapped. Inheritance still fits a genuine subtype relationship, and the two typically work together; *Design Patterns*, where the advice comes from, uses both throughout (many of its patterns compose objects that implement a shared abstract class).",
+      "difficulty": "easy",
+      "tags": ["composition"],
+      "references": [
+        {
+          "title": "Composition over inheritance",
+          "url": "https://en.wikipedia.org/wiki/Composition_over_inheritance"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "`LoggedList` used to extend a list class. Now it holds any `List` in a private field instead. Which statements about this version are true? Select all that apply.",
+      "code": {
+        "lang": "ts",
+        "source": "interface List<T> {\n  add(item: T): void;\n  get(index: number): T | undefined;\n  size(): number;\n}\n\nclass LoggedList<T> {\n  constructor(private readonly inner: List<T>) {}\n\n  add(item: T) {\n    console.log(\"add\", item);\n    this.inner.add(item);\n  }\n}"
+      },
+      "options": [
+        "To offer get and size, LoggedList must add methods that forward to inner",
+        "LoggedList can wrap any List implementation, chosen when it's constructed",
+        "LoggedList can now read inner's private fields, because it owns the object",
+        "Calls to add are now bound at compile time, so they run faster than before"
+      ],
+      "correct": [0, 1],
+      "explanation": "With **composition**, the wrapper gets only what it asks for: nothing from `inner` appears on `LoggedList` unless it writes a **forwarding method**, which is the usual cost of composing instead of inheriting. In return, the dependency is any object that satisfies the `List` interface, picked at construction time, rather than one base class fixed in the declaration. Holding a reference grants no access to private members, and method calls are still dispatched at run time.",
+      "difficulty": "medium",
+      "tags": ["composition"],
+      "references": [
+        {
+          "title": "Composition over inheritance",
+          "url": "https://en.wikipedia.org/wiki/Composition_over_inheritance#Drawbacks"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Finance changes how totals are computed, designers change the markup, and the platform team changes how invoices are stored. Which SOLID principle does `Invoice` break?",
+      "code": {
+        "lang": "ts",
+        "source": "type Line = { price: number; qty: number };\n\nclass Invoice {\n  constructor(private readonly lines: Line[]) {}\n\n  total(): number {\n    return this.lines.reduce((sum, l) => sum + l.price * l.qty, 0);\n  }\n\n  toHtml(): string {\n    return `<p>Total: ${this.total().toFixed(2)}</p>`;\n  }\n\n  save(storage: Storage): void {\n    storage.setItem(\"invoice\", JSON.stringify(this.lines));\n  }\n}"
+      },
+      "options": [
+        "Open/closed",
+        "Interface segregation",
+        "Single responsibility",
+        "Dependency inversion"
+      ],
+      "correct": [2],
+      "explanation": "The **single responsibility principle** says a module should have one reason to change, or in Robert C. Martin's later wording, be responsible to one **actor**. `Invoice` answers to three groups, so a change to the HTML risks breaking the pricing code that shares its class. Splitting it into, say, `Invoice`, `InvoiceView` and `InvoiceStore` gives each group its own module. Nothing here forces clients to depend on unused methods (interface segregation) or ties policy to a concrete low-level class (dependency inversion).",
+      "difficulty": "easy",
+      "tags": ["solid"],
+      "references": [
+        {
+          "title": "Single-responsibility principle",
+          "url": "https://en.wikipedia.org/wiki/Single-responsibility_principle"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A reviewer says `TaxRules` breaks the single responsibility principle because it has 600 lines and 25 methods. Only the tax team ever asks for changes to it. Judged by Robert C. Martin's wording, \"responsible to one, and only one, actor\", what's the verdict?",
+      "options": [
+        "No violation from size alone: one actor asks for every change, so it has one responsibility",
+        "A violation: any class with more than one public method has more than one responsibility",
+        "A violation: past a few hundred lines, a class always serves more than one reason to change",
+        "Not an SRP question: the principle applies to single functions rather than to whole classes"
+      ],
+      "correct": [0],
+      "explanation": "In Martin's sense, a **responsibility** is a source of change: an **actor**, meaning a group of users or stakeholders who ask for changes. A class that only the tax team changes has one reason to change, however long it is, so an edit for one group can't break another group's code. It may still deserve splitting for readability, but method count and length are separate concerns, not SRP violations in themselves. The principle is stated for modules and classes, not only functions.",
+      "difficulty": "medium",
+      "tags": ["solid"],
+      "references": [
+        {
+          "title": "Single-responsibility principle",
+          "url": "https://en.wikipedia.org/wiki/Single-responsibility_principle"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Every new loyalty tier means editing `discount` and redeploying it. Which SOLID principle does this function break?",
+      "code": {
+        "lang": "ts",
+        "source": "type Customer = { tier: \"regular\" | \"silver\" | \"gold\" };\n\nfunction discount(customer: Customer, amount: number): number {\n  if (customer.tier === \"gold\") return amount * 0.2;\n  if (customer.tier === \"silver\") return amount * 0.1;\n  return 0;\n}"
+      },
+      "options": [
+        "Liskov substitution",
+        "Single responsibility",
+        "Interface segregation",
+        "Open/closed"
+      ],
+      "correct": [3],
+      "explanation": "The **open/closed principle** says software entities should be open for extension but closed for modification: you should be able to add behavior without editing code that already works. A chain of conditionals on a type code is its classic smell, since each new case reopens the function. The usual fix gives each tier an object with its own `discount` method behind a shared interface, so a new tier is new code only. `discount` has one job, so single responsibility isn't the issue.",
+      "difficulty": "easy",
+      "tags": ["solid"],
+      "references": [
+        {
+          "title": "Open–closed principle",
+          "url": "https://en.wikipedia.org/wiki/Open%E2%80%93closed_principle"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Product now wants XML exports too. Which change makes `ReportExporter` open for extension but closed for modification?",
+      "code": {
+        "lang": "ts",
+        "source": "type Row = Record<string, string>;\n\nclass ReportExporter {\n  export(rows: Row[], format: \"csv\" | \"json\"): string {\n    if (format === \"csv\") {\n      return rows.map((row) => Object.values(row).join(\",\")).join(\"\\n\");\n    }\n    return JSON.stringify(rows);\n  }\n}"
+      },
+      "options": [
+        "Add an else-if branch for xml, with a unit test that covers every format",
+        "Take a formatter object with a format(rows) method; add XML as a new class",
+        "Move the CSV and JSON code into private methods so no caller can depend on it",
+        "Make export a static method so that subclasses can't override its behavior"
+      ],
+      "correct": [1],
+      "explanation": "The **open/closed principle** asks that new behavior arrive as new code, not edits to working code. If `export` delegates to a `Formatter` interface, XML (and any later format) is a new class that implements it, and `ReportExporter` never changes again; this is the polymorphic form of the principle that Robert C. Martin popularized. Another `else if` works, but it modifies the class for every format, which is exactly what the principle warns against. Private or static methods don't make the class extensible.",
+      "difficulty": "medium",
+      "tags": ["solid"],
+      "references": [
+        {
+          "title": "Open–closed principle",
+          "url": "https://en.wikipedia.org/wiki/Open%E2%80%93closed_principle#Polymorphic_open%E2%80%93closed_principle"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`migrate` works for every `Bird` until it receives a `Penguin`. Which SOLID principle does `Penguin` break?",
+      "code": {
+        "lang": "ts",
+        "source": "class Bird {\n  fly(): string {\n    return \"flying\";\n  }\n}\n\nclass Penguin extends Bird {\n  override fly(): string {\n    throw new Error(\"Penguins can't fly\");\n  }\n}\n\nfunction migrate(birds: Bird[]): string[] {\n  return birds.map((bird) => bird.fly());\n}"
+      },
+      "options": [
+        "Liskov substitution",
+        "Open/closed",
+        "Single responsibility",
+        "Dependency inversion"
+      ],
+      "correct": [0],
+      "explanation": "The **Liskov substitution principle** says objects of a subtype must be usable wherever the supertype is expected without breaking the program. `Bird` promises that `fly()` returns a value; `Penguin` compiles as a `Bird` but throws instead, so code written against `Bird` fails. Type checking can't catch this, because the signatures match: the broken promise is behavioral. A common fix is to stop modeling flight on `Bird` and give only flying birds a `Flyer` type.",
+      "difficulty": "easy",
+      "tags": ["solid"],
+      "references": [
+        {
+          "title": "Liskov substitution principle",
+          "url": "https://en.wikipedia.org/wiki/Liskov_substitution_principle"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "`Account.withdraw(amount)` accepts any positive amount up to the balance, returns the new balance (never null) and throws only `InsufficientFunds`. Which overrides in a subclass break the Liskov substitution principle? Select all that apply.",
+      "options": [
+        "One that also rejects amounts over 1,000, which the base method accepts",
+        "One that also accepts a zero amount and returns the balance unchanged",
+        "One that returns null instead of a balance when a fraud check fails",
+        "One that throws a new NetworkError that callers of Account don't expect",
+        "One that also writes each withdrawal to an audit log before returning"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "LSP's behavioral rules: a subtype may not **strengthen preconditions** (rejecting amounts the base accepts), may not **weaken postconditions** (returning null where a balance was promised), and may not throw **new exceptions** that aren't subtypes of the ones the base declares. Each of those breaks code written against `Account`. Accepting more inputs (weakening a precondition) is allowed, because every caller that obeyed the base contract still works, and extra logging leaves the account's contract intact.",
+      "difficulty": "hard",
+      "tags": ["solid"],
+      "references": [
+        {
+          "title": "Liskov substitution principle",
+          "url": "https://en.wikipedia.org/wiki/Liskov_substitution_principle#Principle"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`BasicPrinter` can only print, but implementing `Machine` forces it to stub out `scan` and `fax`. Which SOLID principle does `Machine` break?",
+      "code": {
+        "lang": "ts",
+        "source": "interface Machine {\n  print(doc: string): void;\n  scan(): string;\n  fax(to: string, doc: string): void;\n}\n\nclass BasicPrinter implements Machine {\n  print(doc: string) {\n    console.log(\"printing\", doc);\n  }\n  scan(): string {\n    throw new Error(\"Not supported\");\n  }\n  fax(): void {\n    throw new Error(\"Not supported\");\n  }\n}"
+      },
+      "options": [
+        "Open/closed",
+        "Single responsibility",
+        "Interface segregation",
+        "Dependency inversion"
+      ],
+      "correct": [2],
+      "explanation": "The **interface segregation principle** says no code should be forced to depend on methods it doesn't use. One fat `Machine` interface makes every implementer provide all three operations and every client see all three. Splitting it into small **role interfaces** such as `Printer`, `Scanner` and `Fax` lets `BasicPrinter` implement only `Printer`, while a multifunction device implements all three. The stubs that throw are a symptom of this design rather than a separate fix to make.",
+      "difficulty": "easy",
+      "tags": ["solid"],
+      "references": [
+        {
+          "title": "Interface segregation principle",
+          "url": "https://en.wikipedia.org/wiki/Interface_segregation_principle"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A test for `WeeklyReport` must stub every method of `UserRepository`, though `run` only calls `findActive`. Which change follows the interface segregation principle?",
+      "code": {
+        "lang": "ts",
+        "source": "type User = { id: string; active: boolean };\n\ninterface UserRepository {\n  findById(id: string): Promise<User>;\n  findActive(): Promise<User[]>;\n  save(user: User): Promise<void>;\n  delete(id: string): Promise<void>;\n  // ...and 11 more methods\n}\n\nclass WeeklyReport {\n  constructor(private readonly users: UserRepository) {}\n\n  async run(): Promise<number> {\n    const active = await this.users.findActive();\n    return active.length;\n  }\n}"
+      },
+      "options": [
+        "Have WeeklyReport extend the concrete repository so a test overrides findActive",
+        "Type the constructor parameter as any so a test can pass only findActive",
+        "Replace the dependency with a function that queries the database directly",
+        "Declare an ActiveUsers interface with findActive and depend on that instead"
+      ],
+      "correct": [3],
+      "explanation": "Interface segregation asks each client to depend on an interface sized to what it uses, a **role interface**. The repository can implement `ActiveUsers` along with its other roles, and `WeeklyReport` (and its test) now needs only one method. Typing the parameter as `any` hides the problem and drops type checking; extending the concrete class or querying the database directly ties the report to an implementation, which makes it harder to test, not easier.",
+      "difficulty": "medium",
+      "tags": ["solid"],
+      "references": [
+        {
+          "title": "Role Interface",
+          "url": "https://martinfowler.com/bliki/RoleInterface.html"
+        },
+        {
+          "title": "Interface segregation principle",
+          "url": "https://en.wikipedia.org/wiki/Interface_segregation_principle"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which SOLID principle does `CheckoutService` break?",
+      "code": {
+        "lang": "ts",
+        "source": "type Order = { id: string; total: number };\n\nclass PostgresOrders {\n  async insert(order: Order): Promise<void> {\n    // INSERT INTO orders ...\n  }\n}\n\nclass CheckoutService {\n  private readonly orders = new PostgresOrders();\n\n  async placeOrder(id: string, total: number): Promise<void> {\n    await this.orders.insert({ id, total });\n  }\n}"
+      },
+      "options": [
+        "Single responsibility",
+        "Dependency inversion",
+        "Liskov substitution",
+        "Interface segregation"
+      ],
+      "correct": [1],
+      "explanation": "The **dependency inversion principle** says high-level policy shouldn't depend on low-level details; both should depend on abstractions. `CheckoutService` (checkout policy) creates and calls `PostgresOrders` (a storage detail) directly, so it can't be reused or tested without Postgres. Inverting it means defining an `OrderStore` interface that the service depends on and `PostgresOrders` implements, then passing the store in through the constructor. The class has one job, so single responsibility isn't what's broken.",
+      "difficulty": "easy",
+      "tags": ["solid"],
+      "references": [
+        {
+          "title": "Dependency inversion principle",
+          "url": "https://en.wikipedia.org/wiki/Dependency_inversion_principle"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A `billing` module charges cards through a `PaymentGateway` interface, which a `stripe-adapter` module implements. Under the dependency inversion principle, which module should declare `PaymentGateway`?",
+      "options": [
+        "billing, the high-level module whose policy needs the operations",
+        "stripe-adapter, the module that knows the provider's API best",
+        "A shared module that also holds the Stripe client both sides use",
+        "The app's entry point, because that is where the two get wired"
+      ],
+      "correct": [0],
+      "explanation": "Dependency inversion reverses **ownership** as well as the arrow: the abstraction is defined by, and packaged with, the high-level policy that uses it, and the low-level module implements it. Then `billing` imports nothing from `stripe-adapter`, and another provider can be plugged in without touching billing. If the adapter owned the interface, billing would still depend on the low-level module. Bundling the interface with the Stripe client makes the abstraction depend on a detail. The entry point wires the two together, but doesn't define the contract.",
+      "difficulty": "hard",
+      "tags": ["solid"],
+      "references": [
+        {
+          "title": "Dependency inversion principle",
+          "url": "https://en.wikipedia.org/wiki/Dependency_inversion_principle#Dependency_inversion_pattern"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which design pattern does `RequestBuilder` implement?",
+      "code": {
+        "lang": "ts",
+        "source": "const request = new RequestBuilder(\"https://api.example.com/orders\")\n  .method(\"POST\")\n  .header(\"Content-Type\", \"application/json\")\n  .body({ id: 42 })\n  .timeout(5000)\n  .build();"
+      },
+      "options": ["Factory method", "Prototype", "Decorator", "Builder"],
+      "correct": [3],
+      "explanation": "The **Builder** pattern separates constructing a complex object from its representation: you set the parts step by step, often through chained calls, and `build()` returns the finished object. It replaces a constructor with a long list of positional, mostly optional arguments. The chaining is not Decorator, which wraps an object to add behavior while keeping its interface; here each call configures the builder, and nothing is wrapped. A factory method creates an object in one call, chosen by a subclass.",
+      "difficulty": "easy",
+      "tags": ["creational"],
+      "references": [
+        {
+          "title": "Builder pattern",
+          "url": "https://en.wikipedia.org/wiki/Builder_pattern"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which creational pattern is `createParser`?",
+      "code": {
+        "lang": "ts",
+        "source": "interface Parser {\n  parse(text: string): string[];\n}\n\nabstract class Importer {\n  protected abstract createParser(): Parser;\n\n  load(text: string): number {\n    return this.createParser().parse(text).length;\n  }\n}\n\nclass CsvImporter extends Importer {\n  protected createParser(): Parser {\n    return { parse: (text) => text.split(\"\\n\") };\n  }\n}"
+      },
+      "options": ["Builder", "Abstract factory", "Factory method", "Singleton"],
+      "correct": [2],
+      "explanation": "A **factory method** is a method in a base class that creates an object; subclasses override it to decide which class to instantiate, so `Importer.load()` works with whatever parser its subclass makes. It relies on **inheritance**. Abstract factory is the look-alike: a separate factory object with methods for a whole family of related products, passed to the code that needs them (composition). Here there is one creation method, overridden in a subclass.",
+      "difficulty": "medium",
+      "tags": ["creational"],
+      "references": [
+        {
+          "title": "Factory method pattern",
+          "url": "https://en.wikipedia.org/wiki/Factory_method_pattern"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`buildForm` gets every widget from one `UiFactory`. Which statement about this design is true?",
+      "code": {
+        "lang": "ts",
+        "source": "interface Widget {\n  paint(): string;\n}\n\ninterface UiFactory {\n  createButton(): Widget;\n  createTextField(): Widget;\n}\n\nclass DarkUi implements UiFactory {\n  createButton() {\n    return { paint: () => \"dark button\" };\n  }\n  createTextField() {\n    return { paint: () => \"dark text field\" };\n  }\n}\n\nfunction buildForm(ui: UiFactory): string[] {\n  return [ui.createButton().paint(), ui.createTextField().paint()];\n}"
+      },
+      "options": [
+        "A form built here never mixes a dark button with a light text field",
+        "Adding a Slider widget needs no change to UiFactory or to DarkUi",
+        "Each call to createButton returns the same shared Button instance",
+        "buildForm checks which concrete factory it got before making widgets"
+      ],
+      "correct": [0],
+      "explanation": "This is the **Abstract factory** pattern: an interface for creating a **family** of related objects without naming their concrete classes. Since all widgets come from the same factory object, they always match, and a new theme is one new class. The trade-off is the reverse: a new *kind* of product, like a slider, means adding a method to `UiFactory` and to every factory that implements it. Nothing here caches instances, and `buildForm` only sees the interface.",
+      "difficulty": "hard",
+      "tags": ["creational"],
+      "references": [
+        {
+          "title": "Abstract factory pattern",
+          "url": "https://en.wikipedia.org/wiki/Abstract_factory_pattern"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A test needs `PriceService` with a 0% tax rate. Which statements about this design are true? Select all that apply.",
+      "code": {
+        "lang": "ts",
+        "source": "class Config {\n  private static instance?: Config;\n  taxRate = 0.2;\n\n  private constructor() {}\n\n  static get(): Config {\n    return (Config.instance ??= new Config());\n  }\n}\n\nclass PriceService {\n  total(net: number): number {\n    return net * (1 + Config.get().taxRate);\n  }\n}"
+      },
+      "options": [
+        "Nothing in PriceService's constructor or parameters reveals that it needs a Config",
+        "Setting Config.get().taxRate = 0 changes the rate for all later callers until it's reset",
+        "Passing a Config, or just a rate, into PriceService's constructor lets each test pick its own",
+        "Config.get() builds a new Config on every call, so a test's change to taxRate is lost"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "A **Singleton** gives one instance global access, and that is why it's often called an anti-pattern: it is **global state** and a **hidden dependency**. You only learn that `PriceService` needs `Config` by reading its body, and a change made through the shared instance leaks into every later caller. `??=` creates the instance once and then returns it, so changes persist rather than vanish. Injecting the dependency (dependency injection) removes the need for the global lookup.",
+      "difficulty": "medium",
+      "tags": ["creational"],
+      "references": [
+        {
+          "title": "Singleton pattern",
+          "url": "https://en.wikipedia.org/wiki/Singleton_pattern#Criticism"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In Python, a module that several other modules of one program import by name runs its top-level code once, so an object created there is shared like a singleton.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. The first import executes the module and caches the module object; later imports of the same name get that same object. The Python FAQ relies on this to share configuration: because there is only one instance of each module, a change made through it is seen everywhere. That makes a module-level object the idiomatic Python alternative to a Singleton class. The exceptions are deliberate ones, such as `importlib.reload()` or running a file as the main script while also importing it by name.",
+      "difficulty": "medium",
+      "tags": ["creational"],
+      "references": [
+        {
+          "title": "Programming FAQ: How do I share global variables across modules?",
+          "url": "https://docs.python.org/3/faq/programming.html#how-do-i-share-global-variables-across-modules"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which design pattern does `XmlLogWriter` implement?",
+      "code": {
+        "lang": "ts",
+        "source": "interface Logger {\n  log(message: string): void;\n}\n\nclass LegacyXmlLogger {\n  writeXml(xml: string) {\n    console.log(xml);\n  }\n}\n\nclass XmlLogWriter implements Logger {\n  constructor(private readonly legacy: LegacyXmlLogger) {}\n\n  log(message: string) {\n    this.legacy.writeXml(`<entry>${message}</entry>`);\n  }\n}"
+      },
+      "options": ["Decorator", "Adapter", "Proxy", "Facade"],
+      "correct": [1],
+      "explanation": "An **Adapter** converts the interface of an existing class into the interface clients expect: code written for `Logger.log` can now use `LegacyXmlLogger`, whose only method is `writeXml`, without changing either side. Decorator and Proxy also wrap an object, but they keep the **same** interface as the object they wrap. A Facade gives a simpler interface to a whole subsystem rather than translating one class's API.",
+      "difficulty": "easy",
+      "tags": ["structural"],
+      "references": [
+        {
+          "title": "Adapter pattern",
+          "url": "https://en.wikipedia.org/wiki/Adapter_pattern"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`GzipStream` and `Base64Stream` each wrap any `Stream` and implement `Stream` themselves. What does this design give you that subclasses of `FileStream` wouldn't?",
+      "code": {
+        "lang": "ts",
+        "source": "interface Stream {\n  write(data: string): void;\n}\n\nclass Base64Stream implements Stream {\n  constructor(private readonly inner: Stream) {}\n\n  write(data: string) {\n    this.inner.write(btoa(data));\n  }\n}\n\n// GzipStream wraps any Stream the same way\nconst out: Stream = new GzipStream(new Base64Stream(new FileStream()));\nout.write(\"hello\");"
+      },
+      "options": [
+        "A simpler interface that hides how files, encoders and buffers fit together",
+        "Control over when the file stream is created, so it opens on first write",
+        "A way to make FileStream fit an interface it doesn't already implement",
+        "Any combination of encodings in any order, without a class per combination"
+      ],
+      "correct": [3],
+      "explanation": "This is the **Decorator** pattern: each wrapper has the same interface as what it wraps, adds its own behavior, and forwards the call, so wrappers stack at run time. With subclassing, every combination (Gzip then Base64, Base64 then Gzip, only one, a file or a socket) would need its own class, fixed at compile time. Delaying creation of the real object is a proxy's job, translating to a different interface is an adapter's, and simplifying a subsystem is a facade's.",
+      "difficulty": "medium",
+      "tags": ["structural"],
+      "references": [
+        {
+          "title": "Decorator pattern",
+          "url": "https://en.wikipedia.org/wiki/Decorator_pattern"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`LazyImage` implements the same interface as `HighResImage` and forwards `display` to it. Which pattern is `LazyImage`?",
+      "code": {
+        "lang": "ts",
+        "source": "interface Image {\n  display(): void;\n}\n\nclass HighResImage implements Image {\n  constructor(private readonly path: string) {\n    // reads and decodes a 50 MB file\n  }\n  display() {\n    console.log(\"showing\", this.path);\n  }\n}\n\nclass LazyImage implements Image {\n  private real?: HighResImage;\n  constructor(private readonly path: string) {}\n\n  display() {\n    this.real ??= new HighResImage(this.path);\n    this.real.display();\n  }\n}"
+      },
+      "options": ["Decorator", "Adapter", "Proxy", "Facade"],
+      "correct": [2],
+      "explanation": "It's a **virtual proxy**: a stand-in with the subject's interface that controls access to it, here by creating the expensive `HighResImage` only on the first `display()` (lazy loading). Decorator looks the same structurally, but a decorator is handed an existing object to add responsibilities to; a proxy controls the real object's access or lifetime, and here it creates the subject itself. It isn't an adapter, because the interface doesn't change.",
+      "difficulty": "hard",
+      "tags": ["structural"],
+      "references": [
+        {
+          "title": "Proxy pattern",
+          "url": "https://en.wikipedia.org/wiki/Proxy_pattern#Virtual_proxy"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which design pattern does `PdfExporter` implement?",
+      "code": {
+        "lang": "ts",
+        "source": "class PdfExporter {\n  export(doc: Doc): Blob {\n    const fonts = new FontLoader().load(doc.fonts);\n    const pages = new LayoutEngine().paginate(doc.text, fonts);\n    const images = new ImageCompressor().shrink(doc.images);\n    return new PdfWriter().write(pages, images);\n  }\n}"
+      },
+      "options": ["Facade", "Adapter", "Mediator", "Proxy"],
+      "correct": [0],
+      "explanation": "A **Facade** offers one simple entry point to a subsystem of many classes. Callers ask for `export(doc)` and no longer depend on the font loader, layout engine, image compressor and PDF writer. It's not an Adapter, which makes one existing class match an interface clients already expect; nor a Mediator, which coordinates objects that talk to each other through it. The subsystem classes still exist and can be used directly when a caller needs finer control.",
+      "difficulty": "easy",
+      "tags": ["structural"],
+      "references": [
+        {
+          "title": "Facade pattern",
+          "url": "https://en.wikipedia.org/wiki/Facade_pattern"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This prints `22`. Which design pattern lets `tree.size()` work without checking what kind of node each child is?",
+      "code": {
+        "lang": "python",
+        "source": "class File:\n    def __init__(self, size):\n        self.bytes = size\n\n    def size(self):\n        return self.bytes\n\n\nclass Folder:\n    def __init__(self, *children):\n        self.children = children\n\n    def size(self):\n        return sum(child.size() for child in self.children)\n\n\ntree = Folder(File(10), Folder(File(5), File(7)))\nprint(tree.size())"
+      },
+      "options": ["Decorator", "Iterator", "Chain of responsibility", "Composite"],
+      "correct": [3],
+      "explanation": "The **Composite** pattern builds part-whole trees in which leaves (`File`) and containers (`Folder`) share one interface, so clients treat a single file and a whole folder tree the same way. `Folder.size()` simply asks each child for its size, and recursion handles nesting. Decorator also wraps objects of the same interface, but a decorator wraps exactly one and adds behavior; a composite holds any number of children and combines their results.",
+      "difficulty": "medium",
+      "tags": ["structural"],
+      "references": [
+        {
+          "title": "Composite pattern",
+          "url": "https://en.wikipedia.org/wiki/Composite_pattern"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which design pattern does `PriceFeed` implement?",
+      "code": {
+        "lang": "ts",
+        "source": "type Listener = (price: number) => void;\n\nclass PriceFeed {\n  private listeners: Listener[] = [];\n\n  subscribe(fn: Listener): () => void {\n    this.listeners.push(fn);\n    return () => {\n      this.listeners = this.listeners.filter((l) => l !== fn);\n    };\n  }\n\n  publish(price: number) {\n    for (const fn of this.listeners) fn(price);\n  }\n}"
+      },
+      "options": ["Mediator", "Command", "Observer", "Iterator"],
+      "correct": [2],
+      "explanation": "In the **Observer** pattern, a subject keeps a list of dependents and notifies each one when its state changes. `PriceFeed` knows its listeners only as functions of the `Listener` type, so any number of them can subscribe and unsubscribe without the feed knowing who they are. A Mediator centralizes communication *between* several peers; Command wraps one request as an object.",
+      "difficulty": "easy",
+      "tags": ["behavioral"],
+      "references": [
+        {
+          "title": "Observer pattern",
+          "url": "https://en.wikipedia.org/wiki/Observer_pattern"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which design pattern is this, and what gives it away?",
+      "code": {
+        "lang": "ts",
+        "source": "interface LightState {\n  color: string;\n  next(): LightState;\n}\n\nconst red: LightState = { color: \"red\", next: () => green };\nconst green: LightState = { color: \"green\", next: () => yellow };\nconst yellow: LightState = { color: \"yellow\", next: () => red };\n\nclass TrafficLight {\n  private state: LightState = red;\n\n  change() {\n    this.state = this.state.next();\n  }\n\n  get color() {\n    return this.state.color;\n  }\n}"
+      },
+      "options": [
+        "Strategy: the light delegates to an interchangeable object that its client picks",
+        "State: each state object picks its successor, so behavior changes with the state",
+        "Command: each object stores a request that the light runs later and can undo",
+        "Observer: the light subscribes to its states, which notify it of color changes"
+      ],
+      "correct": [1],
+      "explanation": "State and Strategy share a structure (a context delegating to an object behind an interface), so the difference is who switches it and why. In the **State** pattern, the object's behavior changes as its internal state changes, and the state objects themselves drive the transitions: `red.next()` returns `green`. In **Strategy**, the client chooses an algorithm and hands it in, and the strategies don't know about each other. Nothing here is queued, undone or subscribed to.",
+      "difficulty": "hard",
+      "tags": ["behavioral"],
+      "references": [
+        {
+          "title": "State pattern",
+          "url": "https://en.wikipedia.org/wiki/State_pattern"
+        },
+        {
+          "title": "Strategy pattern",
+          "url": "https://en.wikipedia.org/wiki/Strategy_pattern"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these are uses of the Strategy pattern? Select all that apply.",
+      "options": [
+        "Passing a compare function to Array.prototype.sort to choose the ordering",
+        "Giving a Checkout object a ShippingCost implementation picked at runtime",
+        "Registering several click handlers that all run when a button is clicked",
+        "A base class's process method calling validate, which subclasses override",
+        "Wrapping a stream in another stream that compresses everything written"
+      ],
+      "correct": [0, 1],
+      "explanation": "**Strategy** puts interchangeable algorithms behind one interface and lets the caller choose one at run time. A comparator passed to `sort` is a strategy in function form, and a pluggable `ShippingCost` is the classic object form. Many handlers reacting to one event is Observer. Overriding a step that a base-class method calls is Template method, which varies behavior through inheritance rather than a passed-in object. Wrapping a stream to add compression is Decorator.",
+      "difficulty": "medium",
+      "tags": ["behavioral"],
+      "references": [
+        {
+          "title": "Strategy pattern",
+          "url": "https://en.wikipedia.org/wiki/Strategy_pattern"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "An editor turns every user action into an object with `execute()` and `undo()` methods, created when the action happens. What does this make possible? Select all that apply.",
+      "options": [
+        "Multi-level undo, by keeping run commands on a stack and undoing the latest",
+        "Macro recording, by keeping a list of commands and running them again later",
+        "Queuing actions for a worker, since each object carries its own parameters",
+        "Actions that change the document without ever calling the document's methods",
+        "A compile-time guarantee that no two actions can conflict with each other"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "The **Command** pattern encapsulates a request, with its receiver and parameters, in an object. Because requests become values, the program can store them: a stack of executed commands gives multi-level undo, a list can be replayed as a macro, and a queue lets another thread run them later. A command still calls its receiver (here the document) to do the work; it just decides *when*. Nothing about the pattern prevents conflicting actions.",
+      "difficulty": "medium",
+      "tags": ["behavioral"],
+      "references": [
+        {
+          "title": "Command pattern",
+          "url": "https://en.wikipedia.org/wiki/Command_pattern#Uses"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which design pattern is `Report.render`?",
+      "code": {
+        "lang": "python",
+        "source": "from abc import ABC, abstractmethod\n\n\nclass Report(ABC):\n    def render(self, rows):\n        lines = [self.header(), *map(self.row, rows), self.footer()]\n        return \"\\n\".join(line for line in lines if line)\n\n    def header(self):\n        return \"\"\n\n    @abstractmethod\n    def row(self, r): ...\n\n    def footer(self):\n        return \"\"\n\n\nclass CsvReport(Report):\n    def header(self):\n        return \"name,score\"\n\n    def row(self, r):\n        return f\"{r[0]},{r[1]}\""
+      },
+      "options": ["Template method", "Strategy", "Factory method", "Builder"],
+      "correct": [0],
+      "explanation": "A **template method** fixes an algorithm's skeleton in a base class and calls steps that subclasses fill in: `row` is abstract and must be overridden, while `header` and `footer` are **hooks** with default bodies. Subclasses override the steps, never `render` itself, so the overall order is always followed. Strategy varies an algorithm by passing in a separate object (composition); Template method varies it through inheritance.",
+      "difficulty": "medium",
+      "tags": ["behavioral"],
+      "references": [
+        {
+          "title": "Template method pattern",
+          "url": "https://en.wikipedia.org/wiki/Template_method_pattern"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this code log?",
+      "code": {
+        "lang": "ts",
+        "source": "class Range implements Iterable<number> {\n  constructor(private readonly end: number) {}\n\n  *[Symbol.iterator](): Iterator<number> {\n    for (let i = 1; i <= this.end; i++) yield i;\n  }\n}\n\nconst range = new Range(2);\nconst pairs: string[] = [];\nfor (const a of range) {\n  for (const b of range) pairs.push(`${a}${b}`);\n}\nconsole.log(pairs.join(\" \"));"
+      },
+      "options": ["12", "11 22", "11 12", "11 12 21 22"],
+      "correct": [3],
+      "explanation": "Each `for...of` calls `range[Symbol.iterator]()`, and the generator method returns a **new iterator** every time, so the inner loop's position is separate from the outer loop's. That is the core of the **Iterator** pattern: traversal state lives in an iterator object, not in the collection, so several traversals can be in progress at once, and the caller never sees how `Range` stores or produces its values. If `Range` kept one index in a field and returned `this`, the inner loop would consume the outer loop's values and log only `12`.",
+      "difficulty": "medium",
+      "tags": ["behavioral"],
+      "references": [
+        {
+          "title": "Iteration protocols - JavaScript | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Iteration_protocols#the_iterable_protocol"
+        },
+        {
+          "title": "Iterator pattern",
+          "url": "https://en.wikipedia.org/wiki/Iterator_pattern"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about the Observer pattern are true? Select all that apply.",
+      "options": [
+        "An observer that's never unsubscribed can be kept from garbage collection by the subject",
+        "The subject depends only on the observer interface, not on each observer's class",
+        "A subject whose state changes very often can flood observers with notifications",
+        "As in publish-subscribe, a broker sits between them, so neither holds a reference",
+        "Observers must all be registered when the subject is constructed, never later"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "The subject holds **direct references** to its observers, which has two sides. It knows them only through their interface, so it doesn't depend on their concrete classes, and they can be added or removed at any time. But a forgotten subscription keeps the observer alive as long as the subject lives: the **lapsed listener problem**, a common memory leak. Fast-changing subjects can also overwhelm observers, which is why UIs throttle updates. A broker between publishers and subscribers is what distinguishes publish-subscribe from Observer.",
+      "difficulty": "hard",
+      "tags": ["behavioral"],
+      "references": [
+        {
+          "title": "Observer pattern",
+          "url": "https://en.wikipedia.org/wiki/Observer_pattern#Limitations_and_solutions"
+        },
+        {
+          "title": "Lapsed listener problem",
+          "url": "https://en.wikipedia.org/wiki/Lapsed_listener_problem"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How would you describe the cohesion of this `Utils` class?",
+      "code": {
+        "lang": "ts",
+        "source": "export class Utils {\n  static formatDate(date: Date): string {\n    return date.toISOString().slice(0, 10);\n  }\n\n  static parseCsvLine(line: string): string[] {\n    return line.split(\",\");\n  }\n\n  static sendWelcomeEmail(to: string): void {\n    console.log(\"sending welcome email to\", to);\n  }\n}"
+      },
+      "options": [
+        "High: every method is a small, static helper with no shared state",
+        "High: keeping helpers in one class means fewer imports for callers",
+        "Low: its methods have nothing in common except the class they're in",
+        "Not applicable: cohesion only measures classes with instance fields"
+      ],
+      "correct": [2],
+      "explanation": "**Cohesion** measures how strongly the parts of a module belong together. Date formatting, CSV parsing and email sending serve unrelated purposes, which is **coincidental cohesion**, the weakest kind; a catch-all utilities class is the textbook example. Low cohesion makes a module hard to name, understand and reuse, and it tends to raise coupling, since everything that needs one helper depends on all of them. Being static or stateless doesn't make functions cohesive.",
+      "difficulty": "easy",
+      "tags": ["principles"],
+      "references": [
+        {
+          "title": "Cohesion (computer science)",
+          "url": "https://en.wikipedia.org/wiki/Cohesion_(computer_science)#Coincidental"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: As Martin Fowler describes YAGNI, refactoring code to make it easier to change is not a YAGNI violation, even when no new feature needs it yet.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. **YAGNI** (\"you aren't gonna need it\") argues against building capabilities for a feature you only presume you'll need: they cost effort now, delay what is needed, and often turn out wrong. Fowler stresses that it doesn't apply to work that makes the code easier to modify. YAGNI only pays off when code is cheap to change later, so refactoring (like self-testing code) is what makes it safe to postpone features.",
+      "difficulty": "medium",
+      "tags": ["principles"],
+      "references": [
+        {
+          "title": "Yagni",
+          "url": "https://martinfowler.com/bliki/Yagni.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "These two rules come from different teams and happen to match today. What does DRY, as defined by Hunt and Thomas, say about them?",
+      "code": {
+        "lang": "ts",
+        "source": "// Account rules, owned by the identity team\nfunction isValidUsername(name: string): boolean {\n  return name.length >= 3 && name.length <= 20;\n}\n\n// Catalog rules, owned by the product team\nfunction isValidSku(sku: string): boolean {\n  return sku.length >= 3 && sku.length <= 20;\n}"
+      },
+      "options": [
+        "No merge needed: they are two pieces of knowledge that look alike",
+        "Merge them into one function, because identical code is what DRY forbids",
+        "Replace both with one shared regular expression, since DRY prefers data",
+        "Merge them now and split them again if the identity team's rule changes"
+      ],
+      "correct": [0],
+      "explanation": "**DRY** is about **knowledge**: every piece of knowledge should have a single, authoritative representation in a system. The username rule and the SKU rule are two different facts owned by two teams; they would change for different reasons, so sharing one function would couple them by accident. Identical code is a hint to check, not a violation in itself. DRY is broken when one rule, such as a tax rate, is copied into several places that must change together.",
+      "difficulty": "hard",
+      "tags": ["principles"],
+      "references": [
+        {
+          "title": "Don't repeat yourself",
+          "url": "https://en.wikipedia.org/wiki/Don%27t_repeat_yourself"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Martin Fowler's article on dependency injection, what is the key difference between a service locator and an injector?",
+      "options": [
+        "A locator resolves services at compile time, while injection needs runtime reflection",
+        "A locator creates a fresh service per call, while an injector shares one instance",
+        "They are one pattern: locator is Fowler's name for setter-based injection",
+        "With a locator, each class asks it for services, so every class depends on it"
+      ],
+      "correct": [3],
+      "explanation": "Both decouple a class from concrete implementations; they differ in how the implementation arrives. With a **service locator**, the class explicitly asks a registry for what it needs, so every user of a service depends on the locator, and you must search its code to find its dependencies. With **dependency injection**, an assembler passes the implementation in (through the constructor or a setter, for example), so the dependencies are visible in the class's signature. Neither needs reflection, and how many instances exist is a separate choice.",
+      "difficulty": "hard",
+      "tags": ["principles"],
+      "references": [
+        {
+          "title": "Inversion of Control Containers and the Dependency Injection pattern",
+          "url": "https://martinfowler.com/articles/injection.html#ServiceLocatorVsDependencyInjection"
+        }
+      ]
+    }
+  ]
+}

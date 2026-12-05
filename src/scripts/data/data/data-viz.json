@@ -706,6 +706,30 @@
     },
     {
       "type": "single",
+      "prompt": "You want a dashed target line at y = 50 across the full width of the Axes, whatever the x data. What do you add?",
+      "code": {
+        "lang": "python",
+        "source": "fig, ax = plt.subplots()\nax.plot(weeks, conversion_rate)\n# add a dashed target line at y = 50 here"
+      },
+      "options": [
+        "ax.hlines(50, linestyle=\"--\")",
+        "ax.axvline(50, linestyle=\"--\")",
+        "ax.axhline(50, linestyle=\"--\")",
+        "ax.plot(50, linestyle=\"--\")"
+      ],
+      "correct": [2],
+      "explanation": "`axhline` draws a **horizontal reference line** at a y value in data coordinates, spanning the Axes from left to right (its `xmin`/`xmax` are fractions of the Axes, 0 to 1 by default), so it stays full width when you pan or the data changes. `hlines` needs `xmin` and `xmax` in data units and raises a TypeError without them. `axvline` draws a vertical line at x = 50, and `plot(50)` plots a single point.",
+      "difficulty": "medium",
+      "tags": ["matplotlib"],
+      "references": [
+        {
+          "title": "matplotlib.axes.Axes.axhline",
+          "url": "https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.axhline.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
       "prompt": "In seaborn 0.13, what happens when this runs?",
       "code": {
         "lang": "python",
@@ -857,6 +881,21 @@
       ]
     },
     {
+      "type": "true_false",
+      "prompt": "True or false: `sns.set_context(\"talk\")` prepares a figure for a presentation by switching to a dark background and a bolder color palette.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "seaborn splits appearance into two independent groups. **Contexts** (`paper`, `notebook`, `talk`, `poster`) scale fonts, line widths and markers for where the figure will be seen, so `talk` makes everything larger for slides. Background, grid and palette belong to the style (`set_style`) and palette (`set_palette`) settings, which `set_context` doesn't touch.",
+      "difficulty": "medium",
+      "tags": ["seaborn"],
+      "references": [
+        {
+          "title": "Controlling figure aesthetics: Scaling plot elements",
+          "url": "https://seaborn.pydata.org/tutorial/aesthetics.html#scaling-plot-elements"
+        }
+      ]
+    },
+    {
       "type": "single",
       "prompt": "In this annotation, what does the `xy` argument set?",
       "code": {
@@ -909,45 +948,6 @@
       ]
     },
     {
-      "type": "true_false",
-      "prompt": "True or false: `sns.set_context(\"talk\")` prepares a figure for a presentation by switching to a dark background and a bolder color palette.",
-      "options": ["True", "False"],
-      "correct": [1],
-      "explanation": "seaborn splits appearance into two independent groups. **Contexts** (`paper`, `notebook`, `talk`, `poster`) scale fonts, line widths and markers for where the figure will be seen, so `talk` makes everything larger for slides. Background, grid and palette belong to the style (`set_style`) and palette (`set_palette`) settings, which `set_context` doesn't touch.",
-      "difficulty": "medium",
-      "tags": ["storytelling", "seaborn"],
-      "references": [
-        {
-          "title": "Controlling figure aesthetics: Scaling plot elements",
-          "url": "https://seaborn.pydata.org/tutorial/aesthetics.html#scaling-plot-elements"
-        }
-      ]
-    },
-    {
-      "type": "single",
-      "prompt": "You want a dashed target line at y = 50 across the full width of the Axes, whatever the x data. What do you add?",
-      "code": {
-        "lang": "python",
-        "source": "fig, ax = plt.subplots()\nax.plot(weeks, conversion_rate)\n# add a dashed target line at y = 50 here"
-      },
-      "options": [
-        "ax.hlines(50, linestyle=\"--\")",
-        "ax.axvline(50, linestyle=\"--\")",
-        "ax.axhline(50, linestyle=\"--\")",
-        "ax.plot(50, linestyle=\"--\")"
-      ],
-      "correct": [2],
-      "explanation": "`axhline` draws a **horizontal reference line** at a y value in data coordinates, spanning the Axes from left to right (its `xmin`/`xmax` are fractions of the Axes, 0 to 1 by default), so it stays full width when you pan or the data changes. `hlines` needs `xmin` and `xmax` in data units and raises a TypeError without them. `axvline` draws a vertical line at x = 50, and `plot(50)` plots a single point.",
-      "difficulty": "medium",
-      "tags": ["storytelling", "matplotlib"],
-      "references": [
-        {
-          "title": "matplotlib.axes.Axes.axhline",
-          "url": "https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.axhline.html"
-        }
-      ]
-    },
-    {
       "type": "single",
       "prompt": "A chart compares your product's weekly sign-ups with five competitors, and the point is how your product pulled ahead. How should you color the six lines?",
       "options": [
@@ -968,6 +968,47 @@
         {
           "title": "Choosing Colormaps in Matplotlib: Color vision deficiencies",
           "url": "https://matplotlib.org/stable/users/explain/colors/colormaps.html#color-vision-deficiencies"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A chart shows that job adverts offering remote work tripled in the UK between 2019 and 2023. It gets two titles, a headline title and a statistical subtitle. Which works best as the **headline title**?",
+      "options": [
+        "Job adverts offering remote work, UK, 2019 to 2023",
+        "Remote working: a closer look at job advert trends",
+        "Remote job adverts tripled between 2019 and 2023",
+        "Figure 3: Line chart of remote job adverts per year"
+      ],
+      "correct": [2],
+      "explanation": "A **headline title states the finding**, so readers know what the chart is telling them before they read the axes. \"Job adverts offering remote work, UK, 2019 to 2023\" is still needed, but as the statistical subtitle: it says what the data is, where it comes from geographically and which period it covers, without saying what happened. A teaser such as \"a closer look\" gives no message at all, and naming the chart type tells readers only what they can already see.",
+      "difficulty": "easy",
+      "tags": ["storytelling"],
+      "references": [
+        {
+          "title": "Data visualisation: charts: What to supply with charts",
+          "url": "https://analysisfunction.civilservice.gov.uk/policy-store/data-visualisation-charts/#section-5"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Your team publishes regional crime statistics and is deciding between an interactive dashboard and a written report with commentary. Which situations favor the **dashboard**? Select all that apply.",
+      "options": [
+        "The figures update every week, the refresh can be automated, and users return to check the latest numbers",
+        "Users need to break the data down by their own combinations of area, offence type and period",
+        "The figures are sensitive and easily misread, so readers need analysts to explain what changed and why",
+        "The data is published once a year, so a dashboard saves rewriting the report for every new release",
+        "Readers are short on time and want the main finding handed to them rather than finding it themselves"
+      ],
+      "correct": [0, 1],
+      "explanation": "A dashboard earns its high build and maintenance cost when **data updates are frequent and automated** and users want to **explore their own breakdowns**. It presents data with little commentary, so it leaves the work of finding the message to the user and risks leading them to wrong conclusions; when readers need the finding explained or handed to them, a report with an analyst's commentary is the better fit. Data that changes only once a year rarely justifies a dashboard either, because easy updating is its main advantage.",
+      "difficulty": "hard",
+      "tags": ["storytelling"],
+      "references": [
+        {
+          "title": "Building and managing dashboards: Deciding whether you should build a dashboard",
+          "url": "https://analysisfunction.civilservice.gov.uk/policy-store/data-visualisation-building-and-managing-dashboards/#section-1"
         }
       ]
     }

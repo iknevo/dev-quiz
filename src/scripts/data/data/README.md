@@ -6,16 +6,17 @@ Track `data` · "Data analysis" · icon `chart` · color `sw-5` · "Python, pand
 
 ## Sources
 
-| Source                                                                                                            | License       | Use                            |
-| ----------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------ |
-| [docs.python.org](https://docs.python.org/3/)                                                                     | PSF           | Source of truth and references |
-| [pandas.pydata.org](https://pandas.pydata.org/docs/), [numpy.org](https://numpy.org/doc/stable/)                  | BSD-3-Clause  | Source of truth and references |
-| [matplotlib.org](https://matplotlib.org), [seaborn.pydata.org](https://seaborn.pydata.org)                        | various       | Facts and references           |
-| [NIST/SEMATECH e-Handbook of Statistical Methods](https://www.itl.nist.gov/div898/handbook/)                      | US government | Facts and references           |
-| [alexeygrigorev/data-science-interviews](https://github.com/alexeygrigorev/data-science-interviews) (theory, SQL) | CC BY 4.0     | Adapt                          |
-| [postgresql.org](https://www.postgresql.org/docs/current/) (window functions, aggregates)                         | PostgreSQL    | Facts and references           |
+| Source                                                                                                                                             | License                      | Use                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------ |
+| [docs.python.org](https://docs.python.org/3/)                                                                                                      | PSF                          | Source of truth and references |
+| [pandas.pydata.org](https://pandas.pydata.org/docs/), [numpy.org](https://numpy.org/doc/stable/)                                                   | BSD-3-Clause                 | Source of truth and references |
+| [matplotlib.org](https://matplotlib.org), [seaborn.pydata.org](https://seaborn.pydata.org)                                                         | various                      | Facts and references           |
+| [NIST/SEMATECH e-Handbook of Statistical Methods](https://www.itl.nist.gov/div898/handbook/)                                                       | US government                | Facts and references           |
+| [alexeygrigorev/data-science-interviews](https://github.com/alexeygrigorev/data-science-interviews) (theory, SQL)                                  | CC BY 4.0                    | Adapt                          |
+| [postgresql.org](https://www.postgresql.org/docs/current/) (window functions, aggregates)                                                          | PostgreSQL                   | Facts and references           |
+| [Government Analysis Function](https://analysisfunction.civilservice.gov.uk/policy-store/data-visualisation-charts/) (data visualisation guidance) | Open Government Licence v3.0 | Facts and references           |
 
-**Reference hosts:** `docs.python.org`, `pandas.pydata.org`, `numpy.org`, `matplotlib.org`, `seaborn.pydata.org`, `itl.nist.gov`, `postgresql.org`, `scikit-learn.org`, `en.wikipedia.org` (statistics and visualization concepts only, such as misleading graphs).
+**Reference hosts:** `docs.python.org`, `pandas.pydata.org`, `numpy.org`, `matplotlib.org`, `seaborn.pydata.org`, `itl.nist.gov`, `postgresql.org`, `scikit-learn.org`, `en.wikipedia.org` (statistics and visualization concepts only, such as misleading graphs), `analysisfunction.civilservice.gov.uk` (the UK Government Analysis Function's data visualisation guidance, for chart titles, annotation and dashboards).
 
 **Code:** `python` and `sql`.
 

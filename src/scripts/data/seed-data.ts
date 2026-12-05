@@ -4,8 +4,10 @@
  * check it without a database. How new questions are written: AUTHORING.md.
  */
 import { backend } from "./backend";
+import { cs } from "./cs";
 import { data } from "./data";
 import { databases } from "./databases";
+import { devops } from "./devops";
 import { flutter } from "./flutter";
 import { frontend } from "./frontend";
 import type { SeedPack } from "./pack";
@@ -15,7 +17,17 @@ import { webdev } from "./webdev";
 export type { SeedCategory, SeedFile, SeedPack } from "./pack";
 
 /** In display order. New packs go at the end so existing `order`s stay put. */
-export const PACKS: SeedPack[] = [webdev, frontend, flutter, reactNative, databases, data, backend];
+export const PACKS: SeedPack[] = [
+  webdev,
+  frontend,
+  flutter,
+  reactNative,
+  databases,
+  data,
+  backend,
+  devops,
+  cs,
+];
 
 export const TRACKS = PACKS.map((p) => p.track);
 
