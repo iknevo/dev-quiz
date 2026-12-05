@@ -1,0 +1,869 @@
+{
+  "version": 1,
+  "category": "system-design",
+  "questions": [
+    {
+      "type": "multiple",
+      "prompt": "Your web servers keep each user's session in process memory. You're adding servers behind a load balancer so that any server can handle any request. Where can the sessions live instead? Select all that apply.",
+      "options": [
+        "A shared Redis or Memcached instance that every server uses",
+        "A database table that every server reads and writes",
+        "A file on the local disk of the server that created the session",
+        "Process memory as before, with the load balancer set to round robin"
+      ],
+      "correct": [0, 1],
+      "explanation": "To scale out, app servers should be **stateless**: any server can handle any request because user data such as sessions lives in a store they all share, like a database or a cache such as Redis or Memcached. A file on local disk has the same flaw as process memory: the user's next request may land on another server, which can't see it. Round robin makes that more likely, not less, since it spreads one user's requests across all the servers.",
+      "difficulty": "easy",
+      "tags": ["scalability", "load-balancing"],
+      "references": [
+        {
+          "title": "The System Design Primer: Disadvantage(s): horizontal scaling",
+          "url": "https://github.com/donnemartin/system-design-primer#disadvantages-horizontal-scaling"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A product page renders in 150 ms for a single user, but takes 6 seconds when 20,000 users are online. In the system-design-primer's terms, which kind of problem is this?",
+      "options": [
+        "A performance problem: the page is slow for every user, even alone",
+        "A consistency problem: users see different versions of the page",
+        "A scalability problem: it's fast for one user but slow under heavy load",
+        "An availability problem: the service has stopped answering most requests"
+      ],
+      "correct": [2],
+      "explanation": "The primer separates the two: with a **performance** problem the system is slow even for a single user, and with a **scalability** problem it is fast for one user but slow under heavy load. Here 150 ms alone is fine, so the code path isn't the issue; something gets saturated as users pile on. The service still answers every request, only slowly, so this isn't an availability problem either.",
+      "difficulty": "easy",
+      "tags": ["scalability"],
+      "references": [
+        {
+          "title": "The System Design Primer: Performance vs scalability",
+          "url": "https://github.com/donnemartin/system-design-primer#performance-vs-scalability"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A worker handles one request at a time, and each request takes 50 ms. A service runs 8 such workers, with requests spread evenly. Ignoring queueing, what are the latency of one request and the service's maximum throughput?",
+      "options": [
+        "50 ms each, and up to 20 requests per second in total",
+        "6.25 ms each, and up to 160 requests per second in total",
+        "400 ms each, and up to 20 requests per second in total",
+        "50 ms each, and up to 160 requests per second in total"
+      ],
+      "correct": [3],
+      "explanation": "**Latency** is the time one action takes; **throughput** is how many actions finish per unit of time. One worker finishes 1 / 0.05 s = 20 requests per second, and 8 workers running in parallel finish 160, yet each request still takes 50 ms. Adding workers raises throughput, not the speed of a single request, so dividing the 50 ms by 8 mixes up the two measures.",
+      "difficulty": "medium",
+      "tags": ["scalability", "estimation"],
+      "references": [
+        {
+          "title": "The System Design Primer: Latency vs throughput",
+          "url": "https://github.com/donnemartin/system-design-primer#latency-vs-throughput"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: growing a stateless app tier from 10 to 50 servers can push the database past its connection limit, even if the total request rate stays the same.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. Each app server usually keeps its own **connection pool**, so the number of open database connections grows with the number of servers, not with traffic: with 20 connections per pool, 10 servers hold 200 and 50 servers hold 1,000. The primer lists this as a cost of scaling out: caches and databases downstream must handle more simultaneous connections. Smaller pools per server, or a shared pooler in front of the database, keep the total in check.",
+      "difficulty": "medium",
+      "tags": ["scalability", "databases"],
+      "references": [
+        {
+          "title": "The System Design Primer: Disadvantage(s): horizontal scaling",
+          "url": "https://github.com/donnemartin/system-design-primer#disadvantages-horizontal-scaling"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Each app server handles up to 1,000 requests per second. Every request needs 2 database queries, a cache answers 60% of those queries, and the database tops out at 8,000 queries per second. With 20 app servers, what is the maximum throughput?",
+      "options": [
+        "About 10,000 requests per second, set by the database",
+        "About 20,000 requests per second, set by the app servers",
+        "About 4,000 requests per second, set by the database",
+        "About 6,700 requests per second, set by the database"
+      ],
+      "correct": [0],
+      "explanation": "Only cache misses reach the database: 2 × 0.4 = 0.8 queries per request, so 8,000 / 0.8 = 10,000 requests per second. That is below the app tier's 20 × 1,000 = 20,000, so the database is the **bottleneck**, and adding app servers won't raise throughput until it scales. 4,000 ignores the cache (8,000 / 2), and 6,700 uses the 60% hit rate where the 40% miss rate belongs.",
+      "difficulty": "hard",
+      "tags": ["scalability", "estimation"],
+      "references": [
+        {
+          "title": "The System Design Primer: Disadvantage(s): horizontal scaling",
+          "url": "https://github.com/donnemartin/system-design-primer#disadvantages-horizontal-scaling"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A load balancer must send `/video/*` requests to video servers and `/billing/*` requests to a hardened billing cluster. All traffic arrives on port 443. Which kind of load balancer can do this?",
+      "options": [
+        "A layer 4 load balancer, since it routes on the IP addresses and ports",
+        "A layer 7 load balancer, since it reads the HTTP request and its path",
+        "DNS round robin, since each path can be given its own IP address",
+        "A layer 3 router, since it forwards packets by destination address"
+      ],
+      "correct": [1],
+      "explanation": "A **layer 7** load balancer terminates the connection, reads the HTTP message (path, headers, cookies) and then picks a server, so it can route by path. A **layer 4** load balancer only sees IP addresses and ports, which are the same for both paths here. DNS resolves host names, never paths, so it can't tell the two requests apart either.",
+      "difficulty": "easy",
+      "tags": ["load-balancing"],
+      "references": [
+        {
+          "title": "The System Design Primer: Layer 7 load balancing",
+          "url": "https://github.com/donnemartin/system-design-primer#layer-7-load-balancing"
+        },
+        {
+          "title": "The System Design Primer: Layer 4 load balancing",
+          "url": "https://github.com/donnemartin/system-design-primer#layer-4-load-balancing"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these can a layer 7 load balancer do that a layer 4 load balancer can't? Select all that apply.",
+      "options": [
+        "Pick a backend based on a cookie in the request",
+        "Spread new TCP connections across backends by source IP and port",
+        "Add an X-Forwarded-For header carrying the client's IP address",
+        "Stop sending new connections to a backend that fails its health check",
+        "Rewrite the URL path of a request before forwarding it to a backend"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "Cookies, URL paths and headers such as `X-Forwarded-For` all live inside the HTTP message, which only a **layer 7** load balancer parses (and, for HTTPS, decrypts) and can change. A **layer 4** load balancer works on IP addresses and ports, so spreading connections by source address is exactly its job. Removing unhealthy backends isn't tied to a layer either: both kinds run health checks.",
+      "difficulty": "medium",
+      "tags": ["load-balancing"],
+      "references": [
+        {
+          "title": "The System Design Primer: Load balancer",
+          "url": "https://github.com/donnemartin/system-design-primer#load-balancer"
+        },
+        {
+          "title": "X-Forwarded-For header",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-For"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Most requests to a service take 20 ms, but report exports take up to 30 seconds. With round robin, some servers end up running several exports while others sit idle. Which load-balancing algorithm adapts to this?",
+      "options": [
+        "Weighted round robin, with a fixed share of the requests for each server",
+        "IP hash, sending each client to the same server every time",
+        "Random choice, so the long exports spread out over time",
+        "Least connections, sending each request where the fewest are open"
+      ],
+      "correct": [3],
+      "explanation": "**Least connections** (one form of \"least loaded\") looks at how many requests each server is working on right now, so a server stuck on exports stops getting new work until it catches up. Round robin, weighted round robin and random choice all ignore current load: weights are fixed in advance and can't know which requests will be slow. IP hash ties clients to servers, which can make the imbalance worse.",
+      "difficulty": "medium",
+      "tags": ["load-balancing"],
+      "references": [
+        {
+          "title": "The System Design Primer: Load balancer",
+          "url": "https://github.com/donnemartin/system-design-primer#load-balancer"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A load balancer checks its servers only by opening a TCP connection to port 8080 every few seconds; it never looks at responses. On one server the app still accepts connections, but its database pool is broken, so every request returns 500. What happens?",
+      "options": [
+        "The load balancer keeps sending it traffic, since the TCP check still passes",
+        "The load balancer removes it, since the 500 responses fail the check",
+        "The load balancer removes it, since a TCP check also verifies the database pool",
+        "The server leaves the pool once it restarts, since 500s crash the process"
+      ],
+      "correct": [0],
+      "explanation": "A TCP **health check** only proves that something accepts connections on the port; it never sends a request, so it can't see the 500s. The load balancer keeps the broken server in rotation, and a share of users get errors. An HTTP check against an endpoint such as `/health`, which answers 200 only when the app can really serve, catches this kind of failure.",
+      "difficulty": "medium",
+      "tags": ["load-balancing", "availability"],
+      "references": [
+        {
+          "title": "The System Design Primer: Load balancer",
+          "url": "https://github.com/donnemartin/system-design-primer#load-balancer"
+        },
+        {
+          "title": "The System Design Primer: Service Discovery",
+          "url": "https://github.com/donnemartin/system-design-primer#service-discovery"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Carts live in server memory, so the load balancer pins each user to one server with a 12-hour cookie. At 9 a.m. traffic doubles, and autoscaling grows the pool from 4 servers to 8. Why do the original 4 servers stay overloaded for hours?",
+      "options": [
+        "New servers stay out of rotation until they pass a full hour of health checks",
+        "Users who already hold a cookie stay pinned; only new sessions go to new servers",
+        "The load balancer splits traffic in proportion to how long each server has run",
+        "New servers must copy the carts from the old servers before taking any of the traffic"
+      ],
+      "correct": [1],
+      "explanation": "With **sticky sessions** (session persistence), the load balancer routes each user by their cookie, not by current load. Everyone who arrived before 9 a.m. keeps going to the original 4 servers until the cookie expires, so the new servers only get users who start fresh sessions. Nothing copies carts between servers, which is also why losing a server loses its users' carts. Keeping state out of the servers removes the need for pinning.",
+      "difficulty": "hard",
+      "tags": ["load-balancing", "scalability"],
+      "references": [
+        {
+          "title": "The System Design Primer: Load balancer",
+          "url": "https://github.com/donnemartin/system-design-primer#load-balancer"
+        },
+        {
+          "title": "The System Design Primer: Disadvantage(s): horizontal scaling",
+          "url": "https://github.com/donnemartin/system-design-primer#disadvantages-horizontal-scaling"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a reverse proxy only pays off once there are at least two backend servers to spread traffic across.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. Spreading traffic needs several servers, but a **reverse proxy** in front of a single server still terminates TLS, compresses and caches responses, serves static files, and hides the backend's address so it can change without clients noticing. Tools such as NGINX and HAProxy can do both jobs.",
+      "difficulty": "easy",
+      "tags": ["load-balancing"],
+      "references": [
+        {
+          "title": "The System Design Primer: Load balancer vs reverse proxy",
+          "url": "https://github.com/donnemartin/system-design-primer#load-balancer-vs-reverse-proxy"
+        },
+        {
+          "title": "Proxy servers and tunneling",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Proxy_servers_and_tunneling"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A read-heavy app adds three read replicas behind its single database leader. What does this scale?",
+      "options": [
+        "Writes: each replica takes on its own share of the inserts and updates",
+        "Storage: each replica holds only about a quarter of the rows",
+        "Reads: replicas serve queries, but all writes still go to the leader",
+        "Reads and writes alike, rising in proportion to the number of nodes"
+      ],
+      "correct": [2],
+      "explanation": "In **leader-follower** (master-slave) replication, the leader takes every write and replays it on each replica, and the replicas only serve reads. So read capacity grows with each replica, but write capacity stays that of one machine, and every replica must keep up with the full write stream. Each replica holds a full copy of the data; splitting the rows across machines is sharding.",
+      "difficulty": "easy",
+      "tags": ["databases", "scalability"],
+      "references": [
+        {
+          "title": "The System Design Primer: Master-slave replication",
+          "url": "https://github.com/donnemartin/system-design-primer#master-slave-replication"
+        },
+        {
+          "title": "Follower Reads",
+          "url": "https://martinfowler.com/articles/patterns-of-distributed-systems/follower-reads.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Compared with single-leader replication, which are drawbacks of multi-leader (master-master) replication? Select all that apply.",
+      "options": [
+        "Two leaders can accept conflicting writes to the same row, which must be resolved",
+        "When the only leader fails, writes stop until a follower is promoted to replace it",
+        "The app or a load balancer has to decide which leader each write goes to",
+        "Leaders either sync loosely, giving up ACID, or wait on each other and slow writes",
+        "Only one of the leaders can serve read queries at a time, so reads don't scale"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "With **multi-leader** replication every leader accepts writes, so concurrent updates to the same data can conflict and need detecting and resolving (version vectors are one detection tool). Something must also route writes to a leader, and the leaders either sync loosely or pay extra write latency to coordinate. Writes stopping until a follower is promoted is the single-leader weakness that multi-leader avoids, and every leader can serve reads.",
+      "difficulty": "medium",
+      "tags": ["databases", "consistency"],
+      "references": [
+        {
+          "title": "The System Design Primer: Master-master replication",
+          "url": "https://github.com/donnemartin/system-design-primer#master-master-replication"
+        },
+        {
+          "title": "Version Vector",
+          "url": "https://martinfowler.com/articles/patterns-of-distributed-systems/version-vector.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An events table is partitioned by time range, one partition per day, instead of by a hash of the event id. What does this change?",
+      "options": [
+        "Writes spread evenly over the partitions, but a one-day query must ask all of them",
+        "Reads and writes both spread evenly, as long as there are more days than nodes",
+        "Every query must ask all partitions, because ranges can't be mapped to nodes",
+        "A one-day query reads one partition, but all new writes land on today's partition"
+      ],
+      "correct": [3],
+      "explanation": "With **key-range partitions**, keys stay in sorted order, so a query for a range of times only touches the partitions that cover it. Hashing scatters neighboring keys, which spreads writes evenly but sends every range query to all partitions. The cost of ranging by time is a **hot partition**: new events carry the current time, so the newest partition takes the whole write load.",
+      "difficulty": "medium",
+      "tags": ["databases", "scalability"],
+      "references": [
+        {
+          "title": "Key-Range Partitions",
+          "url": "https://martinfowler.com/articles/patterns-of-distributed-systems/key-range-partitions.html"
+        },
+        {
+          "title": "The System Design Primer: Disadvantage(s): sharding",
+          "url": "https://github.com/donnemartin/system-design-primer#disadvantages-sharding"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Keys are spread over shards by `hash(key) % N`, and the cluster grows from 4 to 5 shards. Roughly what fraction of keys must move, and what fraction would move with consistent hashing instead?",
+      "options": [
+        "About 80% with modulo hashing, and about 20% with consistent hashing",
+        "About 20% with modulo hashing, and about 20% with consistent hashing",
+        "About 25% with modulo hashing, and about 5% with consistent hashing",
+        "All of them with modulo hashing, and about 25% with consistent hashing"
+      ],
+      "correct": [0],
+      "explanation": "A key stays put only if `h % 4` equals `h % 5`, which holds for 4 of every 20 hash values (0 to 3), so about **80%** of keys move. **Consistent hashing** places nodes and keys on a ring, and a new node takes over only the keys on its own stretch of the ring: about 1/5 of them once the 5 nodes hold equal shares. The 20% guess for modulo hashing is only the new shard's fair share: most keys also move between the old shards.",
+      "difficulty": "hard",
+      "tags": ["databases", "scalability"],
+      "references": [
+        {
+          "title": "Fixed Partitions",
+          "url": "https://martinfowler.com/articles/patterns-of-distributed-systems/fixed-partitions.html"
+        },
+        {
+          "title": "The System Design Primer: Disadvantage(s): sharding",
+          "url": "https://github.com/donnemartin/system-design-primer#disadvantages-sharding"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Instead of one large database, a team splits its data into three: one database for users, one for products and one for forums. What is this technique called?",
+      "options": [
+        "Sharding, splitting one table's rows across servers",
+        "Federation, splitting the databases by function",
+        "Replication, copying the data to read-only servers",
+        "Denormalization, storing copies to avoid joins"
+      ],
+      "correct": [1],
+      "explanation": "**Federation** (functional partitioning) gives each function its own database, so each one gets less traffic and fits more of its data in memory. **Sharding** is different: it splits the rows of the same data, such as the users table, across databases that share one schema. Both make joins across databases harder.",
+      "difficulty": "easy",
+      "tags": ["databases"],
+      "references": [
+        {
+          "title": "The System Design Primer: Federation",
+          "url": "https://github.com/donnemartin/system-design-primer#federation"
+        },
+        {
+          "title": "The System Design Primer: Sharding",
+          "url": "https://github.com/donnemartin/system-design-primer#sharding"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Users are sharded across 16 databases by `hash(user_id)`. Sign-in looks a user up by email. Which design lets it query one shard instead of all 16?",
+      "options": [
+        "An index on email in each of the 16 shards",
+        "Read replicas for each shard, to absorb the email lookups",
+        "A compound shard key, hashing user_id and email together",
+        "A lookup table from email to user_id, partitioned by email"
+      ],
+      "correct": [3],
+      "explanation": "The shard is computed from the **partition key**, so a query by any other column gives no hint where the row lives and must go to every shard. An index on each shard makes each of those 16 lookups fast, but it is still 16 lookups, and a key that hashes user_id and email together needs both values to find the shard. A separate **global lookup** from email to `user_id`, itself partitioned by email, takes one hop to find the id and one more to reach the right shard; the price is keeping it in sync when emails change.",
+      "difficulty": "hard",
+      "tags": ["databases"],
+      "references": [
+        {
+          "title": "Fixed Partitions",
+          "url": "https://martinfowler.com/articles/patterns-of-distributed-systems/fixed-partitions.html"
+        },
+        {
+          "title": "The System Design Primer: Disadvantage(s): sharding",
+          "url": "https://github.com/donnemartin/system-design-primer#disadvantages-sharding"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Replicas are updated asynchronously. Right after a write, a read may still return the old value, but once writes stop, every replica converges on the new one. Which consistency model is this?",
+      "options": [
+        "Strong consistency",
+        "Weak consistency",
+        "Eventual consistency",
+        "Linearizability"
+      ],
+      "correct": [2],
+      "explanation": "With **eventual consistency**, data is replicated asynchronously and reads catch up with a write after a delay, often milliseconds; DNS is a classic example. **Weak consistency** promises less: a read may never see the write, as with a best-effort cache like memcached. Strong consistency, and linearizability, its strictest form, require every read after a write to see it.",
+      "difficulty": "easy",
+      "tags": ["consistency"],
+      "references": [
+        {
+          "title": "The System Design Primer: Consistency patterns",
+          "url": "https://github.com/donnemartin/system-design-primer#consistency-patterns"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A user saves a new display name, which is written to the database leader. The page then reloads from a lagging replica and shows the old name. Which change gives users read-your-writes without making writes wait for replicas?",
+      "options": [
+        "Add more read replicas, so that the lag on each of them shrinks",
+        "Read a user's own profile from the leader for a while after they change it",
+        "Make replication synchronous, so a write returns once every replica has it",
+        "Cache each profile in Redis for an hour, filled from the replicas on a miss"
+      ],
+      "correct": [1],
+      "explanation": "The user is stuck in the **inconsistency window** of asynchronous replication. Sending a user's reads of data they just changed to the leader for a short time gives **read-your-writes** for that user, while everyone else keeps reading from replicas. Synchronous replication would also work, but it makes every write wait, which the question rules out. More replicas add replication work rather than removing lag, and an hour-long cache keeps serving the old name.",
+      "difficulty": "medium",
+      "tags": ["consistency", "databases"],
+      "references": [
+        {
+          "title": "Microservice Trade-Offs",
+          "url": "https://martinfowler.com/articles/microservice-trade-offs.html"
+        },
+        {
+          "title": "The System Design Primer: Disadvantage(s): replication",
+          "url": "https://github.com/donnemartin/system-design-primer#disadvantages-replication"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in a store with 5 replicas, if every write waits for 3 replicas to acknowledge it and every read asks 2 replicas and keeps the newest version, every read sees the latest acknowledged write.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. A read is only guaranteed to reach a replica holding the latest write when every possible read set overlaps every write set, which takes **R + W > N**. Here 2 + 3 = 5, which isn't more than 5, so a read can ask exactly the 2 replicas that missed the write and return the old value. Reading from 3 replicas fixes it: any two majorities of 5 share at least one replica, which is why majority quorums are used on both sides.",
+      "difficulty": "medium",
+      "tags": ["consistency", "databases"],
+      "references": [
+        {
+          "title": "Majority Quorum",
+          "url": "https://martinfowler.com/articles/patterns-of-distributed-systems/majority-quorum.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "PACELC extends CAP: else, when there is no partition, a replicated store still trades latency against consistency. Why does that trade-off exist even on a healthy network?",
+      "options": [
+        "Partitions happen constantly in practice, so the CAP trade-off is always in effect",
+        "Strong reads must lock every replica, which blocks all writes while they run",
+        "Without partitions, replicas drift apart faster and need slow repair jobs",
+        "Returning the latest write means waiting on other replicas before answering"
+      ],
+      "correct": [3],
+      "explanation": "Strong consistency puts replica coordination on the request path: a write isn't acknowledged until enough replicas have it (or a read must check several of them), which adds network round trips even when nothing is broken. Answering from one replica without waiting is faster, but that replica may serve stale data. That is the \"else\" half of PACELC: a separate trade-off from the partition case, not CAP happening all the time.",
+      "difficulty": "hard",
+      "tags": ["consistency"],
+      "references": [
+        {
+          "title": "The System Design Primer: Consistency patterns",
+          "url": "https://github.com/donnemartin/system-design-primer#consistency-patterns"
+        },
+        {
+          "title": "Majority Quorum",
+          "url": "https://martinfowler.com/articles/patterns-of-distributed-systems/majority-quorum.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A team grows its consensus cluster, which needs a majority quorum, from 3 nodes to 4, hoping to survive more failures. How many failed nodes can each size tolerate and still make progress?",
+      "options": [
+        "3 nodes: 1, and 4 nodes: 1",
+        "3 nodes: 1, and 4 nodes: 2",
+        "3 nodes: 2, and 4 nodes: 3",
+        "3 nodes: 2, and 4 nodes: 2"
+      ],
+      "correct": [0],
+      "explanation": "A **majority quorum** of n nodes is n / 2 + 1 (rounded down before adding): 2 of 3, but 3 of 4. The cluster tolerates n minus the quorum, so 1 failure in both cases. Tolerating f failures takes 2f + 1 nodes, which is why clusters run 3 or 5 nodes: a 4th node adds cost and replication work without adding fault tolerance.",
+      "difficulty": "hard",
+      "tags": ["consistency", "availability"],
+      "references": [
+        {
+          "title": "Majority Quorum",
+          "url": "https://martinfowler.com/articles/patterns-of-distributed-systems/majority-quorum.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What problem do consensus algorithms such as Paxos and Raft solve?",
+      "options": [
+        "Getting nodes to agree on one value or log order, even when some of them fail",
+        "Encrypting traffic between nodes so that no node can forge another's messages",
+        "Spreading keys evenly over the nodes whenever the cluster grows or shrinks",
+        "Keeping every node's wall clock set to exactly the same time as the others"
+      ],
+      "correct": [0],
+      "explanation": "**Consensus** lets a group of nodes agree on a value, such as the next entry in a replicated log, even if some nodes crash or get cut off, as long as a majority can still talk. Agreeing on every log entry is what lets replicas apply the same requests in the same order and end up in the same state. Spreading keys is partitioning, and these algorithms don't need synchronized clocks.",
+      "difficulty": "easy",
+      "tags": ["consistency"],
+      "references": [
+        {
+          "title": "Paxos",
+          "url": "https://martinfowler.com/articles/patterns-of-distributed-systems/paxos.html"
+        },
+        {
+          "title": "Replicated Log",
+          "url": "https://martinfowler.com/articles/patterns-of-distributed-systems/replicated-log.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An SLA promises 99.9% availability per 30-day month. How much downtime does it allow in a month?",
+      "options": ["About 4.3 minutes", "About 43 minutes", "About 7.2 hours", "About 8.8 hours"],
+      "correct": [1],
+      "explanation": "A 30-day month has 30 × 24 × 60 = 43,200 minutes, and 0.1% of that is **43.2 minutes**. 4.3 minutes is the budget for four nines (99.99%), 8.8 hours is three nines over a whole year, and 7.2 hours is 99% over the month. The primer's table shows 43m 49.7s because it uses an average month of about 30.4 days.",
+      "difficulty": "easy",
+      "tags": ["availability", "estimation"],
+      "references": [
+        {
+          "title": "The System Design Primer: Availability in numbers",
+          "url": "https://github.com/donnemartin/system-design-primer#availability-in-numbers"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Every request passes through a load balancer (99.99% available), an app tier (99.9%) and a database (99.9%), and fails if any one of them is down. What is the availability of the whole path?",
+      "options": [
+        "About 99.9%, the availability of the weakest component",
+        "About 99.93%, the average of the three components",
+        "About 99.99%, the availability of the strongest component",
+        "About 99.79%, the product of the three components"
+      ],
+      "correct": [3],
+      "explanation": "Components **in sequence** must all be up, so their availabilities multiply: 0.9999 × 0.999 × 0.999 ≈ 0.9979. The total is always lower than the weakest link, here about 18 hours of downtime a year instead of under 9. Each extra hop a request depends on lowers availability, which is why redundancy matters at every tier.",
+      "difficulty": "medium",
+      "tags": ["availability"],
+      "references": [
+        {
+          "title": "The System Design Primer: Availability in parallel vs in sequence",
+          "url": "https://github.com/donnemartin/system-design-primer#availability-in-parallel-vs-in-sequence"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Two app servers, each 99% available and failing independently, sit behind a load balancer, and either one can serve a request. Every request also needs a database that is 99.9% available. Ignoring the load balancer, what is the service's availability?",
+      "options": ["About 97.91%", "About 98.90%", "About 99.89%", "About 99.90%"],
+      "correct": [2],
+      "explanation": "Components **in parallel** fail only together: 1 − (0.01 × 0.01) = 99.99% for the pair. That pair is **in sequence** with the database, so multiply: 0.9999 × 0.999 ≈ 99.89%. Multiplying all three (97.91%) treats the redundant servers as if both were required, 98.90% counts only one server, and 99.90% treats the pair as never failing.",
+      "difficulty": "hard",
+      "tags": ["availability", "estimation"],
+      "references": [
+        {
+          "title": "The System Design Primer: Availability in parallel vs in sequence",
+          "url": "https://github.com/donnemartin/system-design-primer#availability-in-parallel-vs-in-sequence"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a second load balancer on standby (active-passive) removes the load balancer as a single point of failure, even though only one of them handles traffic at a time.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. A **single point of failure** is a component whose failure takes the whole system down. In **active-passive** failover the two exchange heartbeats, and when they stop, the standby takes over the active one's IP address and starts serving. It sits idle until then, but it is still redundancy; how long the switch takes depends on whether it is a hot or a cold standby.",
+      "difficulty": "easy",
+      "tags": ["availability", "load-balancing"],
+      "references": [
+        {
+          "title": "The System Design Primer: Active-passive",
+          "url": "https://github.com/donnemartin/system-design-primer#active-passive"
+        },
+        {
+          "title": "The System Design Primer: Disadvantage(s): load balancer",
+          "url": "https://github.com/donnemartin/system-design-primer#disadvantages-load-balancer"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these changes raise a web service's availability? Select all that apply.",
+      "options": [
+        "Running a second app server behind the load balancer, so either can serve",
+        "Keeping a hot standby database that takes over when the primary fails",
+        "Calling a new recommendations service on every request before responding",
+        "Replacing the two app servers with one server that is twice as powerful"
+      ],
+      "correct": [0, 1],
+      "explanation": "**Redundancy** raises availability: a second app server or a hot standby database keeps the service up when one copy fails, and a hot standby is already running, so failover is quick. A dependency every request must call is a component **in sequence**, so its downtime adds to the service's. One bigger server may have the same capacity as two, but it turns the app tier into a single point of failure.",
+      "difficulty": "medium",
+      "tags": ["availability"],
+      "references": [
+        {
+          "title": "The System Design Primer: Availability patterns",
+          "url": "https://github.com/donnemartin/system-design-primer#availability-patterns"
+        },
+        {
+          "title": "The System Design Primer: Availability in parallel vs in sequence",
+          "url": "https://github.com/donnemartin/system-design-primer#availability-in-parallel-vs-in-sequence"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A circuit breaker wraps calls to a payment service and has tripped after repeated timeouts. What happens to new calls while it is open?",
+      "options": [
+        "They wait in a queue until the payment service recovers",
+        "They fail at once with an error, without calling the service",
+        "They're retried with exponential backoff until one succeeds",
+        "They're sent to the service with a longer timeout than before"
+      ],
+      "correct": [1],
+      "explanation": "Once failures reach a threshold, a **circuit breaker** trips open and every call returns an error immediately, without making the protected call. Callers stop tying up threads waiting on timeouts, and the struggling service gets breathing room instead of more load. The caller still decides what to do with the error, such as showing stale data or queuing the work for later.",
+      "difficulty": "easy",
+      "tags": ["resilience"],
+      "references": [
+        {
+          "title": "Circuit Breaker",
+          "url": "https://martinfowler.com/bliki/CircuitBreaker.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "After its reset timeout, an open circuit breaker moves to the half-open state. What does it do there?",
+      "options": [
+        "It lets a trial call through: success closes it, failure opens it again",
+        "It sends half of the calls to the service and fails the other half",
+        "It lets every call through, and opens again only after the full threshold",
+        "It stays open until an operator resets it by hand from a dashboard"
+      ],
+      "correct": [0],
+      "explanation": "**Half-open** is how a breaker resets itself: after a set interval it allows a trial call. If the call succeeds, the breaker closes and traffic flows again; if it fails, the breaker opens and the reset timer starts over. \"Half\" doesn't mean half the traffic. A breaker without this state would need someone to reset it by hand.",
+      "difficulty": "medium",
+      "tags": ["resilience"],
+      "references": [
+        {
+          "title": "Circuit Breaker",
+          "url": "https://martinfowler.com/bliki/CircuitBreaker.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A request goes gateway → service A → service B → database. The gateway, A and B each make up to 4 attempts (1 try plus 3 retries) when their downstream call fails. The database is down. How many database calls can one user request cause?",
+      "options": [
+        "12: four attempts at each of the three layers",
+        "27: three retries at each layer, multiplied",
+        "64: each layer's four attempts multiply",
+        "4: only B's attempts reach the database"
+      ],
+      "correct": [2],
+      "explanation": "B tries the database 4 times for each call from A, A calls B 4 times for each call from the gateway, and the gateway calls A 4 times: 4 × 4 × 4 = 64. Retries at several layers **multiply**, so a failing dependency receives far more load just when it can least handle it. 27 forgets that each layer also makes its first try. Retrying at only one layer, with backoff, and putting circuit breakers in front of struggling services keeps this in check.",
+      "difficulty": "hard",
+      "tags": ["resilience", "estimation"],
+      "references": [
+        {
+          "title": "Circuit Breaker",
+          "url": "https://martinfowler.com/bliki/CircuitBreaker.html"
+        },
+        {
+          "title": "The System Design Primer: Back pressure",
+          "url": "https://github.com/donnemartin/system-design-primer#back-pressure"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Service A calls service B with no timeout. B starts accepting connections but never answers. What happens to A?",
+      "options": [
+        "Its requests fail fast, since the operating system cancels idle calls",
+        "Nothing changes, since HTTP clients retry other instances on their own",
+        "Its load balancer sees that B is slow and moves A's calls elsewhere",
+        "Its threads or connections pile up waiting until A runs out and fails"
+      ],
+      "correct": [3],
+      "explanation": "Remote calls can **hang** rather than fail. With no timeout, each of A's requests holds a thread or connection while it waits on B, so A runs out of them and stops serving its own callers: a **cascading failure**. A timeout bounds how long a call can hold those resources, and a circuit breaker stops making calls that keep failing. Nothing cancels the wait for you: many HTTP clients have no default timeout, and TCP doesn't time out an idle connection.",
+      "difficulty": "medium",
+      "tags": ["resilience"],
+      "references": [
+        {
+          "title": "Circuit Breaker",
+          "url": "https://martinfowler.com/bliki/CircuitBreaker.html"
+        },
+        {
+          "title": "Microservices",
+          "url": "https://martinfowler.com/articles/microservices.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Jobs arrive in a queue faster than the workers can process them, and the queue keeps growing. Which responses apply back pressure? Select all that apply.",
+      "options": [
+        "Cap the queue at a size the workers can drain in reasonable time",
+        "Reply 503 to producers while the queue is full, so they retry later",
+        "Let the queue grow onto disk without a limit, so no job is ever refused",
+        "Have producers resend each rejected job at once, in a tight loop"
+      ],
+      "correct": [0, 1],
+      "explanation": "**Back pressure** pushes the overload back to the senders instead of absorbing it: a bounded queue keeps response times reasonable for the jobs already in it, and once it is full, clients get a busy response such as HTTP 503 and try again later, ideally with exponential backoff. An unbounded queue, even on disk, outgrows memory and makes every job wait longer. Resending in a tight loop adds load at the worst moment.",
+      "difficulty": "medium",
+      "tags": ["resilience"],
+      "references": [
+        {
+          "title": "The System Design Primer: Back pressure",
+          "url": "https://github.com/donnemartin/system-design-primer#back-pressure"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Compared with a monolith, which costs does a microservices architecture bring? Select all that apply.",
+      "options": [
+        "Calls between services cross the network, so they're slower and can fail",
+        "With data split across services, everyone must handle eventual consistency",
+        "Many services, each redeployed often, need a mature operations team",
+        "Every change, however small, means redeploying the whole application",
+        "All services must be written in the same language and framework"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "Fowler lists three costs: **distribution** (remote calls are slow and can fail), **eventual consistency** (strong consistency across services is very hard), and **operational complexity** (many services, redeployed regularly). Redeploying everything for a small change is a monolith problem; independent deployment is one of the benefits microservices bring. So is technology diversity: each service can pick its own language and data store.",
+      "difficulty": "medium",
+      "tags": ["architecture"],
+      "references": [
+        {
+          "title": "Microservice Trade-Offs",
+          "url": "https://martinfowler.com/articles/microservice-trade-offs.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A startup is building a new product whose domain is still unclear. What does Martin Fowler's \"Monolith First\" advice suggest?",
+      "options": [
+        "Start with microservices, since splitting a monolith later is nearly impossible",
+        "Start with a monolith, and split out services once the boundaries are clear",
+        "Start with one service per database table, so boundaries follow the schema",
+        "Start with one serverless function per endpoint, and merge them later on"
+      ],
+      "correct": [1],
+      "explanation": "Microservices only work well with good, stable boundaries between services, and those are hard to get right at the start, while moving functionality between services is much harder than inside a monolith. So **Monolith First** says to build the new product as a monolith, learn where the boundaries are, and split it once the system is big enough to need it. Fowler observed that almost all the successful microservice stories he'd heard began with a monolith that got too big.",
+      "difficulty": "easy",
+      "tags": ["architecture"],
+      "references": [
+        {
+          "title": "Monolith First",
+          "url": "https://martinfowler.com/bliki/MonolithFirst.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Service instances get new IP addresses every time they are deployed or rescheduled. How do other services find them?",
+      "options": [
+        "Through a service registry such as Consul or etcd, tracking live instances",
+        "Through hardcoded IP lists in each client, updated by hand after deploys",
+        "Through a database table that each client reads once at startup and caches",
+        "Through a broadcast to every host on the network, using the first reply"
+      ],
+      "correct": [0],
+      "explanation": "**Service discovery** keeps a registry of service names with their current addresses and ports; instances register as they start, and health checks drop the ones that stop responding. Clients, or a load balancer in front of them, look up the name instead of an address. A list read once at startup, whether hardcoded or from a table, goes stale on the very next deploy.",
+      "difficulty": "easy",
+      "tags": ["architecture"],
+      "references": [
+        {
+          "title": "The System Design Primer: Service Discovery",
+          "url": "https://github.com/donnemartin/system-design-primer#service-discovery"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "When a customer changes their address, the customer service publishes an event holding the full new address. Other services update their own copy and never call the customer service back. Which pattern is this?",
+      "options": [
+        "Event notification",
+        "Event sourcing",
+        "Event-carried state transfer",
+        "Command query responsibility segregation"
+      ],
+      "correct": [2],
+      "explanation": "In **event-carried state transfer**, events carry the changed data, so receivers keep a local copy and keep working even if the source is down, with no remote call per read. The cost is many copies of the data and more work for each receiver. In plain **event notification**, the event carries little more than an id, and receivers call the sender back for details. Event sourcing is about how one system stores its own state, as a log of events.",
+      "difficulty": "medium",
+      "tags": ["architecture"],
+      "references": [
+        {
+          "title": "What do you mean by “Event-Driven”?",
+          "url": "https://martinfowler.com/articles/201701-event-driven.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Placing an order now runs as a chain of services reacting to each other's events: OrderPlaced, then PaymentTaken, then StockReserved, and so on. Which problem does Martin Fowler warn this design tends to cause over time?",
+      "options": [
+        "No code states the overall flow, so it is hard to see, debug and change",
+        "Each event couples its sender tightly to every receiver's internal API",
+        "Events can't carry enough data, so every receiver has to poll a database",
+        "The services must share one database to handle the events in order"
+      ],
+      "correct": [0],
+      "explanation": "**Event notification** keeps coupling low, since a sender doesn't know who reacts. But when a business process runs across a chain of notifications, that flow isn't written down in any program text; often it can only be pieced together by monitoring the live system, which makes it hard to debug and modify. Tight coupling is the opposite of what events give you, and events may carry as much data as needed.",
+      "difficulty": "hard",
+      "tags": ["architecture"],
+      "references": [
+        {
+          "title": "What do you mean by “Event-Driven”?",
+          "url": "https://martinfowler.com/articles/201701-event-driven.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An app has 10 million daily active users, each making 20 API requests a day on average. Roughly what is the average load in requests per second?",
+      "options": ["About 77", "About 2,300", "About 55,600", "About 139,000"],
+      "correct": [1],
+      "explanation": "That is 200 million requests a day, and a day has **86,400 seconds**: 200,000,000 / 86,400 ≈ 2,300. Dividing by 3,600 (the seconds in an hour) gives 55,600, dividing by 1,440 (the minutes in a day) gives 139,000, and dividing a daily count by the seconds in a month gives 77. Size for the peak, not the average: traffic is rarely flat over a day.",
+      "difficulty": "easy",
+      "tags": ["estimation"],
+      "references": [
+        {
+          "title": "The System Design Primer: Back-of-the-envelope calculations",
+          "url": "https://github.com/donnemartin/system-design-primer#back-of-the-envelope-calculations"
+        },
+        {
+          "title": "Design Pastebin.com (or Bit.ly)",
+          "url": "https://github.com/donnemartin/system-design-primer/blob/master/solutions/system_design/pastebin/README.md#calculate-usage"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A URL shortener expects 100 million new links a month, each stored in about 500 bytes. How much storage do the links need after 5 years, before replication?",
+      "options": ["About 250 GB", "About 600 GB", "About 3 TB", "About 3 PB"],
+      "correct": [2],
+      "explanation": "Each month adds 100,000,000 × 500 bytes = 50 GB, and 5 years is 60 months: 60 × 50 GB = **3 TB**. 600 GB is a single year, 250 GB multiplies the monthly figure by 5 instead of 60, and 3 PB comes from reading 500 bytes as 500 KB. Replicas, indexes and backups multiply the real total.",
+      "difficulty": "medium",
+      "tags": ["estimation"],
+      "references": [
+        {
+          "title": "Design Pastebin.com (or Bit.ly)",
+          "url": "https://github.com/donnemartin/system-design-primer/blob/master/solutions/system_design/pastebin/README.md#calculate-usage"
+        },
+        {
+          "title": "The System Design Primer: Powers of two table",
+          "url": "https://github.com/donnemartin/system-design-primer#powers-of-two-table"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Using the latency numbers in the system-design-primer, which of these takes the longest?",
+      "options": [
+        "100 sequential round trips between servers in one data center",
+        "Reading 100 MB sequentially from a local SSD",
+        "One round trip from California to the Netherlands and back",
+        "Reading 100 MB sequentially from main memory"
+      ],
+      "correct": [2],
+      "explanation": "By the primer's figures, a round trip within a data center is 0.5 ms (100 of them: 50 ms), reading 1 MB sequentially takes 1 ms from an SSD (100 MB: 100 ms) and 0.25 ms from memory (100 MB: 25 ms), and one **California–Netherlands round trip** takes 150 ms. A single intercontinental round trip outweighs a hundred local ones, because it is bounded by the speed of light over the distance. That's why serving users from a nearby region and cutting sequential round trips matter so much.",
+      "difficulty": "hard",
+      "tags": ["estimation"],
+      "references": [
+        {
+          "title": "The System Design Primer: Latency numbers every programmer should know",
+          "url": "https://github.com/donnemartin/system-design-primer#latency-numbers-every-programmer-should-know"
+        }
+      ]
+    }
+  ]
+}
