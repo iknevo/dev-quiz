@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { PixelFrame } from "@/components/common/pixel-frame";
 
-import { CategoryGrid } from "@/features/quiz/components/category-grid";
+import { PlayCatalog } from "@/features/quiz/components/play-catalog";
 import { caller } from "@/services/trpc/server";
 
 export const metadata: Metadata = {
@@ -28,23 +28,7 @@ export default async function PlayPage() {
           </p>
         </PixelFrame>
       ) : (
-        tracks.map((track) => (
-          <section
-            key={track.id}
-            aria-labelledby={`track-${track.slug}`}
-            className="flex flex-col gap-4"
-          >
-            <div className="flex flex-col gap-1">
-              <h2 id={`track-${track.slug}`} className="text-2xl">
-                {track.name}
-              </h2>
-              {track.description && (
-                <p className="text-muted-foreground text-sm">{track.description}</p>
-              )}
-            </div>
-            <CategoryGrid track={track} categories={track.categories} />
-          </section>
-        ))
+        <PlayCatalog tracks={tracks} />
       )}
     </main>
   );

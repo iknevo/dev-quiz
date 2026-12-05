@@ -69,6 +69,17 @@ test("each track has its own section and mixed quiz", async ({ browser }) => {
   await expect(sections.last()).toHaveText("Lab");
   await expect(page.getByRole("link", { name: /Mix Web development/ })).toBeVisible();
 
+  // The search box filters the page as you type.
+  const search = page.getByRole("searchbox", { name: "Search tracks and categories" });
+
+  await search.fill("lab work");
+  await expect(sections).toHaveText(["Lab"]);
+  await expect(page.getByRole("link", { name: /Lab work/ })).toBeVisible();
+  await search.fill("no such topic");
+  await expect(page.getByRole("main")).toContainText("No track or category matches");
+  await search.fill("");
+  await expect(sections.first()).toHaveText("Web development");
+
   await page.goto("/play/mix?track=lab");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mixed · Lab");
   await expect(page.getByRole("main")).toContainText(/Any\s*1/);
