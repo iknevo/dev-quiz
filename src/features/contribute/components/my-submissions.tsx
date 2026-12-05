@@ -62,6 +62,7 @@ export function MySubmissions() {
       <SegmentedControl<SubmissionStatus | "all">
         legend="Show"
         name="submission-status"
+        selectOnMobile
         value={params.status ?? "all"}
         onChange={(status) => void setParams({ status: status === "all" ? null : status, page: 1 })}
         options={FILTERS}

@@ -52,6 +52,7 @@ export function ReviewQueue() {
       <SegmentedControl
         legend="Show"
         name="review-status"
+        selectOnMobile
         value={params.status}
         onChange={(status) => void setParams({ status, page: 1 })}
         options={REVIEW_FILTERS.map((s) => ({
