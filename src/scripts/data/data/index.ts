@@ -153,5 +153,6 @@ export const data = definePack({
     "postgresql.org",
     "scikit-learn.org",
     "en.wikipedia.org",
+    "analysisfunction.civilservice.gov.uk",
   ],
 });
