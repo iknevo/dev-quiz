@@ -110,6 +110,7 @@ export function ReviewQueue() {
                     )}
                     <span className="text-muted-foreground block">
                       {s.counts.approved}/{s.counts.total} approved
+                      {s.counts.declined > 0 && ` · ${s.counts.declined} declined`}
                     </span>
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden text-right lg:table-cell">

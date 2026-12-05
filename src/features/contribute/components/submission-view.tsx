@@ -106,6 +106,13 @@ export function SubmissionView({ id }: { id: string }) {
             An admin sent part of this back. Read the notes below, fix those parts and resubmit.
           </AlertDescription>
         </Alert>
+      ) : s.status === "declined" ? (
+        <Alert>
+          <InfoIcon />
+          <AlertDescription>
+            An admin declined this submission, so none of it goes live. Their reasons are below.
+          </AlertDescription>
+        </Alert>
       ) : null}
 
       {s.category && (
@@ -143,22 +150,25 @@ export function SubmissionView({ id }: { id: string }) {
                     <span className="text-sm">{s.category.fields.description}</span>
                   )}
                 </div>
-                {s.category.status !== "approved" && (
+                {s.category.status !== "approved" && s.category.status !== "declined" && (
                   <Button variant="ghost" size="sm" onClick={() => setEditingCategory(true)}>
                     <PencilIcon />
                     {s.category.status === "changes_requested" ? "Fix" : "Edit"}
                   </Button>
                 )}
               </div>
-              {s.category.note && s.category.status === "changes_requested" && (
-                <Alert variant="destructive">
-                  <WarningIcon />
-                  <AlertDescription>
-                    <span className="pixel-label block text-xs">Admin&apos;s note</span>
-                    <span className="whitespace-pre-wrap">{s.category.note}</span>
-                  </AlertDescription>
-                </Alert>
-              )}
+              {s.category.note &&
+                (s.category.status === "changes_requested" || s.category.status === "declined") && (
+                  <Alert variant="destructive">
+                    <WarningIcon />
+                    <AlertDescription>
+                      <span className="pixel-label block text-xs">
+                        {s.category.status === "declined" ? "Why it was declined" : "Admin's note"}
+                      </span>
+                      <span className="whitespace-pre-wrap">{s.category.note}</span>
+                    </AlertDescription>
+                  </Alert>
+                )}
             </div>
           )}
         </PixelFrame>

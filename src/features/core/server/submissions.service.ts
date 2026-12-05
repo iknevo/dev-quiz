@@ -5,6 +5,7 @@ import type { CategoryDoc, QuestionDoc } from "../types/content.types";
 import type { ProposalValues } from "../types/question.schema";
 import {
   type ApplyDecisionsInput,
+  type Decision,
   type ItemStatus,
   type ProposedCategoryValues,
   type ProposedFieldsDoc,
@@ -136,12 +137,19 @@ function deriveStatus(doc: Pick<SubmissionDoc, "status" | "category" | "items">)
 
   if (statuses.includes("pending")) return "pending";
   if (statuses.includes("changes_requested")) return "changes_requested";
+  if (statuses.length > 0 && statuses.every((s) => s === "declined")) return "declined";
 
   return "approved";
 }
 
 function countsOf(doc: SubmissionDoc): SubmissionCounts {
-  const counts = { pending: 0, changes_requested: 0, approved: 0, total: doc.items.length };
+  const counts = {
+    pending: 0,
+    changes_requested: 0,
+    approved: 0,
+    declined: 0,
+    total: doc.items.length,
+  };
 
   for (const item of doc.items) counts[item.status] += 1;
 
@@ -290,7 +298,8 @@ async function assertSlugFree(slug: string, exceptSubmission?: ObjectId) {
         // Drafts are private and may be abandoned: they don't hold a slug until submitted.
         status: { $ne: "draft" },
         "category.fields.slug": slug,
-        "category.status": { $ne: "approved" },
+        // A live category holds its slug in `categories`; a declined one holds nothing.
+        "category.status": { $in: OPEN_ITEM },
         ...(exceptSubmission ? { _id: { $ne: exceptSubmission } } : {}),
       },
       { limit: 1 }
@@ -558,6 +567,7 @@ export async function reviseCategory(authorId: string, id: string, values: Propo
 
   if (!category) throw notFound();
   if (category.status === "approved") throw badRequest("This category is already live");
+  if (category.status === "declined") throw badRequest("This category was declined");
   await assertTrack(values.trackId, { published: true });
   if (values.slug !== category.fields.slug) await assertSlugFree(values.slug, doc._id);
 
@@ -597,6 +607,7 @@ export async function reviseItem(
   const item = findItem(doc, itemId);
 
   if (item.status === "approved") throw badRequest("This question is already approved");
+  if (item.status === "declined") throw badRequest("This question was declined");
 
   const inProposedCategory = item.fields.categoryId === null;
   const fields = toFieldsDoc(values);
@@ -658,11 +669,11 @@ export async function withdrawItem(authorId: string, id: string, itemId: string)
 
     return { deleted: true };
   }
-  // A proposed category under review needs a question; once it's live, it doesn't.
+  // A proposed category under review needs a question; once it's decided, it doesn't.
   if (
     doc.status !== "draft" &&
     doc.category &&
-    doc.category.status !== "approved" &&
+    OPEN_ITEM.includes(doc.category.status) &&
     doc.items.length === 0
   ) {
     throw badRequest(
@@ -806,7 +817,7 @@ export async function getForReview(id: string): Promise<ReviewDetail> {
         { $project: { _id: 0, hash: "$items.contentHash", targetId: "$items.targetId" } },
       ])
       .toArray(),
-    doc.category && doc.category.status !== "approved"
+    doc.category && OPEN_ITEM.includes(doc.category.status)
       ? categoriesCollection().countDocuments({ slug: doc.category.fields.slug }, { limit: 1 })
       : Promise.resolve(0),
     authorNames([doc.authorId]),
@@ -838,7 +849,7 @@ export async function getForReview(id: string): Promise<ReviewDetail> {
           : null,
       answerKeyChanged: item.base ? answerKey(item.base) !== answerKey(item.fields) : false,
       duplicate:
-        item.status === "approved"
+        item.status === "approved" || item.status === "declined"
           ? null
           : inBank
             ? "bank"
@@ -866,12 +877,26 @@ export async function getForReview(id: string): Promise<ReviewDetail> {
 
 // ---------------------------------------------------------------- admin: decide
 
+const CATEGORY_OUTCOME = {
+  approve: "approved",
+  changes: "changes_requested",
+  decline: "declined",
+} as const satisfies Record<Decision, ItemStatus>;
+
+const CATEGORY_SUMMARY: Record<Decision, string> = {
+  approve: "approved",
+  changes: "sent back",
+  decline: "declined",
+};
+
 /**
  * Applies an admin's decisions on one batch in a single transaction: the
  * category (if approved) is created first, then approved new questions are
  * inserted as published and approved edits overwrite their live question
  * (keeping its status, stats and author). Any item that can't go live fails
- * the whole call with a message per item, and nothing is written.
+ * the whole call with a message per item, and nothing is written. Declined
+ * items (and a declined category, with its questions that aren't live) are
+ * closed for good, with the admin's reason as their note.
  */
 export async function applyDecisions(adminId: string, raw: ApplyDecisionsInput) {
   const input = applyDecisionsSchema.parse(raw);
@@ -934,15 +959,18 @@ export async function applyDecisions(adminId: string, raw: ApplyDecisionsInput) 
 
       const categoryApproved =
         category?.status === "approved" || input.category?.decision === "approve";
+      const categoryDeclined = input.category?.decision === "decline";
       const approving = input.items.filter((d) => d.decision === "approve");
 
-      for (const decision of approving) {
+      for (const decision of input.items) {
         const item = findItem(doc, decision.itemId);
+        const label = `Question ${position.get(decision.itemId)}`;
 
-        if (item.fields.categoryId === null && !categoryApproved) {
-          problems.push(
-            `Question ${position.get(decision.itemId)}: approve its category first, or send both back`
-          );
+        if (item.fields.categoryId !== null || decision.decision === "decline") continue;
+        if (categoryDeclined) {
+          problems.push(`${label}: its category is declined, so decline it too`);
+        } else if (decision.decision === "approve" && !categoryApproved) {
+          problems.push(`${label}: approve its category first, or send both back`);
         }
       }
       if (problems.length) throw badRequest(problems.join(" · "));
@@ -950,8 +978,8 @@ export async function applyDecisions(adminId: string, raw: ApplyDecisionsInput) 
       // 1. The category.
       if (category && input.category) {
         Object.assign(category, review, {
-          status: input.category.decision === "approve" ? "approved" : "changes_requested",
-          note: input.category.decision === "changes" ? input.category.note : null,
+          status: CATEGORY_OUTCOME[input.category.decision],
+          note: input.category.decision === "approve" ? null : input.category.note,
         });
 
         if (input.category.decision === "approve") {
@@ -1105,22 +1133,44 @@ export async function applyDecisions(adminId: string, raw: ApplyDecisionsInput) 
         );
       }
 
-      // 3. Sent back.
-      for (const decision of input.items.filter((d) => d.decision === "changes")) {
+      // 3. Sent back or declined.
+      for (const decision of input.items) {
+        if (decision.decision === "approve") continue;
         Object.assign(findItem(doc, decision.itemId), review, {
-          status: "changes_requested",
+          status: decision.decision === "changes" ? "changes_requested" : "declined",
           note: decision.note,
         });
       }
 
-      const sentBack = input.items.length - approving.length;
+      // A declined category takes its questions that aren't live with it.
+      let declined = input.items.filter((d) => d.decision === "decline").length;
+
+      if (categoryDeclined) {
+        for (const item of doc.items) {
+          if (item.fields.categoryId !== null || !OPEN_ITEM.includes(item.status)) continue;
+          Object.assign(item, review, { status: "declined", note: input.category!.note });
+          declined += 1;
+        }
+      }
+
+      // A proposed category with nothing left to put in it would never go live.
+      if (
+        category &&
+        category.status !== "declined" &&
+        doc.items.length > 0 &&
+        doc.items.every((i) => i.status === "declined")
+      ) {
+        throw badRequest("Every question of the proposed category is declined: decline it too");
+      }
+
+      const sentBack = input.items.filter((d) => d.decision === "changes").length;
       const edited = approving.filter((d) => d.fields).length;
       const parts = [
-        input.category &&
-          `category ${input.category.decision === "approve" ? "approved" : "sent back"}`,
+        input.category && `category ${CATEGORY_SUMMARY[input.category.decision]}`,
         approving.length &&
           `${approving.length} approved${edited ? ` (${edited} edited by the admin)` : ""}`,
         sentBack && `${sentBack} sent back`,
+        declined && `${declined} declined`,
       ].filter(Boolean);
 
       if (parts.length === 0) throw badRequest("Decide on at least one item");
@@ -1129,7 +1179,7 @@ export async function applyDecisions(adminId: string, raw: ApplyDecisionsInput) 
       doc.reviewedAt = now;
       await save(doc, readAt, session);
 
-      return { status: doc.status, approved: approving.length, sentBack };
+      return { status: doc.status, approved: approving.length, sentBack, declined };
     })
   );
 }

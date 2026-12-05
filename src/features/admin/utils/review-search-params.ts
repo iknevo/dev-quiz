@@ -1,6 +1,6 @@
 import { createLoader, parseAsInteger, parseAsStringLiteral } from "nuqs/server";
 
-export const REVIEW_FILTERS = ["pending", "changes_requested", "approved"] as const;
+export const REVIEW_FILTERS = ["pending", "changes_requested", "approved", "declined"] as const;
 export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
 
 /** URL state of the review queue. Shared by the page (prefetch) and the table. */

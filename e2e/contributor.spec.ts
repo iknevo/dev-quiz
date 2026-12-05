@@ -62,7 +62,7 @@ test("a contributor's question goes live only after an admin approves it", async
   await admin.goto("/admin/review");
   await admin.getByRole("link", { name: prompt }).click();
   // The shortcut works once the page has hydrated, so retry it until it takes.
-  const apply = admin.getByRole("button", { name: /Apply decisions \(1 ✓, 0 ✎\)/ });
+  const apply = admin.getByRole("button", { name: /Apply decisions \(1 ✓, 0 ✎, 0 ✕\)/ });
 
   await expect(async () => {
     await admin.keyboard.press("a");
@@ -114,7 +114,7 @@ test("an admin can fix a proposed question and approve their version", async ({ 
   await admin.fill("#q-prompt", fixed);
   await admin.getByRole("button", { name: "Approve my version" }).click();
   await expect(admin.getByRole("main")).toContainText("Approving your edited version");
-  await admin.getByRole("button", { name: /Apply decisions \(1 ✓, 0 ✎\)/ }).click();
+  await admin.getByRole("button", { name: /Apply decisions \(1 ✓, 0 ✎, 0 ✕\)/ }).click();
   await admin.waitForURL("/admin/review");
 
   await expect
@@ -164,4 +164,56 @@ test("withdrawing the only question removes the submission without an error", as
   expect(
     await db().collection("submissions").countDocuments({ "items.fields.prompt": prompt })
   ).toBe(0);
+});
+
+test("an admin can decline a proposed question with a reason", async ({ browser }) => {
+  const admin = await browser.newPage();
+  const writer = await browser.newPage();
+  const prompt = "Is jQuery the best way to build a React app?";
+  const reason = "Opinion question with no single right answer.";
+
+  await signUp(admin, "Dana Admin", "dana@e2e.dev");
+  await setRole("dana@e2e.dev", "admin");
+  await signUp(writer, "Opi Nion", "opi@e2e.dev");
+  await setRole("opi@e2e.dev", "contributor");
+
+  await writer.goto("/contribute/new");
+  await writer.fill("#q-prompt", prompt);
+  for (const [i, text] of ["Yes", "No", "Sometimes", "Always"].entries()) {
+    await writer.getByLabel(`Option ${"ABCD"[i]}`, { exact: true }).fill(text);
+  }
+  await writer.getByLabel("Option B is correct").click();
+  await writer.fill("#q-explanation", "React manages the DOM itself.");
+  await writer.getByRole("button", { name: "Submit for review" }).click();
+  await writer.waitForURL(/\/contribute\/submissions\/[a-f\d]{24}$/);
+  const submissionUrl = writer.url();
+
+  await admin.goto("/admin/review");
+  await admin.getByRole("link", { name: prompt }).click();
+  const note = admin.getByLabel("Reason for declining");
+
+  await expect(async () => {
+    await admin
+      .getByRole("button", { name: "Decline", exact: true, pressed: false })
+      .click({ timeout: 1000 });
+    await expect(note).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+
+  // A reason is required.
+  const apply = admin.getByRole("button", { name: /Apply decisions \(0 ✓, 0 ✎, 1 ✕\)/ });
+
+  await expect(apply).toBeDisabled();
+  await note.fill(reason);
+  await apply.click();
+  await admin.waitForURL("/admin/review");
+
+  expect(await db().collection("questions").countDocuments({ prompt })).toBe(0);
+
+  await writer.goto(submissionUrl);
+  const main = writer.getByRole("main");
+
+  await expect(main).toContainText(/declined this submission/i);
+  await expect(main).toContainText(reason);
+  await expect(main.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Fix", exact: true })).toHaveCount(0);
 });
