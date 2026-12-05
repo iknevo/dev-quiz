@@ -79,7 +79,7 @@ beforeEach(async () => {
 });
 
 /** Approve (or send back) every pending item of a submission, at the versions the admin sees. */
-async function decide(id: string, decision: "approve" | "changes", note = "") {
+async function decide(id: string, decision: "approve" | "changes" | "decline", note = "") {
   const review = await as("admin").admin.review.byId({ id });
 
   return as("admin").admin.review.decide({
@@ -291,6 +291,176 @@ describe("a new question", () => {
     await expect(decide(id, "approve")).rejects.toMatchObject({ code: "BAD_REQUEST" });
     // Nothing was written.
     expect((await as("contributor").contribute.submissions.byId({ id })).status).toBe("pending");
+  });
+});
+
+describe("declining", () => {
+  it("needs a reason, closes the item for good and frees the question for a new edit", async () => {
+    const target = await as("admin").admin.questions.create({
+      ...question(reactId, "What does useMemo cache?"),
+      status: "published",
+    });
+    const me = as("contributor");
+    const { id } = await me.contribute.submissions.proposeEdit({
+      id: target.id,
+      values: question(reactId, target.prompt, "o3"),
+    });
+
+    await expect(decide(id, "decline")).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    const result = await decide(id, "decline", "The current answer is right");
+
+    expect(result).toMatchObject({ status: "declined", approved: 0, sentBack: 0, declined: 1 });
+
+    const detail = await me.contribute.submissions.byId({ id });
+
+    expect(detail.status).toBe("declined");
+    expect(detail.counts).toMatchObject({ declined: 1, total: 1 });
+    expect(detail.items[0]).toMatchObject({
+      status: "declined",
+      note: "The current answer is right",
+    });
+    expect(detail.history.at(-1)).toMatchObject({ action: "reviewed", summary: "1 declined" });
+    // The live question is untouched.
+    expect(
+      await mongo.db.collection("questions").findOne({ _id: new ObjectId(target.id) })
+    ).toMatchObject({ correctOptionIds: ["o2"] });
+
+    // Final: it can't be revised or decided again...
+    await expect(
+      me.contribute.submissions.reviseItem({
+        id,
+        itemId: detail.items[0].id,
+        values: question(reactId, target.prompt, "o1"),
+      })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(
+      as("admin").admin.review.decide({
+        id,
+        items: [{ itemId: detail.items[0].id, decision: "approve", version: 0 }],
+      })
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+
+    // ...but it no longer blocks a fresh edit of the question, and it's in the declined queue.
+    await me.contribute.submissions.proposeEdit({
+      id: target.id,
+      values: question(reactId, target.prompt, "o1"),
+    });
+    expect(
+      (await as("admin").admin.review.list({ status: "declined" })).items.map((i) => i.id)
+    ).toEqual([id]);
+    // Nothing of it went live, so the contributor may delete it.
+    await me.contribute.submissions.delete({ id });
+  });
+
+  it("mixes with approvals: the batch counts as approved", async () => {
+    const { id } = await as("contributor").contribute.submissions.submitImport({
+      file: {
+        version: 1,
+        category: "react",
+        questions: [row("Keep me?"), row("Drop me?")],
+      },
+    });
+    const review = await as("admin").admin.review.byId({ id });
+
+    await as("admin").admin.review.decide({
+      id,
+      items: [
+        { itemId: review.items[0].id, decision: "approve", version: 0 },
+        { itemId: review.items[1].id, decision: "decline", note: "Off topic", version: 0 },
+      ],
+    });
+
+    const detail = await as("contributor").contribute.submissions.byId({ id });
+
+    expect(detail.status).toBe("approved");
+    expect(detail.counts).toMatchObject({ approved: 1, declined: 1 });
+    expect(await mongo.db.collection("questions").countDocuments({ prompt: "Drop me?" })).toBe(0);
+  });
+
+  it("declines a proposed category with its questions, and frees its slug", async () => {
+    const me = as("contributor");
+    const { id } = await me.contribute.proposedCategory.create({
+      trackId,
+      name: "Cobol",
+      slug: "cobol",
+      description: "",
+      icon: "code",
+      color: "sw-3",
+    });
+
+    for (const prompt of ["What is a PIC clause?", "What is a copybook?"]) {
+      await me.contribute.proposedCategory.addQuestion({ id, values: question(null, prompt) });
+    }
+    await me.contribute.proposedCategory.submit({ id });
+
+    const review = await as("admin").admin.review.byId({ id });
+    const category = { decision: "decline" as const, note: "Out of scope", version: 0 };
+
+    // Its questions can't go live (or be sent back) without it.
+    await expect(
+      as("admin").admin.review.decide({
+        id,
+        category,
+        items: [{ itemId: review.items[0].id, decision: "approve", version: 0 }],
+      })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    // Declining every question but not the category would leave it empty.
+    await expect(
+      as("admin").admin.review.decide({
+        id,
+        items: review.items.map((i) => ({
+          itemId: i.id,
+          decision: "decline" as const,
+          note: "No",
+          version: 0,
+        })),
+      })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    await as("admin").admin.review.decide({ id, category, items: [] });
+
+    const detail = await me.contribute.submissions.byId({ id });
+
+    expect(detail.status).toBe("declined");
+    expect(detail.category).toMatchObject({ status: "declined", note: "Out of scope" });
+    expect(detail.items.map((i) => [i.status, i.note])).toEqual([
+      ["declined", "Out of scope"],
+      ["declined", "Out of scope"],
+    ]);
+    expect(await mongo.db.collection("categories").countDocuments({ slug: "cobol" })).toBe(0);
+    await expect(
+      me.contribute.proposedCategory.revise({
+        id,
+        values: {
+          trackId,
+          name: "Cobol",
+          slug: "cobol",
+          description: "",
+          icon: "code",
+          color: "sw-3",
+        },
+      })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    // Someone else may propose the same slug now.
+    const { id: again } = await as(
+      "contributor",
+      "contributor-2"
+    ).contribute.proposedCategory.create({
+      trackId,
+      name: "COBOL",
+      slug: "cobol",
+      description: "",
+      icon: "code",
+      color: "sw-3",
+    });
+
+    await as("contributor", "contributor-2").contribute.proposedCategory.addQuestion({
+      id: again,
+      values: question(null, "What is a paragraph?"),
+    });
+    await as("contributor", "contributor-2").contribute.proposedCategory.submit({ id: again });
   });
 });
 

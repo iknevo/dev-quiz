@@ -178,7 +178,7 @@ const reviewRouter = createTRPCRouter({
   list: adminProcedure
     .input(
       z.object({
-        status: z.enum(["pending", "changes_requested", "approved"]).default("pending"),
+        status: z.enum(["pending", "changes_requested", "approved", "declined"]).default("pending"),
         page: z.int().min(1).default(1),
       })
     )

@@ -13,16 +13,26 @@ import { objectIdSchema, proposalInputSchema } from "./question.schema";
 export const SUBMISSION_KINDS = ["question", "edit", "import", "category"] as const;
 export type SubmissionKind = (typeof SUBMISSION_KINDS)[number];
 
-/** Per item (and per proposed category). Approved items are final. */
-export const ITEM_STATUSES = ["pending", "changes_requested", "approved"] as const;
+/**
+ * Per item (and per proposed category). Approved and declined items are final:
+ * a declined one carries the admin's reason in `note` and can't be revised.
+ */
+export const ITEM_STATUSES = ["pending", "changes_requested", "approved", "declined"] as const;
 export type ItemStatus = (typeof ITEM_STATUSES)[number];
 
 /**
  * Per batch, derived from its items on every write: `pending` while anything
  * waits for an admin, then `changes_requested` while anything waits for the
- * contributor, then `approved`. `draft` is a proposed category still being built.
+ * contributor, then `declined` if nothing in it was approved, else `approved`.
+ * `draft` is a proposed category still being built.
  */
-export const SUBMISSION_STATUSES = ["draft", "pending", "changes_requested", "approved"] as const;
+export const SUBMISSION_STATUSES = [
+  "draft",
+  "pending",
+  "changes_requested",
+  "approved",
+  "declined",
+] as const;
 export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
 
 export const SUBMISSION_STATUS_LABELS: Record<SubmissionStatus, string> = {
@@ -30,12 +40,14 @@ export const SUBMISSION_STATUS_LABELS: Record<SubmissionStatus, string> = {
   pending: "Pending review",
   changes_requested: "Changes requested",
   approved: "Approved",
+  declined: "Declined",
 };
 
 export const ITEM_STATUS_LABELS: Record<ItemStatus, string> = {
   pending: "Pending",
   changes_requested: "Changes requested",
   approved: "Approved",
+  declined: "Declined",
 };
 
 /** A question as proposed. `categoryId: null` is the submission's own proposed category. */
@@ -54,7 +66,10 @@ export type ProposedFieldsDoc = {
 
 type Review = {
   status: ItemStatus;
-  /** The admin's note when asking for changes. Kept after a resubmit so the history makes sense. */
+  /**
+   * The admin's note when asking for changes, or their reason when declining.
+   * Kept after a resubmit so the history makes sense.
+   */
   note: string | null;
   reviewedBy: string | null;
   reviewedAt: Date | null;
@@ -190,16 +205,31 @@ export type ProposedCategoryValues = z.output<typeof proposedCategorySchema>;
 
 const noteSchema = z.string().trim().max(1000, "At most 1000 characters").default("");
 
+/**
+ * `approve` puts it live, `changes` sends it back to be revised, `decline`
+ * closes it for good. The last two need a note: what to change, or why not.
+ */
+export const DECISIONS = ["approve", "changes", "decline"] as const;
+export type Decision = (typeof DECISIONS)[number];
+
 const decisionFields = {
-  decision: z.enum(["approve", "changes"]),
+  decision: z.enum(DECISIONS),
   note: noteSchema,
   /** The item version the admin looked at. */
   version: z.int().min(0),
 };
 
-const needsNote = (d: { decision: string; note: string }) =>
-  d.decision !== "changes" || d.note.length > 0;
-const needsNoteError = { path: ["note"], message: "Tell the contributor what to change" };
+const notes = (d: { decision: Decision; note: string }, ctx: z.RefinementCtx) => {
+  if (d.decision === "approve" || d.note.length > 0) return;
+  ctx.addIssue({
+    code: "custom",
+    path: ["note"],
+    message:
+      d.decision === "decline"
+        ? "Tell the contributor why it's declined"
+        : "Tell the contributor what to change",
+  });
+};
 
 export const itemDecisionSchema = z
   .object({
@@ -208,13 +238,14 @@ export const itemDecisionSchema = z
     /** The admin's own version of the question, approved in place of the contributor's. */
     fields: proposalInputSchema.nullish(),
   })
-  .refine(needsNote, needsNoteError)
+  .superRefine(notes)
   .refine((d) => !d.fields || d.decision === "approve", {
     path: ["fields"],
     message: "Only an approved question can be edited",
   });
 
-export const categoryDecisionSchema = z.object(decisionFields).refine(needsNote, needsNoteError);
+/** Declining a proposed category declines its questions that aren't live yet too. */
+export const categoryDecisionSchema = z.object(decisionFields).superRefine(notes);
 
 export const applyDecisionsSchema = z.object({
   id: objectIdSchema,
