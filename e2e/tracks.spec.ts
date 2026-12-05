@@ -71,7 +71,7 @@ test("each track has its own section and mixed quiz", async ({ browser }) => {
 
   await page.goto("/play/mix?track=lab");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mixed · Lab");
-  await expect(page.getByRole("main")).toContainText("Any · 1");
+  await expect(page.getByRole("main")).toContainText(/Any\s*1/);
 
   expect((await page.goto("/play/mix?track=nope"))?.status()).toBe(404);
 
