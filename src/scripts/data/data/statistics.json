@@ -1,0 +1,886 @@
+{
+  "version": 1,
+  "category": "statistics",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "A startup has ten employees: nine earn $50,000 a year and the CEO earns $1,000,000. Which number best describes what a typical employee earns?",
+      "options": [
+        "The mean, $145,000, because it uses every salary",
+        "The midrange, $525,000, halfway between the lowest and highest pay",
+        "The median, $50,000, because one extreme value barely moves it",
+        "The range, $950,000, because it shows how far apart salaries are"
+      ],
+      "correct": [2],
+      "explanation": "The **median** is the middle value of the sorted data, so a single extreme salary can't drag it: it stays at $50,000 whatever the CEO earns. The mean, $145,000, is pulled toward the outlier until it describes nobody in the company (nine people earn far less, one far more). The midrange is even more sensitive, since it uses only the two extremes, and the range measures spread, not a typical value.",
+      "difficulty": "easy",
+      "tags": ["descriptive"],
+      "references": [
+        {
+          "title": "1.3.5.1. Measures of Location",
+          "url": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda351.htm"
+        },
+        {
+          "title": "Median",
+          "url": "https://en.wikipedia.org/wiki/Median"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Household incomes in a country have a long right tail: most households earn moderate amounts and a few earn enormous ones. How do the mean and the median usually compare?",
+      "options": [
+        "The mean is greater than the median",
+        "The median is greater than the mean",
+        "They are equal, since both measure the center",
+        "The mean is smaller, because large incomes are rare"
+      ],
+      "correct": [0],
+      "explanation": "In a **right-skewed** distribution the few very large values pull the mean toward the tail, while the median only depends on which value sits in the middle. So the mean usually lands above the median, which is why income reports prefer the median. Rarity doesn't shrink the mean: a handful of huge values adds a lot to the sum. Mean above median is a rule of thumb, and it can fail for some multimodal or discrete distributions.",
+      "difficulty": "easy",
+      "tags": ["descriptive"],
+      "references": [
+        {
+          "title": "1.3.5.1. Measures of Location",
+          "url": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda351.htm"
+        },
+        {
+          "title": "Skewness",
+          "url": "https://en.wikipedia.org/wiki/Skewness"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does the sample variance divide the sum of squared deviations by n − 1 instead of n?",
+      "options": [
+        "So that one extreme value in the sample has less effect on the result",
+        "Because it also makes the sample standard deviation an unbiased estimate of σ",
+        "To bring the variance from squared units back to the units of the data",
+        "Squared deviations from the sample mean run small, so dividing by n underestimates σ²"
+      ],
+      "correct": [3],
+      "explanation": "The sample mean is, by construction, the point that minimizes the sum of squared deviations, so deviations from it are on average smaller than deviations from the unknown true mean. Dividing by n therefore underestimates σ² by a factor of (n − 1)/n; dividing by n − 1 (**Bessel's correction**) makes the variance unbiased. The correction doesn't carry over to the square root: the sample standard deviation still underestimates σ slightly, because the square root is a concave function. It does nothing for outliers or units.",
+      "difficulty": "medium",
+      "tags": ["descriptive"],
+      "references": [
+        {
+          "title": "Bessel's correction",
+          "url": "https://en.wikipedia.org/wiki/Bessel%27s_correction"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A box plot of page load times has Q1 = 20 ms and Q3 = 30 ms. Under the usual 1.5 × IQR rule, which values get flagged as outliers?",
+      "options": [
+        "Below 10 ms or above 40 ms",
+        "Below 5 ms or above 45 ms",
+        "Below −10 ms or above 60 ms",
+        "Below 15 ms or above 35 ms"
+      ],
+      "correct": [1],
+      "explanation": "The **interquartile range** is Q3 − Q1 = 10 ms, and the fences sit 1.5 × IQR = 15 ms beyond the edges of the box: 20 − 15 = 5 and 30 + 15 = 45. Measuring 15 ms from the middle of the box instead of its edges gives 10 and 40. The −10 and 60 ms limits are the outer fences at 3 × IQR, which some box plots use to mark extreme outliers, and 15 and 35 come from adding only half the IQR.",
+      "difficulty": "medium",
+      "tags": ["descriptive"],
+      "references": [
+        {
+          "title": "1.3.3.7. Box Plot",
+          "url": "https://www.itl.nist.gov/div898/handbook/eda/section3/boxplot.htm"
+        },
+        {
+          "title": "Interquartile range",
+          "url": "https://en.wikipedia.org/wiki/Interquartile_range"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A sensor log holds readings between 10 and 20, plus one glitch reading of 9,999. Which statistics barely change when that one reading is included? Select all that apply.",
+      "options": [
+        "Median",
+        "Mean",
+        "Interquartile range",
+        "Standard deviation",
+        "Median absolute deviation"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "The median, the IQR and the **median absolute deviation** depend only on the values in the middle of the sorted data, and one wild reading shifts which value sits there by at most one position: they are **robust** statistics. The mean adds the 9,999 into its sum, and the standard deviation squares its huge distance from the mean, so a single glitch can dominate both. That's why robust measures are the safer summary before data have been cleaned.",
+      "difficulty": "medium",
+      "tags": ["descriptive"],
+      "references": [
+        {
+          "title": "1.3.5.6. Measures of Scale",
+          "url": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda356.htm"
+        },
+        {
+          "title": "Robust statistics",
+          "url": "https://en.wikipedia.org/wiki/Robust_statistics"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a dataset's standard deviation is in the same units as the data, while its variance is in squared units.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "The **variance** averages squared deviations, so delivery times in minutes have a variance in minutes squared. The **standard deviation** is its square root, which brings the measure back to minutes. That is why the standard deviation is the one you report next to the mean, while the variance is convenient in formulas (variances of independent variables add, standard deviations don't).",
+      "difficulty": "easy",
+      "tags": ["descriptive"],
+      "references": [
+        {
+          "title": "1.3.5.6. Measures of Scale",
+          "url": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda356.htm"
+        },
+        {
+          "title": "Standard deviation",
+          "url": "https://en.wikipedia.org/wiki/Standard_deviation"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An API's p90 latency (the 90th percentile) is 800 ms. What does that tell you?",
+      "options": [
+        "The average request takes 90% of 800 ms, or 720 ms",
+        "Only 10% of requests finish within 800 ms",
+        "About 90% of requests take 800 ms or less",
+        "The slowest request took 800 ms"
+      ],
+      "correct": [2],
+      "explanation": "The **90th percentile** is the value below which about 90% of the observations fall, so 9 in 10 requests finish within 800 ms and 1 in 10 is slower. It says nothing directly about the average, and it isn't the maximum (that would be the 100th percentile). Teams track p90 or p99 because a mean can look fine while a tail of slow requests hurts real users.",
+      "difficulty": "easy",
+      "tags": ["descriptive"],
+      "references": [
+        {
+          "title": "Percentile",
+          "url": "https://en.wikipedia.org/wiki/Percentile"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A disease affects 1% of people. A test detects 99% of sick people and wrongly flags 5% of healthy ones. A randomly chosen person tests positive. About how likely is it that they have the disease?",
+      "options": ["99%", "95%", "About 1%", "About 17%"],
+      "correct": [3],
+      "explanation": "Use **Bayes' theorem**, or count 10,000 people: 100 are sick and 99 of them test positive; 9,900 are healthy and 5% of them, 495, also test positive. So P(sick | positive) = 99 / (99 + 495) ≈ 16.7%. The answer 99% confuses P(positive | sick) with P(sick | positive), 95% is the share of healthy people correctly cleared, and 1% is P(sick and positive) before dividing by the chance of a positive. With a rare condition, false positives from the large healthy group swamp the true ones: the **base rate** matters.",
+      "difficulty": "hard",
+      "tags": ["probability"],
+      "references": [
+        {
+          "title": "Bayes' theorem",
+          "url": "https://en.wikipedia.org/wiki/Bayes%27_theorem"
+        },
+        {
+          "title": "Base rate fallacy",
+          "url": "https://en.wikipedia.org/wiki/Base_rate_fallacy"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Events A and B are independent, with P(A) = 0.3 and P(B) = 0.5. What is P(A or B)?",
+      "options": ["0.8", "0.65", "0.15", "0.35"],
+      "correct": [1],
+      "explanation": "By inclusion-exclusion, P(A or B) = P(A) + P(B) − P(A and B), and **independence** gives P(A and B) = 0.3 × 0.5 = 0.15, so the answer is 0.8 − 0.15 = 0.65. Simply adding to 0.8 counts the overlap twice; adding is only right for mutually exclusive events. 0.15 is P(A and B), and 0.35 is the chance that neither happens (0.7 × 0.5), which is 1 − 0.65.",
+      "difficulty": "medium",
+      "tags": ["probability"],
+      "references": [
+        {
+          "title": "Independence (probability theory)",
+          "url": "https://en.wikipedia.org/wiki/Independence_(probability_theory)"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A game costs $2 per play. You roll a fair die and receive $10 if it shows a six, nothing otherwise. What is your expected profit per play?",
+      "options": [
+        "About −$0.33",
+        "About +$1.67",
+        "About +$1.33",
+        "Exactly $0, since the game is fair"
+      ],
+      "correct": [0],
+      "explanation": "The **expected value** weights each outcome by its probability: you receive $10 with probability 1/6, worth $1.67 on average, and always pay $2, so the expected profit is 1.67 − 2 ≈ −$0.33 per play. +$1.67 forgets the cost of playing, and +$1.33 subtracts the $2 only on winning rolls, as if losing were free. A fair game would pay $12 on a six.",
+      "difficulty": "easy",
+      "tags": ["probability"],
+      "references": [
+        {
+          "title": "Expected value",
+          "url": "https://en.wikipedia.org/wiki/Expected_value"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: if two events each have a nonzero probability and are mutually exclusive, they are independent.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "**Mutually exclusive** events can't happen together, so P(A and B) = 0. **Independence** requires P(A and B) = P(A) × P(B), which is greater than 0 when both probabilities are nonzero. The two are in fact strongly dependent: learning that A happened tells you for certain that B didn't. Students often mix the two up because both involve some notion of the events being separate.",
+      "difficulty": "medium",
+      "tags": ["probability"],
+      "references": [
+        {
+          "title": "Mutual exclusivity",
+          "url": "https://en.wikipedia.org/wiki/Mutual_exclusivity"
+        },
+        {
+          "title": "Independence (probability theory)",
+          "url": "https://en.wikipedia.org/wiki/Independence_(probability_theory)"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A fair coin has landed heads five times in a row. What is the probability that the next flip lands heads?",
+      "options": [
+        "1/64, since six heads in a row is very unlikely",
+        "Less than 1/2, because tails is now due",
+        "Exactly 1/2",
+        "More than 1/2, because the coin is on a streak"
+      ],
+      "correct": [2],
+      "explanation": "Flips of a fair coin are **independent**: the coin has no memory, so the next flip is heads with probability 1/2 regardless of the run before it. 1/64 is the probability of six heads in a row judged before any flip, but five of those flips have already happened. Expecting tails to be due is the **gambler's fallacy**, and expecting the streak to continue is its mirror image, the hot-hand belief.",
+      "difficulty": "easy",
+      "tags": ["probability"],
+      "references": [
+        {
+          "title": "Gambler's fallacy",
+          "url": "https://en.wikipedia.org/wiki/Gambler%27s_fallacy"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Of 200 visitors, 120 used mobile (30 of them bought something) and 80 used desktop (40 of them bought). Given that a visitor made a purchase, what is the probability they were on desktop?",
+      "options": ["40/80 = 0.50", "40/200 = 0.20", "80/200 = 0.40", "40/70 ≈ 0.57"],
+      "correct": [3],
+      "explanation": "**Conditioning** on a purchase restricts attention to the 70 buyers, and 40 of them used desktop: P(desktop | bought) = 40 / 70 ≈ 0.57. 0.50 is the reverse conditional, P(bought | desktop) = 40 / 80, a common mix-up. 0.20 is P(desktop and bought) = 40 / 200, and 0.40 is the unconditional share of desktop visitors.",
+      "difficulty": "medium",
+      "tags": ["probability"],
+      "references": [
+        {
+          "title": "Conditional probability",
+          "url": "https://en.wikipedia.org/wiki/Conditional_probability"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Adult heights in a population are roughly normal with mean 170 cm and standard deviation 10 cm. About what share of adults are between 150 and 190 cm?",
+      "options": ["68%", "95%", "99.7%", "50%"],
+      "correct": [1],
+      "explanation": "150 and 190 cm are two standard deviations either side of the mean, and the **68–95–99.7 rule** says about 95% of a normal distribution lies within ±2σ (95.4% exactly). 68% is the share within ±1σ (160 to 180 cm) and 99.7% the share within ±3σ (140 to 200 cm).",
+      "difficulty": "easy",
+      "tags": ["distributions"],
+      "references": [
+        {
+          "title": "68–95–99.7 rule",
+          "url": "https://en.wikipedia.org/wiki/68%E2%80%9395%E2%80%9399.7_rule"
+        },
+        {
+          "title": "1.3.6.6.1. Normal Distribution",
+          "url": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda3661.htm"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A help desk receives 4 tickets per hour on average, arriving independently at a steady rate. What is the probability that a given hour has no tickets at all?",
+      "options": ["About 1.8%", "About 7.3%", "About 98.2%", "0%, since the average is 4 per hour"],
+      "correct": [0],
+      "explanation": "Independent arrivals at a constant average rate give a **Poisson distribution**, where P(k) = λᵏe^(−λ) / k!. With λ = 4, P(0) = e^(−4) ≈ 0.018. 7.3% is P(exactly 1) = 4e^(−4), and 98.2% is the probability of at least one ticket. An average of 4 doesn't rule out quiet hours; it only makes them rare.",
+      "difficulty": "medium",
+      "tags": ["distributions"],
+      "references": [
+        {
+          "title": "Poisson distribution",
+          "url": "https://en.wikipedia.org/wiki/Poisson_distribution"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You flip a fair coin 10 times. What is the probability of getting exactly 5 heads?",
+      "options": [
+        "0.5, since half the flips are expected to be heads",
+        "About 0.001, since it is one outcome out of 1,024",
+        "About 0.25",
+        "About 0.66"
+      ],
+      "correct": [2],
+      "explanation": "The count of heads is **binomial** with n = 10 and p = 0.5: P(5) = C(10, 5) / 2¹⁰ = 252 / 1,024 ≈ 0.246. 5 heads is the expected and the single most likely count, yet it happens only about a quarter of the time. 0.001 forgets that 252 different sequences contain exactly five heads, and 0.66 is the probability of 4 to 6 heads.",
+      "difficulty": "medium",
+      "tags": ["distributions"],
+      "references": [
+        {
+          "title": "Binomial distribution",
+          "url": "https://en.wikipedia.org/wiki/Binomial_distribution"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A population has standard deviation 20. You draw a random sample of 100 and compute its mean. What is the standard error of that mean?",
+      "options": ["20", "0.2", "4", "2"],
+      "correct": [3],
+      "explanation": "The **standard error** of a mean is σ / √n = 20 / √100 = 2: averages vary much less than single values, but only with the square root of the sample size. 0.2 divides by n instead of √n, 4 is σ² / n (the variance of the mean, not its standard deviation), and 20 is the spread of individual values.",
+      "difficulty": "easy",
+      "tags": ["distributions"],
+      "references": [
+        {
+          "title": "Standard error",
+          "url": "https://en.wikipedia.org/wiki/Standard_error"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which statement about the classical central limit theorem (independent draws from the same population) is correct?",
+      "options": [
+        "With a large enough sample, the data themselves become approximately normal",
+        "The sample mean's distribution gets closer to a normal shape as n grows, if the population has finite variance",
+        "It applies only when the population itself is normally distributed",
+        "From n = 30 on, the sample mean is normal for any population, even one with infinite variance"
+      ],
+      "correct": [1],
+      "explanation": "The **central limit theorem** is about the sampling distribution of the mean: with finite variance, the mean of n draws gets closer to normal as n grows, whatever the population's shape. The data keep the population's shape however many you collect. A normal population makes the mean exactly normal for any n, so it isn't required. n = 30 is only a rule of thumb (very skewed data need more), and without finite variance the theorem fails: the mean of n Cauchy draws is just as spread out as a single draw.",
+      "difficulty": "hard",
+      "tags": ["distributions"],
+      "references": [
+        {
+          "title": "Central limit theorem",
+          "url": "https://en.wikipedia.org/wiki/Central_limit_theorem"
+        },
+        {
+          "title": "Cauchy distribution",
+          "url": "https://en.wikipedia.org/wiki/Cauchy_distribution"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Your bus arrives at a uniformly random moment in the next 10 minutes (a continuous uniform distribution from 0 to 10). What is the probability you wait more than 7 minutes?",
+      "options": ["0.3", "0.7", "0.1", "0, since any exact time has probability 0"],
+      "correct": [0],
+      "explanation": "For a **continuous uniform** distribution, the probability of an interval is its length divided by the total length: (10 − 7) / 10 = 0.3. 0.7 is the probability of waiting at most 7 minutes, and 0.1 treats the wait as one of ten whole minutes. A single exact moment has probability 0, but an interval of moments does not.",
+      "difficulty": "easy",
+      "tags": ["distributions"],
+      "references": [
+        {
+          "title": "Continuous uniform distribution",
+          "url": "https://en.wikipedia.org/wiki/Continuous_uniform_distribution"
+        },
+        {
+          "title": "1.3.6.6.2. Uniform Distribution",
+          "url": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda3662.htm"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these counts follow a binomial distribution? Select all that apply.",
+      "options": [
+        "The number of heads in 20 flips of a fair coin",
+        "The number of emails that arrive in an hour, with no fixed upper limit",
+        "The number of flips needed to get the first head",
+        "How many of 500 randomly sampled visitors click an ad, each with the same click probability",
+        "The number of aces in a 5-card hand dealt from one deck"
+      ],
+      "correct": [0, 3],
+      "explanation": "A **binomial** count needs a fixed number of independent trials with the same success probability, which the coin flips and the 500 sampled visitors have. Emails per hour have no fixed number of trials (that's Poisson), and flips until the first head count trials, not successes (geometric). Cards dealt without replacement aren't independent, since each ace drawn lowers the chance of the next, so aces in a hand are hypergeometric.",
+      "difficulty": "medium",
+      "tags": ["distributions"],
+      "references": [
+        {
+          "title": "Binomial distribution",
+          "url": "https://en.wikipedia.org/wiki/Binomial_distribution"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A study reports a 95% confidence interval of 4.1 to 5.3 for a population mean. Which interpretation is correct?",
+      "options": [
+        "There is a 95% probability that the true population mean lies between 4.1 and 5.3",
+        "About 95% of the individual measurements in the population fall between 4.1 and 5.3",
+        "In repeated studies, about 95% of intervals built this way would contain the true mean",
+        "A repeat of the study has a 95% chance of giving a sample mean between 4.1 and 5.3"
+      ],
+      "correct": [2],
+      "explanation": "The 95% describes the **procedure**: across many samples, about 95% of the intervals it produces cover the true mean. In the frequentist framework the true mean is fixed, so this particular interval either contains it or doesn't; a direct probability statement about the parameter needs a Bayesian credible interval. The interval is about the mean, so individual measurements spread much wider. And a repeat study's sample mean lands in a given 95% CI only about 83% of the time on average, since both means vary.",
+      "difficulty": "medium",
+      "tags": ["inference"],
+      "references": [
+        {
+          "title": "7.1.4. What are confidence intervals?",
+          "url": "https://www.itl.nist.gov/div898/handbook/prc/section1/prc14.htm"
+        },
+        {
+          "title": "Confidence interval",
+          "url": "https://en.wikipedia.org/wiki/Confidence_interval"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A random sample of 100 orders has a mean value of $50 and a standard deviation of $10. Using z = 1.96, what is the approximate 95% confidence interval for the mean order value?",
+      "options": ["$48.04 to $51.96", "$30.40 to $69.60", "$49.80 to $50.20", "$48.36 to $51.64"],
+      "correct": [0],
+      "explanation": "The interval is the mean ± 1.96 **standard errors**, and SE = s / √n = 10 / 10 = 1, so it runs from 48.04 to 51.96. Using the standard deviation itself gives 30.40 to 69.60, roughly where 95% of individual orders would fall if they were normal, not where the mean is. Dividing by n instead of √n gives the far too narrow 49.80 to 50.20, and 48.36 to 51.64 uses 1.645, the 90% value. With n = 100, the exact t value (1.984) barely changes the result.",
+      "difficulty": "medium",
+      "tags": ["inference", "distributions"],
+      "references": [
+        {
+          "title": "1.3.5.2. Confidence Limits for the Mean",
+          "url": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda352.htm"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You want a confidence interval for a mean to be half as wide as the one from a pilot study, at the same confidence level. Roughly how much larger must the sample be?",
+      "options": [
+        "Twice as large",
+        "4 times as large",
+        "About 1.4 (√2) times as large",
+        "8 times as large"
+      ],
+      "correct": [1],
+      "explanation": "The width of the interval is proportional to the standard error, σ / √n, so it shrinks with the **square root** of the sample size. Halving the width means doubling √n, which takes four times as many observations. Doubling the sample only narrows the interval by a factor of √2, about 29%. This square-root law is why extra precision gets expensive quickly.",
+      "difficulty": "easy",
+      "tags": ["inference"],
+      "references": [
+        {
+          "title": "Sample size determination",
+          "url": "https://en.wikipedia.org/wiki/Sample_size_determination"
+        },
+        {
+          "title": "7.2.2.2. Sample sizes required",
+          "url": "https://www.itl.nist.gov/div898/handbook/prc/section2/prc222.htm"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A news site's opt-in web poll gets 50,000 responses. Why can it be less trustworthy than a random sample of 1,000 people?",
+      "options": [
+        "Its random sampling error is larger, because that error grows with the number of responses",
+        "Beyond a few thousand responses, extra answers add noise, so precision drops",
+        "Answers given online are always less honest than answers given by phone",
+        "People who choose to respond differ from the population, and more responses don't remove that bias"
+      ],
+      "correct": [3],
+      "explanation": "An opt-in poll suffers from **selection bias** (here, self-selection): the site's readers, and especially those who care enough to click, aren't a random slice of the population. A larger sample shrinks random error, since the standard error falls with √n, but it measures the wrong group ever more precisely. A random sample of 1,000 has a wider margin of error but no such systematic bias.",
+      "difficulty": "medium",
+      "tags": ["inference"],
+      "references": [
+        {
+          "title": "Sampling bias",
+          "url": "https://en.wikipedia.org/wiki/Sampling_bias"
+        },
+        {
+          "title": "Selection bias",
+          "url": "https://en.wikipedia.org/wiki/Selection_bias"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "You estimate a population mean with a 95% confidence interval. Which changes, each on its own, make the interval narrower? Select all that apply.",
+      "options": [
+        "Collecting a larger random sample",
+        "Raising the confidence level to 99%",
+        "Measuring with less noise, so the values vary less",
+        "Lowering the confidence level to 90%",
+        "Sampling from a population ten times larger, with the same sample size"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "The half-width is roughly z × σ / √n, so it shrinks with a larger n, a smaller σ or a smaller z. A 90% interval uses z = 1.645 instead of 1.96, while 99% needs 2.576 and is wider: more confidence costs width. The **population size** barely matters as long as the sample is a small fraction of it, which is why a national poll needs about as many people as a city poll.",
+      "difficulty": "hard",
+      "tags": ["inference"],
+      "references": [
+        {
+          "title": "Confidence interval",
+          "url": "https://en.wikipedia.org/wiki/Confidence_interval"
+        },
+        {
+          "title": "Sample size determination",
+          "url": "https://en.wikipedia.org/wiki/Sample_size_determination"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Group A's mean is 10 and group B's is 13, each with standard error 1 (independent samples, normal approximation). Their 95% confidence intervals, 8.04–11.96 and 11.04–14.96, overlap. What follows?",
+      "options": [
+        "The difference is not significant at the 5% level, because the two 95% intervals overlap",
+        "Nothing can be concluded about the difference without the raw data from both groups",
+        "It is significant at 5%: the difference has SE √2 ≈ 1.41, so z ≈ 2.12 and p ≈ 0.03",
+        "The two population means are probably equal, since both intervals contain the value 11.5"
+      ],
+      "correct": [2],
+      "explanation": "The standard error of a difference between independent means is √(SE₁² + SE₂²) = √2 ≈ 1.41, not SE₁ + SE₂ = 2. The difference of 3 is about 2.12 of those, a two-sided p of about 0.034, so it is significant at 5%. Judging by **overlapping intervals** effectively adds the two SEs, which is too conservative: intervals that don't overlap do imply a significant difference, but overlap doesn't imply the reverse. Test the difference itself, or build an interval for it.",
+      "difficulty": "hard",
+      "tags": ["inference", "hypothesis-testing"],
+      "references": [
+        {
+          "title": "Confidence interval",
+          "url": "https://en.wikipedia.org/wiki/Confidence_interval"
+        },
+        {
+          "title": "Standard error",
+          "url": "https://en.wikipedia.org/wiki/Standard_error"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A two-sided one-sample t-test of H0: μ = 0 gives p = 0.03. Which statements are correct? Select all that apply.",
+      "options": [
+        "If H0 were true, a result at least this extreme would occur about 3% of the time",
+        "There is a 3% probability that H0 is true",
+        "The 95% confidence interval for μ from the same t procedure excludes 0",
+        "There is a 97% probability that the effect is real",
+        "A repeat of the study would reach p < 0.05 with 97% probability"
+      ],
+      "correct": [0, 2],
+      "explanation": "A **p-value** is computed assuming H0 is true: it is the probability of data at least as extreme as what was observed, not the probability that H0 (or the alternative) is true, which would need prior probabilities. A two-sided test at level α and the matching (1 − α) confidence interval agree, so p < 0.05 means the 95% t interval excludes 0. Nor is 1 − p the chance of a successful replication: even if the true effect equaled the observed one, a repeat study would reach p < 0.05 only about 60% of the time.",
+      "difficulty": "medium",
+      "tags": ["hypothesis-testing", "inference"],
+      "references": [
+        {
+          "title": "p-value",
+          "url": "https://en.wikipedia.org/wiki/P-value"
+        },
+        {
+          "title": "7.1.3.1. Critical values and p values",
+          "url": "https://www.itl.nist.gov/div898/handbook/prc/section1/prc131.htm"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a hypothesis test, what is a type I error?",
+      "options": [
+        "Rejecting the null hypothesis when it is actually true",
+        "Failing to reject the null hypothesis when it is actually false",
+        "Choosing a significance level that is too high for the field",
+        "Using a one-sided test where a two-sided one was needed"
+      ],
+      "correct": [0],
+      "explanation": "A **type I error** is a false positive: concluding there is an effect when there isn't. Its probability, when H0 is true, is the significance level α that you choose. Failing to reject a false null hypothesis is a **type II error**, a false negative, whose probability β depends on the true effect size and the sample size.",
+      "difficulty": "easy",
+      "tags": ["hypothesis-testing"],
+      "references": [
+        {
+          "title": "Type I and type II errors",
+          "url": "https://en.wikipedia.org/wiki/Type_I_and_type_II_errors"
+        },
+        {
+          "title": "7.1.3. What are statistical tests?",
+          "url": "https://www.itl.nist.gov/div898/handbook/prc/section1/prc13.htm"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a p-value of 0.40 shows that the null hypothesis is true.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "A large p-value only means the data are **consistent with** the null hypothesis, which is why the conclusion is worded \"fail to reject\" rather than \"accept\". The same data may be just as consistent with a real effect that the test was too small or too noisy to detect (low power). To argue that an effect is negligible, look at a confidence interval and check that it excludes every effect size that would matter.",
+      "difficulty": "easy",
+      "tags": ["hypothesis-testing"],
+      "references": [
+        {
+          "title": "p-value",
+          "url": "https://en.wikipedia.org/wiki/P-value"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Other things being equal, which change increases the power of a test to detect a real effect?",
+      "options": [
+        "Lowering the significance level from 0.05 to 0.01",
+        "Increasing the sample size",
+        "Aiming to detect a smaller true effect",
+        "Using a noisier measurement of the outcome"
+      ],
+      "correct": [1],
+      "explanation": "**Power** is the probability of rejecting H0 when a given real effect exists, 1 − β. A larger sample shrinks the standard error, so the same effect stands out more clearly from noise. Lowering α makes rejection harder and so lowers power: the two error rates trade off. Smaller effects and noisier measurements are both harder to detect.",
+      "difficulty": "medium",
+      "tags": ["hypothesis-testing"],
+      "references": [
+        {
+          "title": "Power (statistics)",
+          "url": "https://en.wikipedia.org/wiki/Power_(statistics)"
+        },
+        {
+          "title": "7.1.3. What are statistical tests?",
+          "url": "https://www.itl.nist.gov/div898/handbook/prc/section1/prc13.htm"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You want to know whether plan type (free, pro or team) is associated with whether a customer churned (yes or no). Which test fits?",
+      "options": [
+        "A two-sample t-test",
+        "A paired t-test",
+        "A chi-square test of independence",
+        "A Pearson correlation between plan and churn"
+      ],
+      "correct": [2],
+      "explanation": "Both variables are categorical, so you count customers in a 3 × 2 contingency table and use a **chi-square test of independence**, which compares the observed counts with those expected if plan and churn were unrelated. A t-test compares the means of a numeric variable between two groups, and a paired t-test needs matched measurements. Pearson correlation needs numeric variables, and plan types have no meaningful order or spacing.",
+      "difficulty": "easy",
+      "tags": ["hypothesis-testing"],
+      "references": [
+        {
+          "title": "Chi-squared test",
+          "url": "https://en.wikipedia.org/wiki/Chi-squared_test"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Each of eight users did a task on the old UI and on the new one (times in seconds, same user at the same position). A Welch two-sample t-test gives p ≈ 0.74; a paired t-test gives p < 0.001. Which result fits the design, and why?",
+      "code": {
+        "lang": "python",
+        "source": "old = [42, 65, 51, 88, 37, 73, 59, 95]\nnew = [39, 61, 49, 83, 34, 69, 56, 91]"
+      },
+      "options": [
+        "Welch, because it doesn't assume equal variances, so it is always the safer choice",
+        "The paired test, because each user is their own control, so differences between users cancel out",
+        "The paired test, because whichever test gives the smaller p-value is the more powerful one",
+        "Welch, because a paired t-test needs at least 30 pairs to be valid"
+      ],
+      "correct": [1],
+      "explanation": "The design, not the result, picks the test. Every user was measured twice, so the **paired t-test** works on the eight differences (all between 2 and 5 seconds faster), and the large spread between users, from 37 to 95 seconds, drops out. Welch's test treats the columns as independent samples, so that between-user spread swamps the 3.5-second improvement. Choosing whichever test gives the smaller p is p-hacking, and the paired test needs roughly normal differences, not 30 pairs.",
+      "difficulty": "hard",
+      "tags": ["hypothesis-testing"],
+      "references": [
+        {
+          "title": "Paired difference test",
+          "url": "https://en.wikipedia.org/wiki/Paired_difference_test"
+        },
+        {
+          "title": "Student's t-test",
+          "url": "https://en.wikipedia.org/wiki/Student%27s_t-test"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a research field, 10% of tested hypotheses are true effects. Studies use α = 0.05 and have 80% power. Among the results that come out significant, about what share are false positives?",
+      "options": ["5%", "20%", "About 4.5%", "About 36%"],
+      "correct": [3],
+      "explanation": "Picture 1,000 tests: 100 real effects give 80 significant results, and 900 true nulls give 45 false positives at α = 0.05. So 45 of the 125 significant results, 36%, are false: this is the **false discovery rate**. α = 5% is the chance a true null comes out significant, not the share of significant results that are wrong; 20% is the type II error rate, and 4.5% is false positives as a share of all 1,000 tests. Rare true effects and low power make a significant result less trustworthy.",
+      "difficulty": "hard",
+      "tags": ["hypothesis-testing", "probability"],
+      "references": [
+        {
+          "title": "False discovery rate",
+          "url": "https://en.wikipedia.org/wiki/False_discovery_rate"
+        },
+        {
+          "title": "Positive and negative predictive values",
+          "url": "https://en.wikipedia.org/wiki/Positive_and_negative_predictive_values"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An A/B test checks 20 independent metrics at α = 0.05 each, and the change truly affects none of them. What is the probability that at least one metric comes out significant?",
+      "options": ["5%", "100%, since 20 × 5% = 100%", "About 64%", "About 36%"],
+      "correct": [2],
+      "explanation": "Each null metric stays non-significant with probability 0.95, so all 20 do with probability 0.95²⁰ ≈ 0.36, and at least one false positive turns up with probability 1 − 0.36 ≈ 0.64. That is the **multiple comparisons problem**: the 5% applies per test, not per experiment. 20 × 5% is the expected number of false positives (one), not a probability, and 36% is the chance of none. A Bonferroni correction tests each metric at 0.05 / 20 = 0.0025 to keep the overall rate under 5%.",
+      "difficulty": "medium",
+      "tags": ["ab-testing", "hypothesis-testing"],
+      "references": [
+        {
+          "title": "Multiple comparisons problem",
+          "url": "https://en.wikipedia.org/wiki/Multiple_comparisons_problem"
+        },
+        {
+          "title": "Bonferroni correction",
+          "url": "https://en.wikipedia.org/wiki/Bonferroni_correction"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why should users be randomly assigned to control and treatment in an A/B test, rather than letting them opt into the new version?",
+      "options": [
+        "Random assignment guarantees that both groups end up exactly the same size",
+        "It balances other factors, known or unknown, across groups on average",
+        "It makes the result valid without needing a significance test",
+        "It ensures the experiment's users represent every user of the product"
+      ],
+      "correct": [1],
+      "explanation": "**Random assignment** makes group membership independent of everything about the user, so traits like engagement or device are balanced between groups on average, including ones you never measured. That lets you credit a difference between the groups to the change itself, whereas users who opt in are typically more engaged and would behave differently anyway. Randomization doesn't guarantee equal sizes or replace the significance test (chance imbalances are exactly what the test accounts for). Representing all users is a matter of random *sampling*, a different idea.",
+      "difficulty": "easy",
+      "tags": ["ab-testing"],
+      "references": [
+        {
+          "title": "Random assignment",
+          "url": "https://en.wikipedia.org/wiki/Random_assignment"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A team runs an A/B test on one metric and wants a false positive rate of at most 5% (two-sided). Which practices keep it there? Select all that apply.",
+      "options": [
+        "Fixing the sample size in advance and analyzing once it is reached",
+        "Checking the p-value every day and stopping as soon as it drops below 0.05",
+        "Using a sequential testing method designed for repeated looks, with adjusted thresholds",
+        "Adding more users after seeing p = 0.06, then testing again at 0.05",
+        "Reporting the user segment, such as mobile users in one country, where p is below 0.05"
+      ],
+      "correct": [0, 2],
+      "explanation": "Each look at the data is another chance for noise to cross the line, so stopping at the first p < 0.05 (**peeking**) inflates the false positive rate: with 20 equally spaced looks at an A/A test, each at 0.05, it is about 25%, not 5%. Topping up after a near miss is the same problem. A fixed sample size with one analysis, or a **sequential** design that spends α across planned looks, keeps the rate at 5%. Hunting through segments for a significant one is a multiple comparisons problem.",
+      "difficulty": "hard",
+      "tags": ["ab-testing", "hypothesis-testing"],
+      "references": [
+        {
+          "title": "Sequential analysis",
+          "url": "https://en.wikipedia.org/wiki/Sequential_analysis"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An A/B test with 1,000,000 users per arm finds conversion of 10.0% in control and 10.1% in treatment, p ≈ 0.02. The change is costly to maintain. What is the best conclusion?",
+      "options": [
+        "The lift is significant but tiny; ship only if 0.1 points justifies the cost",
+        "Ship it: p below 0.05 shows that the change has an important effect",
+        "Ignore it: with a million users per arm, any p-value is meaningless",
+        "Rerun it with fewer users, since huge samples produce false positives"
+      ],
+      "correct": [0],
+      "explanation": "**Statistical significance** says a gap this large would be unlikely if the change did nothing (z ≈ 2.35); it says nothing about whether the gap matters. The 95% interval for the lift is about 0.02 to 0.18 percentage points, so judge that against the smallest effect worth shipping, ideally fixed before the test. Large samples don't create false positives: the rate stays at α. They just detect smaller real effects, which is why **practical significance** has to be judged separately.",
+      "difficulty": "hard",
+      "tags": ["ab-testing", "hypothesis-testing"],
+      "references": [
+        {
+          "title": "Statistical significance",
+          "url": "https://en.wikipedia.org/wiki/Statistical_significance"
+        },
+        {
+          "title": "Effect size",
+          "url": "https://en.wikipedia.org/wiki/Effect_size"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Across cities, the number of coffee shops correlates strongly with the number of reported thefts. What is the most likely explanation?",
+      "options": [
+        "Coffee shops attract thieves, so more shops cause more thefts",
+        "Thefts lead owners to open coffee shops in the same areas",
+        "Both rise with city population, a confounding variable",
+        "The correlation must be a coincidence, since it makes no sense"
+      ],
+      "correct": [2],
+      "explanation": "Bigger cities have more of almost everything, coffee shops and thefts included, so population is a **confounder** that drives both. Correlation alone can't tell you which way causation runs, or whether it runs at all. A strong, stable correlation across many cities is unlikely to be pure coincidence; it just needs the right explanation. Comparing per-capita rates would remove most of this one.",
+      "difficulty": "easy",
+      "tags": ["correlation"],
+      "references": [
+        {
+          "title": "Confounding",
+          "url": "https://en.wikipedia.org/wiki/Confounding"
+        },
+        {
+          "title": "Correlation does not imply causation",
+          "url": "https://en.wikipedia.org/wiki/Correlation_does_not_imply_causation"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "For these data, how do Pearson's and Spearman's correlation coefficients compare?",
+      "code": {
+        "lang": "python",
+        "source": "x = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]\ny = [v**3 for v in x]"
+      },
+      "options": [
+        "Both are exactly 1, because y always increases with x",
+        "Spearman is exactly 1 and Pearson is about 0.93",
+        "Pearson is exactly 1 and Spearman is about 0.93",
+        "Both are about 0.93, because the relationship is curved"
+      ],
+      "correct": [1],
+      "explanation": "**Spearman's** coefficient is Pearson's computed on the ranks. Since y rises every time x does, the ranks of y match the ranks of x exactly and Spearman is 1. **Pearson's** coefficient measures how well a straight line fits, and a cubic curve isn't one, so it comes out at about 0.93. Use Spearman when you care whether a relationship is monotonic rather than linear.",
+      "difficulty": "hard",
+      "tags": ["correlation"],
+      "references": [
+        {
+          "title": "Spearman's rank correlation coefficient",
+          "url": "https://en.wikipedia.org/wiki/Spearman%27s_rank_correlation_coefficient"
+        },
+        {
+          "title": "Pearson correlation coefficient",
+          "url": "https://en.wikipedia.org/wiki/Pearson_correlation_coefficient"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Team A resolved 18 of 20 easy tickets and 48 of 80 hard ones (66% overall). Team B resolved 70 of 80 easy and 11 of 20 hard (81% overall). Which reading of these numbers is correct?",
+      "options": [
+        "Team B is better, since its overall resolution rate is 15 points higher",
+        "Neither team is better, since the subgroup and overall results disagree",
+        "Team B has the higher rate on hard tickets, and Team A on easy ones",
+        "Team A has the higher rate at both levels, but most of its tickets are hard"
+      ],
+      "correct": [3],
+      "explanation": "Within each difficulty, Team A's rate is higher: 90% vs. 87.5% on easy tickets and 60% vs. 55% on hard ones. Its overall rate is lower only because 80% of its tickets are hard, while 80% of Team B's are easy. This reversal is **Simpson's paradox**: when a variable such as difficulty affects both which group a case lands in and its outcome, the pooled rates compare different mixes. Here the stratified comparison is the fair one, though with only 20 tickets in some cells, gaps this small could also be noise.",
+      "difficulty": "hard",
+      "tags": ["correlation"],
+      "references": [
+        {
+          "title": "Simpson's paradox",
+          "url": "https://en.wikipedia.org/wiki/Simpson%27s_paradox"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in a simple linear regression with one predictor and an intercept, R² equals the square of the Pearson correlation between x and y.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "For a least-squares line with an intercept, the **coefficient of determination** R², the share of the variance in y explained by the line, equals r². So r = 0.8 means the line explains 64% of the variance, and r = 0.5 only 25%, which is weaker than the correlation makes it sound. With several predictors, R² is instead the squared correlation between y and the fitted values.",
+      "difficulty": "medium",
+      "tags": ["correlation"],
+      "references": [
+        {
+          "title": "Coefficient of determination",
+          "url": "https://en.wikipedia.org/wiki/Coefficient_of_determination"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about Pearson's correlation coefficient r are true? Select all that apply.",
+      "options": [
+        "It measures the strength of a linear relationship",
+        "r = 0 means x and y are unrelated",
+        "Swapping x and y leaves r unchanged",
+        "A single extreme point can't change it much",
+        "It is unchanged when x is converted from meters to feet"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "Pearson's r is the covariance divided by both standard deviations, so it is **symmetric** in x and y and doesn't change when either variable is rescaled by a positive factor or shifted. It captures only **linear** association: for x from −3 to 3 and y = x², y is fully determined by x, yet r = 0. Because it is built from means and deviations, one outlier can drag r a long way, even flip its sign.",
+      "difficulty": "medium",
+      "tags": ["correlation"],
+      "references": [
+        {
+          "title": "Pearson correlation coefficient",
+          "url": "https://en.wikipedia.org/wiki/Pearson_correlation_coefficient"
+        }
+      ]
+    }
+  ]
+}

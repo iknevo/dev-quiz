@@ -1,0 +1,933 @@
+{
+  "version": 1,
+  "category": "numpy",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.array([1, 2.5, 3])\nprint(a.dtype)"
+      },
+      "options": [
+        "object, because the list mixes ints and floats",
+        "int64, taken from the type of the first element",
+        "float64, since all elements get one common type",
+        "A per-element mix: int64 for 1 and 3, float64 for 2.5"
+      ],
+      "correct": [2],
+      "explanation": "An ndarray is **homogeneous**: every element has the same dtype. When `np.array` gets a list of ints and floats, it finds one common type for all of them, here `float64` (the type a Python float maps to), and converts 1 and 3 to `1.0` and `3.0`. NumPy doesn't take the first element's type. An `object` array, which holds pointers to Python objects, appears only when you ask for `dtype=object` or when no numeric dtype can hold the values (for example `[1, None]`).",
+      "difficulty": "easy",
+      "tags": ["arrays", "dtypes"],
+      "references": [
+        {
+          "title": "numpy.array",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.array.html"
+        },
+        {
+          "title": "The N-dimensional array (ndarray)",
+          "url": "https://numpy.org/doc/stable/reference/arrays.ndarray.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which call returns `array([0., 0.25, 0.5, 0.75, 1.])`?",
+      "options": [
+        "np.linspace(0, 1, 5)",
+        "np.arange(0, 1, 0.25)",
+        "np.linspace(0, 1, 4)",
+        "np.linspace(0, 1, 0.25)"
+      ],
+      "correct": [0],
+      "explanation": "`np.linspace(start, stop, num)` returns `num` evenly spaced values and, by default (`endpoint=True`), **includes `stop`**: 5 points from 0 to 1 are 0.25 apart. `np.arange(0, 1, 0.25)` works on the half-open interval `[0, 1)`, so it stops at 0.75. The third argument of `linspace` is a count, not a step, so `0.25` raises a TypeError. For non-integer steps the docs recommend `linspace`, since `arange` with a float step can gain or lose an element to rounding.",
+      "difficulty": "easy",
+      "tags": ["arrays"],
+      "references": [
+        {
+          "title": "numpy.linspace",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.linspace.html"
+        },
+        {
+          "title": "numpy.arange",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.arange.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.zeros((2, 3, 4))\nprint(a.ndim, a.size, len(a))"
+      },
+      "options": ["3 24 24", "2 24 4", "3 9 2", "3 24 2"],
+      "correct": [3],
+      "explanation": "`ndim` is the number of axes (3), and `size` is the total number of elements, the product of the shape (2 × 3 × 4 = 24). `len()` works like it does on a nested list: it returns the length of the **first axis** only, which is 2. Use `size` when you want the element count and `shape` when you want every axis.",
+      "difficulty": "easy",
+      "tags": ["arrays"],
+      "references": [
+        {
+          "title": "numpy.ndarray.ndim",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.ndarray.ndim.html"
+        },
+        {
+          "title": "numpy.ndarray.size",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.ndarray.size.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\nlst = [1, 2, 3]\narr = np.array([1, 2, 3])\nprint(lst * 2)\nprint(arr * 2)"
+      },
+      "options": [
+        "[1, 2, 3, 1, 2, 3] and then [2 4 6]",
+        "[2, 4, 6] and then [2 4 6]",
+        "[1, 2, 3, 1, 2, 3] and then [1 2 3 1 2 3]",
+        "[1, 2, 3, 1, 2, 3] and then a TypeError"
+      ],
+      "correct": [0],
+      "explanation": "For a Python list, `*` with an int means **repetition**, so the list is concatenated with itself. NumPy redefines arithmetic operators to work **element-wise**: `arr * 2` multiplies every element, producing `[2 4 6]`. The same split applies to `+`: two lists concatenate, while two arrays of the same shape add element by element.",
+      "difficulty": "easy",
+      "tags": ["arrays", "vectorization"],
+      "references": [
+        {
+          "title": "NumPy: the absolute basics for beginners: Broadcasting",
+          "url": "https://numpy.org/doc/stable/user/absolute_beginners.html#broadcasting"
+        },
+        {
+          "title": "Built-in Types: Common Sequence Operations",
+          "url": "https://docs.python.org/3/library/stdtypes.html#common-sequence-operations"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about a NumPy `ndarray`, compared with a Python list, are true? Select all that apply.",
+      "options": [
+        "All of its elements share one dtype and take the same number of bytes",
+        "It has a fixed size: np.append returns a new array instead of growing the original",
+        "It can grow in place with arr.append(x), just like a list",
+        "Indexing it with a negative number raises an IndexError",
+        "arr + arr adds element by element instead of concatenating"
+      ],
+      "correct": [0, 1, 4],
+      "explanation": "An ndarray is a **fixed-size, homogeneous** container: one dtype, same-sized items, one block of memory. That is why there is no `append` method: `np.append` allocates a new array with a copy of the data, so calling it in a loop is quadratic, and collecting values in a list first is the usual fix. Arithmetic on arrays is element-wise. Negative indexes count from the end, exactly as they do for lists.",
+      "difficulty": "medium",
+      "tags": ["arrays"],
+      "references": [
+        {
+          "title": "The N-dimensional array (ndarray)",
+          "url": "https://numpy.org/doc/stable/reference/arrays.ndarray.html"
+        },
+        {
+          "title": "numpy.append",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.append.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NumPy 2, what does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.array([250, 100], dtype=np.uint8)\nprint(a + 10)"
+      },
+      "options": [
+        "[260 110]",
+        "[255 110]",
+        "[4 110]",
+        "An OverflowError, because 260 doesn't fit in uint8"
+      ],
+      "correct": [2],
+      "explanation": "The Python int `10` fits in `uint8`, so the result keeps the array's dtype, and `uint8` arithmetic **wraps around** modulo 256: 260 becomes 4. Array operations wrap silently, with no warning, which makes this a classic bug with image data stored as `uint8`. NumPy never upcasts to make room for the result and never saturates at 255; convert first, for example with `a.astype(np.int16) + 10`.",
+      "difficulty": "medium",
+      "tags": ["dtypes"],
+      "references": [
+        {
+          "title": "Data types: Overflow errors",
+          "url": "https://numpy.org/doc/stable/user/basics.types.html#overflow-errors"
+        },
+        {
+          "title": "Data type promotion in NumPy: Detailed behavior of Python scalars",
+          "url": "https://numpy.org/doc/stable/reference/arrays.promotion.html#detailed-behavior-of-python-scalars"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NumPy 2, what happens when this runs?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.array([1, 2], dtype=np.int8)\nresult = a + 1000"
+      },
+      "options": [
+        "It returns array([1001, 1002], dtype=int16), upcast so the values fit",
+        "It returns array([-23, -22], dtype=int8), wrapped around",
+        "It returns array([1001, 1002]) with the default integer dtype",
+        "It raises OverflowError, because 1000 can't be converted to int8"
+      ],
+      "correct": [3],
+      "explanation": "Under NumPy 2's promotion rules (**NEP 50**), a Python int is a \"weak\" scalar: it doesn't affect the result dtype, so the operation runs in `int8`. To do that, NumPy first converts `1000` to `int8`, which is impossible, so it raises `OverflowError: Python integer 1000 out of bounds for int8`. NumPy 1.x looked at the value and upcast to `int16`; in NumPy 2, convert the array or the scalar explicitly. Wrapping happens only when the scalar fits and the result overflows.",
+      "difficulty": "hard",
+      "tags": ["dtypes"],
+      "references": [
+        {
+          "title": "Data type promotion in NumPy: Detailed behavior of Python scalars",
+          "url": "https://numpy.org/doc/stable/reference/arrays.promotion.html#detailed-behavior-of-python-scalars"
+        },
+        {
+          "title": "NEP 50 — Promotion rules for Python scalars",
+          "url": "https://numpy.org/neps/nep-0050-scalar-promotion.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.array([0.1, 0.5], dtype=np.float32)\nb = np.array([0.1, 0.5])\nprint(a == b)"
+      },
+      "options": ["[ True  True]", "[False  True]", "[False False]", "[ True False]"],
+      "correct": [1],
+      "explanation": "`float32` has a 24-bit significand and `float64` a 53-bit one, so **0.1 is rounded to two different binary numbers**: stored as `float32` it is 0.10000000149011612. The comparison promotes `a` to `float64` exactly, and those two values differ. 0.5 is a power of two, exact in both types, so it compares equal. Printing `a` shows `0.1` because NumPy prints the shortest repr for the dtype, which hides the gap; compare mixed-precision floats with `np.isclose` and a tolerance suited to `float32`.",
+      "difficulty": "medium",
+      "tags": ["dtypes"],
+      "references": [
+        {
+          "title": "Data types: Relationship Between NumPy Data Types and C Data Types",
+          "url": "https://numpy.org/doc/stable/user/basics.types.html#relationship-between-numpy-data-types-and-c-data-types"
+        },
+        {
+          "title": "Data types: Floating point precision",
+          "url": "https://numpy.org/doc/stable/user/basics.types.html#floating-point-precision"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.array([1, 2, 3], dtype=np.int32)\na.astype(np.float64)\nprint(a.dtype)"
+      },
+      "options": ["float64", "int32", "int64", "float32"],
+      "correct": [1],
+      "explanation": "**`astype` returns a new array** (a copy by default) and leaves the original untouched; arrays can't change their dtype in place. The result is discarded here, so `a` is still `int32`. Write `a = a.astype(np.float64)` to keep it. The same pattern applies to most NumPy functions and to pandas' `astype`.",
+      "difficulty": "easy",
+      "tags": ["dtypes"],
+      "references": [
+        {
+          "title": "numpy.ndarray.astype",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.ndarray.astype.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In NumPy 2, which of these results have dtype `float32`? Select all that apply.",
+      "options": [
+        "np.float32(3) + 3.0",
+        "np.array([1], dtype=np.float32) + 1.0",
+        "np.array([1], dtype=np.float32) + np.float64(1.0)",
+        "np.array([1], dtype=np.int32) + 1.5",
+        "np.array([1], dtype=np.float32) * 2"
+      ],
+      "correct": [0, 1, 4],
+      "explanation": "NumPy 2 treats Python `int`, `float` and `complex` as **weak scalars** (NEP 50): they count only by kind, so a `float32` operand keeps the result in `float32` whether it's an array or a NumPy scalar. A NumPy scalar such as `np.float64(1.0)` is strongly typed and promotes to `float64` like an array would. `int32` plus a Python float has to change kind, and the docs state that mixing a NumPy integer with a Python float always gives `float64`.",
+      "difficulty": "hard",
+      "tags": ["dtypes"],
+      "references": [
+        {
+          "title": "Data type promotion in NumPy: Detailed behavior of Python scalars",
+          "url": "https://numpy.org/doc/stable/reference/arrays.promotion.html#detailed-behavior-of-python-scalars"
+        },
+        {
+          "title": "NEP 50 — Promotion rules for Python scalars",
+          "url": "https://numpy.org/neps/nep-0050-scalar-promotion.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.array([10, 20, 30, 40])\nb = a[1:3]\nb[0] = 99\nprint(a)"
+      },
+      "options": ["[10 20 30 40]", "[10 99 30 40]", "[99 20 30 40]", "[10 20 99 40]"],
+      "correct": [1],
+      "explanation": "**Basic slicing returns a view**: `b` is a new array object that points into `a`'s memory, so `b[0]` is the same element as `a[1]`. Writing through the view changes `a`. Python lists behave differently, since slicing a list copies it. Call `.copy()` when you need an independent array.",
+      "difficulty": "easy",
+      "tags": ["indexing"],
+      "references": [
+        {
+          "title": "Copies and views: Indexing operations",
+          "url": "https://numpy.org/doc/stable/user/basics.copies.html#indexing-operations"
+        },
+        {
+          "title": "Indexing on ndarrays: Slicing and striding",
+          "url": "https://numpy.org/doc/stable/user/basics.indexing.html#slicing-and-striding"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: fancy indexing returns a copy, so the assignment in this code leaves `a` unchanged.",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.arange(5)\na[[0, 2]] = 0"
+      },
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False: `a` becomes `[0 1 0 3 4]`. Reading `a[[0, 2]]` creates a copy, but **assigning** to `a[[0, 2]]` is a different operation (`__setitem__`) that writes into `a` in place, with no intermediate copy. The trap is the two-step form: `b = a[[0, 2]]` followed by `b[:] = 0` changes only the copy `b`.",
+      "difficulty": "medium",
+      "tags": ["indexing"],
+      "references": [
+        {
+          "title": "Indexing on ndarrays: Assigning values to indexed arrays",
+          "url": "https://numpy.org/doc/stable/user/basics.indexing.html#assigning-values-to-indexed-arrays"
+        },
+        {
+          "title": "Copies and views: Indexing operations",
+          "url": "https://numpy.org/doc/stable/user/basics.copies.html#indexing-operations"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is `m`?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.arange(6).reshape(2, 3)\nm = a[a % 2 == 0]"
+      },
+      "options": [
+        "A 2x3 array with the odd values replaced by 0",
+        "A 2-D array with one row per original row: [[0, 2], [4]]",
+        "A 1-D array: [0 2 4]",
+        "A 2x3 boolean array marking the even values"
+      ],
+      "correct": [2],
+      "explanation": "When the mask has the same shape as the array, **boolean indexing** returns a **1-D array** of the selected elements in row-major order: here `[0 2 4]`. The result can't keep the 2-D shape, because each row can have a different number of matches. To keep the shape and replace the rest, use `np.where(a % 2 == 0, a, 0)`. The boolean array itself is `a % 2 == 0`, before it is used as an index.",
+      "difficulty": "medium",
+      "tags": ["indexing"],
+      "references": [
+        {
+          "title": "Indexing on ndarrays: Boolean array indexing",
+          "url": "https://numpy.org/doc/stable/user/basics.indexing.html#boolean-array-indexing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.array([-2, 5, -1, 3])\nprint(np.where(a > 0, a, 0))"
+      },
+      "options": ["[5 3]", "[0 5 0 3]", "(array([1, 3]),)", "[-2 0 -1 0]"],
+      "correct": [1],
+      "explanation": "With three arguments, **`np.where(cond, x, y)`** works element by element: it takes `x` where the condition is true and `y` where it is false, so the result has the same shape as `a`. Here negative values become 0. `a[a > 0]` would give `[5 3]`, and calling `np.where` with only the condition returns the indexes of true elements as a tuple.",
+      "difficulty": "easy",
+      "tags": ["indexing"],
+      "references": [
+        {
+          "title": "numpy.where",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.where.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.array([[1, 5], [7, 2]])\nprint(np.where(a > 2))"
+      },
+      "options": [
+        "array([5, 7])",
+        "(array([1, 2]),)",
+        "array([[False, True], [True, False]])",
+        "(array([0, 1]), array([1, 0]))"
+      ],
+      "correct": [3],
+      "explanation": "Called with only a condition, `np.where` is shorthand for **`np.nonzero`**: it returns a tuple with one index array per dimension. The true elements are at (0, 1) and (1, 0), so the row indexes are `[0, 1]` and the column indexes `[1, 0]`. Passing that tuple back as `a[np.where(a > 2)]` gives the values `[5 7]`. Flat positions would need `np.flatnonzero`.",
+      "difficulty": "hard",
+      "tags": ["indexing"],
+      "references": [
+        {
+          "title": "numpy.where",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.where.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This code is meant to count how often each index appears in `idx`. What does it print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\ncounts = np.zeros(3, dtype=int)\nidx = np.array([0, 2, 2, 2])\ncounts[idx] += 1\nprint(counts)"
+      },
+      "options": ["[1 0 1]", "[1 0 3]", "[0 0 0]", "An IndexError, because index 2 is repeated"],
+      "correct": [0],
+      "explanation": "`counts[idx] += 1` runs as `counts[idx] = counts[idx] + 1`: NumPy **gathers** `counts[idx]` into a temporary `[0 0 0 0]`, adds 1, and **assigns** the result back. Index 2 receives the value 1 three times instead of being incremented three times, so the result is `[1 0 1]`. To accumulate over repeated indexes, use the unbuffered **`np.add.at(counts, idx, 1)`** or `np.bincount(idx, minlength=3)`, which both give `[1 0 3]`.",
+      "difficulty": "hard",
+      "tags": ["indexing", "vectorization"],
+      "references": [
+        {
+          "title": "Indexing on ndarrays: Assigning values to indexed arrays",
+          "url": "https://numpy.org/doc/stable/user/basics.indexing.html#assigning-values-to-indexed-arrays"
+        },
+        {
+          "title": "numpy.ufunc.at",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.ufunc.at.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Given `a = np.arange(10)`, which of these return a view that shares memory with `a`? Select all that apply.",
+      "options": ["a[2:5]", "a[::2]", "a[::-1]", "a[[0, 2, 4]]", "a[a > 3]"],
+      "correct": [0, 1, 2],
+      "explanation": "Every **basic slice**, including one with a step or a negative step, can be expressed as an offset plus strides into the existing buffer, so NumPy returns a view (`a[::-1]` just uses a negative stride). **Advanced indexing**, with an integer list or a boolean mask, picks arbitrary elements, which can't be described by strides, so it always returns a copy. `np.shares_memory(a, b)` or `b.base is a` tells you which one you have.",
+      "difficulty": "hard",
+      "tags": ["indexing"],
+      "references": [
+        {
+          "title": "Copies and views: Indexing operations",
+          "url": "https://numpy.org/doc/stable/user/basics.copies.html#indexing-operations"
+        },
+        {
+          "title": "numpy.shares_memory",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.shares_memory.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "When NumPy decides whether two arrays can be broadcast together, which rule does it apply to their shapes?",
+      "options": [
+        "From the trailing dimension leftward, each pair of sizes must be equal or one of them must be 1",
+        "From the leading dimension rightward, each pair of sizes must be equal or one of them must be 1",
+        "Both arrays must have the same number of dimensions, and each pair of sizes must be equal",
+        "The total number of elements of the smaller array must divide that of the larger one"
+      ],
+      "correct": [0],
+      "explanation": "NumPy lines the shapes up **on the right** and compares them pair by pair: two sizes are compatible when they're equal or one of them is 1, and a missing leading dimension counts as 1. So `(256, 256, 3)` works with `(3,)`. Arrays don't need the same number of dimensions, and element counts don't matter: `(2, 3)` and `(2,)` hold 6 and 2 elements but don't broadcast, because 3 and 2 clash.",
+      "difficulty": "easy",
+      "tags": ["broadcasting"],
+      "references": [
+        {
+          "title": "Broadcasting: General broadcasting rules",
+          "url": "https://numpy.org/doc/stable/user/basics.broadcasting.html#general-broadcasting-rules"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.zeros((3, 1))\nb = np.zeros(4)\nprint((a + b).shape)"
+      },
+      "options": ["(3, 1)", "(4, 3)", "A ValueError, because the shapes differ", "(3, 4)"],
+      "correct": [3],
+      "explanation": "Aligned from the right, `(3, 1)` and `(4,)` compare 1 with 4 (compatible, the 1 stretches) and then 3 with a missing dimension (treated as 1). The result takes the larger size on each axis: `(3, 4)`. This is how an outer operation such as a column of 3 values plus a row of 4 values fills a 3x4 grid.",
+      "difficulty": "medium",
+      "tags": ["broadcasting"],
+      "references": [
+        {
+          "title": "Broadcasting: General broadcasting rules",
+          "url": "https://numpy.org/doc/stable/user/basics.broadcasting.html#general-broadcasting-rules"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this runs?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.array([[1, 2, 3], [4, 5, 6]])\nb = np.array([10, 20])\na + b"
+      },
+      "options": [
+        "It raises ValueError: operands could not be broadcast together",
+        "It returns [[11 12 13] [24 25 26]], adding b down the rows",
+        "It returns [[11 22 3] [14 25 6]], padding b with zeros",
+        "It returns [[11 22 13] [24 15 26]], repeating b to fill each row"
+      ],
+      "correct": [0],
+      "explanation": "Broadcasting compares **trailing** dimensions first: `a` ends in 3 and `b` has 2, and neither is 1, so NumPy raises `ValueError: operands could not be broadcast together with shapes (2,3) (2,)`. NumPy never pads or recycles values the way R does. To add one value per row, make `b` a column: `a + b[:, None]` (shape `(2, 1)`).",
+      "difficulty": "medium",
+      "tags": ["broadcasting"],
+      "references": [
+        {
+          "title": "Broadcasting: General broadcasting rules",
+          "url": "https://numpy.org/doc/stable/user/basics.broadcasting.html#general-broadcasting-rules"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`x` has shape `(5,)`. What is the shape of `d`?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\nx = np.array([1.0, 4.0, 9.0, 16.0, 25.0])\nd = x[:, None] - x[None, :]"
+      },
+      "options": ["(5,)", "(5, 5)", "(5, 1)", "(1, 5)"],
+      "correct": [1],
+      "explanation": "Indexing with **`None`** (an alias of `np.newaxis`) inserts an axis of length 1: `x[:, None]` is a column of shape `(5, 1)` and `x[None, :]` a row of shape `(1, 5)`. Broadcasting stretches each size-1 axis to the other's length, so `d` is `(5, 5)` with `d[i, j] = x[i] - x[j]`, a table of all pairwise differences computed without a loop.",
+      "difficulty": "medium",
+      "tags": ["broadcasting", "indexing"],
+      "references": [
+        {
+          "title": "Constants: numpy.newaxis",
+          "url": "https://numpy.org/doc/stable/reference/constants.html#numpy.newaxis"
+        },
+        {
+          "title": "Indexing on ndarrays: Dimensional indexing tools",
+          "url": "https://numpy.org/doc/stable/user/basics.indexing.html#dimensional-indexing-tools"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This code is meant to subtract each row's mean from that row of `a`. What happens?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.arange(12, dtype=float).reshape(3, 4)\ncentered = a - a.mean(axis=1)"
+      },
+      "options": [
+        "It raises ValueError: shapes (3, 4) and (3,) don't broadcast",
+        "It works: NumPy matches the 3 means with the 3 rows",
+        "It runs but subtracts the means from the columns instead",
+        "It works only because a is float; an int array would raise"
+      ],
+      "correct": [0],
+      "explanation": "`a.mean(axis=1)` removes the reduced axis, giving shape `(3,)`. Broadcasting aligns it with the **last** axis of `a` (4), not the rows, so the shapes clash and NumPy raises a ValueError. Pass **`keepdims=True`** to get shape `(3, 1)`, which broadcasts across each row, or write `a.mean(axis=1)[:, None]`. Column means need no fix: `a - a.mean(axis=0)` works, since `(4,)` lines up with the trailing axis.",
+      "difficulty": "hard",
+      "tags": ["broadcasting", "vectorization"],
+      "references": [
+        {
+          "title": "numpy.mean",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.mean.html"
+        },
+        {
+          "title": "Broadcasting: General broadcasting rules",
+          "url": "https://numpy.org/doc/stable/user/basics.broadcasting.html#general-broadcasting-rules"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these shapes can be broadcast together with an array of shape `(8, 1, 6)`? Select all that apply.",
+      "options": ["(7, 1)", "(6,)", "(5, 6)", "(8, 2)", "(2, 1, 6)"],
+      "correct": [0, 1, 2],
+      "explanation": "Compare from the right. `(7, 1)` gives 1 vs 6 and 7 vs 1, so the result is `(8, 7, 6)`; `(6,)` matches the last axis, giving `(8, 1, 6)`; `(5, 6)` matches 6 and stretches the 1 to 5, giving `(8, 5, 6)`. `(8, 2)` fails at once, since 2 vs 6 has no 1. `(2, 1, 6)` fails on the leading axis: 2 vs 8. Equal leading sizes don't help when a trailing pair clashes.",
+      "difficulty": "hard",
+      "tags": ["broadcasting"],
+      "references": [
+        {
+          "title": "Broadcasting: General broadcasting rules",
+          "url": "https://numpy.org/doc/stable/user/basics.broadcasting.html#general-broadcasting-rules"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "When `np.ones((1000, 3)) + np.array([1, 2, 3])` runs, what happens to the 1-D array?",
+      "options": [
+        "NumPy first tiles it into a 1000x3 array in memory, then adds the two",
+        "NumPy converts it to a Python list and loops over all 1000 rows in Python",
+        "NumPy reads the same 3 values for every row and never builds a 1000x3 copy",
+        "NumPy reshapes it to (3, 1) and adds it to each column"
+      ],
+      "correct": [2],
+      "explanation": "Broadcasting's \"stretching\" is **only conceptual**: the loop simply reads the same 3 values again for each row, so no 1000x3 temporary is built. You can see the mechanism with `np.broadcast_to(np.array([1, 2, 3]), (1000, 3))`, which returns a read-only view whose stride along the first axis is 0. Explicitly tiling with `np.tile` gives the same result but uses 1000 times the memory.",
+      "difficulty": "medium",
+      "tags": ["broadcasting"],
+      "references": [
+        {
+          "title": "Broadcasting",
+          "url": "https://numpy.org/doc/stable/user/basics.broadcasting.html"
+        },
+        {
+          "title": "numpy.broadcast_to",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.broadcast_to.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these are **ufuncs**, that is, instances of `np.ufunc`? Select all that apply.",
+      "options": ["np.sqrt", "np.maximum", "np.sum", "np.exp", "np.where"],
+      "correct": [0, 1, 3],
+      "explanation": "A **universal function** is an `np.ufunc` object that applies one operation element-wise over arrays, with broadcasting, type casting and an `out=` argument. `np.sqrt` and `np.exp` are unary ufuncs and `np.maximum` is a binary one, returning the larger of each pair. `np.sum` is a reduction (it uses `np.add.reduce` internally), and `np.where`, although it works element by element, is a plain function; neither is an `np.ufunc`. Don't mix up `np.maximum(a, b)` with `np.max(a)`, which reduces an array to its largest value.",
+      "difficulty": "medium",
+      "tags": ["vectorization"],
+      "references": [
+        {
+          "title": "Universal functions (ufunc)",
+          "url": "https://numpy.org/doc/stable/reference/ufuncs.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.array([[1, 2, 3], [4, 5, 6]])\nprint(a.sum(axis=0))"
+      },
+      "options": ["[6 15]", "21", "[[5 7 9]]", "[5 7 9]"],
+      "correct": [3],
+      "explanation": "The `axis` argument names the axis that is **collapsed**. `axis=0` runs down the rows, adding `a[0, j] + a[1, j]` for each column, so the result has one value per column: `[5 7 9]`. `axis=1` would give one sum per row (`[6 15]`), and no axis sums everything (21). The reduced axis disappears unless you pass `keepdims=True`.",
+      "difficulty": "easy",
+      "tags": ["vectorization"],
+      "references": [
+        {
+          "title": "numpy.sum",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.sum.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why is `np.sum(arr ** 2)` on a million-element float array much faster than a Python `for` loop that adds up `x * x`?",
+      "options": [
+        "NumPy compiles the expression arr ** 2 to machine code with a JIT the first time it runs",
+        "The loop runs in compiled C over a typed buffer, with no per-element bytecode or objects",
+        "NumPy caches the results of earlier operations and reuses them on the next call",
+        "NumPy converts the array to a Python list internally, but uses a faster list type"
+      ],
+      "correct": [1],
+      "explanation": "**Vectorized** code moves the loop into precompiled C: NumPy walks a contiguous buffer of raw `float64` values, while the Python loop interprets bytecode and creates a float object for every element. NumPy has no JIT compiler (that's what tools like Numba add): its loops were compiled ahead of time, when NumPy itself was built. The speedup comes from skipping the interpreter's per-element work, not from caching.",
+      "difficulty": "medium",
+      "tags": ["vectorization"],
+      "references": [
+        {
+          "title": "What is NumPy?: Why is NumPy fast?",
+          "url": "https://numpy.org/doc/stable/user/whatisnumpy.html#why-is-numpy-fast"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\ns = np.array([[3, 9, 4], [8, 1, 7]])\nprint(s.argmax(axis=1))"
+      },
+      "options": ["[1 0 1]", "[9 8]", "1", "[1 0]"],
+      "correct": [3],
+      "explanation": "`argmax(axis=1)` looks along each row and returns the **position** of its largest value: 9 is at index 1 in the first row and 8 at index 0 in the second, giving `[1 0]`. `axis=0` would return one index per column (`[1 0 1]`), and without an axis NumPy returns an index into the flattened array (1). `max(axis=1)` gives the values themselves, `[9 8]`.",
+      "difficulty": "medium",
+      "tags": ["vectorization"],
+      "references": [
+        {
+          "title": "numpy.argmax",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.argmax.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: wrapping a plain Python function with `np.vectorize` makes it run at the speed of a compiled ufunc.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. The docs say **`np.vectorize`** is \"provided primarily for convenience, not for performance\": it calls your Python function once per element, essentially a `for` loop. What it adds is broadcasting and array output. For real speed, rewrite the function with array operations (ufuncs, `np.where`, broadcasting) so the loop runs in C.",
+      "difficulty": "medium",
+      "tags": ["vectorization"],
+      "references": [
+        {
+          "title": "numpy.vectorize",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.vectorize.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.arange(12)\nprint(a.reshape(3, -1).shape)"
+      },
+      "options": ["(3, -1)", "(3, 4)", "(3, 12)", "(4, 3)"],
+      "correct": [1],
+      "explanation": "One dimension passed to `reshape` can be **`-1`**, meaning \"work it out\": NumPy divides the total size by the other dimensions, so 12 elements in 3 rows give 4 columns. The `-1` never appears in the resulting shape. If the size doesn't divide evenly, as with `reshape(5, -1)`, NumPy raises a ValueError.",
+      "difficulty": "easy",
+      "tags": ["reshaping"],
+      "references": [
+        {
+          "title": "numpy.reshape",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.reshape.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.arange(6).reshape(2, 3)\nr = a.ravel()\nf = a.flatten()\nr[0] = 100\nf[1] = 200\nprint(a[0])"
+      },
+      "options": ["[100 200 2]", "[0 1 2]", "[100 1 2]", "[0 200 2]"],
+      "correct": [2],
+      "explanation": "**`ravel` returns a view whenever it can**, and for a contiguous array it always can, so writing to `r` changes `a`. **`flatten` always returns a copy**, so `f[1] = 200` touches only `f`. Choose `ravel` (or `reshape(-1)`) to avoid copying large arrays, and `flatten` when you need an independent 1-D array.",
+      "difficulty": "medium",
+      "tags": ["reshaping", "indexing"],
+      "references": [
+        {
+          "title": "Copies and views: Other operations",
+          "url": "https://numpy.org/doc/stable/user/basics.copies.html#other-operations"
+        },
+        {
+          "title": "numpy.ravel",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.ravel.html"
+        },
+        {
+          "title": "numpy.ndarray.flatten",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.ndarray.flatten.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.array([1, 2, 3])\nb = np.array([4, 5, 6])\nprint(np.concatenate([a, b]).shape, np.stack([a, b]).shape)"
+      },
+      "options": ["(2, 3) (6,)", "(6,) (6,)", "(2, 3) (2, 3)", "(6,) (2, 3)"],
+      "correct": [3],
+      "explanation": "**`np.concatenate`** joins arrays along an **existing** axis, so two `(3,)` arrays become one `(6,)` array. **`np.stack`** joins them along a **new** axis, inserted at position 0 by default, so they become the rows of a `(2, 3)` array. `np.stack([a, b], axis=1)` would make them columns instead, giving `(3, 2)`.",
+      "difficulty": "easy",
+      "tags": ["reshaping"],
+      "references": [
+        {
+          "title": "numpy.concatenate",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.concatenate.html"
+        },
+        {
+          "title": "numpy.stack",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.stack.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.arange(6).reshape(2, 3)\nprint(np.shares_memory(a, a.reshape(3, 2)), np.shares_memory(a, a.T.reshape(6)))"
+      },
+      "options": ["True True", "False False", "False True", "True False"],
+      "correct": [3],
+      "explanation": "`reshape` returns a **view when it can** express the new shape with strides, which is always possible for a C-contiguous array like `a`. `a.T` is a view with swapped strides, so it is not contiguous, and reading it in row-major order (`0 3 1 4 2 5`) jumps around `a`'s buffer. No strides can describe that order as 1-D, so `reshape` has to **copy**. Code that writes through the result of a reshape can therefore silently stop updating the original.",
+      "difficulty": "hard",
+      "tags": ["reshaping"],
+      "references": [
+        {
+          "title": "Copies and views: Other operations",
+          "url": "https://numpy.org/doc/stable/user/basics.copies.html#other-operations"
+        },
+        {
+          "title": "numpy.reshape",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.reshape.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: after this code runs, `a[1, 0]` is 50.",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.arange(6).reshape(2, 3)\nt = a.T\nt[0, 1] = 50"
+      },
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. **`.T` returns a view** of the same data with the axes swapped (it's the same as `a.transpose()`), so `t[0, 1]` and `a[1, 0]` are the same memory location. Transposing is therefore free, whatever the array's size, but writes go through to the original. Use `a.T.copy()` when you need an independent transposed array.",
+      "difficulty": "medium",
+      "tags": ["reshaping"],
+      "references": [
+        {
+          "title": "numpy.ndarray.T",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.ndarray.T.html"
+        },
+        {
+          "title": "numpy.transpose",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.transpose.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\nA = np.array([[1, 2], [3, 4]])\nB = np.array([[5, 6], [7, 8]])\nprint(A @ B)"
+      },
+      "options": ["[[ 5 12] [21 32]]", "[[19 22] [43 50]]", "[[17 23] [39 53]]", "70"],
+      "correct": [1],
+      "explanation": "**`@`** is matrix multiplication: entry (i, j) is row i of `A` times column j of `B`, so the top-left is 1·5 + 2·7 = 19. `*` is element-wise multiplication, which would give `[[5 12] [21 32]]`. Mixing them up is a common bug, because both run without error on square matrices of the same shape.",
+      "difficulty": "easy",
+      "tags": ["linalg"],
+      "references": [
+        {
+          "title": "numpy.matmul",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.matmul.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `np.linalg.solve(a, b)` are true? Select all that apply.",
+      "options": [
+        "A singular a such as [[1, 2], [2, 4]] raises LinAlgError rather than returning a solution",
+        "b can be a 2-D array whose columns are several right-hand sides, solved in one call",
+        "A tall a, with more rows than columns, is accepted and gives the least-squares solution",
+        "b must be a 2-D column of shape (M, 1); a 1-D b of shape (M,) raises an error"
+      ],
+      "correct": [0, 1],
+      "explanation": "**`np.linalg.solve`** solves `a @ x = b` exactly with LAPACK's `gesv`, so `a` must be square and full rank: a singular or non-square `a` raises `LinAlgError` (a nearly singular one can still return a result with a large error, which `np.linalg.cond` warns you about). A tall, overdetermined system needs **`np.linalg.lstsq`**, which returns the least-squares solution instead. `b` may have shape `(M,)`, giving a 1-D `x`, or `(M, K)`, solving K right-hand sides in one call.",
+      "difficulty": "medium",
+      "tags": ["linalg"],
+      "references": [
+        {
+          "title": "numpy.linalg.solve",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.linalg.solve.html"
+        },
+        {
+          "title": "numpy.linalg.lstsq",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.linalg.lstsq.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`A` has shape `(10, 2, 3)` and `B` has shape `(10, 3, 4)`. What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\nA = np.ones((10, 2, 3))\nB = np.ones((10, 3, 4))\nprint((A @ B).shape, np.dot(A, B).shape)"
+      },
+      "options": [
+        "(10, 2, 4) (10, 2, 4)",
+        "(10, 2, 10, 4) (10, 2, 4)",
+        "(10, 2, 4) (10, 2, 10, 4)",
+        "A ValueError for both, since matrix products need 2-D arrays"
+      ],
+      "correct": [2],
+      "explanation": "For arrays with more than 2 dimensions, **`matmul`** (`@`) treats them as **stacks of matrices** in the last two axes and broadcasts the rest, so 10 pairs of (2x3)·(3x4) give `(10, 2, 4)`. **`np.dot`** instead takes a sum product over the last axis of `A` and the second-to-last of `B`, combining every matrix with every matrix, so the shape is `(10, 2, 10, 4)`. The two only agree for 1-D and 2-D inputs, which is why the docs prefer `@` for matrix products.",
+      "difficulty": "hard",
+      "tags": ["linalg"],
+      "references": [
+        {
+          "title": "numpy.matmul",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.matmul.html"
+        },
+        {
+          "title": "numpy.dot",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.dot.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\nv = np.array([1, 2, 3])\nprint(v @ v.T)"
+      },
+      "options": [
+        "[[1 2 3] [2 4 6] [3 6 9]]",
+        "[1 4 9]",
+        "14",
+        "A ValueError, because the shapes are not aligned"
+      ],
+      "correct": [2],
+      "explanation": "A 1-D array has only one axis, so **`.T` returns it unchanged**: there is no row or column vector to flip. With two 1-D operands, `@` computes the **inner product**, 1 + 4 + 9 = 14. For the 3x3 outer product, use `np.outer(v, v)` or broadcast a column: `v[:, None] * v`.",
+      "difficulty": "hard",
+      "tags": ["linalg", "reshaping"],
+      "references": [
+        {
+          "title": "numpy.transpose",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.transpose.html"
+        },
+        {
+          "title": "numpy.matmul",
+          "url": "https://numpy.org/doc/stable/reference/generated/numpy.matmul.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the recommended way to get reproducible random numbers in new NumPy code?",
+      "options": [
+        "Call np.random.seed(42) once, then use functions such as np.random.rand",
+        "Call random.seed(42) from the standard library, which also seeds NumPy",
+        "Set the PYTHONHASHSEED environment variable before starting Python",
+        "Create rng = np.random.default_rng(42) and call methods like rng.normal"
+      ],
+      "correct": [3],
+      "explanation": "**`np.random.default_rng(seed)`** creates a `Generator`, the recommended API: you pass the generator around explicitly, so each part of a program has its own reproducible stream. `np.random.seed` with `np.random.rand` is the legacy global `RandomState` interface, kept for backward compatibility. The standard library's `random` module has a completely separate generator, and `PYTHONHASHSEED` only affects hashing of strings and bytes.",
+      "difficulty": "easy",
+      "tags": ["random"],
+      "references": [
+        {
+          "title": "Random sampling: Quick start",
+          "url": "https://numpy.org/doc/stable/reference/random/index.html#quick-start"
+        },
+        {
+          "title": "Random Generator: numpy.random.default_rng",
+          "url": "https://numpy.org/doc/stable/reference/random/generator.html#numpy.random.default_rng"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: this code prints `True`.",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\na = np.random.default_rng(42).integers(0, 100, size=5)\nb = np.random.default_rng(42).integers(0, 100, size=5)\nprint((a == b).all())"
+      },
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. A seeded generator is a **deterministic sequence**: two generators created with `default_rng(42)` start from the same state and produce identical draws, so `a` and `b` match element for element. This is what makes an analysis reproducible. Without a seed, `default_rng()` takes fresh entropy from the operating system and every run differs.",
+      "difficulty": "easy",
+      "tags": ["random"],
+      "references": [
+        {
+          "title": "Random sampling: Quick start",
+          "url": "https://numpy.org/doc/stable/reference/random/index.html#quick-start"
+        },
+        {
+          "title": "Random Generator: numpy.random.default_rng",
+          "url": "https://numpy.org/doc/stable/reference/random/generator.html#numpy.random.default_rng"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This code is meant to simulate rolls of a six-sided die. Which values can appear in `rolls`?",
+      "code": {
+        "lang": "python",
+        "source": "import numpy as np\n\nrng = np.random.default_rng(0)\nrolls = rng.integers(1, 6, size=10_000)"
+      },
+      "options": ["0 through 6", "1 through 6", "1 through 5", "0 through 5"],
+      "correct": [2],
+      "explanation": "**`Generator.integers(low, high)`** draws from `low` (inclusive) to `high` (**exclusive**), like `range`, so this die never rolls a 6. Write `rng.integers(1, 7)` or pass `endpoint=True` to include `high`. The tempting answer comes from Python's `random.randint(1, 6)`, which includes both ends.",
+      "difficulty": "medium",
+      "tags": ["random"],
+      "references": [
+        {
+          "title": "numpy.random.Generator.integers",
+          "url": "https://numpy.org/doc/stable/reference/random/generated/numpy.random.Generator.integers.html"
+        }
+      ]
+    }
+  ]
+}

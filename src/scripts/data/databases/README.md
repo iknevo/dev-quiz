@@ -96,3 +96,13 @@ Track `databases` · "Databases" · icon `database` · color `sw-7` · "SQL, Pos
 - `isolation` (8): read uncommitted, read committed, repeatable read, serializable; dirty reads, non-repeatable reads, phantoms, write skew, lost updates.
 - `locking` (6): row vs. table locks, `SELECT ... FOR UPDATE`, deadlocks, optimistic vs. pessimistic concurrency control.
 - `distributed` (4): two-phase commit, sagas, idempotency.
+
+## Attribution and provenance
+
+The questions were written with AI assistance for DevQuiz, against the official docs, and are all original: no question bank was adapted. A separate agent then fact-checked each file:
+
+- ran every query, isolation anomaly, lock wait, deadlock and `EXPLAIN` plan against PostgreSQL 18 (keeping only answers that also hold on 17), with two concurrent sessions for the concurrency questions
+- ran every MongoDB snippet, `explain()` plan, index and `$jsonSchema` check against a MongoDB 8.2 replica set, and every `redis-cli` session against Redis 7.4
+- re-derived each normal-form verdict from its functional dependencies
+
+A maintainer reviewed a sample. PostgreSQL links point at the version 17 docs and MongoDB links at the 8.0 docs, because the unversioned pages already serve newer releases. The MongoDB docs are CC BY-NC-SA, so they supplied facts only.

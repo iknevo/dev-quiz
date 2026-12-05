@@ -1,0 +1,975 @@
+{
+  "version": 1,
+  "category": "data-viz",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "You want to show how daily active users changed over the last 18 months. Which chart fits best?",
+      "options": [
+        "A line chart with the date on the x-axis",
+        "A histogram of the daily user counts",
+        "A pie chart with one slice per month",
+        "A box plot of the daily user counts"
+      ],
+      "correct": [0],
+      "explanation": "When one variable changes as a function of **time**, a line chart is the usual choice: the x-axis keeps the dates in order and the connecting line lets the eye follow the trend. A histogram or a box plot of the same counts throws away the order, so they show how often each level occurred but not whether usage went up or down. A pie chart shows parts of a whole, and months aren't shares of anything here.",
+      "difficulty": "easy",
+      "tags": ["chart-choice"],
+      "references": [
+        {
+          "title": "Visualizing statistical relationships: Emphasizing continuity with line plots",
+          "url": "https://seaborn.pydata.org/tutorial/relational.html#emphasizing-continuity-with-line-plots"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You have 5,000 API response times and want to see the shape of their distribution: is it skewed, and does it have more than one peak? Which chart answers that?",
+      "options": [
+        "A bar chart of the mean response time with an error bar",
+        "A histogram of the response times",
+        "A line chart of the response times in the order the requests arrived",
+        "A pie chart of the share of requests per endpoint"
+      ],
+      "correct": [1],
+      "explanation": "A **histogram** bins the values and draws how many fall in each bin, so skew, long tails and several peaks are visible at a glance. A bar of the mean with an error bar reduces the whole distribution to two numbers, which can't show bimodality. A line in arrival order shows the values over time, which is a different question, and the pie chart doesn't show response times at all.",
+      "difficulty": "easy",
+      "tags": ["chart-choice"],
+      "references": [
+        {
+          "title": "Visualizing distributions of data: Plotting univariate histograms",
+          "url": "https://seaborn.pydata.org/tutorial/distributions.html#plotting-univariate-histograms"
+        },
+        {
+          "title": "Histogram",
+          "url": "https://en.wikipedia.org/wiki/Histogram"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "You need to compare delivery times across 12 warehouses, with thousands of orders each, and readers should see how widely each warehouse's times vary, not only its typical value. Which charts suit this? Select all that apply.",
+      "options": [
+        "Side-by-side box plots, one per warehouse",
+        "A bar chart of each warehouse's mean delivery time",
+        "Side-by-side violin plots, one per warehouse",
+        "A line chart connecting the 12 warehouse means in alphabetical order",
+        "One pie chart per warehouse, sliced by delivery-time range"
+      ],
+      "correct": [0, 2],
+      "explanation": "With many observations per group, **box plots** (quartiles, whiskers and outliers) and **violin plots** (a density shape per group) summarize each distribution compactly and line the groups up for comparison. A bar chart of means shows only the central value, so two warehouses with the same mean but very different spread look identical. Connecting warehouses with a line implies an order or continuity that alphabetical names don't have, and twelve pies can't be compared accurately.",
+      "difficulty": "medium",
+      "tags": ["chart-choice"],
+      "references": [
+        {
+          "title": "Visualizing categorical data: Comparing distributions",
+          "url": "https://seaborn.pydata.org/tutorial/categorical.html#comparing-distributions"
+        },
+        {
+          "title": "Visualizing categorical data: Bar plots",
+          "url": "https://seaborn.pydata.org/tutorial/categorical.html#bar-plots"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In which of these situations is a pie chart a reasonable choice?",
+      "options": [
+        "Comparing the market shares of 12 browsers, several of which lie between 5% and 8%",
+        "Showing how each region's share of revenue changed over eight quarters, with one pie per quarter",
+        "Showing that about half of this month's sign-ups came from mobile, against all other sources combined",
+        "Showing the percentage of respondents who picked each feature in a survey that allowed several picks"
+      ],
+      "correct": [2],
+      "explanation": "A pie works when the question is **one part against the whole** and there are only a few slices; judging that a slice is about a half or a quarter of a circle is easy. Many similar slices are hard to rank because people compare angles less accurately than lengths, and comparing slices across several pies is harder still, so a bar chart or a line chart wins there. Multi-select survey percentages add up to more than 100%, so they aren't parts of a whole at all.",
+      "difficulty": "medium",
+      "tags": ["chart-choice"],
+      "references": [
+        {
+          "title": "Pie chart: Use and effectiveness",
+          "url": "https://en.wikipedia.org/wiki/Pie_chart#Use_and_effectiveness"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Order totals can't be negative, and many orders are just above $0. Why does this KDE curve show density below $0?",
+      "code": {
+        "lang": "python",
+        "source": "import seaborn as sns\n\n# orders[\"amount\"]: order totals in dollars, never negative,\n# with many small orders just above 0\nax = sns.kdeplot(data=orders, x=\"amount\")"
+      },
+      "options": [
+        "Some orders in the data must have negative totals, such as refunds or chargebacks",
+        "kdeplot centers the data on its mean before smoothing, which shifts the curve left",
+        "The default bin width is too wide, so the first bin starts below zero",
+        "KDE assumes a smooth, unbounded distribution, so kernels on small values spill below 0"
+      ],
+      "correct": [3],
+      "explanation": "A **kernel density estimate** places a smooth kernel on every observation and adds them up, which assumes the true distribution is smooth and unbounded. Kernels on values near a natural bound leak past it, so the curve claims some orders are negative. A KDE has a bandwidth rather than bins (bins belong to histograms); in seaborn 0.13 you can end the curve at the most extreme observations with `cut=0` or at the bound with `clip=(0, None)`, or use a histogram or ECDF for bounded data.",
+      "difficulty": "hard",
+      "tags": ["chart-choice", "seaborn"],
+      "references": [
+        {
+          "title": "Visualizing distributions of data: Kernel density estimation pitfalls",
+          "url": "https://seaborn.pydata.org/tutorial/distributions.html#kernel-density-estimation-pitfalls"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the main advantage of an ECDF plot over a histogram when you compare two distributions?",
+      "options": [
+        "It plots each observation directly, with no bin size or smoothing to choose",
+        "It shows the peaks of each distribution more clearly than a histogram does",
+        "It smooths the data with a kernel, which hides the noise of small samples",
+        "It shows counts on the y-axis, so you can read off the size of each group"
+      ],
+      "correct": [0],
+      "explanation": "An **ECDF** (empirical cumulative distribution function) rises through every data point, with the height giving the proportion of observations at or below each value. Because nothing is binned or smoothed, there is no bin width or bandwidth that could hide or invent features, and curves for different groups compare directly. The trade-off is that peaks and bimodality are less intuitive to read from a cumulative curve than from a histogram. Kernel smoothing is what a KDE does.",
+      "difficulty": "medium",
+      "tags": ["chart-choice", "seaborn"],
+      "references": [
+        {
+          "title": "Visualizing distributions of data: Empirical cumulative distributions",
+          "url": "https://seaborn.pydata.org/tutorial/distributions.html#empirical-cumulative-distributions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Compared with drawing the three species' histograms on top of each other, what does this stacked version make harder to read?",
+      "code": {
+        "lang": "python",
+        "source": "import seaborn as sns\n\nsns.histplot(data=penguins, x=\"flipper_length_mm\", hue=\"species\", multiple=\"stack\")"
+      },
+      "options": [
+        "The distribution of flipper lengths for all the penguins combined",
+        "The shape and peak of the species stacked above the bottom one",
+        "How many penguins, across all species, fall into the tallest bin",
+        "The full range of flipper lengths covered by the whole dataset"
+      ],
+      "correct": [1],
+      "explanation": "**Stacking** puts each group's bars on top of the previous group's, so the outline of the stack is exactly the histogram of all penguins and the part-to-whole split per bin is easy to see. The price is that only the bottom group sits on a common baseline: the others float on varying offsets, so their own shape and mode are hard to judge. Layered (`multiple=\"layer\"`) or dodged bars, or one facet per species, keep each group readable.",
+      "difficulty": "hard",
+      "tags": ["chart-choice", "seaborn"],
+      "references": [
+        {
+          "title": "Visualizing distributions of data: Conditioning on other variables",
+          "url": "https://seaborn.pydata.org/tutorial/distributions.html#conditioning-on-other-variables"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A scatter plot of 500,000 sessions (duration against pages viewed) is one solid blob, so you can't tell where most points are. Which changes help? Select all that apply.",
+      "options": [
+        "Replace it with a hexagonal binning plot or a 2D histogram that colors cells by count",
+        "Connect the points with a line in the order the sessions occurred",
+        "Use smaller markers with a low alpha, so dense areas build up darker",
+        "Color each point by its row number with the jet colormap",
+        "Make the markers larger so each session is easier to see"
+      ],
+      "correct": [0, 2],
+      "explanation": "This is **overplotting**: once markers overlap, a region with 10 points looks the same as one with 10,000. Binning in 2D (`ax.hexbin`, or `sns.histplot` with both x and y) turns density into color, and small, translucent markers let darkness accumulate where points pile up. Larger markers make the overlap worse, and coloring by row number or connecting points in time order adds patterns that have nothing to do with the relationship being studied.",
+      "difficulty": "medium",
+      "tags": ["chart-choice", "matplotlib"],
+      "references": [
+        {
+          "title": "matplotlib.axes.Axes.hexbin",
+          "url": "https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.hexbin.html"
+        },
+        {
+          "title": "Visualizing distributions of data: Visualizing bivariate distributions",
+          "url": "https://seaborn.pydata.org/tutorial/distributions.html#visualizing-bivariate-distributions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Cleveland and McGill's graphical perception experiments ranked how accurately people judge quantities from different encodings. Which of these do readers compare most accurately?",
+      "options": [
+        "The angles of the slices in a single pie chart",
+        "The areas of circles of different sizes in a bubble chart",
+        "The lengths of bars that share a common baseline",
+        "The color saturation of cells in a heatmap"
+      ],
+      "correct": [2],
+      "explanation": "Their ranking puts **position along a common scale** first, ahead of length and angle, with area and then color saturation lower still. Bars on a shared baseline are read by position along one scale, which is why a sorted bar chart or dot plot is the standard choice for comparing values. Their experiments found angle judgments (pie slices) less accurate than judgments of position or length, and the areas of circles and shades of color are judged even more loosely.",
+      "difficulty": "medium",
+      "tags": ["encoding", "chart-choice"],
+      "references": [
+        {
+          "title": "Data and information visualization: Characteristics of effective graphical displays",
+          "url": "https://en.wikipedia.org/wiki/Data_and_information_visualization#Characteristics_of_effective_graphical_displays"
+        },
+        {
+          "title": "Pie chart: Use and effectiveness",
+          "url": "https://en.wikipedia.org/wiki/Pie_chart#Use_and_effectiveness"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In this bubble chart, marker area should be proportional to each city's population. Does `s=population * 20` do that?",
+      "code": {
+        "lang": "python",
+        "source": "import matplotlib.pyplot as plt\n\nfig, ax = plt.subplots()\n# population: one value per city, in millions\nax.scatter(gdp_per_capita, life_expectancy, s=population * 20)"
+      },
+      "options": [
+        "No: s is the marker diameter, so area grows with the square of population",
+        "No: s is in y-axis data units, so marker sizes change when the limits change",
+        "Yes, but only because Matplotlib rescales s so the largest marker has a fixed size",
+        "Yes: s is the marker area in points squared, so scaling s linearly scales the area"
+      ],
+      "correct": [3],
+      "explanation": "In `Axes.scatter`, **`s` is the marker size in points squared**, which is an area. Making `s` proportional to the value therefore makes the area proportional, which is what readers perceive. Passing the value squared, or treating `s` as a diameter, would exaggerate the big cities. Matplotlib doesn't rescale `s` and it's independent of the axis limits; it's seaborn's `size` semantic that normalizes values into a range of marker sizes.",
+      "difficulty": "hard",
+      "tags": ["encoding", "matplotlib"],
+      "references": [
+        {
+          "title": "matplotlib.axes.Axes.scatter",
+          "url": "https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.scatter.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An infographic shows that revenue doubled by drawing the second coin icon twice as wide and twice as tall as the first. How much bigger does the second coin look to most readers?",
+      "options": [
+        "About four times as big, because readers judge the icon's area",
+        "Exactly twice as big, because each side doubled",
+        "About eight times as big, because readers judge the icon's volume",
+        "About 1.4 times as big, because readers judge the diagonal"
+      ],
+      "correct": [0],
+      "explanation": "Readers perceive the **area** of a picture, not just its height. Scaling both width and height by 2 multiplies the area by 4, so a doubling looks like a quadrupling. To show a doubling honestly, scale only one dimension (as a bar does) or repeat the icon. Volume comes into play when a drawing suggests three dimensions, which makes the distortion worse still.",
+      "difficulty": "easy",
+      "tags": ["encoding", "honesty"],
+      "references": [
+        {
+          "title": "Misleading graph: Improper scaling of pictograms",
+          "url": "https://en.wikipedia.org/wiki/Misleading_graph#Improper_scaling_of_pictograms"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a scatter plot of 2,000 customers, readers must spot the ones who churned as fast as possible. Which encoding makes them stand out best?",
+      "options": [
+        "Triangles for churned customers and circles for the rest, all in one color",
+        "A distinct hue for churned customers, with everyone else in one color",
+        "A text label next to each churned customer's point",
+        "Drawing churned customers last, so they sit on top of the others"
+      ],
+      "correct": [1],
+      "explanation": "Color difference is a **preattentive** feature: the different hue \"pops out\" before the reader searches point by point. The eye is much less sensitive to shape than to color, so triangles among circles of the same color take noticeably longer to find, especially in a dense cloud. Labels at this density pile up into clutter, and drawing order alone changes nothing a reader can see when the markers look the same.",
+      "difficulty": "easy",
+      "tags": ["encoding", "color"],
+      "references": [
+        {
+          "title": "Choosing color palettes: Vary hue to distinguish categories",
+          "url": "https://seaborn.pydata.org/tutorial/color_palettes.html#vary-hue-to-distinguish-categories"
+        },
+        {
+          "title": "Visualizing statistical relationships: Relating variables with scatter plots",
+          "url": "https://seaborn.pydata.org/tutorial/relational.html#relating-variables-with-scatter-plots"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A line chart shows monthly sales for 15 product lines in 15 colors, and it reads as a tangle. What is the usual fix?",
+      "options": [
+        "A bigger legend, so each of the 15 colors is easier to match to its line",
+        "A stacked area chart, so the 15 series no longer cross each other",
+        "A grid of small charts, one per product, all with the same axes",
+        "A second y-axis for the smaller products, so their lines move up"
+      ],
+      "correct": [2],
+      "explanation": "**Small multiples** draw the same chart once per subset, and shared axes make the panels directly comparable: the eye compares shapes and levels across panels instead of untangling crossing lines. In seaborn, `relplot(..., col=\"product\", col_wrap=5)` builds this on a `FacetGrid`, which shares x and y by default. A bigger legend doesn't reduce the crossings, stacking leaves only the bottom series on a flat baseline, and a second axis makes lines comparable only by an arbitrary choice of scale.",
+      "difficulty": "medium",
+      "tags": ["encoding", "seaborn"],
+      "references": [
+        {
+          "title": "Building structured multi-plot grids: Conditional small multiples",
+          "url": "https://seaborn.pydata.org/tutorial/axis_grids.html#conditional-small-multiples"
+        },
+        {
+          "title": "seaborn.FacetGrid",
+          "url": "https://seaborn.pydata.org/generated/seaborn.FacetGrid.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Revenue was 98 in Q1 and 102 in Q2. With these y-limits, how many times as tall as Q1's bar does Q2's bar look?",
+      "code": {
+        "lang": "python",
+        "source": "import matplotlib.pyplot as plt\n\nfig, ax = plt.subplots()\nax.bar([\"Q1\", \"Q2\"], [98, 102])\nax.set_ylim(95, 103)"
+      },
+      "options": [
+        "About 1.04 times as tall",
+        "Exactly 2 times as tall",
+        "About 1.4 times as tall",
+        "About 2.3 times as tall"
+      ],
+      "correct": [3],
+      "explanation": "A bar encodes its value by **length from the baseline**, so the baseline must be zero. Here the visible bars start at 95: Q1 shows 3 units and Q2 shows 7, so Q2 looks 7 / 3 ≈ 2.3 times as tall for a real increase of about 4%. Matplotlib's autoscaling includes 0 for bars by default; `set_ylim(95, 103)` is what truncates the axis. If the small difference is the story, show it with a dot plot or a line chart, or plot the change itself.",
+      "difficulty": "medium",
+      "tags": ["honesty", "matplotlib"],
+      "references": [
+        {
+          "title": "Misleading graph: Truncated graph",
+          "url": "https://en.wikipedia.org/wiki/Misleading_graph#Truncated_graph"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In this chart the two lines cross in March. What does the crossing tell you?",
+      "code": {
+        "lang": "python",
+        "source": "fig, ax = plt.subplots()\nax.plot(months, revenue, label=\"Revenue ($k)\")\nax2 = ax.twinx()\nax2.plot(months, signups, color=\"C1\", label=\"Sign-ups\")"
+      },
+      "options": [
+        "Nothing: each y-axis scales on its own, so the crossing point depends on the two ranges",
+        "Sign-ups overtook revenue in March, since the orange line is now above the blue one",
+        "Both series grew at the same percentage rate in March, where their slopes match",
+        "Revenue per sign-up hit its lowest point in March, where the two lines meet"
+      ],
+      "correct": [0],
+      "explanation": "`twinx` creates a second Axes with an **independent y-axis**, and each axis picks its own limits from its own data. Change either range and the lines move relative to each other, so crossings, apparent correlation and which line looks steeper are artifacts of the scales. The series also have different units, so \"overtaking\" means nothing. Two panels with a shared x-axis, or both series indexed to 100 at a common start, compare them honestly.",
+      "difficulty": "hard",
+      "tags": ["honesty", "matplotlib"],
+      "references": [
+        {
+          "title": "matplotlib.axes.Axes.twinx",
+          "url": "https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.twinx.html"
+        },
+        {
+          "title": "Secondary Axis",
+          "url": "https://matplotlib.org/stable/gallery/subplots_axes_and_figures/secondary_axis.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: on a log-scale y-axis, a series that grows by a constant 10% every month is drawn as a straight line.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "On a **log scale**, equal vertical distances mean equal ratios, so steady percentage growth (multiplying by 1.1 each month) becomes a straight line. That makes log axes good for comparing growth rates or values that span several orders of magnitude. It also makes them easy to misread: an unlabeled log axis can make exponential growth look linear and very different values look close, so label it clearly.",
+      "difficulty": "easy",
+      "tags": ["honesty"],
+      "references": [
+        {
+          "title": "Misleading graph: Confusing use of logarithmic scaling",
+          "url": "https://en.wikipedia.org/wiki/Misleading_graph#Confusing_use_of_logarithmic_scaling"
+        },
+        {
+          "title": "Axis scales",
+          "url": "https://matplotlib.org/stable/users/explain/axes/axes_scales.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these can make a chart look more dramatic without altering any of the numbers it shows? Select all that apply.",
+      "options": [
+        "Lowering the y-axis maximum of a line chart so the line fills the height",
+        "Sorting the bars of a bar chart from largest to smallest",
+        "Making the plot narrower and taller",
+        "Leaving out the quarters that don't fit the story",
+        "Printing each bar's exact value above it"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "The perceived steepness of a line depends on the **axis range and the aspect ratio**, not only the data: a lower maximum or a narrower, taller plot makes the same change look steeper. Dropping inconvenient periods (**cherry-picking**) changes the impression too, since the reader can't judge what isn't shown. Sorting bars and labeling values make comparisons easier without distorting anything.",
+      "difficulty": "hard",
+      "tags": ["honesty"],
+      "references": [
+        {
+          "title": "Misleading graph: Axis changes",
+          "url": "https://en.wikipedia.org/wiki/Misleading_graph#Axis_changes"
+        },
+        {
+          "title": "Misleading graph: Omitting data",
+          "url": "https://en.wikipedia.org/wiki/Misleading_graph#Omitting_data"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A 3D pie chart is tilted back toward the viewer. Two slices have exactly the same share, one at the front and one at the back. How do they look?",
+      "options": [
+        "The back slice looks bigger, because it shows more of its top surface",
+        "The front slice looks bigger, because perspective enlarges what is nearer",
+        "They look the same, because the slice angles don't change",
+        "They look the same, because only the side walls are distorted"
+      ],
+      "correct": [1],
+      "explanation": "Tilting a pie applies **perspective**: the near side of the ellipse is stretched and the far side compressed, and the front slices also show their side walls. Equal shares therefore look unequal, with the front slice looking larger. The third dimension adds no data, so a flat chart (or better, a bar chart) is the honest choice.",
+      "difficulty": "easy",
+      "tags": ["honesty", "chart-choice"],
+      "references": [
+        {
+          "title": "Misleading graph: 3D pie chart slice perspective",
+          "url": "https://en.wikipedia.org/wiki/Misleading_graph#3D_pie_chart_slice_perspective"
+        },
+        {
+          "title": "Pie chart: 3D pie chart and perspective pie cake",
+          "url": "https://en.wikipedia.org/wiki/Pie_chart#3D_pie_chart_and_perspective_pie_cake"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A map shows each region's temperature anomaly, from −3 °C to +3 °C compared with the long-term average. Which kind of colormap fits?",
+      "options": [
+        "A sequential colormap such as viridis, light to dark",
+        "A qualitative colormap such as tab10, one hue per region",
+        "A diverging colormap whose neutral middle color sits at 0",
+        "A rainbow colormap such as jet, for the widest range of hues"
+      ],
+      "correct": [2],
+      "explanation": "A **diverging** colormap runs from one hue through a light neutral color to another, so it suits data that deviates in both directions from a meaningful midpoint, such as zero. A sequential map would make −3 look merely like \"low\" rather than the opposite of +3. Qualitative palettes are for unordered categories, and rainbow maps have uneven lightness that invents boundaries.",
+      "difficulty": "easy",
+      "tags": ["color"],
+      "references": [
+        {
+          "title": "Choosing Colormaps in Matplotlib: Classes of colormaps",
+          "url": "https://matplotlib.org/stable/users/explain/colors/colormaps.html#classes-of-colormaps"
+        },
+        {
+          "title": "Choosing color palettes: Diverging color palettes",
+          "url": "https://seaborn.pydata.org/tutorial/color_palettes.html#diverging-color-palettes"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a sequential palette such as Blues is a good choice for coloring five unordered product categories in a bar chart.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "A sequential palette varies mainly in **luminance**, which readers read as an order (light means less, dark means more), so it would suggest a ranking the categories don't have and make the lightest bars look less important. Unordered categories call for a **qualitative** palette, whose colors differ mainly in hue, such as seaborn's default or tab10.",
+      "difficulty": "easy",
+      "tags": ["color"],
+      "references": [
+        {
+          "title": "Choosing color palettes: Qualitative color palettes",
+          "url": "https://seaborn.pydata.org/tutorial/color_palettes.html#qualitative-color-palettes"
+        },
+        {
+          "title": "Choosing color palettes: Vary luminance to represent numbers",
+          "url": "https://seaborn.pydata.org/tutorial/color_palettes.html#vary-luminance-to-represent-numbers"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does Matplotlib's colormap guide call jet a poor choice for a heatmap of continuous values?",
+      "options": [
+        "It has too few distinct colors, so neighboring values merge into a single color",
+        "It is a diverging map, so it implies a meaningful midpoint the data may not have",
+        "It was removed in Matplotlib 3, so the plot silently falls back to viridis",
+        "Its lightness rises and falls, so viewers see bands and edges that aren't in the data"
+      ],
+      "correct": [3],
+      "explanation": "People read changes in **lightness** as changes in value much better than changes in hue. Jet's lightness goes up and down across the map, so its bright yellow and cyan bands look like sharp features, and in grayscale distant values turn into the same gray. Perceptually uniform maps like viridis increase lightness steadily. Jet is still available in Matplotlib 3; it simply stopped being the default in 2.0.",
+      "difficulty": "medium",
+      "tags": ["color"],
+      "references": [
+        {
+          "title": "Choosing Colormaps in Matplotlib: Miscellaneous",
+          "url": "https://matplotlib.org/stable/users/explain/colors/colormaps.html#miscellaneous"
+        },
+        {
+          "title": "Choosing Colormaps in Matplotlib: Grayscale conversion",
+          "url": "https://matplotlib.org/stable/users/explain/colors/colormaps.html#grayscale-conversion"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which practices make a chart readable for people with the most common color vision deficiency? Select all that apply.",
+      "options": [
+        "Avoiding a difference that is shown only as red versus green",
+        "Choosing a colormap with steadily increasing lightness, such as viridis or cividis",
+        "Using jet, because its many hues keep every value distinct",
+        "Varying marker shape or line style as well as color",
+        "Raising the saturation of the red and the green so they are easier to tell apart"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "The most common deficiency confuses **red and green**, so a difference carried only by that pair can vanish, however saturated the colors are. Lightness differences survive, which is why maps with monotonically increasing lightness (viridis, cividis) stay readable, and also print well in grayscale. Redundant encoding with shape or line style helps too. Jet relies on hue changes, including red and green, and its lightness isn't monotonic.",
+      "difficulty": "medium",
+      "tags": ["color"],
+      "references": [
+        {
+          "title": "Choosing Colormaps in Matplotlib: Color vision deficiencies",
+          "url": "https://matplotlib.org/stable/users/explain/colors/colormaps.html#color-vision-deficiencies"
+        },
+        {
+          "title": "Choosing color palettes: Vary hue to distinguish categories",
+          "url": "https://seaborn.pydata.org/tutorial/color_palettes.html#vary-hue-to-distinguish-categories"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`change` ranges from −2 to 10. In the resulting image, which data value gets the colormap's neutral white middle?",
+      "code": {
+        "lang": "python",
+        "source": "import matplotlib.pyplot as plt\n\n# change: a 2D array of year-over-year change, from -2 to 10\nfig, ax = plt.subplots()\nim = ax.imshow(change, cmap=\"RdBu_r\")\nfig.colorbar(im)"
+      },
+      "options": [
+        "4, the midpoint of the data range",
+        "0, because diverging colormaps always center on zero",
+        "5, the midpoint between 0 and the maximum",
+        "The mean of all the values in change"
+      ],
+      "correct": [0],
+      "explanation": "By default `imshow` uses a linear **Normalize** from the data's minimum to its maximum, so −2 maps to the bottom of the colormap, 10 to the top, and the white center lands at (−2 + 10) / 2 = 4. Values between 0 and 4 are drawn blue, as if they were decreases. Pass `norm=TwoSlopeNorm(vcenter=0)` (or `CenteredNorm()`) so zero gets the neutral color whatever the range.",
+      "difficulty": "hard",
+      "tags": ["color", "matplotlib"],
+      "references": [
+        {
+          "title": "Colormap normalization: TwoSlopeNorm",
+          "url": "https://matplotlib.org/stable/users/explain/colors/colormapnorms.html#twoslopenorm-different-mapping-on-either-side-of-a-center"
+        },
+        {
+          "title": "Colormap normalization: Centered",
+          "url": "https://matplotlib.org/stable/users/explain/colors/colormapnorms.html#centered"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Matplotlib, what is an **Axes**?",
+      "options": [
+        "The pair of x and y axis lines around a plot, which is why the name is plural",
+        "One plotting region inside a Figure, with its own limits, title and x and y Axis",
+        "The whole window or image file that holds every subplot and title",
+        "A layout grid object that decides where each subplot sits inside a Figure"
+      ],
+      "correct": [1],
+      "explanation": "The **Figure** is the whole canvas; an **Axes** is one plotting area inside it, and most plotting and labeling methods (`plot`, `set_title`, `set_xlabel`) live on it. Each Axes contains two `Axis` objects, which handle the ticks and limits of x and y, so the plural-looking name doesn't mean \"two axes\". A Figure can hold many Axes; layout grids are `GridSpec`'s job.",
+      "difficulty": "easy",
+      "tags": ["matplotlib"],
+      "references": [
+        {
+          "title": "Quick start guide: Axes",
+          "url": "https://matplotlib.org/stable/users/explain/quick_start.html#axes"
+        },
+        {
+          "title": "Quick start guide: Figure",
+          "url": "https://matplotlib.org/stable/users/explain/quick_start.html#figure"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `axs` are true? Select all that apply.",
+      "code": {
+        "lang": "python",
+        "source": "import matplotlib.pyplot as plt\n\nfig, axs = plt.subplots(nrows=1, ncols=3)"
+      },
+      "options": [
+        "axs is a one-dimensional NumPy array holding three Axes",
+        "axs[2] is the right-most Axes",
+        "axs[0, 2] is the right-most Axes",
+        "With squeeze=False, axs would be a 2D array of shape (1, 3)",
+        "axs is a single Axes that contains three plotting regions"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "`plt.subplots` returns an array of Axes and, with the default **`squeeze=True`**, drops dimensions of length 1: a 1×3 grid becomes a 1D array of shape `(3,)`, so `axs[2]` works and `axs[0, 2]` raises an IndexError. A single subplot comes back as a bare Axes rather than an array. Pass `squeeze=False` when code must always index `axs[row, col]`.",
+      "difficulty": "medium",
+      "tags": ["matplotlib"],
+      "references": [
+        {
+          "title": "matplotlib.pyplot.subplots",
+          "url": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.subplots.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Where does the title \"Revenue\" appear?",
+      "code": {
+        "lang": "python",
+        "source": "import matplotlib.pyplot as plt\n\nfig, (ax1, ax2) = plt.subplots(1, 2)\nax1.plot([1, 2, 3], [3, 1, 2])\nplt.title(\"Revenue\")"
+      },
+      "options": [
+        "On ax1, because plotting on an Axes makes it the current Axes for pyplot",
+        "Above both Axes, as a single title for the whole figure",
+        "On ax2, because pyplot acts on the current Axes, the last one created",
+        "On both Axes, because plt.title applies to every subplot in the figure"
+      ],
+      "correct": [2],
+      "explanation": "The **implicit pyplot interface** keeps track of a current Figure and a current Axes (`plt.gca()`), and functions like `plt.title` act on it. `plt.subplots` leaves the last Axes it created, `ax2`, as current, and calling a method such as `ax1.plot` doesn't change that. Mixing the two styles invites exactly this bug; with the explicit interface you write `ax1.set_title(\"Revenue\")`, and `fig.suptitle` is the figure-wide title.",
+      "difficulty": "hard",
+      "tags": ["matplotlib"],
+      "references": [
+        {
+          "title": "Matplotlib Application Interfaces (APIs): The implicit pyplot interface",
+          "url": "https://matplotlib.org/stable/users/explain/figure/api_interfaces.html#the-implicit-pyplot-interface"
+        },
+        {
+          "title": "matplotlib.pyplot.gca",
+          "url": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.gca.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Matplotlib's documentation suggests the explicit, object-oriented style (calling methods on Figure and Axes objects) for complicated plots and reusable functions, and the pyplot style for quick interactive work.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "Matplotlib has two **coding styles**: create Figures and Axes explicitly and call their methods, or let pyplot track a current Figure and Axes for you. The quick start guide recommends the explicit (OO) style for complicated plots and for functions and scripts that are part of a larger project, because nothing depends on hidden state, while noting that pyplot is convenient for quick interactive work.",
+      "difficulty": "easy",
+      "tags": ["matplotlib"],
+      "references": [
+        {
+          "title": "Quick start guide: Coding styles",
+          "url": "https://matplotlib.org/stable/users/explain/quick_start.html#coding-styles"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How many pixels wide and tall is chart.png?",
+      "code": {
+        "lang": "python",
+        "source": "import matplotlib.pyplot as plt\n\nfig, ax = plt.subplots(figsize=(6, 4))\nax.plot([1, 2, 3])\nfig.savefig(\"chart.png\", dpi=150)"
+      },
+      "options": [
+        "600 by 400 pixels",
+        "1500 by 1000 pixels",
+        "It depends on the DPI of the screen where the script runs",
+        "900 by 600 pixels"
+      ],
+      "correct": [3],
+      "explanation": "`figsize` is in **inches**, and the `dpi` passed to `savefig` sets how many pixels each inch gets, so the image is 6 × 150 by 4 × 150 = 900 × 600 pixels. Without `dpi`, `savefig` uses the figure's own dpi (100 by default), which would give 600 × 400. The screen plays no part when saving a raster file, and vector formats like SVG or PDF have no fixed pixel size at all.",
+      "difficulty": "medium",
+      "tags": ["matplotlib"],
+      "references": [
+        {
+          "title": "matplotlib.pyplot.savefig",
+          "url": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.savefig.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a 2×2 grid of subplots, the x-axis labels of the top row overlap the titles of the bottom row. Which change fixes this?",
+      "options": [
+        "Create the figure with plt.subplots(2, 2, layout=\"constrained\")",
+        "Save the figure with bbox_inches=\"tight\"",
+        "Make every font smaller with plt.rcParams[\"font.size\"] = 6",
+        "Call ax.set_aspect(\"equal\") on each subplot"
+      ],
+      "correct": [0],
+      "explanation": "**Constrained layout** measures tick labels, axis labels, titles, legends and colorbars and resizes the subplots so these decorations don't overlap, while keeping the grid you asked for. `bbox_inches=\"tight\"` only crops the saved image around what is drawn; it doesn't move subplots apart, so the overlap stays. Shrinking fonts trades one problem for another, and an equal aspect ratio changes the data scaling, not the spacing.",
+      "difficulty": "medium",
+      "tags": ["matplotlib"],
+      "references": [
+        {
+          "title": "Constrained layout guide",
+          "url": "https://matplotlib.org/stable/users/explain/axes/constrainedlayout_guide.html"
+        },
+        {
+          "title": "matplotlib.pyplot.savefig",
+          "url": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.savefig.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why doesn't this °F axis have the problems of a second y-axis made with `twinx`?",
+      "code": {
+        "lang": "python",
+        "source": "import matplotlib.pyplot as plt\n\n\ndef c_to_f(c):\n    return c * 9 / 5 + 32\n\n\ndef f_to_c(f):\n    return (f - 32) * 5 / 9\n\n\nfig, ax = plt.subplots()\nax.plot(days, temps_c)\nax.set_ylabel(\"°C\")\nsec = ax.secondary_yaxis(\"right\", functions=(c_to_f, f_to_c))\nsec.set_ylabel(\"°F\")"
+      },
+      "options": [
+        "It plots a second, converted copy of temps_c, so readers can compare the two lines side by side",
+        "Its ticks come from the left axis via the conversion functions, so both sides show the same values",
+        "secondary_yaxis forces both axes to start at zero, which keeps the two scales consistent with each other",
+        "It autoscales independently, so the °F range always fits the data as tightly as possible"
+      ],
+      "correct": [1],
+      "explanation": "A **secondary axis** is a relabeling of the same Axes: you give a forward and an inverse function, and its ticks are derived from the parent's limits, so if the °C limits change, the °F scale follows. No second data series exists, so there's nothing to line up arbitrarily. `twinx` is the opposite case: a separate Axes with an independent y-axis for an unrelated quantity, where the relative position of the lines depends on two independent ranges.",
+      "difficulty": "hard",
+      "tags": ["matplotlib", "honesty"],
+      "references": [
+        {
+          "title": "Secondary Axis",
+          "url": "https://matplotlib.org/stable/gallery/subplots_axes_and_figures/secondary_axis.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In seaborn 0.13, what happens when this runs?",
+      "code": {
+        "lang": "python",
+        "source": "import matplotlib.pyplot as plt\nimport seaborn as sns\n\nfig, axs = plt.subplots(1, 2)\nsns.relplot(data=tips, x=\"total_bill\", y=\"tip\", ax=axs[0])"
+      },
+      "options": [
+        "The scatter plot is drawn in axs[0], and axs[1] is left empty for another plot",
+        "relplot raises a TypeError, because ax is not a parameter it accepts at all",
+        "seaborn warns that relplot ignores ax and opens a new figure; axs[0] stays empty",
+        "relplot draws in axs[0] and resizes the figure to make room for facets"
+      ],
+      "correct": [2],
+      "explanation": "`relplot` is a **figure-level** function: it creates and owns its own figure through a `FacetGrid`, so it can't draw onto an existing Axes. In seaborn 0.13 it warns that it doesn't accept `ax` and suggests `scatterplot`, then makes a new figure, so you end up with two figures. The **axes-level** `sns.scatterplot(..., ax=axs[0])` is the right call for placing a plot in your own subplot grid.",
+      "difficulty": "medium",
+      "tags": ["seaborn", "matplotlib"],
+      "references": [
+        {
+          "title": "Overview of seaborn plotting functions: Figure-level functions own their figure",
+          "url": "https://seaborn.pydata.org/tutorial/function_overview.html#figure-level-functions-own-their-figure"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How tall is the Mon bar?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\nimport seaborn as sns\n\ndf = pd.DataFrame(\n    {\"day\": [\"Mon\", \"Mon\", \"Tue\", \"Tue\", \"Tue\"], \"sales\": [10, 30, 5, 5, 20]}\n)\nax = sns.barplot(data=df, x=\"day\", y=\"sales\")"
+      },
+      "options": [
+        "40, the sum of Monday's sales",
+        "30, the largest of Monday's sales",
+        "2, the number of Monday rows",
+        "20, the mean of Monday's sales"
+      ],
+      "correct": [3],
+      "explanation": "`sns.barplot` aggregates each category with an **estimator**, which is the mean by default, so Mon is (10 + 30) / 2 = 20 and Tue is 10. With several observations per category it also draws an error bar, by default a bootstrapped 95% confidence interval. For totals pass `estimator=\"sum\"`; to count rows, use `countplot`.",
+      "difficulty": "medium",
+      "tags": ["seaborn"],
+      "references": [
+        {
+          "title": "seaborn.barplot",
+          "url": "https://seaborn.pydata.org/generated/seaborn.barplot.html"
+        },
+        {
+          "title": "Visualizing categorical data: Bar plots",
+          "url": "https://seaborn.pydata.org/tutorial/categorical.html#bar-plots"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "seaborn's plotting functions work best with long-form (tidy) data. What does a long-form table look like?",
+      "options": [
+        "Each variable is a column and each observation is a row",
+        "Each group being compared gets its own column of values",
+        "Each row is a category and each column a time period, as in a pivot table",
+        "Each column holds the data for one subplot of the figure"
+      ],
+      "correct": [0],
+      "explanation": "In **long-form** data every variable (say month, region and sales) is one column, and every observation is one row. You then map columns to plot roles by name, as in `sns.lineplot(data=df, x=\"month\", y=\"sales\", hue=\"region\")`, and the same table works for any combination of `x`, `y`, `hue` or `col`. One column per group is wide-form, like a spreadsheet or pivot table; seaborn accepts it for simple plots, but `pd.melt` converts it to long form when you need full control.",
+      "difficulty": "easy",
+      "tags": ["seaborn"],
+      "references": [
+        {
+          "title": "Data structures accepted by seaborn: Long-form data",
+          "url": "https://seaborn.pydata.org/tutorial/data_structure.html#long-form-data"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `sns.lineplot` draw for this data?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\nimport seaborn as sns\n\ndf = pd.DataFrame({\"t\": [1, 1, 1, 2, 2, 2], \"y\": [1, 2, 6, 4, 4, 4]})\nax = sns.lineplot(data=df, x=\"t\", y=\"y\")"
+      },
+      "options": [
+        "A zigzag line through all six points, in row order",
+        "One line through the mean at each t (3, then 4), with a shaded 95% confidence band",
+        "Three separate lines, one for each row position within t",
+        "One line through the median at each t (2, then 4), with a shaded interquartile band"
+      ],
+      "correct": [1],
+      "explanation": "When several rows share an x value, `lineplot` **aggregates** them: by default `estimator=\"mean\"` and `errorbar=(\"ci\", 95)`, so it draws the mean at each `t` and a band for a bootstrapped 95% confidence interval. A zigzag through every row is what Matplotlib's `ax.plot` would draw. Pass `errorbar=None` to skip the band, `errorbar=\"sd\"` to show spread instead, or `units=` with `estimator=None` to draw one line per sampling unit.",
+      "difficulty": "medium",
+      "tags": ["seaborn"],
+      "references": [
+        {
+          "title": "Visualizing statistical relationships: Aggregation and representing uncertainty",
+          "url": "https://seaborn.pydata.org/tutorial/relational.html#aggregation-and-representing-uncertainty"
+        },
+        {
+          "title": "seaborn.lineplot",
+          "url": "https://seaborn.pydata.org/generated/seaborn.lineplot.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a seaborn 0.13 scatter plot, you map `hue=\"size\"`, where `size` is an integer column of party sizes from 1 to 6. What coloring do you get by default?",
+      "options": [
+        "Six distinct hues from the default qualitative palette, one per size",
+        "An error, because hue only accepts categorical or string columns",
+        "A sequential palette, since seaborn treats a numeric hue as continuous",
+        "A diverging palette centered on the mean party size of the data"
+      ],
+      "correct": [2],
+      "explanation": "seaborn picks the palette from the **type of the hue variable**: categorical values get the default qualitative palette, but if the values can be cast to float, it switches to a sequential palette and treats them as numbers. Here that encodes party size from light to dark, which suits an ordered quantity. If the sizes should read as separate groups, convert the column to strings or a categorical dtype, or pass a list of colors as `palette`.",
+      "difficulty": "hard",
+      "tags": ["seaborn", "color"],
+      "references": [
+        {
+          "title": "Visualizing statistical relationships: Relating variables with scatter plots",
+          "url": "https://seaborn.pydata.org/tutorial/relational.html#relating-variables-with-scatter-plots"
+        },
+        {
+          "title": "Choosing color palettes: Sequential color palettes",
+          "url": "https://seaborn.pydata.org/tutorial/color_palettes.html#sequential-color-palettes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`time` has two values, Lunch and Dinner. What is the size of the whole figure?",
+      "code": {
+        "lang": "python",
+        "source": "import seaborn as sns\n\ng = sns.displot(data=tips, x=\"total_bill\", col=\"time\", height=4, aspect=1.5)"
+      },
+      "options": [
+        "6 by 4 inches, shared between the two facets",
+        "4 by 6 inches, since aspect is height divided by width",
+        "12 by 8 inches: both height and width double for two facets",
+        "12 by 4 inches: each of the two facets is 6 by 4"
+      ],
+      "correct": [3],
+      "explanation": "Figure-level functions size the figure through their `FacetGrid`, and **`height` and `aspect` apply to each facet**, not to the whole figure. Each facet is 4 inches tall and 4 × 1.5 = 6 inches wide, and two columns give 12 by 4 inches. That differs from Matplotlib's `figsize`, which sets the size of the entire figure.",
+      "difficulty": "hard",
+      "tags": ["seaborn"],
+      "references": [
+        {
+          "title": "Overview of seaborn plotting functions: Specifying figure sizes",
+          "url": "https://seaborn.pydata.org/tutorial/function_overview.html#specifying-figure-sizes"
+        },
+        {
+          "title": "seaborn.FacetGrid",
+          "url": "https://seaborn.pydata.org/generated/seaborn.FacetGrid.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In this annotation, what does the `xy` argument set?",
+      "code": {
+        "lang": "python",
+        "source": "ax.plot(dates, signups)\nax.annotate(\n    \"Price cut\",\n    xy=(cut_date, signups_at_cut),\n    xytext=(label_date, 900),\n    arrowprops={\"arrowstyle\": \"->\"},\n)"
+      },
+      "options": [
+        "The data point being annotated, where the arrow points",
+        "The position of the text label, in data coordinates",
+        "The size of the text box around the label, in data units",
+        "The text position as a fraction of the Axes width and height"
+      ],
+      "correct": [0],
+      "explanation": "An annotation has two positions: **`xy` is the point being annotated** and `xytext` is where the text goes, both in data coordinates by default. With `arrowprops`, Matplotlib draws an arrow from the text to `xy`. Pointing at the exact event (\"Price cut\") lets the chart explain its own spike or dip instead of leaving the reader to guess.",
+      "difficulty": "easy",
+      "tags": ["storytelling", "matplotlib"],
+      "references": [
+        {
+          "title": "Annotations: Basic annotation",
+          "url": "https://matplotlib.org/stable/users/explain/text/annotations.html#basic-annotation"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which spines does `sns.despine()` remove with its default arguments?",
+      "code": {
+        "lang": "python",
+        "source": "import matplotlib.pyplot as plt\nimport seaborn as sns\n\nsns.set_theme(style=\"white\")\nfig, ax = plt.subplots()\nsns.lineplot(data=df, x=\"month\", y=\"revenue\", ax=ax)\nsns.despine()"
+      },
+      "options": [
+        "All four spines",
+        "The top and right spines",
+        "The left and bottom spines",
+        "Only the top spine"
+      ],
+      "correct": [1],
+      "explanation": "`despine()` removes the **top and right spines** by default, which carry no information since the ticks and labels sit on the left and bottom axes. It's a quick way to **declutter** a chart so the data stands out; arguments like `left=True` remove more, and `offset` and `trim` adjust the spines that remain.",
+      "difficulty": "easy",
+      "tags": ["storytelling", "seaborn"],
+      "references": [
+        {
+          "title": "Controlling figure aesthetics: Removing axes spines",
+          "url": "https://seaborn.pydata.org/tutorial/aesthetics.html#removing-axes-spines"
+        },
+        {
+          "title": "seaborn.despine",
+          "url": "https://seaborn.pydata.org/generated/seaborn.despine.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: `sns.set_context(\"talk\")` prepares a figure for a presentation by switching to a dark background and a bolder color palette.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "seaborn splits appearance into two independent groups. **Contexts** (`paper`, `notebook`, `talk`, `poster`) scale fonts, line widths and markers for where the figure will be seen, so `talk` makes everything larger for slides. Background, grid and palette belong to the style (`set_style`) and palette (`set_palette`) settings, which `set_context` doesn't touch.",
+      "difficulty": "medium",
+      "tags": ["storytelling", "seaborn"],
+      "references": [
+        {
+          "title": "Controlling figure aesthetics: Scaling plot elements",
+          "url": "https://seaborn.pydata.org/tutorial/aesthetics.html#scaling-plot-elements"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You want a dashed target line at y = 50 across the full width of the Axes, whatever the x data. What do you add?",
+      "code": {
+        "lang": "python",
+        "source": "fig, ax = plt.subplots()\nax.plot(weeks, conversion_rate)\n# add a dashed target line at y = 50 here"
+      },
+      "options": [
+        "ax.hlines(50, linestyle=\"--\")",
+        "ax.axvline(50, linestyle=\"--\")",
+        "ax.axhline(50, linestyle=\"--\")",
+        "ax.plot(50, linestyle=\"--\")"
+      ],
+      "correct": [2],
+      "explanation": "`axhline` draws a **horizontal reference line** at a y value in data coordinates, spanning the Axes from left to right (its `xmin`/`xmax` are fractions of the Axes, 0 to 1 by default), so it stays full width when you pan or the data changes. `hlines` needs `xmin` and `xmax` in data units and raises a TypeError without them. `axvline` draws a vertical line at x = 50, and `plot(50)` plots a single point.",
+      "difficulty": "medium",
+      "tags": ["storytelling", "matplotlib"],
+      "references": [
+        {
+          "title": "matplotlib.axes.Axes.axhline",
+          "url": "https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.axhline.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A chart compares your product's weekly sign-ups with five competitors, and the point is how your product pulled ahead. How should you color the six lines?",
+      "options": [
+        "Six distinct hues, so every line is equally easy to follow",
+        "A sequential palette from light to dark, with your product darkest",
+        "Your product in red and the competitors in shades of green",
+        "Your product in one strong color and the five competitors in light gray"
+      ],
+      "correct": [3],
+      "explanation": "Gray recedes and a saturated color pops out, so **highlighting** one series against muted context directs the reader straight to the story. Six equal hues treat every line as equally important, which is right only when the categories are. A sequential palette implies an order among the competitors that doesn't exist, and red against green is the pair most often confused by color-blind readers.",
+      "difficulty": "easy",
+      "tags": ["storytelling", "color"],
+      "references": [
+        {
+          "title": "Choosing color palettes: Vary hue to distinguish categories",
+          "url": "https://seaborn.pydata.org/tutorial/color_palettes.html#vary-hue-to-distinguish-categories"
+        },
+        {
+          "title": "Choosing Colormaps in Matplotlib: Color vision deficiencies",
+          "url": "https://matplotlib.org/stable/users/explain/colors/colormaps.html#color-vision-deficiencies"
+        }
+      ]
+    }
+  ]
+}

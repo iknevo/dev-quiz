@@ -1,0 +1,990 @@
+{
+  "version": 1,
+  "category": "indexes-transactions",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "A B-tree index on a 1-million-row table's `bigint` primary key fits a few hundred keys in each 8 kB page. Roughly how many index pages does looking up one key read?",
+      "options": [
+        "About 20, one for each halving of the key range, as in a binary search tree",
+        "About 3 or 4, one per level on the way from the root down to a leaf",
+        "About 1,000, the square root of the number of rows in the table",
+        "Exactly 1, because the key is hashed straight to the page that holds it"
+      ],
+      "correct": [1],
+      "explanation": "A B-tree is **shallow and wide**: every page holds hundreds of keys, so each extra level multiplies the number of reachable keys by hundreds. Three levels already cover about 300 × 300 × 300 ≈ 27 million keys, so the depth grows **logarithmically** with a very large base, and a thousand times more rows adds only one or two levels. In PostgreSQL, such an index on 1,000,000 rows has a root page, one internal level and a leaf level. The figure of about 20 assumes two children per node, which is exactly what B-trees avoid.",
+      "difficulty": "easy",
+      "tags": ["index-internals"],
+      "references": [
+        {
+          "title": "The Balanced Search Tree (B-Tree) in SQL Databases",
+          "url": "https://use-the-index-luke.com/sql/anatomy/the-tree"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How does a B-tree index on `created_at` answer `WHERE created_at BETWEEN '2026-01-01' AND '2026-01-31'`?",
+      "options": [
+        "It descends once to the first matching key, then walks the leaf chain until a key passes the upper bound",
+        "It descends the tree from the root once for every distinct created_at value that falls inside the range",
+        "It reads every leaf page of the index from left to right and keeps only the keys that fall inside the range",
+        "It descends to the lower bound and to the upper bound separately, then reads the internal pages between them"
+      ],
+      "correct": [0],
+      "explanation": "B-tree leaf pages hold the keys in sorted order and are **linked to their neighbors** in a doubly linked list. So a range scan needs a single tree traversal to find where the range starts, then walks along the leaf chain reading consecutive entries and stops at the first key beyond the upper bound. Internal pages only route searches: the keys being scanned all live in the leaves, which is why a second descent or reading internal pages would add nothing.",
+      "difficulty": "medium",
+      "tags": ["index-internals"],
+      "references": [
+        {
+          "title": "The Leaf Nodes of an SQL Index",
+          "url": "https://use-the-index-luke.com/sql/anatomy/the-leaf-nodes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL 17, `email` has only this hash index. Which query can use it?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE INDEX users_email_hash ON users USING hash (email);"
+      },
+      "options": [
+        "SELECT * FROM users WHERE email > 'm' AND email < 'n'",
+        "SELECT * FROM users ORDER BY email LIMIT 10",
+        "SELECT * FROM users WHERE email = 'ana@example.com'",
+        "SELECT * FROM users WHERE email LIKE 'ana%'"
+      ],
+      "correct": [2],
+      "explanation": "A **hash index** stores a hash code of each value, so it can only find entries equal to a given value: in PostgreSQL the planner considers it only for the `=` operator. Hashing throws away ordering, so nearby values end up in unrelated buckets and the index can't serve ranges, `ORDER BY` or prefix patterns; those queries fall back to a sequential scan. Sorted access is what a B-tree is for.",
+      "difficulty": "easy",
+      "tags": ["index-internals"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Index Types: Hash",
+          "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES-HASH"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A table that is written to constantly already has six indexes. What does each additional index cost? Select all that apply.",
+      "options": [
+        "Every INSERT must also add an entry to the new index",
+        "An UPDATE that changes the indexed column must also update the index",
+        "The index takes disk space and competes with the table for the same memory cache",
+        "Every SELECT on the table reads more pages, even the ones that don't use the new index",
+        "The index is rebuilt in the background after each write, which delays later reads"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "An index is a redundant, sorted copy of some columns, and the database keeps it **in sync on every write**: an `INSERT` has to find the right leaf page in each index and add an entry, and an `UPDATE` touches each index whose columns changed (in PostgreSQL, an update that can't be done as a heap-only tuple adds entries to all of them). Indexes also take disk and cache space. Queries that don't use an index read none of its pages (the planner only spends a moment considering it), and nothing is rebuilt later: the maintenance cost is paid inside each write, which is why unused indexes should be dropped.",
+      "difficulty": "medium",
+      "tags": ["index-internals", "index-design"],
+      "references": [
+        {
+          "title": "More indexes, slower INSERT",
+          "url": "https://use-the-index-luke.com/sql/dml/insert"
+        },
+        {
+          "title": "PostgreSQL 17: Indexes: Introduction",
+          "url": "https://www.postgresql.org/docs/17/indexes-intro.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Two tables each receive 1 million inserts: one keyed by an increasing `bigint`, the other by random UUIDv4 values. Apart from UUIDs being twice as wide, why does the UUID primary key index grow larger and get slower to insert into?",
+      "options": [
+        "UUID comparisons follow the text collation rules, which makes every step of the tree search slower",
+        "Each random key forces the database to rebalance the whole tree before the insert can finish",
+        "UUID columns must use a hash index, and a hash index is larger than a B-tree for the same rows",
+        "Inserts land on random leaf pages, so splits happen all over the index and leave pages partly empty"
+      ],
+      "correct": [3],
+      "explanation": "With an increasing key, every insert goes to the **rightmost leaf page**; PostgreSQL fills it to the fillfactor (90%) before starting a new one, and only that edge of the index needs to stay in memory. Random keys land on any leaf, so full pages **split** everywhere and stay partly empty: inserting the same 1 million `bigint` keys in random order leaves PostgreSQL's leaves about two-thirds full and the index about 40% larger. Every leaf is also a likely target, so the whole index has to stay cached. A split only touches a page, its new sibling and the parent, never the whole tree, and `uuid` values compare as raw bytes, not with a collation.",
+      "difficulty": "hard",
+      "tags": ["index-internals", "index-design"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: CREATE INDEX: fillfactor",
+          "url": "https://www.postgresql.org/docs/17/sql-createindex.html#INDEX-RELOPTION-FILLFACTOR"
+        },
+        {
+          "title": "More indexes, slower INSERT",
+          "url": "https://use-the-index-luke.com/sql/dml/insert"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in PostgreSQL 17, a table's rows are kept stored in primary-key order, so the primary key index works as a clustered index.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "PostgreSQL stores every table as a **heap**: new rows go wherever there is free space, and each index, the primary key included, is a separate structure that points to rows by their physical location. The `CLUSTER` command reorders a table once, but later inserts and updates don't follow that order. Engines with **clustered indexes** (index-organized tables), such as MySQL's InnoDB or SQL Server by default, really do store the rows inside the primary key's B-tree.",
+      "difficulty": "medium",
+      "tags": ["index-internals"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: CLUSTER",
+          "url": "https://www.postgresql.org/docs/17/sql-cluster.html"
+        },
+        {
+          "title": "Clustered indexes are index-organized tables",
+          "url": "https://use-the-index-luke.com/sql/clustering/index-organized-clustered-index"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "With this index, which `WHERE` clauses match entries that sit together in one contiguous stretch of the index? Select all that apply.",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE INDEX orders_customer_created ON orders (customer_id, created_at);"
+      },
+      "options": [
+        "WHERE customer_id = 42",
+        "WHERE created_at >= '2026-01-01'",
+        "WHERE customer_id = 42 AND created_at >= '2026-01-01'",
+        "WHERE customer_id > 40 AND created_at = '2026-01-01'"
+      ],
+      "correct": [0, 2],
+      "explanation": "A composite index is sorted by its first column, and by the second only within each value of the first, like a phone book sorted by last name and then first name. All of customer 42's entries are adjacent and sorted by date inside that block, so both conditions on customer 42 map to **one range of leaf entries**. Entries matching only a date are scattered across every customer's block, and with `customer_id > 40` the date condition picks a separate slice inside each customer's block, so the scan has to cover the whole `customer_id > 40` range. This is the **leftmost prefix** rule: the index narrows the search through equality on its leading columns, then at most one range.",
+      "difficulty": "hard",
+      "tags": ["index-design"],
+      "references": [
+        {
+          "title": "The right column order in multi-column indexes",
+          "url": "https://use-the-index-luke.com/sql/where-clause/the-equals-operator/concatenated-keys"
+        },
+        {
+          "title": "PostgreSQL 17: Multicolumn Indexes",
+          "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This query runs constantly on a large `orders` table. Which index lets it read the fewest index entries?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT count(*)\nFROM orders\nWHERE status = 'open'\n  AND created_at >= now() - interval '30 days';"
+      },
+      "options": [
+        "(created_at, status), because the column with more distinct values should always come first",
+        "(status, created_at), so that the equality column comes first and the range column last",
+        "(created_at) alone, because adding a second column makes the index too large to be useful",
+        "Separate indexes on status and on created_at, which the database combines into the same range"
+      ],
+      "correct": [1],
+      "explanation": "With `(status, created_at)`, all open orders are adjacent and sorted by date, so the scan reads exactly the open orders of the last 30 days. With `(created_at, status)`, the range column comes first: the scan has to read every order from the last 30 days and filter on `status` along the way. On 1 million rows in PostgreSQL, the first index read over ten times fewer pages for the same count. The rule of thumb is **equality first, then ranges**; how many distinct values a column has matters less than how it is compared. Two separate indexes can be combined with a bitmap, but each one still reads all its own matches.",
+      "difficulty": "medium",
+      "tags": ["index-design"],
+      "references": [
+        {
+          "title": "Indexing SQL range conditions less than, greater than and between",
+          "url": "https://use-the-index-luke.com/sql/where-clause/searching-for-ranges/greater-less-between-tuning-sql-access-filter-predicates"
+        },
+        {
+          "title": "PostgreSQL 17: Multicolumn Indexes",
+          "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`users.email` has a B-tree index, yet this query reads the whole table. Why?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT * FROM users WHERE lower(email) = 'ana@example.com';"
+      },
+      "options": [
+        "The index holds email values, not lower(email), so it can't be searched for that result",
+        "lower() isn't deterministic, so the planner can't trust an index for its result",
+        "B-tree indexes ignore letter case already, so the extra lower() call switches them off",
+        "An = comparison on text can only use an index when the column is the table's primary key"
+      ],
+      "correct": [0],
+      "explanation": "An index is sorted by the exact values of its column. Wrapping the column in a function asks for `lower(email)`, which is not what the index was built from, so the database can't search it and scans the table instead. The fix is to index the expression itself, `CREATE INDEX ON users (lower(email))`, or to store emails already normalized. `lower()` is in fact deterministic (immutable), which is exactly why PostgreSQL allows an expression index on it; and B-tree comparisons are case-sensitive by default.",
+      "difficulty": "easy",
+      "tags": ["index-design"],
+      "references": [
+        {
+          "title": "Case-Insensitive Search in SQL",
+          "url": "https://use-the-index-luke.com/sql/where-clause/functions/case-insensitive-search"
+        },
+        {
+          "title": "PostgreSQL 17: Indexes on Expressions",
+          "url": "https://www.postgresql.org/docs/17/indexes-expressional.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why can't a B-tree index on `last_name` speed up this search?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT * FROM users WHERE last_name LIKE '%son';"
+      },
+      "options": [
+        "LIKE is evaluated only after the rows are fetched, so it never uses an index",
+        "B-tree indexes only work for numeric columns, and last_name holds text",
+        "The % wildcard makes the comparison case-insensitive, which the index can't do",
+        "The leading wildcard leaves no prefix to use as a starting point in the index"
+      ],
+      "correct": [3],
+      "explanation": "A B-tree on text is sorted from the first character on, so it can narrow a search only by a known **prefix**. With a leading `%`, names ending in 'son' (Anderson, Johnson, Wilson) are spread over the whole index, and every entry would have to be checked; only the characters before the first wildcard can be used to seek. Even a prefix pattern like `'Wil%'` needs the C collation or a `text_pattern_ops` index in PostgreSQL; for substring searches, a trigram index is the usual tool.",
+      "difficulty": "easy",
+      "tags": ["index-design"],
+      "references": [
+        {
+          "title": "Tuning SQL LIKE using indexes",
+          "url": "https://use-the-index-luke.com/sql/where-clause/searching-for-ranges/like-performance-tuning"
+        },
+        {
+          "title": "PostgreSQL 17: Index Types: B-Tree",
+          "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES-BTREE"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL 17, `users.id` is an `integer` primary key. A client library sends the id as a decimal number, and the query does a sequential scan. Why?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT * FROM users WHERE id = 42.0;"
+      },
+      "options": [
+        "The planner can't estimate how many rows match a decimal literal, so it plays safe with a scan",
+        "Primary key indexes are used for uniqueness checks and joins, not for lookups by value",
+        "The comparison is done in numeric, so id is cast on every row and the integer index is unusable",
+        "The literal is converted to text first, and text can't be compared with an integer index"
+      ],
+      "correct": [2],
+      "explanation": "There's no `integer = numeric` operator, so PostgreSQL resolves the comparison as `numeric = numeric` and **casts the column**: the plan shows `Filter: ((id)::numeric = 42.0)`. A cast on the column is a function applied to it, and the index holds integers, not their numeric conversions, so it can't be searched. Writing `id = 42`, or binding the parameter as an integer, gives `Index Cond: (id = 42)`. The same trap appears in other databases whenever the column side of a comparison gets an implicit conversion, such as a text column compared with a number.",
+      "difficulty": "hard",
+      "tags": ["index-design", "query-plans"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Type Conversion: Operators",
+          "url": "https://www.postgresql.org/docs/17/typeconv-oper.html"
+        },
+        {
+          "title": "Numeric strings: VARCHAR fields holding numbers",
+          "url": "https://use-the-index-luke.com/sql/where-clause/obfuscation/numeric-strings"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With this index, the query below reads less than a tenth as many pages as with an index on `customer_id` alone. What did the `INCLUDE` columns change?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE INDEX orders_customer_cov ON orders (customer_id) INCLUDE (created_at, total);\n\nSELECT created_at, total FROM orders WHERE customer_id = 777;"
+      },
+      "options": [
+        "The index now holds every column the query needs, so it can answer without visiting the table rows",
+        "INCLUDE columns are sorted along with the key, so created_at and total can be searched directly",
+        "INCLUDE makes the index unique, so the scan can stop after it finds the first matching entry",
+        "The extra columns make the index more selective, so fewer customer_id entries match the query"
+      ],
+      "correct": [0],
+      "explanation": "A **covering index** contains every column a query reads, so PostgreSQL can run an **index-only scan** and skip fetching each matching row from the table, which was the expensive part (about one table page per row here). `INCLUDE` columns are stored in the leaf entries as payload only: they aren't part of the search key, so they can't be used to seek or sort, and they don't change which entries match. In PostgreSQL, an index-only scan also relies on the visibility map, so it works best on a recently vacuumed table.",
+      "difficulty": "medium",
+      "tags": ["index-design"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Index-Only Scans and Covering Indexes",
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html"
+        },
+        {
+          "title": "Covering index: an index containing all queried columns",
+          "url": "https://use-the-index-luke.com/sql/clustering/index-only-scan-covering-index"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`users` has 500,000 rows, 98% of them active, and a B-tree index on `is_active`. With fresh statistics, which of these queries does PostgreSQL 17 run through the index?",
+      "code": {
+        "lang": "sql",
+        "source": "-- A\nSELECT * FROM users WHERE is_active = true;\n\n-- B\nSELECT * FROM users WHERE is_active = false;"
+      },
+      "options": [
+        "Both, because a column with an index is always searched through it",
+        "Neither, because an index on a boolean column is never used",
+        "Only A, because it matches the value found in most index entries",
+        "Only B, because it matches only about 2% of the rows"
+      ],
+      "correct": [3],
+      "explanation": "Whether an index helps depends on **selectivity**, the fraction of rows a condition keeps, and the planner knows how common each value is from the column statistics. For the 2% of inactive users, the index finds about 10,000 rows cheaply; for the 98%, going through the index would mean visiting nearly every table page out of order, so a sequential scan wins. A low-cardinality column can still deserve an index when queries look for its rare value (a partial index `WHERE NOT is_active` is even smaller).",
+      "difficulty": "medium",
+      "tags": ["index-design", "query-plans"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Statistics Used by the Planner",
+          "url": "https://www.postgresql.org/docs/17/planner-stats.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How does PostgreSQL 17 execute this plan?",
+      "code": {
+        "lang": "sql",
+        "source": "EXPLAIN (COSTS OFF)\nSELECT c.name, o.total\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nWHERE c.country = 'NL';\n\n Hash Join\n   Hash Cond: (o.customer_id = c.id)\n   ->  Seq Scan on orders o\n   ->  Hash\n         ->  Seq Scan on customers c\n               Filter: (country = 'NL'::text)"
+      },
+      "options": [
+        "orders is hashed first because it is listed first, then each Dutch customer probes that hash table",
+        "Dutch customers are loaded into an in-memory hash table, then each orders row probes it by customer_id",
+        "For each Dutch customer, orders is scanned again from the start to find that customer's rows",
+        "The Hash Join line runs first and decides which of the two scans below it can be skipped"
+      ],
+      "correct": [1],
+      "explanation": "A plan is a **tree read from the inside out**: child nodes produce rows for their parent, and indentation shows the nesting. The `Hash` node consumes its child, the filtered scan of customers, and builds a hash table on the join key; the `Hash Join` then reads its other child, orders, and looks each row up in that table. The planner chose to hash the smaller input. Rescanning orders once per customer would be a nested loop, shown as a `Nested Loop` node.",
+      "difficulty": "medium",
+      "tags": ["query-plans"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Using EXPLAIN",
+          "url": "https://www.postgresql.org/docs/17/using-explain.html"
+        },
+        {
+          "title": "PostgreSQL 17: Planner/Optimizer",
+          "url": "https://www.postgresql.org/docs/17/planner-optimizer.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Every user in Paris lives in France. 10% of users are in Paris and 20% in France, and `ANALYZE` has just run. Why does PostgreSQL 17 estimate about 10,000 rows when the query returns 50,000?",
+      "code": {
+        "lang": "sql",
+        "source": "EXPLAIN ANALYZE\nSELECT * FROM users\nWHERE city = 'Paris' AND country = 'France';\n-- estimated rows: 9997, actual rows: 50000"
+      },
+      "options": [
+        "The statistics are out of date, and running ANALYZE again would correct the estimate",
+        "The planner only estimates the first condition and applies a fixed guess to the rest",
+        "Estimates come from a random sample, and an error this size is ordinary sampling noise",
+        "The planner treats the two conditions as independent and multiplies 10% by 20%"
+      ],
+      "correct": [3],
+      "explanation": "Without extra information, the planner estimates each condition from its own column's statistics and **multiplies the selectivities**, as if the columns were unrelated: 10% × 20% = 2%, about 10,000 of 500,000 rows. Here city determines country, so the real answer is the full 10%. Such **cardinality misestimates** compound through joins and lead to bad plan choices, and re-running `ANALYZE` doesn't help because each column's own statistics are already right. `CREATE STATISTICS ... (dependencies) ON city, country` followed by `ANALYZE` teaches PostgreSQL the correlation; on a table where each city belongs to one country, the estimate then came out at about 48,000.",
+      "difficulty": "hard",
+      "tags": ["query-plans"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Statistics Used by the Planner: Extended Statistics",
+          "url": "https://www.postgresql.org/docs/17/planner-stats.html#PLANNER-STATS-EXTENDED"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`orders` has a B-tree index on `customer_id`, yet the plan for this query, which matches about 70% of the rows, is a sequential scan. Why?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT * FROM orders WHERE customer_id < 14000;"
+      },
+      "options": [
+        "B-tree indexes support equality lookups only, not range conditions such as less-than",
+        "Fetching 70% of rows through the index costs more page reads than one pass over the table",
+        "The index must be broken, because a planner always prefers an index whenever one exists",
+        "A sequential scan is always chosen when a query selects every column with SELECT *"
+      ],
+      "correct": [1],
+      "explanation": "An index lookup pays for every match with a visit to its table page, and those visits come in index order, not storage order, so the same page may be read many times. When a query keeps most of the table, a **full table scan** that reads each page once, sequentially, is cheaper, and the planner picks whichever plan has the lower estimated cost. In PostgreSQL, forcing a plain index scan for this query's 700,000 matches out of 1 million rows made about 700,000 page accesses, against roughly 8,300 pages for the entire table.",
+      "difficulty": "easy",
+      "tags": ["query-plans"],
+      "references": [
+        {
+          "title": "Slow Indexes in RDBMS",
+          "url": "https://use-the-index-luke.com/sql/anatomy/slow-indexes"
+        },
+        {
+          "title": "PostgreSQL 17: Indexes and ORDER BY",
+          "url": "https://www.postgresql.org/docs/17/indexes-ordering.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: with a B-tree index on `created_at`, a query ending in `ORDER BY created_at DESC LIMIT 10` can read just the last 10 index entries instead of sorting the whole table.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "A B-tree keeps entries in key order and can be walked **backward** as easily as forward, so PostgreSQL's plan is a `Limit` over an `Index Scan Backward`, with no `Sort` node. The scan stops as soon as 10 rows have been produced, so the cost doesn't grow with the table size: this **pipelined top-N query** is one of the biggest wins an index offers. Without the index, the database has to read every row to find the 10 newest.",
+      "difficulty": "medium",
+      "tags": ["query-plans", "index-design"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Indexes and ORDER BY",
+          "url": "https://www.postgresql.org/docs/17/indexes-ordering.html"
+        },
+        {
+          "title": "Top-N queries: fetch only the first N rows",
+          "url": "https://use-the-index-luke.com/sql/partial-results/top-n-queries"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A transfer runs two UPDATEs in one transaction: debit Alice, then credit Bob. The server loses power after the debit but before COMMIT. What does Alice's balance show after the restart?",
+      "options": [
+        "Its value from before the transaction, because uncommitted work is undone in recovery",
+        "The debited amount, since that UPDATE had already finished when the power went out",
+        "Whatever the crash happened to leave on disk, which an administrator must repair by hand",
+        "The debited amount, and recovery then credits Bob to complete the interrupted transfer"
+      ],
+      "correct": [0],
+      "explanation": "**Atomicity** means a transaction's changes take effect all together or not at all. A transaction that never committed is treated as rolled back after a crash, so the debit disappears and the money is never left half-moved. A statement finishing doesn't make its change permanent; only `COMMIT` does, and recovery never completes a transaction on its own.",
+      "difficulty": "easy",
+      "tags": ["acid"],
+      "references": [
+        {
+          "title": "ACID: Atomicity",
+          "url": "https://en.wikipedia.org/wiki/ACID#Atomicity"
+        },
+        {
+          "title": "PostgreSQL 17: Transactions",
+          "url": "https://www.postgresql.org/docs/17/tutorial-transactions.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does durability, the D in ACID, guarantee?",
+      "options": [
+        "Two transactions running at the same time never see each other's changes",
+        "A transaction can't leave the data breaking one of the declared constraints",
+        "Once COMMIT returns successfully, the change survives a crash or power loss",
+        "Every write is copied to at least two servers before it is acknowledged"
+      ],
+      "correct": [2],
+      "explanation": "**Durability** is about committed work surviving failures: when the database confirms a commit, the change is already on non-volatile storage, typically because its log records were flushed to disk. The first two options describe isolation and consistency. Replication protects against losing a whole machine, but single-server durability doesn't depend on it.",
+      "difficulty": "easy",
+      "tags": ["acid"],
+      "references": [
+        {
+          "title": "ACID: Durability",
+          "url": "https://en.wikipedia.org/wiki/ACID#Durability"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL 17, Alice has 100 and Bob 50, and `balance` has `CHECK (balance >= 0)`. What are the balances after this script?",
+      "code": {
+        "lang": "sql",
+        "source": "BEGIN;\nUPDATE accounts SET balance = balance + 80 WHERE owner = 'bob';\nUPDATE accounts SET balance = balance - 120 WHERE owner = 'alice';\n-- ERROR: new row for relation \"accounts\" violates check constraint \"accounts_balance_check\"\nCOMMIT;"
+      },
+      "options": [
+        "Alice 100 and Bob 130: only the failing statement is undone, and COMMIT saves the first one",
+        "Alice 100 and Bob 50: the error aborts the whole transaction, and COMMIT ends it as a rollback",
+        "Alice -20 and Bob 130: CHECK constraints are verified only when the COMMIT runs",
+        "Alice -20 and Bob 130: both changes were already in the log, so COMMIT keeps them"
+      ],
+      "correct": [1],
+      "explanation": "In PostgreSQL, any error inside a transaction block puts the whole transaction into an **aborted state**: further commands fail with 'current transaction is aborted', and `COMMIT` answers `ROLLBACK`. Bob's +80 is discarded with the failed debit, which is what atomicity promises for a transfer. Not every database works this way: SQLite undoes only the failing statement and keeps the transaction open, so the same script there commits Bob's 130. In PostgreSQL, a `SAVEPOINT` lets you recover from one failed statement.",
+      "difficulty": "hard",
+      "tags": ["acid"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Transactions",
+          "url": "https://www.postgresql.org/docs/17/tutorial-transactions.html"
+        },
+        {
+          "title": "The ON CONFLICT Clause",
+          "url": "https://sqlite.org/lang_conflict.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about write-ahead logging (WAL) are true? Select all that apply.",
+      "options": [
+        "A change is recorded in the log before the changed data page is written to disk",
+        "At commit, only the log must be flushed; the changed data pages can be written later",
+        "After a crash, the database replays the log to redo changes missing from the data files",
+        "A transaction's log records are deleted as soon as its COMMIT returns",
+        "WAL makes the database flush every modified data page before COMMIT returns"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**Write-ahead logging** records every change in a sequential log first, so a commit needs one sequential flush of the log instead of random writes to every table and index page it touched. The data pages are written later in the background (at checkpoints, in PostgreSQL), and if the server crashes first, recovery **replays the log** from the last checkpoint. Log records must therefore outlive the commit: they're kept until a checkpoint makes them unnecessary for recovery, and longer if replicas or archiving still need them.",
+      "difficulty": "medium",
+      "tags": ["acid"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Write-Ahead Logging (WAL)",
+          "url": "https://www.postgresql.org/docs/17/wal-intro.html"
+        },
+        {
+          "title": "Write-ahead logging",
+          "url": "https://en.wikipedia.org/wiki/Write-ahead_logging"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: the C in ACID means that every replica of a database returns the same data at the same moment.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "In ACID, **consistency** means a transaction moves the database from one valid state to another: every declared rule, such as a foreign key, a unique constraint or a CHECK, holds when it commits, and a transaction that would break one is rolled back. Replicas agreeing with each other is the C of the **CAP theorem**, a different idea that happens to share the word.",
+      "difficulty": "easy",
+      "tags": ["acid"],
+      "references": [
+        {
+          "title": "ACID: Consistency",
+          "url": "https://en.wikipedia.org/wiki/ACID#Consistency"
+        },
+        {
+          "title": "CAP theorem",
+          "url": "https://en.wikipedia.org/wiki/CAP_theorem"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which of these is a dirty read?",
+      "options": [
+        "Reading a row twice in one transaction and getting two different committed values",
+        "Reading a value another transaction wrote but hasn't committed, and may still roll back",
+        "Re-running a query in one transaction and finding new rows another transaction committed",
+        "Two transactions reading the same value, then one silently overwriting the other's update"
+      ],
+      "correct": [1],
+      "explanation": "A **dirty read** sees uncommitted data: if the writer rolls back, the reader acted on a value that never officially existed. The SQL standard allows it only at READ UNCOMMITTED. The other options describe a non-repeatable read, a phantom read and a lost update, which all involve data that was committed.",
+      "difficulty": "easy",
+      "tags": ["isolation"],
+      "references": [
+        {
+          "title": "Isolation (database systems): Dirty reads",
+          "url": "https://en.wikipedia.org/wiki/Isolation_(database_systems)#Dirty_reads"
+        },
+        {
+          "title": "PostgreSQL 17: Transaction Isolation",
+          "url": "https://www.postgresql.org/docs/17/transaction-iso.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL 17, session A has run its two lines and not committed. What does session B's SELECT return?",
+      "code": {
+        "lang": "sql",
+        "source": "-- Session A\nBEGIN;\nUPDATE accounts SET balance = 0 WHERE id = 1;  -- was 100\n\n-- Session B\nBEGIN ISOLATION LEVEL READ UNCOMMITTED;\nSELECT balance FROM accounts WHERE id = 1;"
+      },
+      "options": [
+        "0, because READ UNCOMMITTED lets B see A's uncommitted change",
+        "Nothing yet: B waits until A commits or rolls back",
+        "An error, because PostgreSQL rejects READ UNCOMMITTED",
+        "100, because PostgreSQL runs READ UNCOMMITTED as READ COMMITTED"
+      ],
+      "correct": [3],
+      "explanation": "PostgreSQL accepts all four standard isolation levels but implements three: **READ UNCOMMITTED behaves exactly like READ COMMITTED**, so dirty reads never happen. That is allowed, because the standard only sets the minimum protection each level must give. B doesn't wait either: under MVCC, a reader gets the last committed version of the row instead of blocking on the writer.",
+      "difficulty": "medium",
+      "tags": ["isolation"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Transaction Isolation",
+          "url": "https://www.postgresql.org/docs/17/transaction-iso.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL 17, session A runs at the default READ COMMITTED level. Between its two SELECTs, session B runs `UPDATE accounts SET balance = 80 WHERE id = 1` and commits. What does A's second SELECT return?",
+      "code": {
+        "lang": "sql",
+        "source": "-- Session A\nBEGIN;\nSELECT balance FROM accounts WHERE id = 1;  -- 100\n-- session B updates the row to 80 and commits\nSELECT balance FROM accounts WHERE id = 1;\nCOMMIT;"
+      },
+      "options": [
+        "80, because each statement sees the data committed before that statement began",
+        "100, because the whole transaction reads one snapshot taken at its first query",
+        "It waits until A ends, because B's change conflicts with A's earlier read of the row",
+        "An error, because a row that A had already read was changed by another transaction"
+      ],
+      "correct": [0],
+      "explanation": "At **READ COMMITTED**, PostgreSQL takes a fresh snapshot for each statement, so the second SELECT sees B's committed 80. Getting a different value when re-reading the same row is a **non-repeatable read**, which this level allows. The one-snapshot behavior is REPEATABLE READ, where the snapshot is taken at the transaction's first statement and both SELECTs return 100.",
+      "difficulty": "easy",
+      "tags": ["isolation"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Transaction Isolation: Read Committed",
+          "url": "https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL 17, session B runs this at REPEATABLE READ. After B's SELECT, session A, which also read 100, sets the balance to 110 and commits. What happens when B runs its UPDATE?",
+      "code": {
+        "lang": "sql",
+        "source": "-- Session B\nBEGIN ISOLATION LEVEL REPEATABLE READ;\nSELECT balance FROM accounts WHERE id = 1;  -- 100\n-- the application adds 20\nUPDATE accounts SET balance = 120 WHERE id = 1;\nCOMMIT;"
+      },
+      "options": [
+        "It succeeds and the final balance is 120, overwriting A's change",
+        "It fails with a serialization error, and B must retry the transaction",
+        "It re-reads the row, sees 110, and writes 120 on top of A's value",
+        "It waits until B's snapshot is refreshed, then succeeds with 120"
+      ],
+      "correct": [1],
+      "explanation": "A REPEATABLE READ transaction in PostgreSQL can't modify a row that another transaction changed after its snapshot was taken: B's UPDATE fails with **could not serialize access due to concurrent update** (SQLSTATE 40001), and the application must retry the whole transaction, which then reads 110. This blocks the **lost update** that READ COMMITTED allows, where B would silently overwrite A's 110 with 120. The SQL standard's definition of REPEATABLE READ doesn't mention lost updates; this check comes from PostgreSQL's snapshot-based implementation.",
+      "difficulty": "hard",
+      "tags": ["isolation"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Transaction Isolation: Repeatable Read",
+          "url": "https://www.postgresql.org/docs/17/transaction-iso.html#XACT-REPEATABLE-READ"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL 17, on-call doctors Alice and Bob both run this at the same time at REPEATABLE READ, each with their own name. Both see a count of 2. What is the outcome?",
+      "code": {
+        "lang": "sql",
+        "source": "BEGIN ISOLATION LEVEL REPEATABLE READ;\nSELECT count(*) FROM doctors WHERE on_call;  -- 2, so it's safe to leave\nUPDATE doctors SET on_call = false WHERE name = 'alice';\nCOMMIT;"
+      },
+      "options": [
+        "The second UPDATE fails with a serialization error, because both transactions read the same rows",
+        "The second COMMIT fails, because REPEATABLE READ prevents phantoms and the count has changed",
+        "Both commit and nobody is left on call, because each transaction updated a different row",
+        "Only one commits, because PostgreSQL locks every row a REPEATABLE READ transaction reads"
+      ],
+      "correct": [2],
+      "explanation": "This is **write skew**: two transactions read an overlapping set of rows, check a rule across them, then each write a *different* row. No row is written twice, so snapshot isolation sees no conflict and both commit, breaking the rule that someone stays on call. At **SERIALIZABLE**, PostgreSQL tracks read/write dependencies and aborts one of them with a serialization failure; at lower levels, locking the rows being checked with `SELECT ... FOR UPDATE` prevents it. Plain reads take no row locks at any level.",
+      "difficulty": "hard",
+      "tags": ["isolation"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Transaction Isolation: Serializable",
+          "url": "https://www.postgresql.org/docs/17/transaction-iso.html#XACT-SERIALIZABLE"
+        },
+        {
+          "title": "Snapshot isolation",
+          "url": "https://en.wikipedia.org/wiki/Snapshot_isolation"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in PostgreSQL 17, a REPEATABLE READ transaction that runs the same SELECT twice never sees rows that another transaction inserted and committed in between, although the SQL standard allows these phantom reads at that level.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "A **phantom read** happens when re-running a query with the same condition returns a different set of rows because another transaction inserted or deleted matching rows. The SQL standard permits phantoms at REPEATABLE READ, but PostgreSQL implements that level as **snapshot isolation**: every statement in the transaction reads the snapshot taken at its first statement, so rows committed later stay invisible. It is still weaker than SERIALIZABLE, because write skew remains possible.",
+      "difficulty": "hard",
+      "tags": ["isolation"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Transaction Isolation: Repeatable Read",
+          "url": "https://www.postgresql.org/docs/17/transaction-iso.html#XACT-REPEATABLE-READ"
+        },
+        {
+          "title": "PostgreSQL 17: Transaction Isolation",
+          "url": "https://www.postgresql.org/docs/17/transaction-iso.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In PostgreSQL 17, which of these can a transaction at READ COMMITTED run into? Select all that apply.",
+      "options": [
+        "Dirty reads of another transaction's uncommitted changes",
+        "Non-repeatable reads: a row read twice was changed and committed in between",
+        "Phantom reads: a repeated query finds rows another transaction inserted and committed",
+        "Serialization anomalies: results that no one-at-a-time order of the transactions could give",
+        "A single plain SELECT seeing some rows from before another transaction's commit and some from after"
+      ],
+      "correct": [1, 2, 3],
+      "explanation": "PostgreSQL's table of isolation levels lists non-repeatable reads, phantom reads and serialization anomalies as possible at **READ COMMITTED**; dirty reads are impossible at every level. Each plain SELECT, though, runs against one snapshot taken as it starts, so it never sees a mix of before and after another transaction's commit, even if the next statement sees newer data. (UPDATE, DELETE and SELECT ... FOR UPDATE are the exception: they re-check rows that a concurrent transaction changed and committed.)",
+      "difficulty": "medium",
+      "tags": ["isolation"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Transaction Isolation",
+          "url": "https://www.postgresql.org/docs/17/transaction-iso.html"
+        },
+        {
+          "title": "PostgreSQL 17: Transaction Isolation: Read Committed",
+          "url": "https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An application switches its PostgreSQL 17 transactions to SERIALIZABLE. What must its code now be ready to do?",
+      "options": [
+        "Take explicit table locks before reading, because SERIALIZABLE doesn't lock anything itself",
+        "Run its transactions one at a time, because SERIALIZABLE forbids concurrent sessions",
+        "Nothing new: conflicting transactions are made to wait, so none of them ever fails",
+        "Catch serialization failures (SQLSTATE 40001) and retry the whole transaction"
+      ],
+      "correct": [3],
+      "explanation": "PostgreSQL implements SERIALIZABLE with **Serializable Snapshot Isolation**: transactions run concurrently without extra blocking, and the database aborts one when their reads and writes could produce a result that no serial order could. The aborted transaction fails with SQLSTATE `40001` (serialization_failure), and the application must **retry it from the start**, reads included, because the next attempt may see different data. Making conflicting transactions wait is how lock-based implementations work, and even those can fail with deadlocks.",
+      "difficulty": "easy",
+      "tags": ["isolation"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Transaction Isolation: Serializable",
+          "url": "https://www.postgresql.org/docs/17/transaction-iso.html#XACT-SERIALIZABLE"
+        },
+        {
+          "title": "PostgreSQL 17: Serialization Failure Handling",
+          "url": "https://www.postgresql.org/docs/17/mvcc-serialization-failure-handling.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Sessions A and B both run at READ COMMITTED in PostgreSQL 17. During A's pause, B runs the same `SELECT ... FOR UPDATE`. What happens to B's SELECT?",
+      "code": {
+        "lang": "sql",
+        "source": "BEGIN;\nSELECT balance FROM accounts WHERE id = 1 FOR UPDATE;  -- 100\n-- pause while the application computes\nUPDATE accounts SET balance = 110 WHERE id = 1;\nCOMMIT;"
+      },
+      "options": [
+        "It returns 100 at once, since a read never waits for a writer",
+        "It waits until A commits, then returns 100 from the snapshot B started with",
+        "It waits until A commits, then returns 110",
+        "It fails at once with a lock error, because A holds the row lock"
+      ],
+      "correct": [2],
+      "explanation": "`FOR UPDATE` takes a **row lock** while reading, and a second transaction locking the same row waits until the first one ends. At READ COMMITTED, PostgreSQL then returns the latest committed version of the row, so B gets 110 and computes from it: the two read-modify-write cycles run one after the other, and no update is lost. Failing at once is what `FOR UPDATE NOWAIT` does, and a plain SELECT without `FOR UPDATE` would return 100 without waiting, which is how lost updates happen.",
+      "difficulty": "medium",
+      "tags": ["locking", "isolation"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Explicit Locking: Row-Level Locks",
+          "url": "https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-ROWS"
+        },
+        {
+          "title": "PostgreSQL 17: SELECT: The Locking Clause",
+          "url": "https://www.postgresql.org/docs/17/sql-select.html#SQL-FOR-UPDATE-SHARE"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL 17, two sessions run these statements in this order. What happens after B's last UPDATE?",
+      "code": {
+        "lang": "sql",
+        "source": "-- A\nBEGIN;\nUPDATE accounts SET balance = balance - 10 WHERE id = 1;\n-- B\nBEGIN;\nUPDATE accounts SET balance = balance - 5 WHERE id = 2;\n-- A (waits for B)\nUPDATE accounts SET balance = balance + 10 WHERE id = 2;\n-- B\nUPDATE accounts SET balance = balance + 5 WHERE id = 1;"
+      },
+      "options": [
+        "Both sessions wait until one of them is cancelled by hand or hits a timeout",
+        "PostgreSQL rolls back both of the transactions to break the cycle of waits",
+        "B's UPDATE skips the row that A has locked, reports UPDATE 0 and goes on",
+        "After about a second, one gets a deadlock error and the other continues"
+      ],
+      "correct": [3],
+      "explanation": "A waits for B's lock on row 2 while B waits for A's lock on row 1: a **deadlock**, which no amount of waiting can resolve. Once a lock wait lasts longer than `deadlock_timeout` (1 s by default), PostgreSQL looks for a cycle and aborts one transaction with `deadlock detected`; which one is not predictable. Its locks are released, so the other transaction continues and can commit, while the aborted one should be retried by the application.",
+      "difficulty": "medium",
+      "tags": ["locking"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Explicit Locking: Deadlocks",
+          "url": "https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-DEADLOCKS"
+        },
+        {
+          "title": "PostgreSQL 17: Lock Management (deadlock_timeout)",
+          "url": "https://www.postgresql.org/docs/17/runtime-config-locks.html#GUC-DEADLOCK-TIMEOUT"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which concurrency control technique does this update use?",
+      "code": {
+        "lang": "sql",
+        "source": "UPDATE documents\nSET body = 'edited text', version = version + 1\nWHERE id = 7 AND version = 3;\n-- UPDATE 0 means someone saved first: reload and retry"
+      },
+      "options": [
+        "Optimistic concurrency control: the write applies only if the row is unchanged since it was read",
+        "Pessimistic locking: the row stays locked from the moment it is read until the user saves",
+        "Two-phase commit: the version column records which of the two phases the update has reached",
+        "Snapshot isolation: the version number picks which stored row version the database reads"
+      ],
+      "correct": [0],
+      "explanation": "**Optimistic concurrency control** takes no lock while the user edits. It remembers the version it read and makes the write conditional on it; if another writer bumped the version in the meantime, the UPDATE matches no rows and the application reloads or reports a conflict. It suits workloads where conflicts are rare, such as edit forms that stay open for minutes. **Pessimistic** locking (`SELECT ... FOR UPDATE`) blocks other writers up front instead, which pays off when conflicts are frequent but can't be held across a user's think time.",
+      "difficulty": "easy",
+      "tags": ["locking"],
+      "references": [
+        {
+          "title": "Optimistic concurrency control",
+          "url": "https://en.wikipedia.org/wiki/Optimistic_concurrency_control"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which practices prevent deadlocks or handle them correctly? Select all that apply.",
+      "options": [
+        "Lock rows in the same order in every code path, for example by ascending primary key",
+        "Switch the transactions to SERIALIZABLE, which makes deadlocks impossible",
+        "Keep transactions short, with no user input or slow network calls while holding locks",
+        "Raise lock_timeout so that blocked transactions wait long enough to get their locks",
+        "Catch the deadlock error and retry the transaction that was aborted"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "A deadlock needs a cycle of waits, so taking locks in **one global order** removes the possibility, and short transactions shrink the window in which locks are held. Since deadlocks can't always be ruled out, code should treat the deadlock error as retryable. SERIALIZABLE adds serialization failures on top of deadlocks; it doesn't remove them, since conflicting row updates still take locks. A longer `lock_timeout` doesn't help either: waiting can never break a cycle, and deadlock detection aborts one transaction after `deadlock_timeout` anyway.",
+      "difficulty": "medium",
+      "tags": ["locking"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Explicit Locking: Deadlocks",
+          "url": "https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-DEADLOCKS"
+        },
+        {
+          "title": "PostgreSQL 17: Serialization Failure Handling",
+          "url": "https://www.postgresql.org/docs/17/mvcc-serialization-failure-handling.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL 17, session A has run this UPDATE and not committed. Session B now runs `UPDATE accounts SET balance = balance + 1 WHERE id = 2`. What happens to B?",
+      "code": {
+        "lang": "sql",
+        "source": "BEGIN;\nUPDATE accounts SET balance = balance - 1 WHERE id = 1;"
+      },
+      "options": [
+        "It waits until A ends, because A's UPDATE locked the accounts table against writes",
+        "It runs at once, because A's UPDATE locked only the row it changed",
+        "It waits until A ends, because only one open transaction may write to a table",
+        "It fails, because a table with uncommitted changes is read-only for other sessions"
+      ],
+      "correct": [1],
+      "explanation": "An UPDATE takes a **row-level lock** on each row it changes. It also takes a table-level lock, but a weak one (ROW EXCLUSIVE) that doesn't conflict with other sessions' INSERT, UPDATE or DELETE, only with operations such as most ALTER TABLE forms or an explicit LOCK TABLE. So writers block each other only when they touch the same row, and B updates row 2 immediately.",
+      "difficulty": "easy",
+      "tags": ["locking"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Explicit Locking: Table-Level Locks",
+          "url": "https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-TABLES"
+        },
+        {
+          "title": "PostgreSQL 17: Explicit Locking: Row-Level Locks",
+          "url": "https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-ROWS"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL 17, a long transaction has read from `accounts` and is still open. A deploy runs `ALTER TABLE accounts ADD COLUMN note text`, which starts waiting. What happens to new plain SELECTs on `accounts` meanwhile?",
+      "options": [
+        "They run normally, because a SELECT never takes any lock",
+        "They run normally, because their lock is compatible with the lock the old transaction holds",
+        "They queue behind the ALTER TABLE, so reads on the table stall until the old transaction ends",
+        "They cancel the ALTER TABLE, because reads have priority over schema changes"
+      ],
+      "correct": [2],
+      "explanation": "ALTER TABLE needs an **ACCESS EXCLUSIVE** lock, which conflicts with the ACCESS SHARE lock every SELECT takes, so it waits for the old transaction. A new SELECT's ACCESS SHARE request conflicts with that *queued* ACCESS EXCLUSIVE request, so it waits behind the ALTER even though it is compatible with what the old transaction holds. A schema change that would take milliseconds can thus stall all traffic on the table; setting `lock_timeout` before migrations makes the ALTER give up and retry instead.",
+      "difficulty": "hard",
+      "tags": ["locking"],
+      "references": [
+        {
+          "title": "PostgreSQL 17: Explicit Locking: Table-Level Locks",
+          "url": "https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-TABLES"
+        },
+        {
+          "title": "PostgreSQL 17: Client Connection Defaults (lock_timeout)",
+          "url": "https://www.postgresql.org/docs/17/runtime-config-client.html#GUC-LOCK-TIMEOUT"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In the two-phase commit protocol, what happens in the first phase?",
+      "options": [
+        "Each participant commits locally and reports back, so the coordinator can undo any that failed",
+        "The coordinator locks all the participants' tables, then sends them the transaction's statements",
+        "The coordinator asks every participant to prepare, and each one makes its work durable and votes",
+        "Participants copy their changes to each other, so every node ends up holding the full result"
+      ],
+      "correct": [2],
+      "explanation": "In the **prepare** (voting) phase, each participant does everything needed to be able to commit, writes it durably, and votes yes or no; after voting yes it may no longer abort on its own. In the second phase the coordinator tells everyone to commit if all voted yes, or to roll back otherwise. Committing locally first and undoing failures afterwards describes a saga with compensating actions, not two-phase commit.",
+      "difficulty": "easy",
+      "tags": ["distributed"],
+      "references": [
+        {
+          "title": "Two-phase commit protocol",
+          "url": "https://en.wikipedia.org/wiki/Two-phase_commit_protocol"
+        },
+        {
+          "title": "PostgreSQL 17: PREPARE TRANSACTION",
+          "url": "https://www.postgresql.org/docs/17/sql-prepare-transaction.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A participant in two-phase commit has voted yes, and the coordinator crashes before sending its decision. What must the participant do?",
+      "options": [
+        "Commit after a timeout, because a yes vote means the transaction is going to succeed",
+        "Roll back after a timeout, because a missing decision means the transaction failed",
+        "Ask the other participants to vote again and follow whatever the majority decides",
+        "Keep the transaction prepared, holding its locks, until it learns the decision"
+      ],
+      "correct": [3],
+      "explanation": "After voting yes, the participant is **in doubt**: the coordinator may have decided to commit (if everyone voted yes) or to abort (if anyone voted no), and acting alone could leave the participants disagreeing. So it has to wait with its locks held, which is why two-phase commit is called a **blocking protocol**. In PostgreSQL, a transaction prepared with `PREPARE TRANSACTION` is stored on disk, survives a crash and keeps its locks until someone runs `COMMIT PREPARED` or `ROLLBACK PREPARED`.",
+      "difficulty": "hard",
+      "tags": ["distributed"],
+      "references": [
+        {
+          "title": "Two-phase commit protocol",
+          "url": "https://en.wikipedia.org/wiki/Two-phase_commit_protocol"
+        },
+        {
+          "title": "PostgreSQL 17: PREPARE TRANSACTION",
+          "url": "https://www.postgresql.org/docs/17/sql-prepare-transaction.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An order saga runs three local transactions in turn: create the order, charge the card, reserve the stock. Reserving the stock fails. What does the saga do?",
+      "options": [
+        "It runs compensating steps in reverse: refund the card, then cancel the order",
+        "It rolls back all three steps together, as one big database transaction",
+        "It retries the stock step forever, because committed steps can't be undone",
+        "It leaves the order charged until a nightly batch job reconciles the totals"
+      ],
+      "correct": [0],
+      "explanation": "A **saga** splits an operation that spans services into local transactions that each commit on their own, so there is no global rollback. To undo, it runs **compensating transactions** for the steps that already committed, usually in reverse order: refund the charge, then cancel the order. Other transactions can see the intermediate states (an order that exists but isn't paid yet), so sagas give up isolation in exchange for not holding locks across services, as two-phase commit would.",
+      "difficulty": "medium",
+      "tags": ["distributed"],
+      "references": [
+        {
+          "title": "Compensating transaction",
+          "url": "https://en.wikipedia.org/wiki/Compensating_transaction"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A request to charge a card times out, and the client can't tell whether the charge happened. It sends the request again with the same idempotency key. Which make the retry safe? Select all that apply.",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE TABLE payments (\n  idempotency_key uuid PRIMARY KEY,\n  order_id int NOT NULL,\n  amount numeric NOT NULL\n);"
+      },
+      "options": [
+        "Insert the payment with ON CONFLICT (idempotency_key) DO NOTHING, so the repeat adds no row",
+        "Retry with exponential backoff, which ensures the server processes the request only once",
+        "Return the stored result of the first request when its key is already in the table",
+        "Wrap the insert in a transaction, so a repeated request is rolled back automatically"
+      ],
+      "correct": [0, 2],
+      "explanation": "An operation is **idempotent** when doing it twice has the same effect as doing it once. Storing each request's key under a unique constraint lets the database recognize the repeat: `ON CONFLICT DO NOTHING` inserts nothing the second time (`INSERT 0 0`), and the server answers with the saved result of the first attempt. Backoff only spaces retries out, and a transaction doesn't help, because the request that timed out may already have committed; only its response was lost.",
+      "difficulty": "medium",
+      "tags": ["distributed"],
+      "references": [
+        {
+          "title": "Idempotence: Computer science meaning",
+          "url": "https://en.wikipedia.org/wiki/Idempotence#Computer_science_meaning"
+        },
+        {
+          "title": "PostgreSQL 17: INSERT: ON CONFLICT Clause",
+          "url": "https://www.postgresql.org/docs/17/sql-insert.html#SQL-ON-CONFLICT"
+        }
+      ]
+    }
+  ]
+}

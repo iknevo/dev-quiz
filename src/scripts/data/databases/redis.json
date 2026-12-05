@@ -1,0 +1,925 @@
+{
+  "version": 1,
+  "category": "redis",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "What does the last command return?",
+      "code": {
+        "lang": "bash",
+        "source": "> LPUSH letters a b c\n(integer) 3\n> LRANGE letters 0 -1"
+      },
+      "options": [
+        "a, b, c",
+        "c, b, a",
+        "c, a, b",
+        "An empty list, because the end index -1 comes before the start index 0"
+      ],
+      "correct": [1],
+      "explanation": "**LPUSH** inserts its arguments at the head one after another, from left to right: a goes in first, then b in front of it, then c in front of b, so the list reads c, b, a. Negative indexes count from the tail, so `0 -1` means the whole list. Use `RPUSH` when you want the arguments to keep their order.",
+      "difficulty": "easy",
+      "tags": ["data-types"],
+      "references": [
+        {
+          "title": "LPUSH",
+          "url": "https://redis.io/docs/latest/commands/lpush/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You need the number of distinct visitors per day on a site with hundreds of millions of visitors. An error of about 1% is fine, but the memory per day must stay tiny. Which Redis data type fits best?",
+      "options": [
+        "A set, adding each visitor ID with SADD and reading the count with SCARD",
+        "A sorted set, scoring each visitor ID with the time of the visit",
+        "A hash, with one field per visitor ID and the count read with HLEN",
+        "A HyperLogLog, adding visitor IDs with PFADD and counting with PFCOUNT"
+      ],
+      "correct": [3],
+      "explanation": "A **HyperLogLog** estimates how many distinct items it has seen using at most 12 KB per key, with a standard error of 0.81%, however many items there are. A set gives an exact count, but it stores every ID, so its memory grows with the number of visitors; the hash and the sorted set have the same problem. The trade-off is that a HyperLogLog can only count: it can't list its members or tell you whether a given ID is among them.",
+      "difficulty": "easy",
+      "tags": ["data-types"],
+      "references": [
+        {
+          "title": "HyperLogLog",
+          "url": "https://redis.io/docs/latest/develop/data-types/probabilistic/hyperloglogs/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the second `SADD` return?",
+      "code": {
+        "lang": "bash",
+        "source": "> SADD tags redis cache redis\n(integer) 2\n> SADD tags cache db"
+      },
+      "options": [
+        "(integer) 1",
+        "(integer) 2",
+        "(integer) 3",
+        "An error, because cache is already a member"
+      ],
+      "correct": [0],
+      "explanation": "**SADD** returns how many members were actually added, not counting those already in the set. `cache` is already there, so only `db` is new and the reply is 1; that's also why the first call returned 2 for three arguments. The set now holds 3 members (that's what `SCARD` returns), and adding an existing member is never an error: a set simply ignores duplicates.",
+      "difficulty": "easy",
+      "tags": ["data-types"],
+      "references": [
+        {
+          "title": "SADD",
+          "url": "https://redis.io/docs/latest/commands/sadd/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the last command return?",
+      "code": {
+        "lang": "bash",
+        "source": "> ZADD scores 10 carol 10 alice 5 bob\n(integer) 3\n> ZRANGE scores 0 -1"
+      },
+      "options": [
+        "carol, alice, bob",
+        "bob, carol, alice",
+        "bob, alice, carol",
+        "alice, bob, carol"
+      ],
+      "correct": [2],
+      "explanation": "A sorted set orders members by score, lowest first, and **members with the same score are ordered lexicographically**. bob has the lowest score; alice and carol tie at 10, so they sort alphabetically. Insertion order plays no part, since a sorted set never records when a member was added. Adding `REV` to `ZRANGE` reverses both orderings.",
+      "difficulty": "medium",
+      "tags": ["data-types"],
+      "references": [
+        {
+          "title": "ZADD: Elements with the same score",
+          "url": "https://redis.io/docs/latest/commands/zadd/#elements-with-the-same-score"
+        },
+        {
+          "title": "ZRANGE",
+          "url": "https://redis.io/docs/latest/commands/zrange/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A user profile has a dozen named fields, and the app often reads or changes just one of them by name, such as `last_login`. Which Redis type is built for that?",
+      "options": [
+        "A hash, with HGET and HSET working on single fields",
+        "A string holding the profile as JSON, read with GET and written with SET",
+        "A list, with one element per field in a fixed order",
+        "A set, with one member per field-and-value pair"
+      ],
+      "correct": [0],
+      "explanation": "A **hash** is Redis's record type: a collection of field-value pairs where `HGET`, `HSET` and `HINCRBY` work on one field at a time, so changing `last_login` touches nothing else. A JSON string works too, but every change means reading the whole value, editing it in the app and writing it back, which also races with other writers. A list only knows positions, not field names, and a set member can't be changed in place.",
+      "difficulty": "easy",
+      "tags": ["data-types"],
+      "references": [
+        {
+          "title": "Redis hashes",
+          "url": "https://redis.io/docs/latest/develop/data-types/hashes/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A site records which user IDs logged in today in a bitmap. What do the last two commands return?",
+      "code": {
+        "lang": "bash",
+        "source": "> SETBIT logins:2026-12-05 7 1\n(integer) 0\n> SETBIT logins:2026-12-05 7 1\n(integer) 1\n> SETBIT logins:2026-12-05 1000 1\n(integer) 0\n> BITCOUNT logins:2026-12-05\n> STRLEN logins:2026-12-05"
+      },
+      "options": ["3, then 1001", "2, then 1001", "3, then 126", "2, then 126"],
+      "correct": [3],
+      "explanation": "**BITCOUNT** counts the bits set to 1, and setting bit 7 twice still leaves a single 1, so it returns 2. A bitmap is an ordinary string, and `SETBIT` grows it to hold the highest offset: bit 1000 lives in byte 125 (offsets count from 0), so the string is 126 bytes and `STRLEN` reports bytes, not bits. That growth is why bitmaps suit dense numeric IDs: one user with an ID near 2^32 would make the string about 512 MB.",
+      "difficulty": "medium",
+      "tags": ["data-types"],
+      "references": [
+        {
+          "title": "SETBIT",
+          "url": "https://redis.io/docs/latest/commands/setbit/"
+        },
+        {
+          "title": "Redis bitmaps",
+          "url": "https://redis.io/docs/latest/develop/data-types/strings/bitmaps/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these can a single Redis string value hold? Select all that apply.",
+      "options": [
+        "The raw bytes of a JPEG image",
+        "An integer that INCR can increment in place",
+        "Up to 512 MB of data",
+        "Only valid UTF-8 text, so binary data must be Base64-encoded first",
+        "A nested list of strings, read back with LRANGE"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "Redis **strings are binary-safe** sequences of bytes, so text, serialized objects and images all fit, up to 512 MB per value by default. When the bytes spell an integer, `INCR` and its relatives parse it, add and store the result. Nothing requires UTF-8, so Base64 only wastes space. Nesting isn't a string feature: a list is a separate type, and `LRANGE` on a string key fails with a `WRONGTYPE` error.",
+      "difficulty": "easy",
+      "tags": ["data-types"],
+      "references": [
+        {
+          "title": "Redis Strings",
+          "url": "https://redis.io/docs/latest/develop/data-types/strings/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What do the last two commands return?",
+      "code": {
+        "lang": "bash",
+        "source": "> RPUSH jobs job-1\n(integer) 1\n> LPOP jobs\n\"job-1\"\n> EXISTS jobs\n> TYPE jobs"
+      },
+      "options": ["1, then list", "0, then none", "1, then none", "0, then list"],
+      "correct": [1],
+      "explanation": "Redis **deletes an aggregate key when its last element is removed**, so once `LPOP` takes job-1 the key is gone: `EXISTS` returns 0 and `TYPE` returns none. The same rule is why you never create an empty list first, since `RPUSH` on a missing key creates it. It applies to lists, sets, sorted sets and hashes; streams are the one exception and can stay empty.",
+      "difficulty": "medium",
+      "tags": ["data-types"],
+      "references": [
+        {
+          "title": "Redis lists: Automatic creation and removal of keys",
+          "url": "https://redis.io/docs/latest/develop/data-types/lists/#automatic-creation-and-removal-of-keys"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What do the two `TTL` commands return?",
+      "code": {
+        "lang": "bash",
+        "source": "> SET greeting hello\nOK\n> TTL greeting\n> TTL no-such-key"
+      },
+      "options": ["0, then (nil)", "-1, then -1", "-1, then -2", "-2, then -1"],
+      "correct": [2],
+      "explanation": "**TTL** returns the seconds left before a key expires, -1 when the key exists but has no expiry, and -2 when the key doesn't exist. A plain `SET` creates a key with no expiry, hence -1. Before Redis 2.8 both cases returned -1, which is why old code may treat them alike. `PTTL` uses the same codes, in milliseconds.",
+      "difficulty": "easy",
+      "tags": ["expiry"],
+      "references": [
+        {
+          "title": "TTL",
+          "url": "https://redis.io/docs/latest/commands/ttl/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "The key `views` was just created with a 100-second TTL. Which commands, run next, leave it with no TTL? Select all that apply.",
+      "code": {
+        "lang": "bash",
+        "source": "> SET views 10 EX 100\nOK"
+      },
+      "options": ["SET views 20", "INCR views", "PERSIST views", "APPEND views 5"],
+      "correct": [0, 2],
+      "explanation": "A TTL is cleared only by commands that **delete or overwrite** the value (`SET`, `GETSET`, the `*STORE` commands), or by `PERSIST`, which removes it on purpose. `INCR`, `APPEND`, `LPUSH` and `HSET` alter the existing value without replacing it, so the countdown continues. To overwrite a value and keep its expiry, use `SET` with the `KEEPTTL` option.",
+      "difficulty": "medium",
+      "tags": ["expiry"],
+      "references": [
+        {
+          "title": "EXPIRE",
+          "url": "https://redis.io/docs/latest/commands/expire/"
+        },
+        {
+          "title": "SET",
+          "url": "https://redis.io/docs/latest/commands/set/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Two workers try to claim the same job. What does the second `SET` return, and what does `lock:job:7` hold afterwards?",
+      "code": {
+        "lang": "bash",
+        "source": "> SET lock:job:7 worker-a NX EX 30\nOK\n> SET lock:job:7 worker-b NX EX 30\n> GET lock:job:7"
+      },
+      "options": [
+        "(nil), and the key still holds worker-a with its original TTL",
+        "OK, and the key now holds worker-b with a fresh 30-second TTL",
+        "(nil), but the key now holds worker-b, because EX is always applied",
+        "An error, because NX and EX can't be combined in one SET"
+      ],
+      "correct": [0],
+      "explanation": "**NX** makes `SET` write only if the key doesn't exist yet; when it doesn't write, it returns a null reply, which redis-cli shows as (nil). The first worker's value and TTL are untouched, so worker-b learns the job is taken. Putting NX and EX in one command makes the check, the write and the expiry a single atomic step, whereas `SETNX` followed by a separate `EXPIRE` leaves a moment when the key has no TTL.",
+      "difficulty": "easy",
+      "tags": ["expiry", "patterns"],
+      "references": [
+        {
+          "title": "SET",
+          "url": "https://redis.io/docs/latest/commands/set/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How does Redis 7 remove expired keys that no client ever reads or writes again?",
+      "options": [
+        "A timer set for each key fires when its TTL runs out and deletes that key",
+        "It doesn't: such keys stay in memory until a client accesses them",
+        "The next RDB snapshot or AOF rewrite drops them while writing the file",
+        "A periodic task samples keys that have a TTL and deletes the expired ones"
+      ],
+      "correct": [3],
+      "explanation": "Redis expires keys in two ways. **Passive** expiry deletes a key when a client tries to access it after its TTL, so an expired key is never returned. **Active** expiry handles keys nobody touches: periodically, Redis samples a few keys among those with a TTL and deletes the ones that have expired. There is no timer per key, so the memory of expired keys is reclaimed gradually rather than at the exact moment.",
+      "difficulty": "medium",
+      "tags": ["expiry"],
+      "references": [
+        {
+          "title": "EXPIRE: How Redis expires keys",
+          "url": "https://redis.io/docs/latest/commands/expire/#how-redis-expires-keys"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A Redis 7 instance has `maxmemory` set and `maxmemory-policy volatile-lru`, but the app never sets TTLs. What happens when memory reaches the limit and a client sends a write?",
+      "options": [
+        "Redis falls back to allkeys-lru and evicts the least recently used keys",
+        "Nothing can be evicted, so the write fails with an error, as with noeviction",
+        "Redis evicts random keys until the new data fits",
+        "Redis accepts the write and lets memory grow past maxmemory"
+      ],
+      "correct": [1],
+      "explanation": "The **volatile-*** policies only consider keys that have an expiry. With no such keys there is nothing they may evict, so they behave like `noeviction` (the default): commands that would add data return an error, while reads keep working. For a pure cache where any key can go, use `allkeys-lru` or `allkeys-lfu`; the volatile policies suit a mix of cache keys with TTLs and data that must stay.",
+      "difficulty": "hard",
+      "tags": ["expiry"],
+      "references": [
+        {
+          "title": "Key eviction: Eviction policies",
+          "url": "https://redis.io/docs/latest/develop/reference/eviction/#eviction-policies"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Many app servers increment the same page-view counter at once. Why is `INCR page:views` safe, while `GET` followed by `SET` with the new value is not?",
+      "options": [
+        "INCR takes a lock on the key that other clients wait for, while GET and SET don't",
+        "Redis retries INCR automatically when two clients collide, but not SET",
+        "INCR reads, adds and writes in one command, and Redis runs each command atomically",
+        "Client libraries batch INCR calls and send them in order, so they never overlap"
+      ],
+      "correct": [2],
+      "explanation": "Redis executes commands one at a time, so each command is **atomic**: no other client's command runs in the middle of an `INCR`. With `GET` then `SET`, two clients can both read 41 and both write 42, losing an update. No lock is involved, commands simply never interleave, and `MULTI`/`EXEC` and Lua scripts build on the same property.",
+      "difficulty": "easy",
+      "tags": ["atomicity"],
+      "references": [
+        {
+          "title": "INCR",
+          "url": "https://redis.io/docs/latest/commands/incr/"
+        },
+        {
+          "title": "Transactions",
+          "url": "https://redis.io/docs/latest/develop/using-commands/transactions/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`name` holds the string bob, and `visits` doesn't exist. What does `visits` hold after this transaction?",
+      "code": {
+        "lang": "bash",
+        "source": "> MULTI\nOK\n> INCR name\nQUEUED\n> SET visits 1\nQUEUED\n> EXEC"
+      },
+      "options": [
+        "1: the INCR error comes back in EXEC's reply, and the other commands still run",
+        "Nothing: the failed INCR rolls back the whole transaction",
+        "Nothing: EXEC aborts with an error and runs none of the queued commands",
+        "1, and name becomes 1, because INCR treats a non-numeric value as 0"
+      ],
+      "correct": [0],
+      "explanation": "Redis transactions have **no rollback**. A command that fails while `EXEC` runs, like this `INCR` on a non-integer, returns an error in its slot of EXEC's reply, and every other queued command still executes, so `visits` is 1 and `name` is still bob. EXEC discards the whole transaction only when an error is caught while queuing, such as a wrong number of arguments. The app has to check each entry in EXEC's reply.",
+      "difficulty": "hard",
+      "tags": ["atomicity"],
+      "references": [
+        {
+          "title": "Transactions: What about rollbacks?",
+          "url": "https://redis.io/docs/latest/develop/using-commands/transactions/#what-about-rollbacks"
+        },
+        {
+          "title": "Transactions",
+          "url": "https://redis.io/docs/latest/develop/using-commands/transactions/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Client A runs these commands. Between its `GET` and its `MULTI`, client B runs `SET balance 50`. What does A's `EXEC` return?",
+      "code": {
+        "lang": "bash",
+        "source": "> WATCH balance\nOK\n> GET balance\n\"100\"\n> MULTI\nOK\n> SET balance 90\nQUEUED\n> EXEC"
+      },
+      "options": [
+        "1) OK, and balance becomes 90, since the last write wins",
+        "An error saying balance changed, and A stays in MULTI mode",
+        "1) OK, after Redis reruns the transaction against the new value",
+        "(nil): the transaction is aborted and balance stays 50"
+      ],
+      "correct": [3],
+      "explanation": "**WATCH** makes the next `EXEC` conditional: if a watched key changes before EXEC, the transaction is aborted and EXEC returns a null reply, shown as (nil). Redis doesn't retry anything for you; the client re-reads the value and tries again, which is the usual optimistic check-and-set loop. EXEC also unwatches all keys, whether or not the transaction ran.",
+      "difficulty": "medium",
+      "tags": ["atomicity"],
+      "references": [
+        {
+          "title": "Transactions: Optimistic locking using check-and-set",
+          "url": "https://redis.io/docs/latest/develop/using-commands/transactions/#optimistic-locking-using-check-and-set"
+        },
+        {
+          "title": "WATCH",
+          "url": "https://redis.io/docs/latest/commands/watch/"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: while a Lua script sent with `EVAL` runs, no other client's command runs in the middle of it, so the script's reads and writes happen as one atomic step.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "Redis guarantees a **script's atomic execution**: all server activity is blocked for the script's whole runtime, so other clients see either none of its effects or all of them. That makes a read, a check and a write in Lua safe without `WATCH`. The cost is that a slow script stalls every client, so keep scripts short.",
+      "difficulty": "medium",
+      "tags": ["atomicity"],
+      "references": [
+        {
+          "title": "Scripting with Lua",
+          "url": "https://redis.io/docs/latest/develop/programmability/eval-intro/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You want to decrement `stock` only when it is above 0, with no race. Why can't `MULTI`/`EXEC` without `WATCH` do this on its own?",
+      "options": [
+        "DECR isn't allowed inside MULTI, because it can fail on a non-integer",
+        "Each queued command replies QUEUED, so no later step can depend on a value read",
+        "MULTI locks only the keys it writes, so other clients can still change stock",
+        "EXEC runs the queued commands in parallel, so a GET may see a later value"
+      ],
+      "correct": [1],
+      "explanation": "Inside `MULTI` every command just replies QUEUED, and all the results arrive together at `EXEC`, so there's **no way to branch** on the value of `stock` within the transaction. Either read it first and make EXEC conditional with `WATCH`, retrying if it changed, or send a Lua script that reads, tests and decrements in one atomic step. MULTI takes no locks, and EXEC runs the commands one after another.",
+      "difficulty": "medium",
+      "tags": ["atomicity"],
+      "references": [
+        {
+          "title": "Transactions",
+          "url": "https://redis.io/docs/latest/develop/using-commands/transactions/"
+        },
+        {
+          "title": "Scripting with Lua",
+          "url": "https://redis.io/docs/latest/develop/programmability/eval-intro/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Redis is configured with RDB snapshots only, taken every few minutes. The server loses power. What is lost?",
+      "options": [
+        "Nothing, because each write is fsynced to the RDB file before the reply",
+        "Only about the last second of writes",
+        "Everything written since the last completed snapshot, often minutes of data",
+        "The whole dataset, because an unclean shutdown corrupts the RDB file"
+      ],
+      "correct": [2],
+      "explanation": "**RDB** persistence writes point-in-time snapshots at intervals, so after a crash Redis restarts from the last complete snapshot and everything written after it is gone: with snapshots every five minutes or so, that's minutes of data. Losing about one second is the profile of AOF with `appendfsync everysec`. RDB's strengths are compact files for backups and fast restarts.",
+      "difficulty": "easy",
+      "tags": ["persistence"],
+      "references": [
+        {
+          "title": "Redis persistence: RDB disadvantages",
+          "url": "https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/#rdb-disadvantages"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "AOF is enabled with the default fsync policy. Roughly how many acknowledged writes can be lost if the machine loses power?",
+      "options": [
+        "About the last second of writes",
+        "None, because Redis fsyncs the AOF before replying to each write",
+        "Everything written since the last AOF rewrite",
+        "About the last 30 seconds, depending on when the kernel last flushed"
+      ],
+      "correct": [0],
+      "explanation": "The default is **`appendfsync everysec`**: a background thread fsyncs the AOF once a second, so a power loss can cost about one second of writes. `always` fsyncs on every write batch and is very slow; `no` leaves flushing to the OS, which on Linux usually means every 30 seconds. An AOF rewrite only compacts the log and doesn't change durability.",
+      "difficulty": "medium",
+      "tags": ["persistence"],
+      "references": [
+        {
+          "title": "Redis persistence: How durable is the append only file?",
+          "url": "https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/#how-durable-is-the-append-only-file"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On a host with a very large dataset, latency spikes line up with RDB snapshots taken by `BGSAVE`. What is the most likely cause?",
+      "options": [
+        "The main thread writes the snapshot to disk itself and stops serving clients until it's done",
+        "BGSAVE blocks writes to every key until the snapshot file is complete",
+        "Clients are disconnected while the new RDB file replaces the old one",
+        "Redis forks a child to write the snapshot, and fork() on a large dataset can pause the server"
+      ],
+      "correct": [3],
+      "explanation": "For a snapshot, Redis **forks** a child process that writes the file while the parent keeps serving clients, the two sharing memory through copy-on-write. The parent never does the disk I/O, but the fork() call itself can take a while for a big dataset, stopping Redis for milliseconds or even about a second on slow hardware. AOF rewrites fork too, though less often.",
+      "difficulty": "hard",
+      "tags": ["persistence"],
+      "references": [
+        {
+          "title": "Redis persistence: RDB disadvantages",
+          "url": "https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/#rdb-disadvantages"
+        },
+        {
+          "title": "Redis persistence",
+          "url": "https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: when both RDB and AOF are enabled, Redis rebuilds the dataset from the AOF on restart, because it is the more complete of the two.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "Redis can run **RDB and AOF together**, and on restart it loads the AOF, which is guaranteed to be the most complete record. The RDB snapshots remain useful as compact backups to archive or copy elsewhere. Since Redis 7.0 the AOF is a base snapshot plus incremental files holding the writes made after it, tracked by a manifest.",
+      "difficulty": "medium",
+      "tags": ["persistence"],
+      "references": [
+        {
+          "title": "Redis persistence: Interactions between AOF and RDB persistence",
+          "url": "https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/#interactions-between-aof-and-rdb-persistence"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An app uses Redis as a **cache-aside** cache in front of its database. What happens on a cache miss?",
+      "options": [
+        "Redis loads the row from the database itself and returns it to the app",
+        "The app reads the database, then stores the result in Redis with a TTL",
+        "The app returns an error, and a background job fills the cache later",
+        "The app writes the value to the database, and Redis copies it from there"
+      ],
+      "correct": [1],
+      "explanation": "In **cache-aside**, the application talks to both stores: it tries Redis first, and on a miss it reads the database and stores the result in Redis, usually with a TTL so stale entries age out. Redis never queries your database on its own in this pattern. It suits read-heavy data where an occasional miss is acceptable; write-through and write-behind are the patterns where writes go through the cache layer.",
+      "difficulty": "easy",
+      "tags": ["patterns"],
+      "references": [
+        {
+          "title": "Fast caching solutions with Redis",
+          "url": "https://redis.io/solutions/caching/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This rate limiter allows 10 requests per client per 10-second window; the number in the key is the current window. What is its main weakness?",
+      "code": {
+        "lang": "bash",
+        "source": "> MULTI\nOK\n> INCR rl:client-9:178001\nQUEUED\n> EXPIRE rl:client-9:178001 10\nQUEUED\n> EXEC\n1) (integer) 1\n2) (integer) 1\n# reject the request when INCR replied more than 10"
+      },
+      "options": [
+        "INCR and EXPIRE can interleave with other clients' commands, so counts can skip values",
+        "The key never expires, because every request resets its TTL",
+        "A client can send 10 requests at the end of one window and 10 more right after it",
+        "INCR counts approximately, so the limit can be off by a few percent"
+      ],
+      "correct": [2],
+      "explanation": "This is a **fixed window** counter: one key per client per window, so the count starts over at each boundary. A burst that straddles a boundary gets through twice, up to 20 requests in about a second while each window stays at 10. A sliding window log (a sorted set of timestamps) or a sliding window counter fixes this, at the cost of more memory or a little arithmetic. The count itself is exact, and MULTI makes INCR and EXPIRE run together.",
+      "difficulty": "medium",
+      "tags": ["patterns"],
+      "references": [
+        {
+          "title": "Build 5 Rate Limiters with Redis: Algorithm Comparison Guide",
+          "url": "https://redis.io/tutorials/howtos/ratelimiting/"
+        },
+        {
+          "title": "INCR",
+          "url": "https://redis.io/docs/latest/commands/incr/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A sliding-window limiter runs these commands in a Lua script for each request, with the current time in milliseconds as both score and member. What goes wrong when two requests from one client arrive in the same millisecond?",
+      "code": {
+        "lang": "bash",
+        "source": "> ZREMRANGEBYSCORE rl:client-9 -inf 1764930000000\n> ZADD rl:client-9 1764930060000 1764930060000\n> ZCARD rl:client-9"
+      },
+      "options": [
+        "The second ZADD only updates the existing member, so the two requests count as one",
+        "The second ZADD fails with an error, because that score is already taken",
+        "ZREMRANGEBYSCORE deletes both entries, because equal scores are removed together",
+        "Nothing: a sorted set keeps duplicate members when their scores are equal"
+      ],
+      "correct": [0],
+      "explanation": "Sorted set **members are unique**: `ZADD` with an existing member just updates its score and returns 0, so the second request is never logged and the client gets a free extra request. Equal scores are fine (ties sort by member), so the fix is a unique member, such as the timestamp plus a random suffix or a request ID, keeping the timestamp as the score.",
+      "difficulty": "hard",
+      "tags": ["patterns", "data-types"],
+      "references": [
+        {
+          "title": "Build 5 Rate Limiters with Redis: Algorithm Comparison Guide",
+          "url": "https://redis.io/tutorials/howtos/ratelimiting/"
+        },
+        {
+          "title": "ZADD",
+          "url": "https://redis.io/docs/latest/commands/zadd/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which command returns the three highest scores on this leaderboard, highest first?",
+      "code": {
+        "lang": "bash",
+        "source": "> ZADD leaderboard 100 ann 300 bob 200 cy 250 dee\n(integer) 4"
+      },
+      "options": [
+        "ZRANGE leaderboard 0 2 WITHSCORES",
+        "ZRANGE leaderboard -3 -1 WITHSCORES",
+        "ZRANGEBYSCORE leaderboard 0 3 WITHSCORES",
+        "ZRANGE leaderboard 0 2 REV WITHSCORES"
+      ],
+      "correct": [3],
+      "explanation": "`ZRANGE` orders members from the lowest score to the highest, and **REV** flips that, so index 0 is the top score and `0 2` returns bob, dee and cy. `-3 -1` selects the same three members but lowest first, and plain `0 2` gives the bottom three. `ZRANGEBYSCORE` treats 0 and 3 as scores, so here it returns nothing. Since Redis 6.2, `ZRANGE ... REV` can replace `ZREVRANGE`.",
+      "difficulty": "easy",
+      "tags": ["patterns", "data-types"],
+      "references": [
+        {
+          "title": "ZRANGE",
+          "url": "https://redis.io/docs/latest/commands/zrange/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the last command return?",
+      "code": {
+        "lang": "bash",
+        "source": "> ZADD leaderboard 100 ann 300 bob 200 cy 250 dee\n(integer) 4\n> ZINCRBY leaderboard 60 cy\n\"260\"\n> ZREVRANK leaderboard cy"
+      },
+      "options": ["(integer) 2", "(integer) 1", "(integer) 3", "(integer) 0"],
+      "correct": [1],
+      "explanation": "**ZINCRBY** adds to a score atomically, so cy now has 260: behind bob (300), ahead of dee (250). `ZREVRANK` returns the 0-based position counting from the highest score, so second place is 1; add 1 when you display ranks. `ZRANK` counts from the lowest score instead and would return 2.",
+      "difficulty": "medium",
+      "tags": ["patterns", "data-types"],
+      "references": [
+        {
+          "title": "ZREVRANK",
+          "url": "https://redis.io/docs/latest/commands/zrevrank/"
+        },
+        {
+          "title": "Build a Real-Time Leaderboard with Redis Sorted Sets",
+          "url": "https://redis.io/tutorials/howtos/leaderboard/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A worker takes this lock, does its job, then releases the lock with `DEL`. Which failure can this release step cause?",
+      "code": {
+        "lang": "bash",
+        "source": "> SET lock:report worker-a NX PX 30000\nOK\n# ... generate the report ...\n> DEL lock:report"
+      },
+      "options": [
+        "DEL can't remove a key that has a TTL, so the lock stays until it expires",
+        "If the worker crashes before DEL, the lock is held forever",
+        "If the job outlasts the TTL, DEL can remove a lock another worker has since acquired",
+        "DEL waits for the TTL to run out, so other workers always wait the full 30 seconds"
+      ],
+      "correct": [2],
+      "explanation": "After 30 seconds the key expires and worker-b can acquire it; worker-a, still running, then deletes **worker-b's lock**, letting a third worker in. The fix is to store a random value unique to each lock request and delete the key only if it still holds that value, in one atomic step: a Lua script that compares `GET` with the token before calling `DEL`. A crash before DEL isn't fatal, since the TTL releases the lock.",
+      "difficulty": "hard",
+      "tags": ["patterns"],
+      "references": [
+        {
+          "title": "Distributed Locks with Redis",
+          "url": "https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about distributed locks built on Redis keys with a TTL are true? Select all that apply.",
+      "options": [
+        "Redlock counts a lock as acquired only if a majority of independent primaries granted it within its validity time",
+        "A holder paused longer than the TTL, say by garbage collection, may keep working after another client took the lock",
+        "Fencing tokens let the protected resource reject a write carrying an older token than one it has seen",
+        "Redlock needs the clocks of all Redis nodes synchronized to within a millisecond",
+        "Key TTLs use a monotonic clock, so changing the server's wall-clock time can't release a lock early"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "These caveats come from the redis.io lock page. A replica can't make a lock safe, because replication is asynchronous, so **Redlock** uses N independent primaries and counts the lock as acquired only when a majority granted it within its validity time. Even then, mutual exclusion holds only while the holder finishes within that time: a paused holder can wake up after its lock expired, which is why the docs recommend **fencing tokens**, letting the resource refuse writes with an outdated token. Redlock doesn't assume synchronized clocks, only that they run at about the same rate, but TTLs follow the wall clock, not a monotonic one, so a clock jump can let two processes hold the lock.",
+      "difficulty": "hard",
+      "tags": ["patterns", "scaling"],
+      "references": [
+        {
+          "title": "Distributed Locks with Redis",
+          "url": "https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Sessions are stored in Redis hashes, and a session must end after 30 minutes **without activity**, not 30 minutes after login. What should the app do?",
+      "options": [
+        "Run EXPIRE on the session key with 1800 seconds on every request",
+        "Set a TTL of 1800 seconds once, at login, and leave it",
+        "Store the last request time in the hash and have a cron job delete old sessions found with KEYS",
+        "Run PERSIST on the key at login and DEL it at logout"
+      ],
+      "correct": [0],
+      "explanation": "Calling **EXPIRE on every request** pushes the deadline forward, so the key disappears only after 30 idle minutes: a sliding expiration. A TTL set once at login is an absolute timeout, which logs out active users. A cron job built on `KEYS` blocks the server while it runs, and PERSIST with DEL at logout leaks every session whose user never logs out. Writing to the hash with `HSET` doesn't reset the TTL, which is why the explicit EXPIRE is needed.",
+      "difficulty": "medium",
+      "tags": ["patterns", "expiry"],
+      "references": [
+        {
+          "title": "EXPIRE: Pattern: navigation session",
+          "url": "https://redis.io/docs/latest/commands/expire/#pattern-navigation-session"
+        },
+        {
+          "title": "EXPIRE",
+          "url": "https://redis.io/docs/latest/commands/expire/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about Redis pub/sub (`PUBLISH` and `SUBSCRIBE`) are true? Select all that apply.",
+      "options": [
+        "A message reaches only the clients subscribed at the moment it is published",
+        "Delivery is at most once: a message a subscriber fails to handle is lost",
+        "A subscriber that reconnects receives the messages it missed while disconnected",
+        "Each message goes to just one subscriber of the channel, like a work queue"
+      ],
+      "correct": [0, 1],
+      "explanation": "Pub/sub is **fire and forget**: Redis pushes each message to the clients subscribed right then and keeps no copy, so delivery is at most once, and anything sent while a client was away, or that it failed to process, is gone for good. Every subscriber of the channel gets its own copy. To share work between consumers with redelivery, use a stream with a consumer group.",
+      "difficulty": "easy",
+      "tags": ["messaging"],
+      "references": [
+        {
+          "title": "Redis Pub/sub: Delivery semantics",
+          "url": "https://redis.io/docs/latest/develop/pubsub/#delivery-semantics"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "No client is subscribed to `alerts`. What does this command return, and what happens to the message?",
+      "code": {
+        "lang": "bash",
+        "source": "> PUBLISH alerts \"disk full\""
+      },
+      "options": [
+        "(integer) 1, and the message waits in the channel for the first subscriber",
+        "An error, because the channel doesn't exist yet",
+        "OK, and the message is kept until a configurable TTL expires",
+        "(integer) 0, and the message is dropped"
+      ],
+      "correct": [3],
+      "explanation": "**PUBLISH** returns the number of clients the message was sent to. Channels aren't stored keys, so publishing to one with no listeners isn't an error: the reply is 0 and the message is discarded. Nothing is queued for subscribers who arrive later. In Redis Cluster, the count only includes clients connected to the same node as the publisher.",
+      "difficulty": "medium",
+      "tags": ["messaging"],
+      "references": [
+        {
+          "title": "PUBLISH",
+          "url": "https://redis.io/docs/latest/commands/publish/"
+        },
+        {
+          "title": "Redis Pub/sub: Delivery semantics",
+          "url": "https://redis.io/docs/latest/develop/pubsub/#delivery-semantics"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Consumer c1 read an order through a consumer group, then crashed before acknowledging it. What does the last command show?",
+      "code": {
+        "lang": "bash",
+        "source": "> XGROUP CREATE orders workers $ MKSTREAM\nOK\n> XADD orders 1-1 item book\n\"1-1\"\n> XREADGROUP GROUP workers c1 COUNT 1 STREAMS orders >\n1) 1) \"orders\"\n   2) 1) 1) \"1-1\"\n         2) 1) \"item\"\n            2) \"book\"\n> XPENDING orders workers"
+      },
+      "options": [
+        "Nothing pending, because XREADGROUP removed the entry from the stream",
+        "One pending entry, 1-1, owned by c1, until it is acknowledged with XACK",
+        "Nothing pending, because entries are acknowledged when they are delivered",
+        "One pending entry, 1-1, owned by no consumer, because c1 disconnected"
+      ],
+      "correct": [1],
+      "explanation": "Reading through a consumer group adds the entry to the group's **pending entries list** (PEL) under the consumer that received it, and it stays there until `XACK`. A disconnect changes nothing: the entry is still pending for c1. It is also still in the stream, since reading never deletes stream entries. The PEL is what gives streams at-least-once delivery, unlike pub/sub.",
+      "difficulty": "medium",
+      "tags": ["messaging"],
+      "references": [
+        {
+          "title": "Redis Streams: Consumer groups",
+          "url": "https://redis.io/docs/latest/develop/data-types/streams/#consumer-groups"
+        },
+        {
+          "title": "XPENDING",
+          "url": "https://redis.io/docs/latest/commands/xpending/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a stream consumer group, consumer c1 died for good and left entries in the pending list. How does consumer c2 get to process them?",
+      "options": [
+        "It calls XREADGROUP with the ID >, which redelivers pending entries after a timeout",
+        "It waits, because Redis returns an entry to the group when its consumer disconnects",
+        "It calls XAUTOCLAIM with a minimum idle time, which transfers idle pending entries to c2",
+        "It calls XREADGROUP with the ID 0, which returns the pending entries of every consumer"
+      ],
+      "correct": [2],
+      "explanation": "**XAUTOCLAIM** (Redis 6.2+) finds the group's pending entries that have been idle longer than the given time and transfers them to the calling consumer, like `XPENDING` followed by `XCLAIM`. `XREADGROUP` with `>` returns only entries never delivered to anyone, and with an ID such as 0 it returns the caller's own pending history, not another consumer's. Redis never reassigns pending entries by itself.",
+      "difficulty": "hard",
+      "tags": ["messaging"],
+      "references": [
+        {
+          "title": "XAUTOCLAIM",
+          "url": "https://redis.io/docs/latest/commands/xautoclaim/"
+        },
+        {
+          "title": "XREADGROUP",
+          "url": "https://redis.io/docs/latest/commands/xreadgroup/"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: when two consumers read the same stream through one consumer group with `XREADGROUP` and the ID `>`, each of them receives every entry.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "Within a **consumer group**, each entry is served to only one consumer, so the group splits the work between its consumers like a queue. For every reader to see every entry, give each reader its own group or read with plain `XREAD`. Separate groups on the same stream each receive every entry.",
+      "difficulty": "easy",
+      "tags": ["messaging"],
+      "references": [
+        {
+          "title": "Redis Streams: Consumer groups",
+          "url": "https://redis.io/docs/latest/develop/data-types/streams/#consumer-groups"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "You iterate over a production keyspace with `SCAN` until the cursor returns to 0, while other clients add and delete keys. Which statements are true? Select all that apply.",
+      "options": [
+        "Every key that existed for the whole iteration is returned at least once",
+        "The same key may be returned more than once",
+        "COUNT 100 guarantees exactly 100 keys per call",
+        "Like KEYS, it blocks the server until the iteration is complete",
+        "Keys added during the iteration are guaranteed to be returned"
+      ],
+      "correct": [0, 1],
+      "explanation": "**SCAN** walks the keyspace a little per call, so unlike `KEYS`, which is O(N) in a single blocking call, it is safe in production. Its guarantees are loose: keys present from start to finish are returned, keys added or deleted meanwhile may or may not be, and a key can come back more than once, so the work you do per key should be idempotent. `COUNT` is only a hint for how much work each call does.",
+      "difficulty": "hard",
+      "tags": ["scaling"],
+      "references": [
+        {
+          "title": "SCAN: Scan guarantees",
+          "url": "https://redis.io/docs/latest/commands/scan/#scan-guarantees"
+        },
+        {
+          "title": "KEYS",
+          "url": "https://redis.io/docs/latest/commands/keys/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Redis Cluster, which two keys are guaranteed to map to the same hash slot, so that one multi-key command can use both?",
+      "options": [
+        "{user:42}:cart and {user:42}:profile",
+        "user:42:cart and user:42:profile",
+        "{user:42}:cart and {user:43}:cart",
+        "{}user:42:cart and {}user:42:profile"
+      ],
+      "correct": [0],
+      "explanation": "A key's slot is **CRC16(key) mod 16384**, unless the key has a **hash tag**: when it contains a `{` followed later by a `}` with at least one character between them, only that substring is hashed. Both keys hash just `user:42`, so they share a slot. A shared prefix without braces means nothing to the hash function, and a key that starts with an empty `{}` is hashed whole. Multi-key operations work only when all keys hash to the same slot.",
+      "difficulty": "medium",
+      "tags": ["scaling"],
+      "references": [
+        {
+          "title": "Redis cluster specification: Hash tags",
+          "url": "https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/#hash-tags"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in Redis Cluster, adding more primary nodes spreads the traffic of a single very hot key across them.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "Every key maps to **one hash slot**, and each slot is served by one primary at a time, so one hot key's traffic always lands on one node, however many you add. Adding shards only helps when the load is spread over many keys. For a hot key, split it into several keys (for example counter:1 to counter:8, summed on read) or cache it in the application.",
+      "difficulty": "medium",
+      "tags": ["scaling"],
+      "references": [
+        {
+          "title": "Redis cluster specification",
+          "url": "https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "What does Redis Sentinel provide for a primary with replicas? Select all that apply.",
+      "options": [
+        "Monitoring of the primary and its replicas",
+        "Automatic failover that promotes a replica when the primary fails",
+        "The current primary's address, for clients to discover",
+        "Sharding of keys across several primaries",
+        "A proxy that forwards every client command to the current primary"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**Sentinel** monitors instances, sends notifications, runs automatic failover and acts as a configuration provider: clients ask the Sentinels for the current primary's address. It doesn't shard data, which is Redis Cluster's job, and it isn't a proxy: once a client has the primary's address, it talks to the primary directly.",
+      "difficulty": "easy",
+      "tags": ["scaling"],
+      "references": [
+        {
+          "title": "High availability with Redis Sentinel",
+          "url": "https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A client writes to the primary and gets OK. The primary crashes a moment later, and Sentinel promotes a replica. What happens to that write?",
+      "options": [
+        "It's safe, because the primary replied only after a replica confirmed the write",
+        "It's safe, because the new primary fetches missing writes from the old primary's AOF",
+        "It's safe, because Sentinel replays the client's last command on the new primary",
+        "It may be lost, because the primary replied without waiting for any replica to get it"
+      ],
+      "correct": [3],
+      "explanation": "Redis **replication is asynchronous** by default: the primary answers the client, then streams the write to its replicas, so a crash in between loses an acknowledged write once a replica that never got it is promoted. `WAIT` blocks until a given number of replicas acknowledge, which narrows the window, but the docs say it still doesn't make Redis strongly consistent. Sentinel promotes replicas; it never replays client commands.",
+      "difficulty": "hard",
+      "tags": ["scaling"],
+      "references": [
+        {
+          "title": "Redis replication",
+          "url": "https://redis.io/docs/latest/operate/oss_and_stack/management/replication/"
+        },
+        {
+          "title": "WAIT",
+          "url": "https://redis.io/docs/latest/commands/wait/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You need to delete a 5 GB sorted set on a busy production server. Why prefer `UNLINK` over `DEL`?",
+      "options": [
+        "UNLINK also deletes the key on replicas and in the AOF, while DEL only changes the primary",
+        "UNLINK unlinks the key at once and frees its memory in another thread, while DEL frees it inline",
+        "UNLINK sets a TTL of 0, so active expiry deletes the members in small batches",
+        "DEL rejects keys bigger than 512 MB, so a big sorted set can only go with UNLINK"
+      ],
+      "correct": [1],
+      "explanation": "Freeing a big collection takes time proportional to its number of elements, and **DEL** does that work on the main thread (unless `lazyfree-lazy-user-del` is turned on, which it isn't by default), stalling every client meanwhile. **UNLINK** removes the key from the keyspace in O(1) and reclaims the memory in a different thread. Both are propagated to replicas and the AOF, and neither has a size limit; the difference is only where the freeing happens.",
+      "difficulty": "hard",
+      "tags": ["scaling"],
+      "references": [
+        {
+          "title": "UNLINK",
+          "url": "https://redis.io/docs/latest/commands/unlink/"
+        },
+        {
+          "title": "DEL",
+          "url": "https://redis.io/docs/latest/commands/del/"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,912 @@
+{
+  "version": 1,
+  "category": "python-data",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "In Python 3.12, what does this print?",
+      "code": {
+        "lang": "python",
+        "source": "print(round(0.5), round(1.5), round(2.5))"
+      },
+      "options": ["0 2 2", "1 2 3", "0 1 2", "1 2 2"],
+      "correct": [0],
+      "explanation": "Python 3's `round()` uses **round half to even** (banker's rounding): a value exactly halfway between two integers goes to the even one, so 0.5 becomes 0, 1.5 becomes 2 and 2.5 also becomes 2. This avoids the upward bias that always rounding halves up would add to a sum of many rounded values. The \"halves go up\" rule from school (and from Python 2) is what gives `1 2 3`; use `decimal.Decimal` with `ROUND_HALF_UP` if a report needs it.",
+      "difficulty": "medium",
+      "tags": ["types"],
+      "references": [
+        {
+          "title": "Built-in Functions: round",
+          "url": "https://docs.python.org/3/library/functions.html#round"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "a = [1, 2, 3]\nb = a[:]\nprint(a == b, a is b)"
+      },
+      "options": ["True True", "False False", "True False", "False True"],
+      "correct": [2],
+      "explanation": "`==` compares **values** and `is` compares **identity** (whether both names point to the same object). The slice `a[:]` builds a new list with the same items, so the two lists are equal but are different objects. So keep `is` for checks against singletons such as `None`, and compare data with `==`.",
+      "difficulty": "easy",
+      "tags": ["types", "collections"],
+      "references": [
+        {
+          "title": "Expressions: Identity comparisons",
+          "url": "https://docs.python.org/3/reference/expressions.html#is-not"
+        },
+        {
+          "title": "Built-in Types: Comparisons",
+          "url": "https://docs.python.org/3/library/stdtypes.html#comparisons"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A cleaning step keeps a value only when `if value:` is true. Which of these values are falsy, so they get dropped? Select all that apply.",
+      "options": [
+        "0.0",
+        "The string \"False\"",
+        "An empty list",
+        "A string holding a single space",
+        "None"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "**Truth value testing** treats `None`, `False`, zero of any numeric type (`0`, `0.0`) and empty collections (`\"\"`, `[]`, `{}`, `set()`) as false; almost everything else is true. Any non-empty string is true, whatever it says: `\"False\"` and `\" \"` both pass. That makes `if value:` risky for data where `0` is a real measurement; test `if value is not None:` instead.",
+      "difficulty": "easy",
+      "tags": ["types"],
+      "references": [
+        {
+          "title": "Built-in Types: Truth Value Testing",
+          "url": "https://docs.python.org/3/library/stdtypes.html#truth-value-testing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this runs?",
+      "code": {
+        "lang": "python",
+        "source": "t = ([1, 2], \"x\")\nt[0] += [3]\nprint(t)"
+      },
+      "options": [
+        "It raises TypeError, and t still holds [1, 2] because the failed statement changed nothing",
+        "It works and prints ([1, 2, 3], 'x'), since the list inside the tuple is mutable",
+        "It raises TypeError, yet t is now ([1, 2, 3], 'x') because the list was extended first",
+        "It works and prints ([1, 2], 'x'), since += builds a new list that the tuple doesn't see"
+      ],
+      "correct": [2],
+      "explanation": "`t[0] += [3]` runs in two steps: it calls `t[0].__iadd__([3])`, which **extends the list in place**, then assigns the result back with `t[0] = ...`. The assignment fails because **tuples are immutable**, but the list was already changed. Use `t[0].extend([3])` (or `append`) to mutate a list inside a tuple without the error.",
+      "difficulty": "hard",
+      "tags": ["types", "collections"],
+      "references": [
+        {
+          "title": "Programming FAQ: Why does a_tuple[i] += ['item'] raise an exception when the addition works?",
+          "url": "https://docs.python.org/3/faq/programming.html#why-does-a-tuple-i-item-raise-an-exception-when-the-addition-works"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in Python 3.12, `2**100` evaluates to the exact integer 1267650600228229401496703205376, with no overflow and no rounding.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "Python's `int` has **unlimited precision**: it grows to as many digits as the value needs, so `2**100` is exact, and so is anything past the 64-bit limit. Overflow and wrap-around belong to fixed-width integers, such as C's or NumPy's `int64`. Floats are the type with limited precision in core Python.",
+      "difficulty": "easy",
+      "tags": ["types"],
+      "references": [
+        {
+          "title": "Built-in Types: Numeric Types",
+          "url": "https://docs.python.org/3/library/stdtypes.html#numeric-types-int-float-complex"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "stock = {\"apples\": 3}\nprint(stock.get(\"pears\"))"
+      },
+      "options": ["None", "0", "An empty string", "Nothing: it raises KeyError"],
+      "correct": [0],
+      "explanation": "**`dict.get(key)`** returns the value for `key`, or the default when the key is missing, and the default is `None` unless you pass one: `stock.get(\"pears\", 0)`. It never raises. `stock[\"pears\"]` is the form that raises `KeyError`.",
+      "difficulty": "easy",
+      "tags": ["collections"],
+      "references": [
+        {
+          "title": "Built-in Types: dict.get",
+          "url": "https://docs.python.org/3/library/stdtypes.html#dict.get"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "from collections import Counter\n\nprint(Counter(\"mississippi\").most_common(2))"
+      },
+      "options": [
+        "[('s', 4), ('i', 4)]",
+        "[('i', 4), ('s', 4), ('p', 2)]",
+        "[('i', 4), ('s', 4)]",
+        "[('s', 4), ('p', 2)]"
+      ],
+      "correct": [2],
+      "explanation": "`Counter` counts hashable items, here the letters. **`most_common(n)`** returns the `n` most frequent `(item, count)` pairs, highest count first, and items with **equal counts keep the order they were first encountered**. `i` appears before `s` in the word, so the tie of 4 is listed as `i`, then `s`. The order isn't alphabetical or arbitrary.",
+      "difficulty": "hard",
+      "tags": ["collections"],
+      "references": [
+        {
+          "title": "collections: Counter.most_common",
+          "url": "https://docs.python.org/3/library/collections.html#collections.Counter.most_common"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "from collections import defaultdict\n\ncounts = defaultdict(int)\ncounts[\"x\"] += 1\nprint(\"y\" in counts, counts[\"y\"], \"y\" in counts)"
+      },
+      "options": [
+        "False 0 False",
+        "False 0 True",
+        "It raises KeyError on counts[\"y\"]",
+        "True 0 True"
+      ],
+      "correct": [1],
+      "explanation": "When a key is missing, `defaultdict` calls its `default_factory` (here `int()`, which returns 0) **and inserts the result** under that key. So merely reading `counts[\"y\"]` adds `\"y\"`, and the second membership test is `True`. Use `counts.get(\"y\", 0)` or `\"y\" in counts` when you only want to look, or a report of keys can fill up with zeros.",
+      "difficulty": "hard",
+      "tags": ["collections"],
+      "references": [
+        {
+          "title": "collections: defaultdict.__missing__",
+          "url": "https://docs.python.org/3/library/collections.html#collections.defaultdict.__missing__"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Given `a = {1, 2, 3}` and `b = {2, 3, 4}`, which expressions evaluate to `{1, 4}`, the items in exactly one of the sets? Select all that apply.",
+      "options": ["a ^ b", "a - b", "(a | b) - (a & b)", "a.symmetric_difference(b)", "a & b"],
+      "correct": [0, 2, 3],
+      "explanation": "The **symmetric difference** keeps the items in one set or the other but not both. `a ^ b` and `a.symmetric_difference(b)` are the operator and method forms, and `(a | b) - (a & b)` spells it out as the union minus the intersection. `a - b` is one-sided: it gives `{1}` and misses the 4 that only `b` has. `a & b` is the intersection, `{2, 3}`.",
+      "difficulty": "medium",
+      "tags": ["collections"],
+      "references": [
+        {
+          "title": "Built-in Types: Set Types",
+          "url": "https://docs.python.org/3/library/stdtypes.html#frozenset.symmetric_difference"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in Python 3.12, iterating over a dict yields its keys in the order they were first inserted.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "Since Python 3.7, **dicts preserve insertion order** as a language guarantee, not an implementation detail. Updating an existing key's value keeps its position; deleting a key and adding it again moves it to the end. Sets make no such promise, so don't rely on their order.",
+      "difficulty": "easy",
+      "tags": ["collections"],
+      "references": [
+        {
+          "title": "Built-in Types: Mapping Types (dict)",
+          "url": "https://docs.python.org/3/library/stdtypes.html#dict"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: on a list of 6 items, `nums[10:20]` raises IndexError because the slice starts past the end of the list.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "**Slicing never raises for out-of-range bounds**: indexes past the end are clipped to `len(s)`, so `nums[10:20]` is `[]` and `nums[4:100]` is the last two items. Only indexing a single item, like `nums[10]`, raises `IndexError`. That makes slices handy for \"first N rows\" even when there are fewer than N, but an empty result can also hide a wrong offset.",
+      "difficulty": "easy",
+      "tags": ["collections"],
+      "references": [
+        {
+          "title": "Built-in Types: Common Sequence Operations",
+          "url": "https://docs.python.org/3/library/stdtypes.html#common-sequence-operations"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "print([x * 2 for x in range(5) if x % 2 == 0])"
+      },
+      "options": ["[0, 4, 8]", "[0, 2, 4]", "[2, 6]", "[0, 4, 8, 12]"],
+      "correct": [0],
+      "explanation": "A **list comprehension** reads left to right like a loop: `for x in range(5)` gives 0 to 4, `if x % 2 == 0` keeps 0, 2 and 4, and only then is the expression `x * 2` applied to the kept values. The filter tests `x`, not the doubled value, so the result isn't `[0, 2, 4]`, and `range(5)` stops before 5, so there's no 6 to give a 12.",
+      "difficulty": "easy",
+      "tags": ["comprehensions"],
+      "references": [
+        {
+          "title": "Data Structures: List Comprehensions",
+          "url": "https://docs.python.org/3/tutorial/datastructures.html#list-comprehensions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "squares = (n * n for n in range(4))\nprint(sum(squares))\nprint(sum(squares))"
+      },
+      "options": [
+        "14, then 14",
+        "14, then a StopIteration error",
+        "[0, 1, 4, 9], then 14",
+        "14, then 0"
+      ],
+      "correct": [3],
+      "explanation": "Parentheses make a **generator expression**, not a tuple. A generator is an iterator: it produces values lazily, once. The first `sum()` consumes all four squares, so the second `sum()` sees an empty iterator and returns 0. It doesn't raise, because `sum` (like a `for` loop) treats exhaustion as the normal end. Use a list if you need to go over the values twice.",
+      "difficulty": "medium",
+      "tags": ["comprehensions"],
+      "references": [
+        {
+          "title": "Expressions: Generator expressions",
+          "url": "https://docs.python.org/3/reference/expressions.html#generator-expressions"
+        },
+        {
+          "title": "Glossary: iterator",
+          "url": "https://docs.python.org/3/glossary.html#term-iterator"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "words = [\"a\", \"bb\", \"cc\", \"d\"]\nprint({len(w): w for w in words})"
+      },
+      "options": [
+        "{1: 'a', 2: 'bb'}",
+        "{1: 'd', 2: 'cc'}",
+        "{1: ['a', 'd'], 2: ['bb', 'cc']}",
+        "A ValueError, because two words produce the same key"
+      ],
+      "correct": [1],
+      "explanation": "A **dict comprehension** stores each key-value pair in order, and a repeated key simply overwrites the earlier value: **the last one wins**. `\"d\"` replaces `\"a\"` under key 1, and `\"cc\"` replaces `\"bb\"` under key 2. Nothing collects duplicates into lists; for grouping, append to a `defaultdict(list)` instead.",
+      "difficulty": "medium",
+      "tags": ["comprehensions", "collections"],
+      "references": [
+        {
+          "title": "Expressions: Dictionary displays",
+          "url": "https://docs.python.org/3/reference/expressions.html#dictionary-displays"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which comprehension turns every negative number in `nums` into 0 and keeps the list the same length?",
+      "options": [
+        "[x for x in nums if x > 0]",
+        "[0 if x > 0 else x for x in nums]",
+        "[x if x > 0 else 0 for x in nums]",
+        "[x for x in nums if x > 0 else 0]"
+      ],
+      "correct": [2],
+      "explanation": "Position matters. A **conditional expression** (`a if cond else b`) before the `for` transforms every item, so the length is kept. An `if` after the `for` is a **filter**, which drops items and has no `else`: putting one there is a `SyntaxError`. The plain filter version drops the negatives (and zeros) instead of replacing them.",
+      "difficulty": "medium",
+      "tags": ["comprehensions"],
+      "references": [
+        {
+          "title": "Expressions: Conditional expressions",
+          "url": "https://docs.python.org/3/reference/expressions.html#conditional-expressions"
+        },
+        {
+          "title": "Data Structures: List Comprehensions",
+          "url": "https://docs.python.org/3/tutorial/datastructures.html#list-comprehensions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "def is_big(n):\n    print(\"checking\", n)\n    return n > 1\n\n\nprint(any(is_big(n) for n in [0, 2, 5]))"
+      },
+      "options": [
+        "checking 0, checking 2, checking 5, then True",
+        "checking 0, checking 2, then True",
+        "True, then checking 0, checking 2, checking 5",
+        "checking 2, then True"
+      ],
+      "correct": [1],
+      "explanation": "`any()` **short-circuits**: it stops at the first true value. Because the argument is a **generator expression**, `is_big` only runs when `any` asks for the next value, so 5 is never checked. With a list comprehension, `any([is_big(n) for n in ...])`, the whole list is built first and all three lines print. On a big input or an expensive check, the generator form saves the work.",
+      "difficulty": "hard",
+      "tags": ["comprehensions", "functions"],
+      "references": [
+        {
+          "title": "Built-in Functions: any",
+          "url": "https://docs.python.org/3/library/functions.html#any"
+        },
+        {
+          "title": "Expressions: Generator expressions",
+          "url": "https://docs.python.org/3/reference/expressions.html#generator-expressions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "def add_item(item, bucket=[]):\n    bucket.append(item)\n    return bucket\n\n\nadd_item(\"a\")\nprint(add_item(\"b\"))"
+      },
+      "options": [
+        "['a', 'b']",
+        "['b']",
+        "['b', 'a']",
+        "A TypeError, because a default can't be a mutable list"
+      ],
+      "correct": [0],
+      "explanation": "**Default values are evaluated once**, when the `def` runs, not on each call. Every call that omits `bucket` gets the same list object, so the second call appends to the list the first call already filled. The usual fix is `bucket=None` and `if bucket is None: bucket = []` inside the function. Python allows mutable defaults; it just shares them.",
+      "difficulty": "medium",
+      "tags": ["functions"],
+      "references": [
+        {
+          "title": "More Control Flow Tools: Default Argument Values",
+          "url": "https://docs.python.org/3/tutorial/controlflow.html#default-argument-values"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`rows` is a list of dicts that each have a numeric `\"price\"`. Which call returns them sorted by price, highest first?",
+      "options": [
+        "sorted(rows, cmp=lambda a, b: b[\"price\"] - a[\"price\"])",
+        "sorted(rows, key=\"price\", reverse=True)",
+        "sorted(rows, lambda r: r[\"price\"], reverse=True)",
+        "sorted(rows, key=lambda r: r[\"price\"], reverse=True)"
+      ],
+      "correct": [3],
+      "explanation": "`sorted()` takes a **`key` function** that is called once per item to get the value to sort by, and `reverse=True` flips the order. `key` is keyword-only, so passing the lambda positionally is a `TypeError`. A string isn't a function, so `key=\"price\"` fails too, and the `cmp` argument was removed in Python 3 (`functools.cmp_to_key` converts an old comparison function).",
+      "difficulty": "easy",
+      "tags": ["functions"],
+      "references": [
+        {
+          "title": "Sorting Techniques: Key Functions",
+          "url": "https://docs.python.org/3/howto/sorting.html#key-functions"
+        },
+        {
+          "title": "Built-in Functions: sorted",
+          "url": "https://docs.python.org/3/library/functions.html#sorted"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "words = [\"bb\", \"a\", \"ccc\", \"dd\", \"c\"]\nprint(sorted(words, key=len))"
+      },
+      "options": [
+        "['a', 'c', 'bb', 'dd', 'ccc']",
+        "['c', 'a', 'dd', 'bb', 'ccc']",
+        "['a', 'c', 'dd', 'bb', 'ccc']",
+        "['a', 'bb', 'c', 'ccc', 'dd']"
+      ],
+      "correct": [0],
+      "explanation": "The key is the length, so the words are grouped as 1, 2, then 3 characters. Within a tie, **Python's sort is stable**: items with equal keys keep their original relative order, so `a` stays before `c` and `bb` before `dd`. The order isn't reversed or alphabetized. Stability is what lets you sort by a secondary key first and the primary key second.",
+      "difficulty": "medium",
+      "tags": ["functions"],
+      "references": [
+        {
+          "title": "Sorting Techniques: Sort Stability and Complex Sorts",
+          "url": "https://docs.python.org/3/howto/sorting.html#sort-stability-and-complex-sorts"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "def report(*args, **kwargs):\n    print(args, kwargs)\n\n\nreport(1, 2, unit=\"kg\")"
+      },
+      "options": [
+        "[1, 2] {'unit': 'kg'}",
+        "(1, 2, 'kg') {}",
+        "(1, 2) {'unit': 'kg'}",
+        "(1, 2) ('unit', 'kg')"
+      ],
+      "correct": [2],
+      "explanation": "**`*args`** collects the extra positional arguments into a **tuple**, and **`**kwargs`** collects the extra keyword arguments into a **dict** that maps names to values. A keyword argument never lands in `args`, and `args` is a tuple, not a list. The names `args` and `kwargs` are only a convention; the stars do the work.",
+      "difficulty": "easy",
+      "tags": ["functions"],
+      "references": [
+        {
+          "title": "More Control Flow Tools: Arbitrary Argument Lists",
+          "url": "https://docs.python.org/3/tutorial/controlflow.html#arbitrary-argument-lists"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "funcs = [lambda: i for i in range(3)]\nprint([f() for f in funcs])"
+      },
+      "options": [
+        "[0, 1, 2]",
+        "[2, 2, 2]",
+        "[0, 0, 0]",
+        "A NameError, because i no longer exists after the comprehension"
+      ],
+      "correct": [1],
+      "explanation": "A lambda doesn't capture the value of `i`; it looks the name up **when it is called** (late binding). All three lambdas share the comprehension's `i`, which is 2 by the time they run, and the closure keeps that variable alive, so there's no `NameError`. To freeze each value, bind it as a default: `lambda i=i: i`, since defaults are evaluated when the lambda is created.",
+      "difficulty": "hard",
+      "tags": ["functions", "comprehensions"],
+      "references": [
+        {
+          "title": "Programming FAQ: Why do lambdas defined in a loop all return the same result?",
+          "url": "https://docs.python.org/3/faq/programming.html#why-do-lambdas-defined-in-a-loop-with-different-values-all-return-the-same-result"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "for i, name in enumerate([\"ana\", \"ben\"], start=1):\n    print(i, name)"
+      },
+      "options": [
+        "1 ana, then 2 ben",
+        "0 ana, then 1 ben",
+        "(1, 'ana'), then (2, 'ben')",
+        "ana 1, then ben 2"
+      ],
+      "correct": [0],
+      "explanation": "**`enumerate()`** yields `(count, item)` pairs, and `start=1` makes the count begin at 1 instead of the default 0. Unpacking `i, name` in the `for` splits each pair, so `print` gets two values rather than a tuple. It replaces the error-prone `range(len(...))` pattern.",
+      "difficulty": "easy",
+      "tags": ["iteration"],
+      "references": [
+        {
+          "title": "Built-in Functions: enumerate",
+          "url": "https://docs.python.org/3/library/functions.html#enumerate"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Python 3.12, what does this print?",
+      "code": {
+        "lang": "python",
+        "source": "ids = [101, 102, 103]\nnames = [\"ana\", \"ben\"]\nprint(list(zip(ids, names)))"
+      },
+      "options": [
+        "[(101, 'ana'), (102, 'ben'), (103, None)]",
+        "A ValueError, because the lists have different lengths",
+        "[(101, 'ana'), (102, 'ben')]",
+        "[(101, 102, 103), ('ana', 'ben')]"
+      ],
+      "correct": [2],
+      "explanation": "**`zip()` stops at the shortest input**, so ID 103 is silently dropped. That's a classic data bug when two columns should line up. Since Python 3.10, `zip(ids, names, strict=True)` raises a `ValueError` on a length mismatch, and `itertools.zip_longest` pads the shorter input with `None` (or a `fillvalue`) instead.",
+      "difficulty": "medium",
+      "tags": ["iteration"],
+      "references": [
+        {
+          "title": "Built-in Functions: zip",
+          "url": "https://docs.python.org/3/library/functions.html#zip"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "from itertools import groupby\n\ncities = [\"Oslo\", \"Rome\", \"Oslo\"]\nprint([(k, len(list(g))) for k, g in groupby(cities)])"
+      },
+      "options": [
+        "[('Oslo', 2), ('Rome', 1)]",
+        "[('Rome', 1), ('Oslo', 2)]",
+        "[('Oslo', 2), ('Rome', 1), ('Oslo', 0)]",
+        "[('Oslo', 1), ('Rome', 1), ('Oslo', 1)]"
+      ],
+      "correct": [3],
+      "explanation": "**`itertools.groupby`** groups **consecutive** items with the same key; it doesn't collect equal items from across the input the way SQL's `GROUP BY` does. The second `\"Oslo\"` follows `\"Rome\"`, so it starts a new group. Sort by the same key first (`groupby(sorted(cities))`), or use `collections.Counter` to count values.",
+      "difficulty": "hard",
+      "tags": ["iteration", "collections"],
+      "references": [
+        {
+          "title": "itertools: groupby",
+          "url": "https://docs.python.org/3/library/itertools.html#itertools.groupby"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "print(list(range(10, 0, -3)))"
+      },
+      "options": ["[10, 7, 4, 1, 0]", "[]", "[10, 7, 4]", "[10, 7, 4, 1]"],
+      "correct": [3],
+      "explanation": "**`range(start, stop, step)`** counts from `start` by `step` and stops before reaching `stop`, in either direction. With a step of -3 it goes 10, 7, 4, 1; the next value, -2, is past the stop of 0. A negative step doesn't give an empty range as long as `start` is above `stop`; `range(0, 10, -3)` would be the empty one.",
+      "difficulty": "easy",
+      "tags": ["iteration"],
+      "references": [
+        {
+          "title": "Built-in Types: Ranges",
+          "url": "https://docs.python.org/3/library/stdtypes.html#range"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "print(\"a,b,,c\".split(\",\"))"
+      },
+      "options": ["['a', 'b', 'c']", "['a', 'b', '', 'c']", "['a', 'b', None, 'c']", "['a,b,,c']"],
+      "correct": [1],
+      "explanation": "With an explicit separator, **`str.split(sep)`** splits on every occurrence, so two separators in a row produce an empty string between them, which is how a blank CSV field shows up. Only `split()` with no argument treats runs of whitespace as one separator and drops empty strings. Missing values come back as `''`, never `None`.",
+      "difficulty": "easy",
+      "tags": ["strings"],
+      "references": [
+        {
+          "title": "Built-in Types: str.split",
+          "url": "https://docs.python.org/3/library/stdtypes.html#str.split"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "revenue = 1234567.891\nprint(f\"{revenue:,.2f}\")"
+      },
+      "options": ["1,234,567.89", "1234567.89", "1,234,567.891", "1.234.567,89"],
+      "correct": [0],
+      "explanation": "In the **format spec** after the colon, `,` adds a comma as the thousands separator and `.2f` means fixed-point with 2 decimals, rounding the rest away. The separator is always a comma here, whatever the system locale; for locale-aware grouping, use the `n` presentation type instead. Without `.2f`, the value would keep all its digits.",
+      "difficulty": "medium",
+      "tags": ["strings"],
+      "references": [
+        {
+          "title": "string: Format Specification Mini-Language",
+          "url": "https://docs.python.org/3/library/string.html#format-specification-mini-language"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "print(\"sales.csv\".strip(\".csv\"))"
+      },
+      "options": ["sales", "sales.csv", "ale", "sale"],
+      "correct": [2],
+      "explanation": "**`str.strip(chars)`** treats its argument as a **set of characters**, not a suffix: it removes any of `.`, `c`, `s` and `v` from both ends until it meets a character outside the set. That eats `.csv` and the final `s` on the right, and the leading `s` on the left. To drop an exact suffix, use `str.removesuffix(\".csv\")` (Python 3.9+), which returns `sales`.",
+      "difficulty": "hard",
+      "tags": ["strings"],
+      "references": [
+        {
+          "title": "Built-in Types: str.strip",
+          "url": "https://docs.python.org/3/library/stdtypes.html#str.strip"
+        },
+        {
+          "title": "Built-in Types: str.removesuffix",
+          "url": "https://docs.python.org/3/library/stdtypes.html#str.removesuffix"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this runs?",
+      "code": {
+        "lang": "python",
+        "source": "ids = [1, 2, 3]\nprint(\", \".join(ids))"
+      },
+      "options": [
+        "It prints [1, 2, 3], because join falls back to the list's repr",
+        "It prints 1, 2, 3, because join calls str() on each item first",
+        "It prints 123, because the separator is skipped for non-strings",
+        "It raises TypeError, because every item must already be a string"
+      ],
+      "correct": [3],
+      "explanation": "**`str.join(iterable)`** only accepts strings: it raises `TypeError: sequence item 0: expected str instance, int found` rather than calling `str()` on numbers for you. Convert first, for example `\", \".join(map(str, ids))` or a generator `str(i) for i in ids`. Note that `join` is a method of the separator, not of the list.",
+      "difficulty": "medium",
+      "tags": ["strings"],
+      "references": [
+        {
+          "title": "Built-in Types: str.join",
+          "url": "https://docs.python.org/3/library/stdtypes.html#str.join"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `with open(\"data.csv\") as f:` guarantee that a bare `f = open(\"data.csv\")` doesn't?",
+      "options": [
+        "The whole file is read into memory as soon as the block starts",
+        "The file is closed when the block ends, even if an exception is raised",
+        "The file is opened read-only, so it can't be overwritten by mistake",
+        "Other processes are locked out of the file until the block ends"
+      ],
+      "correct": [1],
+      "explanation": "The **`with` statement** calls the file object's `__exit__` when the block is left, normally or through an exception, and that closes the file. Without it you need `try`/`finally` around `f.close()`, or the file stays open until garbage collection. Read-only is simply `open`'s default mode, with or without `with`, and nothing is locked or read up front.",
+      "difficulty": "easy",
+      "tags": ["files", "errors"],
+      "references": [
+        {
+          "title": "Input and Output: Reading and Writing Files",
+          "url": "https://docs.python.org/3/tutorial/inputoutput.html#reading-and-writing-files"
+        },
+        {
+          "title": "Compound statements: The with statement",
+          "url": "https://docs.python.org/3/reference/compound_stmts.html#the-with-statement"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`io.StringIO` stands in for a CSV file here. What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import csv\nimport io\n\nf = io.StringIO(\"item,qty\\npen,3\\n\")\nrows = list(csv.DictReader(f))\nprint(rows[0][\"qty\"] * 2)"
+      },
+      "options": [
+        "6",
+        "33",
+        "A TypeError, because a string can't be multiplied by an int",
+        "['3', '3']"
+      ],
+      "correct": [1],
+      "explanation": "By default the **`csv` module does no type conversion**: every field `DictReader` returns is a string, so `rows[0][\"qty\"]` is `\"3\"`, and multiplying a string by 2 repeats it. Convert explicitly, as in `int(row[\"qty\"])`, before doing arithmetic. Unlike pandas' `read_csv`, the standard library never guesses numeric types.",
+      "difficulty": "medium",
+      "tags": ["files", "types"],
+      "references": [
+        {
+          "title": "csv: DictReader",
+          "url": "https://docs.python.org/3/library/csv.html#csv.DictReader"
+        },
+        {
+          "title": "csv: Module Contents",
+          "url": "https://docs.python.org/3/library/csv.html#module-contents"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Given `p = Path(\"reports/2024/sales.final.csv\")` from `pathlib`, which statements are true? Select all that apply.",
+      "options": [
+        "p.suffix is \".csv\"",
+        "p.stem is \"sales.final\"",
+        "p.name is \"sales.final.csv\"",
+        "p.parent is Path(\"reports\")",
+        "p.suffixes is [\".csv\"]"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**`PurePath.suffix`** is only the last extension, `.csv`, and `stem` is the final component without it, so `sales.final` keeps its inner dot. `name` is the whole final component. `parent` drops just one level, giving `reports/2024`, and `suffixes` lists every extension: `['.final', '.csv']`. These are pure string operations on the path; the file doesn't need to exist.",
+      "difficulty": "medium",
+      "tags": ["files"],
+      "references": [
+        {
+          "title": "pathlib: PurePath.suffix",
+          "url": "https://docs.python.org/3/library/pathlib.html#pathlib.PurePath.suffix"
+        },
+        {
+          "title": "pathlib: PurePath.stem",
+          "url": "https://docs.python.org/3/library/pathlib.html#pathlib.PurePath.stem"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import json\n\ndata = {1: (2, 3)}\nprint(json.loads(json.dumps(data)))"
+      },
+      "options": ["{1: (2, 3)}", "{1: [2, 3]}", "{'1': (2, 3)}", "{'1': [2, 3]}"],
+      "correct": [3],
+      "explanation": "A JSON round trip isn't lossless for Python types. **JSON object keys are always strings**, so `json.dumps` turns the key `1` into `\"1\"`, and JSON has only arrays, so the tuple is written as an array and comes back as a list. Neither change is reverted by `json.loads`. Convert keys and tuples back yourself if they matter.",
+      "difficulty": "hard",
+      "tags": ["files", "collections"],
+      "references": [
+        {
+          "title": "json: json.dumps",
+          "url": "https://docs.python.org/3/library/json.html#json.dumps"
+        },
+        {
+          "title": "json: Encoders and Decoders",
+          "url": "https://docs.python.org/3/library/json.html#encoders-and-decoders"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "def load(text):\n    try:\n        value = int(text)\n    except ValueError:\n        return \"bad\"\n    else:\n        return value\n    finally:\n        print(\"done\", end=\" \")\n\n\nprint(load(\"x\"))"
+      },
+      "options": ["bad", "bad done", "done bad", "done, then a ValueError traceback"],
+      "correct": [2],
+      "explanation": "`int(\"x\")` raises `ValueError`, the handler runs and starts to `return \"bad\"`, but a **`finally` clause always runs before the function actually returns**. So `done ` is printed during the call, and only then does the outer `print` show the returned value. The `else` block is skipped because it only runs when the `try` raised nothing.",
+      "difficulty": "hard",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "Errors and Exceptions: Defining Clean-up Actions",
+          "url": "https://docs.python.org/3/tutorial/errors.html#defining-clean-up-actions"
+        },
+        {
+          "title": "Compound statements: finally clause",
+          "url": "https://docs.python.org/3/reference/compound_stmts.html#finally-clause"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A loop over input files wraps each one in `try: ... except Exception:`. Which exceptions can that handler catch? Select all that apply.",
+      "options": ["ValueError", "KeyboardInterrupt", "KeyError", "SystemExit", "ZeroDivisionError"],
+      "correct": [0, 2, 4],
+      "explanation": "**`Exception`** is the base of all built-in, non-system-exiting exceptions, so `ValueError`, `KeyError` and `ZeroDivisionError` are caught. `KeyboardInterrupt` (Ctrl+C) and `SystemExit` (`sys.exit()`) derive directly from `BaseException` so that broad handlers don't trap them. A bare `except:` catches those too, which is why it can make a script impossible to stop.",
+      "difficulty": "medium",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "Built-in Exceptions: Exception",
+          "url": "https://docs.python.org/3/library/exceptions.html#Exception"
+        },
+        {
+          "title": "Built-in Exceptions: Exception hierarchy",
+          "url": "https://docs.python.org/3/library/exceptions.html#exception-hierarchy"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: `raise RuntimeError(\"bad row\") from err` inside an `except` block discards the original exception `err`, so the traceback shows only the RuntimeError.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "**Exception chaining** with `from` keeps the original: it is stored on the new exception's `__cause__`, and the traceback prints both, joined by \"The above exception was the direct cause of the following exception\". That lets you add context (which row failed) without losing the root cause. Only `from None` suppresses the chained exception in the traceback.",
+      "difficulty": "medium",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "Errors and Exceptions: Exception Chaining",
+          "url": "https://docs.python.org/3/tutorial/errors.html#exception-chaining"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "from datetime import datetime\n\nd = datetime.strptime(\"05/12/2026\", \"%d/%m/%Y\")\nprint(d.strftime(\"%Y-%m-%d\"))"
+      },
+      "options": [
+        "2026-12-05",
+        "2026-05-12",
+        "05-12-2026",
+        "A ValueError, because 05/12/2026 is ambiguous"
+      ],
+      "correct": [0],
+      "explanation": "**`strptime`** parses text using the format you give it, so `%d/%m/%Y` reads day 5, month 12; it never guesses the order from the data. **`strftime`** then writes the date back out in a new format, here ISO 8601 (`%Y-%m-%d`). Reading the input as month first (US order) is the classic mix-up, and the format string is what prevents it.",
+      "difficulty": "medium",
+      "tags": ["dates"],
+      "references": [
+        {
+          "title": "datetime: strftime() and strptime() Behavior",
+          "url": "https://docs.python.org/3/library/datetime.html#strftime-and-strptime-behavior"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In Python 3.12, which of these produce a timezone-aware `datetime`? Select all that apply.",
+      "options": [
+        "datetime.now(timezone.utc)",
+        "datetime.utcnow()",
+        "datetime.now(ZoneInfo(\"Europe/Paris\"))",
+        "datetime.fromisoformat(\"2026-12-05T10:00:00+01:00\")",
+        "datetime.strptime(\"2026-12-05\", \"%Y-%m-%d\")"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "A datetime is **aware** when its `tzinfo` is set: passing a timezone to `now()` does that, and so does an ISO string with an offset. `utcnow()` is the trap: it returns the current UTC time but **naive** (`tzinfo` is `None`), which is why it's deprecated since Python 3.12 in favor of `now(timezone.utc)`. `strptime` without `%z` is naive too. Mixing the two kinds in an ordering comparison (`<`) or a subtraction raises `TypeError`.",
+      "difficulty": "hard",
+      "tags": ["dates"],
+      "references": [
+        {
+          "title": "datetime: Aware and Naive Objects",
+          "url": "https://docs.python.org/3/library/datetime.html#aware-and-naive-objects"
+        },
+        {
+          "title": "datetime: datetime.utcnow",
+          "url": "https://docs.python.org/3/library/datetime.html#datetime.datetime.utcnow"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "from datetime import date\n\nprint((date(2024, 3, 1) - date(2024, 2, 1)).days)"
+      },
+      "options": ["28", "30", "1", "29"],
+      "correct": [3],
+      "explanation": "Subtracting two `date` objects gives a **`timedelta`**, an exact span stored in days (plus seconds and microseconds), and `.days` reads it. 2024 is a leap year, so February has 29 days. A `timedelta` has no notion of \"one month\": `.days` is never a count of calendar months, which is why month arithmetic needs another approach.",
+      "difficulty": "medium",
+      "tags": ["dates"],
+      "references": [
+        {
+          "title": "datetime: timedelta Objects",
+          "url": "https://docs.python.org/3/library/datetime.html#timedelta-objects"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about a virtual environment created with `python -m venv .venv` are true? Select all that apply.",
+      "options": [
+        "It has its own site-packages directory, so packages installed in it don't affect other projects",
+        "Activating it puts its bin (or Scripts) directory first on PATH, so python and pip refer to it",
+        "It starts with a copy of every package from the system Python, so existing imports keep working",
+        "It should be committed to Git with the code, so colleagues get exactly the same packages"
+      ],
+      "correct": [0, 1],
+      "explanation": "A **virtual environment** is an isolated directory with its own `site-packages`, and activating it prepends its scripts directory to `PATH`. It starts empty: `--system-site-packages` only grants *access* to the system packages, nothing is copied. The docs call it disposable: don't commit it to Git or copy it to another location. Commit a `requirements.txt` (from `pip freeze`) or a lock file and recreate the environment from it instead.",
+      "difficulty": "easy",
+      "tags": ["environment"],
+      "references": [
+        {
+          "title": "venv: Creation of virtual environments",
+          "url": "https://docs.python.org/3/library/venv.html"
+        },
+        {
+          "title": "Virtual Environments and Packages",
+          "url": "https://docs.python.org/3/tutorial/venv.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A notebook does `import cleaning` to reuse this module's functions. What runs at import time?",
+      "code": {
+        "lang": "python",
+        "source": "def clean(rows):\n    return [r.strip() for r in rows if r.strip()]\n\n\ndef main():\n    print(clean([\" a \", \"\", \"b\"]))\n\n\nif __name__ == \"__main__\":\n    main()"
+      },
+      "options": [
+        "The two defs and main(), because importing a module executes all of its code",
+        "Neither, because a module's code runs only when one of its functions is called",
+        "Only main(), because the if block is evaluated before the definitions",
+        "Only the two def statements, because __name__ is \"cleaning\" during an import"
+      ],
+      "correct": [3],
+      "explanation": "Importing a module executes its top-level code, so both `def` statements run and define the functions. But **`__name__` is set to `\"__main__\"` only when the file is run as a script** (`python cleaning.py`); on import it is the module's name, `\"cleaning\"`, so the guarded `main()` is skipped. The guard is what lets one file be both a script and a reusable module.",
+      "difficulty": "medium",
+      "tags": ["environment", "functions"],
+      "references": [
+        {
+          "title": "__main__: Top-level code environment",
+          "url": "https://docs.python.org/3/library/__main__.html"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,978 @@
+{
+  "version": 1,
+  "category": "postgresql",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL 17, how does a `varchar(255)` column compare with a `text` column?",
+      "options": [
+        "varchar(255) is faster to read, because the planner can rely on a predictable row size",
+        "They are stored the same way; varchar(255) only adds a length check when values are written",
+        "text values always go to TOAST storage, so text is slower for short strings",
+        "text is meant for large documents and can't be indexed with a plain B-tree"
+      ],
+      "correct": [1],
+      "explanation": "In PostgreSQL, `text`, `varchar(n)` and `varchar` share the same **variable-length storage**. The docs say there is no performance difference among them, apart from a few CPU cycles to check the length on a constrained column (and the padding that makes `char(n)` the slowest). Long values of any of them are compressed or moved out of line (TOAST) the same way, and all can be indexed with a B-tree. Use `varchar(n)` when the limit is a real business rule, not for speed.",
+      "difficulty": "easy",
+      "tags": ["types"],
+      "references": [
+        {
+          "title": "Character Types",
+          "url": "https://www.postgresql.org/docs/17/datatype-character.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL, what does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT 0.1 + 0.2 = 0.3 AS exact_sum,\n       pg_typeof(0.1) AS literal_type;"
+      },
+      "options": [
+        "exact_sum is false and literal_type is double precision",
+        "exact_sum is true and literal_type is double precision",
+        "exact_sum is false and literal_type is numeric",
+        "exact_sum is true and literal_type is numeric"
+      ],
+      "correct": [3],
+      "explanation": "In PostgreSQL, a constant with a decimal point or an exponent is initially given the type **`numeric`**, not a binary floating-point type, so `0.1 + 0.2` is computed in exact decimal arithmetic and equals `0.3`. Most programming languages read `0.1` as an IEEE double, where the sum is 0.30000000000000004; PostgreSQL behaves that way only after an explicit cast, as in `0.1::float8 + 0.2::float8 = 0.3`, which is false. Use `numeric` for money and anything else that must add up to the cent; `double precision` is faster and fine for measurements.",
+      "difficulty": "easy",
+      "tags": ["types"],
+      "references": [
+        {
+          "title": "Lexical Structure: Numeric Constants",
+          "url": "https://www.postgresql.org/docs/17/sql-syntax-lexical.html#SQL-SYNTAX-CONSTANTS-NUMERIC"
+        },
+        {
+          "title": "Numeric Types: Arbitrary Precision Numbers",
+          "url": "https://www.postgresql.org/docs/17/datatype-numeric.html#DATATYPE-NUMERIC-DECIMAL"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A PostgreSQL 17 session runs this. What does the `SELECT` print?",
+      "code": {
+        "lang": "sql",
+        "source": "SET timezone = 'America/New_York';\n\nSELECT '2026-07-01 12:00:00+00'::timestamptz AS tz,\n       '2026-07-01 12:00:00+00'::timestamp AS ts;"
+      },
+      "options": [
+        "tz = 2026-07-01 08:00:00-04 and ts = 2026-07-01 12:00:00",
+        "tz = 2026-07-01 12:00:00+00 and ts = 2026-07-01 12:00:00",
+        "tz = 2026-07-01 08:00:00-04 and ts = 2026-07-01 08:00:00",
+        "tz = 2026-07-01 12:00:00+00 and ts = 2026-07-01 08:00:00"
+      ],
+      "correct": [0],
+      "explanation": "`timestamptz` converts the input to **UTC** and stores only that instant; the `+00` offset itself isn't kept. On output it's converted to the session's `TimeZone`, so New York in July shows `08:00:00-04`. Plain `timestamp` (without time zone) **silently ignores** an offset in the literal and keeps the date and time fields as written. That's why `timestamptz` is the right type for moments in time; neither type remembers which zone a value came from.",
+      "difficulty": "medium",
+      "tags": ["types"],
+      "references": [
+        {
+          "title": "Date/Time Types: Time Stamps",
+          "url": "https://www.postgresql.org/docs/17/datatype-datetime.html#DATATYPE-DATETIME-INPUT-TIME-STAMPS"
+        },
+        {
+          "title": "Date/Time Types: Time Zones",
+          "url": "https://www.postgresql.org/docs/17/datatype-datetime.html#DATATYPE-TIMEZONES"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL, what happens when the last `INSERT` runs?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE TABLE tickets (\n  id serial PRIMARY KEY,\n  title text\n);\n\nINSERT INTO tickets (id, title) VALUES (1, 'imported');\nINSERT INTO tickets (title) VALUES ('new');"
+      },
+      "options": [
+        "It inserts the row with id 2, because serial continues after the highest existing id",
+        "Nothing: the first INSERT already failed, because serial columns reject explicit values",
+        "It fails with a duplicate key error, because the sequence still hands out 1",
+        "It inserts a second row with id 1, because a serial column doesn't check for duplicates"
+      ],
+      "correct": [2],
+      "explanation": "`serial` is only an `integer` column whose default is `nextval()` on a sequence. An explicit `id` bypasses the default, so the sequence never advances, and the next default insert gets 1 again and collides with the primary key. An **identity column** declared `GENERATED ALWAYS AS IDENTITY` guards against this: it rejects explicit values unless the `INSERT` says `OVERRIDING SYSTEM VALUE`. After importing rows with their own ids into either kind of column, move the sequence on with `setval`.",
+      "difficulty": "medium",
+      "tags": ["types"],
+      "references": [
+        {
+          "title": "Numeric Types: Serial Types",
+          "url": "https://www.postgresql.org/docs/17/datatype-numeric.html#DATATYPE-SERIAL"
+        },
+        {
+          "title": "Identity Columns",
+          "url": "https://www.postgresql.org/docs/17/ddl-identity-columns.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in PostgreSQL 17, you can remove a value from an existing enum type with `ALTER TYPE ... DROP VALUE`.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. `ALTER TYPE` can **add** an enum value (`ADD VALUE`, optionally `BEFORE` or `AFTER` another) and rename one, but existing values can't be removed and their sort order can't be changed; PostgreSQL answers `dropping an enum value is not implemented`. Removing one means creating a new type, converting the column to it and dropping the old type. That rigidity is why some schemas prefer a lookup table or a `CHECK` constraint for lists that change.",
+      "difficulty": "easy",
+      "tags": ["types"],
+      "references": [
+        {
+          "title": "Enumerated Types",
+          "url": "https://www.postgresql.org/docs/17/datatype-enum.html"
+        },
+        {
+          "title": "ALTER TYPE",
+          "url": "https://www.postgresql.org/docs/17/sql-altertype.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL, what does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT '{\"b\": 1, \"a\": 1, \"a\": 2}'::json  AS j,\n       '{\"b\": 1, \"a\": 1, \"a\": 2}'::jsonb AS jb;"
+      },
+      "options": [
+        "j = {\"b\": 1, \"a\": 1, \"a\": 2} and jb = {\"a\": 2, \"b\": 1}",
+        "j = {\"b\": 1, \"a\": 2} and jb = {\"b\": 1, \"a\": 2}",
+        "An error for both casts, because a JSON object can't repeat a key",
+        "j = {\"b\": 1, \"a\": 1, \"a\": 2} and jb = {\"b\": 1, \"a\": 1}"
+      ],
+      "correct": [0],
+      "explanation": "`json` stores the **input text verbatim**: whitespace, key order and duplicate keys all survive (processing functions treat the last duplicate as the value). `jsonb` parses the text into a binary form: it drops insignificant whitespace, keeps only the **last** value of a duplicate key, and stores keys in an internal order of its own, so never rely on key order in `jsonb`. That parsing makes `jsonb` slightly slower to write but much faster to query, and it's what makes `jsonb` indexable with GIN.",
+      "difficulty": "easy",
+      "tags": ["jsonb"],
+      "references": [
+        {
+          "title": "JSON Types",
+          "url": "https://www.postgresql.org/docs/17/datatype-json.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The `jsonb` column `data` holds `{\"name\": \"Ada\"}`. In PostgreSQL, what do `a` and `b` contain?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT data -> 'name'  AS a,\n       data ->> 'name' AS b\nFROM people;"
+      },
+      "options": [
+        "a is the text Ada, b is the jsonb string \"Ada\" (with quotes)",
+        "Both are the text Ada; ->> is only a shorter spelling of ->",
+        "a is the jsonb string \"Ada\" (with quotes), b is the text Ada",
+        "a is the text Ada, and b is NULL because ->> only works on arrays"
+      ],
+      "correct": [2],
+      "explanation": "`->` returns the field as **`jsonb`**, so a string keeps its JSON quotes and you can keep navigating (`data -> 'address' -> 'city'`). `->>` returns it as **`text`**, which is what you compare with SQL strings or cast, as in `(data ->> 'age')::int`. Writing `data -> 'name' = 'Ada'` fails, because the right side is then parsed as JSON and a bare `Ada` isn't valid JSON.",
+      "difficulty": "easy",
+      "tags": ["jsonb"],
+      "references": [
+        {
+          "title": "JSON Functions and Operators: json and jsonb Operators",
+          "url": "https://www.postgresql.org/docs/17/functions-json.html#FUNCTIONS-JSON-PROCESSING"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "The `jsonb` column `doc` holds the value below. In PostgreSQL, which conditions are true for it? Select all that apply.",
+      "code": {
+        "lang": "json",
+        "source": "{\"status\": \"paid\", \"tags\": [\"x\", \"y\", \"z\"], \"user\": {\"id\": 7, \"name\": \"Ada\"}}"
+      },
+      "options": [
+        "doc @> '{\"tags\": [\"z\", \"x\"]}'",
+        "doc @> '{\"tags\": \"y\"}'",
+        "doc @> '{\"user\": {\"id\": 7}}'",
+        "doc @> '{\"user\": {\"id\": \"7\"}}'",
+        "doc @> '{\"name\": \"Ada\"}'"
+      ],
+      "correct": [0, 2],
+      "explanation": "**Containment** (`@>`) asks whether the right-hand document's structure and values appear inside the left one. Array order doesn't matter, and extra elements and keys on the left are ignored, so `[\"z\", \"x\"]` and `{\"id\": 7}` match. The structure must still line up: a bare string under `tags` isn't the same shape as an array, the string `\"7\"` doesn't equal the number `7`, and `name` isn't a top-level key, since containment doesn't search nested objects for you.",
+      "difficulty": "hard",
+      "tags": ["jsonb"],
+      "references": [
+        {
+          "title": "JSON Types: jsonb Containment and Existence",
+          "url": "https://www.postgresql.org/docs/17/datatype-json.html#JSON-CONTAINMENT"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Table `events` has only this index. In PostgreSQL 17, which query can't use it?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE INDEX events_data_idx ON events USING gin (data jsonb_path_ops);"
+      },
+      "options": [
+        "SELECT * FROM events WHERE data @> '{\"status\": \"refunded\"}'",
+        "SELECT * FROM events WHERE data ? 'coupon'",
+        "SELECT * FROM events WHERE data @? '$.items[*] ? (@.sku == \"A1\")'",
+        "SELECT * FROM events WHERE data @@ '$.status == \"refunded\"'"
+      ],
+      "correct": [1],
+      "explanation": "The **`jsonb_path_ops`** operator class indexes a hash of each value together with the keys leading to it. That makes it smaller and more selective than the default `jsonb_ops` for containment (`@>`) and jsonpath matches (`@?`, `@@`), but it has no entry for a key on its own, so the key-exists operators `?`, `?|` and `?&` can't use it. If you need to test for keys, use the default `jsonb_ops` class.",
+      "difficulty": "hard",
+      "tags": ["jsonb", "indexes"],
+      "references": [
+        {
+          "title": "JSON Types: jsonb Indexing",
+          "url": "https://www.postgresql.org/docs/17/datatype-json.html#JSON-INDEXING"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`events` has a GIN index on its `jsonb` column `data`, and few rows are refunded. Why does PostgreSQL still plan a sequential scan for this query?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE INDEX events_data_gin ON events USING gin (data);\n\nSELECT * FROM events WHERE data ->> 'status' = 'refunded';"
+      },
+      "options": [
+        "A GIN index on a jsonb column is only used when the query also sorts by that column",
+        "GIN indexes are only used after VACUUM has marked them valid",
+        "The ->> operator is volatile, so no index of any type can help with it",
+        "The index only serves its operator class's operators, such as @> and ?, applied to data itself"
+      ],
+      "correct": [3],
+      "explanation": "An index is considered only for conditions of the form `indexed_column operator value` where the operator belongs to the index's **operator class**. The default GIN class for `jsonb` supports `@>`, `?`, `?|`, `?&`, `@?` and `@@`, while this query applies `=` to the expression `data ->> 'status'`. Rewrite it as `data @> '{\"status\": \"refunded\"}'` to use the GIN index, or add a B-tree **expression index** on `(data ->> 'status')`.",
+      "difficulty": "medium",
+      "tags": ["jsonb", "indexes"],
+      "references": [
+        {
+          "title": "JSON Types: jsonb Indexing",
+          "url": "https://www.postgresql.org/docs/17/datatype-json.html#JSON-INDEXING"
+        },
+        {
+          "title": "Indexes on Expressions",
+          "url": "https://www.postgresql.org/docs/17/indexes-expressional.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A 2-billion-row `sensor_log` table is append-only, so `recorded_at` rises with the physical row order. Which PostgreSQL index type gives fast time-range filters with a tiny index?",
+      "options": ["GIN", "BRIN", "Hash", "GiST"],
+      "correct": [1],
+      "explanation": "A **BRIN** (block range) index stores only a summary, such as the minimum and maximum value, for each range of consecutive table pages, so it's a tiny fraction of a B-tree's size. It works only when values correlate with the physical order, as an append-only timestamp does: block ranges whose min and max can't match are skipped. A hash index handles only equality, and GIN is for values with many components, such as arrays and `jsonb`.",
+      "difficulty": "easy",
+      "tags": ["indexes"],
+      "references": [
+        {
+          "title": "Index Types: BRIN",
+          "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES-BRIN"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A PostgreSQL `bookings` table must reject two bookings of the same room whose `tstzrange` periods overlap. Which index type backs an exclusion constraint like this?",
+      "options": [
+        "B-tree, using a unique index over room_id and the range",
+        "GIN, since a range holds many values the way an array does",
+        "GiST, with the btree_gist extension so room_id can be compared with =",
+        "BRIN, since bookings are usually inserted in time order"
+      ],
+      "correct": [2],
+      "explanation": "An **exclusion constraint** (`EXCLUDE USING gist (room_id WITH =, during WITH &&)`) needs an index whose operator classes support each operator, and range overlap (`&&`) is supported by **GiST**. Plain integers have no GiST operator class, so the `btree_gist` extension supplies one for `room_id WITH =`. A unique B-tree can only reject equal values, not overlapping ones, and GIN can't back an exclusion constraint at all.",
+      "difficulty": "medium",
+      "tags": ["indexes"],
+      "references": [
+        {
+          "title": "Range Types: Constraints on Ranges",
+          "url": "https://www.postgresql.org/docs/17/rangetypes.html#RANGETYPES-CONSTRAINT"
+        },
+        {
+          "title": "btree_gist",
+          "url": "https://www.postgresql.org/docs/17/btree-gist.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In PostgreSQL, which of these queries can use the partial index below? Select all that apply.",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE INDEX orders_pending_idx ON orders (created_at)\n  WHERE status = 'pending';"
+      },
+      "options": [
+        "SELECT * FROM orders WHERE status = 'pending' AND created_at > now() - interval '1 day'",
+        "SELECT * FROM orders WHERE created_at > now() - interval '1 day'",
+        "SELECT * FROM orders WHERE status = 'pending' ORDER BY created_at LIMIT 20",
+        "SELECT * FROM orders WHERE status IN ('pending', 'paid') AND created_at > now() - interval '1 day'"
+      ],
+      "correct": [0, 2],
+      "explanation": "A **partial index** holds only the rows that satisfy its `WHERE` predicate, so the planner uses it only when the query's own `WHERE` clause proves that every wanted row is in the index. `status = 'pending'` implies the predicate; a query with no status filter, or one that also wants `'paid'` rows, needs rows the index doesn't contain. The proof happens at planning time, which is also why `status = $1` in a generic prepared plan can't use a partial index.",
+      "difficulty": "medium",
+      "tags": ["indexes"],
+      "references": [
+        {
+          "title": "Partial Indexes",
+          "url": "https://www.postgresql.org/docs/17/indexes-partial.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL, what happens when the second `INSERT` runs?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE TABLE users (\n  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  email text NOT NULL\n);\nCREATE UNIQUE INDEX users_email_key ON users (lower(email));\n\nINSERT INTO users (email) VALUES ('Ada@Example.com');\nINSERT INTO users (email) VALUES ('ada@example.com');"
+      },
+      "options": [
+        "It succeeds, because uniqueness is still checked on the email column itself",
+        "It fails with a duplicate key error, because both rows have the same lower(email)",
+        "It succeeds, because an index on an expression speeds up lookups but never enforces uniqueness",
+        "Nothing: CREATE UNIQUE INDEX already failed, because unique indexes can only list plain columns"
+      ],
+      "correct": [1],
+      "explanation": "An **index on an expression** stores the expression's result, and a `UNIQUE` one enforces uniqueness on that result, so two emails that differ only in case collide: `Key (lower(email))=(ada@example.com) already exists`. That's a rule a plain `UNIQUE (email)` constraint can't express. The same index also serves queries written as `WHERE lower(email) = ...`, but not `WHERE email = ...`, because the planner matches the indexed expression exactly.",
+      "difficulty": "medium",
+      "tags": ["indexes"],
+      "references": [
+        {
+          "title": "Indexes on Expressions",
+          "url": "https://www.postgresql.org/docs/17/indexes-expressional.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in PostgreSQL, `CREATE INDEX CONCURRENTLY` can't run inside a transaction block (`BEGIN ... COMMIT`).",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. A **concurrent build** runs as several transactions of its own: it registers the index, scans the table twice, and waits for older transactions in between, so it can't be wrapped in yours; PostgreSQL raises `CREATE INDEX CONCURRENTLY cannot run inside a transaction block`. A plain `CREATE INDEX` can run in a transaction, but it blocks writes to the table until it finishes. Migration tools usually need a flag to run such a step outside their transaction.",
+      "difficulty": "easy",
+      "tags": ["indexes"],
+      "references": [
+        {
+          "title": "CREATE INDEX: Building Indexes Concurrently",
+          "url": "https://www.postgresql.org/docs/17/sql-createindex.html#SQL-CREATEINDEX-CONCURRENTLY"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL 17, `CREATE UNIQUE INDEX CONCURRENTLY users_email_key ON users (email);` fails with `Key (email)=(a@x.io) is duplicated`. What does it leave behind?",
+      "options": [
+        "Nothing: like any failed statement, the whole build is rolled back",
+        "A non-unique index named users_email_key that queries can use right away",
+        "An index marked INVALID, which queries ignore and which must be dropped or rebuilt before retrying",
+        "A unique index that covers only the rows scanned before the duplicate was found"
+      ],
+      "correct": [2],
+      "explanation": "A concurrent build commits several transactions along the way, so a failure partway through can't roll everything back: the index stays in the catalog marked **`INVALID`** (`\\d users` shows it). The planner ignores it, and a retry under the same name fails because the name is taken. Fix the duplicates, then `DROP INDEX` it and run the build again, or rebuild it with `REINDEX INDEX CONCURRENTLY`. A failed plain `CREATE INDEX` leaves nothing behind.",
+      "difficulty": "hard",
+      "tags": ["indexes"],
+      "references": [
+        {
+          "title": "CREATE INDEX: Building Indexes Concurrently",
+          "url": "https://www.postgresql.org/docs/17/sql-createindex.html#SQL-CREATEINDEX-CONCURRENTLY"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL, what happens to the old version of a row when an `UPDATE` changes it?",
+      "options": [
+        "It is overwritten in place, and the old values are copied to an undo log for rollback",
+        "It is deleted from the table as soon as the updating transaction commits",
+        "It stays in the table as a dead tuple until VACUUM removes it, once no transaction can still see it",
+        "It moves to a separate undo tablespace that is cleared at the next checkpoint"
+      ],
+      "correct": [2],
+      "explanation": "PostgreSQL's **MVCC** writes a new row version for every `UPDATE` and marks the old one as expired, so transactions with older snapshots keep reading it without locks. The old version can't be removed at commit, because other transactions may still need it; it becomes a **dead tuple** that `VACUUM` (usually autovacuum) reclaims once no one can see it. Overwriting in place with an undo log is how Oracle and MySQL's InnoDB work, not PostgreSQL.",
+      "difficulty": "easy",
+      "tags": ["mvcc"],
+      "references": [
+        {
+          "title": "Routine Vacuuming: Recovering Disk Space",
+          "url": "https://www.postgresql.org/docs/17/routine-vacuuming.html#VACUUM-FOR-SPACE-RECOVERY"
+        },
+        {
+          "title": "Concurrency Control: Introduction",
+          "url": "https://www.postgresql.org/docs/17/mvcc-intro.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Autovacuum is off for this table. In PostgreSQL, what does the last query return when it runs a few seconds later?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE TABLE accounts (id int PRIMARY KEY, balance int)\n  WITH (autovacuum_enabled = off);\nINSERT INTO accounts SELECT g, 100 FROM generate_series(1, 1000) g;\nUPDATE accounts SET balance = balance + 1;\n\nSELECT n_live_tup, n_dead_tup\nFROM pg_stat_user_tables\nWHERE relname = 'accounts';"
+      },
+      "options": [
+        "n_live_tup = 1000 and n_dead_tup = 0",
+        "n_live_tup = 2000 and n_dead_tup = 0",
+        "n_live_tup = 1000 and n_dead_tup = 1000",
+        "n_live_tup = 0 and n_dead_tup = 1000"
+      ],
+      "correct": [2],
+      "explanation": "Every updated row leaves its old version behind, so after updating all 1,000 rows the table holds 1,000 live tuples and 1,000 **dead tuples**, and its file has grown accordingly. A `VACUUM` brings `n_dead_tup` back to 0 and makes that space reusable. These counters are reported with a short delay, so a check run in the same instant may still show zeros. Comparing `n_dead_tup` with `n_live_tup` in `pg_stat_user_tables` is the usual first check for bloat and for whether autovacuum keeps up.",
+      "difficulty": "easy",
+      "tags": ["mvcc"],
+      "references": [
+        {
+          "title": "The Cumulative Statistics System: pg_stat_all_tables",
+          "url": "https://www.postgresql.org/docs/17/monitoring-stats.html#MONITORING-PG-STAT-ALL-TABLES-VIEW"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In PostgreSQL, which statements about plain `VACUUM` and `VACUUM FULL` are true? Select all that apply.",
+      "options": [
+        "Plain VACUUM makes dead-tuple space reusable but usually doesn't shrink the table's files",
+        "VACUUM FULL rewrites the table into a new file and holds an ACCESS EXCLUSIVE lock while it runs",
+        "Plain VACUUM blocks INSERT and UPDATE on the table until it finishes",
+        "Autovacuum switches to VACUUM FULL when a table has a lot of bloat"
+      ],
+      "correct": [0, 1],
+      "explanation": "Plain **`VACUUM`** removes dead row versions and records their space for reuse by later writes to the same table. It runs alongside normal reads and writes, and gives space back to the operating system only when empty pages sit at the end of the table. **`VACUUM FULL`** writes a compact copy of the table, so it can return space, but its `ACCESS EXCLUSIVE` lock blocks even reads. Autovacuum only ever runs plain `VACUUM` and `ANALYZE`.",
+      "difficulty": "medium",
+      "tags": ["mvcc"],
+      "references": [
+        {
+          "title": "VACUUM",
+          "url": "https://www.postgresql.org/docs/17/sql-vacuum.html"
+        },
+        {
+          "title": "Routine Vacuuming: Recovering Disk Space",
+          "url": "https://www.postgresql.org/docs/17/routine-vacuuming.html#VACUUM-FOR-SPACE-RECOVERY"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A PostgreSQL table gets heavy updates and autovacuum runs on it often, yet `n_dead_tup` keeps climbing and `VACUUM VERBOSE` reports rows that are \"dead but not yet removable\". What is the most likely cause?",
+      "options": [
+        "autovacuum_max_workers is set too low for the workers to keep up with the table",
+        "A session that has sat in an open transaction since morning, whose snapshot may still need the old rows",
+        "The table has no primary key, so VACUUM can't tell which row versions are dead",
+        "The table's indexes are bloated and must be rebuilt before VACUUM can remove heap rows"
+      ],
+      "correct": [1],
+      "explanation": "VACUUM may only remove a dead row version once no running transaction could still see it. One long-running or **idle-in-transaction** session holds that horizon back (its `backend_xmin` in `pg_stat_activity`), so dead tuples pile up across the database however often vacuum runs. More workers wouldn't help, since they'd stop at the same cutoff. Find and end the old transaction, and consider setting `idle_in_transaction_session_timeout`.",
+      "difficulty": "hard",
+      "tags": ["mvcc"],
+      "references": [
+        {
+          "title": "Routine Vacuuming: Recovering Disk Space",
+          "url": "https://www.postgresql.org/docs/17/routine-vacuuming.html#VACUUM-FOR-SPACE-RECOVERY"
+        },
+        {
+          "title": "The Cumulative Statistics System: pg_stat_activity",
+          "url": "https://www.postgresql.org/docs/17/monitoring-stats.html#MONITORING-PG-STAT-ACTIVITY-VIEW"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A PostgreSQL table only ever receives `INSERT`s, never updates or deletes. Why must it still be vacuumed eventually?",
+      "options": [
+        "Inserts leave dead tuples behind too, because every new row is written to the table twice",
+        "VACUUM is the only process that flushes the table's newly inserted pages to disk",
+        "Without VACUUM, the table's indexes stop being used once it passes 2 billion rows",
+        "Its rows must be frozen before transaction ID wraparound makes them look like future rows"
+      ],
+      "correct": [3],
+      "explanation": "Transaction IDs are 32-bit and compared with modulo-2^32 arithmetic, so each XID has about **2 billion** older and 2 billion newer neighbors. A row whose inserting XID fell further behind than that would suddenly appear to come from the future and vanish from queries. VACUUM prevents this **transaction ID wraparound** by **freezing** old rows, marking them visible to every transaction, which is why every table needs vacuuming at least once every 2 billion transactions, whatever its workload.",
+      "difficulty": "hard",
+      "tags": ["mvcc"],
+      "references": [
+        {
+          "title": "Routine Vacuuming: Preventing Transaction ID Wraparound Failures",
+          "url": "https://www.postgresql.org/docs/17/routine-vacuuming.html#VACUUM-FOR-WRAPAROUND"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: with `autovacuum = off` in `postgresql.conf`, PostgreSQL 17 never starts an autovacuum worker.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. Even with `autovacuum` off, the server still launches autovacuum workers on any table whose oldest unfrozen transaction ID is older than **`autovacuum_freeze_max_age`** (200 million transactions by default), to prevent transaction ID wraparound. Turning autovacuum off stops only the routine cleanup and analyze passes, which then show up as bloat and stale statistics, so it's rarely wise. The per-table `autovacuum_enabled = off` storage parameter has the same exception.",
+      "difficulty": "hard",
+      "tags": ["mvcc"],
+      "references": [
+        {
+          "title": "Automatic Vacuuming: autovacuum",
+          "url": "https://www.postgresql.org/docs/17/runtime-config-autovacuum.html#GUC-AUTOVACUUM"
+        },
+        {
+          "title": "Routine Vacuuming: Preventing Transaction ID Wraparound Failures",
+          "url": "https://www.postgresql.org/docs/17/routine-vacuuming.html#VACUUM-FOR-WRAPAROUND"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why do PostgreSQL users wrap `EXPLAIN ANALYZE DELETE FROM sessions WHERE ...` in `BEGIN` and `ROLLBACK`?",
+      "options": [
+        "EXPLAIN ANALYZE actually runs the statement, so the rows would really be deleted",
+        "EXPLAIN ANALYZE takes a table lock that only ROLLBACK releases",
+        "EXPLAIN ANALYZE refuses to run outside a transaction block",
+        "Outside a transaction, EXPLAIN ANALYZE shows estimates instead of actual times"
+      ],
+      "correct": [0],
+      "explanation": "Plain **`EXPLAIN`** only plans the statement and shows estimates. **`EXPLAIN ANALYZE`** executes it and adds actual times and row counts: a `SELECT`'s result rows are discarded, but every side effect of an `INSERT`, `UPDATE` or `DELETE` really happens. Running it in a transaction that you roll back shows the real plan without keeping the changes.",
+      "difficulty": "easy",
+      "tags": ["explain"],
+      "references": [
+        {
+          "title": "EXPLAIN",
+          "url": "https://www.postgresql.org/docs/17/sql-explain.html"
+        },
+        {
+          "title": "Using EXPLAIN: EXPLAIN ANALYZE",
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this PostgreSQL plan do?",
+      "code": {
+        "lang": "sql",
+        "source": "EXPLAIN (COSTS OFF) SELECT * FROM orders WHERE customer_id < 400;\n\n Bitmap Heap Scan on orders\n   Recheck Cond: (customer_id < 400)\n   ->  Bitmap Index Scan on orders_customer_id_idx\n         Index Cond: (customer_id < 400)"
+      },
+      "options": [
+        "The table is read twice: once through the index and once sequentially to double-check the result",
+        "The heap scan loads the whole table into a bitmap, which the index scan then filters",
+        "Recheck Cond means the index was found to be corrupt, so every row is verified in the table",
+        "The index scan builds a bitmap of matching row locations, then the heap scan reads those pages in physical order"
+      ],
+      "correct": [3],
+      "explanation": "A **bitmap scan** splits the work: the Bitmap Index Scan collects the locations of all matching rows into a bitmap, and the Bitmap Heap Scan then visits each needed table page once, in physical order. That beats a plain index scan's random jumps when many rows match, and beats a sequential scan when most of the table doesn't. `Recheck Cond` appears on every bitmap heap scan and is applied only when needed, for example when a bitmap that outgrew `work_mem` kept only whole pages, whose rows must then be tested again; it doesn't signal a problem.",
+      "difficulty": "medium",
+      "tags": ["explain"],
+      "references": [
+        {
+          "title": "Using EXPLAIN: EXPLAIN Basics",
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS"
+        },
+        {
+          "title": "Combining Multiple Indexes",
+          "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In this PostgreSQL plan line, what are `0.00` and `5500.00`?",
+      "code": {
+        "lang": "sql",
+        "source": "Seq Scan on orders  (cost=0.00..5500.00 rows=300000 width=32)"
+      },
+      "options": [
+        "The fastest and slowest run times measured so far for this query, in milliseconds",
+        "The estimated cost before the first row is returned and the cost of returning all rows, in arbitrary planner units",
+        "The number of pages to be read from the buffer cache and from disk",
+        "The time in milliseconds the scan took the last time ANALYZE ran on the table"
+      ],
+      "correct": [1],
+      "explanation": "Plain `EXPLAIN` shows the planner's **estimates**: the start-up cost (work before the first row can come out, 0 for a sequential scan), the total cost to run the node to completion, the estimated `rows`, and the average row `width` in bytes. Costs are in **arbitrary units** anchored on `seq_page_cost = 1.0`, made for comparing plans, not clocks: here 2,500 pages × 1.0 plus 300,000 rows × `cpu_tuple_cost` 0.01 = 5,500. Times in milliseconds appear only with `EXPLAIN ANALYZE`.",
+      "difficulty": "easy",
+      "tags": ["explain"],
+      "references": [
+        {
+          "title": "Using EXPLAIN: EXPLAIN Basics",
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Right after bulk-loading 5 million rows into a new PostgreSQL table, `EXPLAIN` badly misestimates how many rows match `WHERE status = 'failed'`. Which command gives the planner the column statistics it needs?",
+      "options": ["VACUUM FULL", "REINDEX TABLE", "ANALYZE", "CLUSTER"],
+      "correct": [2],
+      "explanation": "The planner estimates how many rows a condition matches from per-column statistics (most common values, histograms, distinct counts) stored in **`pg_statistic`**, and only **`ANALYZE`** collects them, whether you run it or autovacuum does once enough rows have changed. Right after a big load autovacuum may not have reached the table yet, so run `ANALYZE` yourself. `VACUUM FULL`, `REINDEX` and `CLUSTER` rebuild storage and may refresh the table's total row count, but they don't gather column statistics.",
+      "difficulty": "easy",
+      "tags": ["explain"],
+      "references": [
+        {
+          "title": "ANALYZE",
+          "url": "https://www.postgresql.org/docs/17/sql-analyze.html"
+        },
+        {
+          "title": "Statistics Used by the Planner",
+          "url": "https://www.postgresql.org/docs/17/planner-stats.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In `EXPLAIN ANALYZE` output, an Index Scan on the inner side of a nested loop shows `actual time=0.020..0.030` and `loops=500`. How much time did PostgreSQL spend in that node in total?",
+      "options": [
+        "About 0.03 ms, because the time shown already covers all the loops",
+        "About 0.01 ms, the difference between the two numbers",
+        "It can't be known, because times inside nested loops aren't measured",
+        "About 15 ms, because the times are averages per execution and must be multiplied by loops"
+      ],
+      "correct": [3],
+      "explanation": "When a node runs more than once, as the inner side of a nested loop does, `EXPLAIN ANALYZE` reports `actual time` and `rows` as **averages per execution** and shows how many executions there were in `loops`. Multiply by `loops` for the total: 0.030 ms × 500 ≈ 15 ms. The two numbers in `actual time` are the time to the first row and to the last row of one execution, not a range to subtract.",
+      "difficulty": "hard",
+      "tags": ["explain"],
+      "references": [
+        {
+          "title": "Using EXPLAIN: EXPLAIN ANALYZE",
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Autovacuum is off for `readings`, a freshly loaded and analyzed table. Before a manual `VACUUM`, PostgreSQL planned a bitmap scan for this query; after it, an index-only scan. What changed?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE INDEX readings_sensor_val ON readings (sensor, val);\n\nEXPLAIN (COSTS OFF) SELECT sensor, val FROM readings WHERE sensor = 5;\n-- before VACUUM: Bitmap Heap Scan on readings\n-- after VACUUM:  Index Only Scan using readings_sensor_val on readings"
+      },
+      "options": [
+        "VACUUM rebuilt the index so that it now stores the val column",
+        "VACUUM set the table's visibility map bits, so rows no longer need a heap visit to check visibility",
+        "VACUUM collected the column statistics that index-only scans require",
+        "VACUUM removed dead tuples, and index-only scans are disabled while a table has any"
+      ],
+      "correct": [1],
+      "explanation": "An **index-only scan** must still confirm that each row is visible to the query's snapshot, and it can skip the table only for pages marked all-visible in the **visibility map**. Freshly written pages aren't marked until VACUUM processes them, so before it every row would have cost a heap fetch and the planner preferred a bitmap scan. Afterwards `EXPLAIN ANALYZE` shows `Heap Fetches: 0`. This is one reason even insert-only tables benefit from regular vacuuming.",
+      "difficulty": "hard",
+      "tags": ["explain", "mvcc"],
+      "references": [
+        {
+          "title": "Index-Only Scans and Covering Indexes",
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html"
+        },
+        {
+          "title": "Routine Vacuuming: Updating the Visibility Map",
+          "url": "https://www.postgresql.org/docs/17/routine-vacuuming.html#VACUUM-FOR-VISIBILITY-MAP"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL 17, `orders.id` is the primary key. How does the planner treat the CTE `o` in this query?",
+      "code": {
+        "lang": "sql",
+        "source": "WITH o AS (\n  SELECT * FROM orders\n)\nSELECT a.id, b.id AS next_id\nFROM o AS a\nJOIN o AS b ON b.id = a.id + 1\nWHERE a.id = 42;"
+      },
+      "options": [
+        "It inlines o into both references, so each side can use the primary key index",
+        "It computes o once and materializes it, because o is referenced twice, so the filter can't use the index",
+        "It rejects the query, because a CTE can only be referenced once",
+        "It materializes o because every CTE is an optimization fence, however often it's referenced"
+      ],
+      "correct": [1],
+      "explanation": "A non-recursive, side-effect-free CTE is **inlined** into the outer query when it's referenced once, so filters push down into it. Referenced **twice**, as here, it's **materialized** by default: computed once, stored, and read back as a `CTE Scan`, so `a.id = 42` is applied only after reading all of `orders`. Write `WITH o AS NOT MATERIALIZED (...)` to force inlining, or `MATERIALIZED` to force the opposite. Always materializing was the behavior before PostgreSQL 12.",
+      "difficulty": "hard",
+      "tags": ["features", "explain"],
+      "references": [
+        {
+          "title": "WITH Queries: CTE Materialization",
+          "url": "https://www.postgresql.org/docs/17/queries-with.html#QUERIES-WITH-CTE-MATERIALIZATION"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Customer 3 has no orders. In PostgreSQL, what does this query return for that customer?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT c.name, o.id, o.created_at\nFROM customers c\nCROSS JOIN LATERAL (\n  SELECT id, created_at\n  FROM orders\n  WHERE orders.customer_id = c.id\n  ORDER BY created_at DESC\n  LIMIT 2\n) o;"
+      },
+      "options": [
+        "One row, with NULL in id and created_at",
+        "An error, because a subquery in FROM can't refer to c.id",
+        "Two rows of NULLs, one for each slot of the LIMIT",
+        "No rows: CROSS JOIN LATERAL drops a customer whose subquery is empty"
+      ],
+      "correct": [3],
+      "explanation": "**`LATERAL`** lets a subquery in `FROM` refer to columns of the tables listed before it, so it runs once per customer and here returns that customer's two latest orders. Without the keyword, `c.id` would be an error. Like any inner join, `CROSS JOIN LATERAL` drops a customer whose subquery returns no rows; to keep such customers with `NULL`s, write `LEFT JOIN LATERAL (...) o ON true`.",
+      "difficulty": "medium",
+      "tags": ["features"],
+      "references": [
+        {
+          "title": "Table Expressions: LATERAL Subqueries",
+          "url": "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-LATERAL"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In PostgreSQL 17, which statements about the `total` column are true? Select all that apply.",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE TABLE line_items (\n  id int PRIMARY KEY,\n  price numeric NOT NULL,\n  qty int NOT NULL,\n  total numeric GENERATED ALWAYS AS (price * qty) STORED\n);"
+      },
+      "options": [
+        "total is computed whenever the row is inserted or updated, and saved on disk",
+        "UPDATE line_items SET total = 0 fails; only DEFAULT may be assigned to total",
+        "The expression could call now() to record when the row last changed",
+        "Another generated column in the table could be defined as total * 1.2"
+      ],
+      "correct": [0, 1],
+      "explanation": "A **stored generated column** is computed from other columns of the same row whenever the row is inserted or updated, and saved like an ordinary column. You can't write to it: `INSERT` and `UPDATE` accept only `DEFAULT` for it. The expression must be **immutable** and may use only the current row's ordinary columns, so `now()` (stable, not immutable) is rejected, and so is a reference to another generated column.",
+      "difficulty": "medium",
+      "tags": ["features"],
+      "references": [
+        {
+          "title": "Generated Columns",
+          "url": "https://www.postgresql.org/docs/17/ddl-generated-columns.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL, what does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT to_tsvector('english', 'The cats are running quickly');"
+      },
+      "options": [
+        "'cat':2 'quick':5 'run':4",
+        "'the':1 'cats':2 'are':3 'running':4 'quickly':5",
+        "'cats':2 'running':4 'quickly':5",
+        "'cat' 'quick' 'run'"
+      ],
+      "correct": [0],
+      "explanation": "`to_tsvector` splits the text into tokens, drops **stop words** such as *the* and *are*, and reduces the rest to **lexemes** with the configuration's stemmer (*cats* becomes `cat`, *running* becomes `run`). It keeps each lexeme's position in the original text, which phrase search and ranking use. A query built with the same configuration is stemmed the same way, so `to_tsquery('english', 'cat & run')` matches this document.",
+      "difficulty": "medium",
+      "tags": ["features"],
+      "references": [
+        {
+          "title": "Controlling Text Search: Parsing Documents",
+          "url": "https://www.postgresql.org/docs/17/textsearch-controls.html#TEXTSEARCH-PARSING-DOCUMENTS"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`articles` has the index below, and `default_text_search_config` is `english`. In PostgreSQL, which `WHERE` clause can use the index?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE INDEX articles_fts ON articles\n  USING gin (to_tsvector('english', body));"
+      },
+      "options": [
+        "WHERE to_tsvector('english', body) @@ to_tsquery('english', 'vacuum')",
+        "WHERE to_tsvector(body) @@ to_tsquery('english', 'vacuum')",
+        "WHERE body @@ to_tsquery('english', 'vacuum')",
+        "WHERE body ILIKE '%vacuum%'"
+      ],
+      "correct": [0],
+      "explanation": "An expression index is used only when the query contains the **same expression**, here `to_tsvector('english', body)`. The one-argument `to_tsvector(body)` depends on the `default_text_search_config` setting, so it isn't immutable: it can't be indexed and doesn't match the two-argument form, even while the setting is `english`. `text @@ tsquery` converts the text with the default configuration on the fly, so it doesn't match either. A common alternative is a stored generated `tsvector` column with its own GIN index.",
+      "difficulty": "medium",
+      "tags": ["features", "indexes"],
+      "references": [
+        {
+          "title": "Tables and Indexes: Creating Indexes",
+          "url": "https://www.postgresql.org/docs/17/textsearch-tables.html#TEXTSEARCH-TABLES-INDEX"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL, what is the difference between `CREATE USER app` and `CREATE ROLE app`?",
+      "options": [
+        "CREATE USER makes a login account, while CREATE ROLE makes a group that can never log in",
+        "Users exist in the whole cluster, while roles exist in a single database",
+        "Only users can own tables; roles can only hold privileges for others",
+        "CREATE USER assumes LOGIN and CREATE ROLE assumes NOLOGIN; otherwise they are the same command"
+      ],
+      "correct": [3],
+      "explanation": "PostgreSQL has a single concept, the **role**, which can act as a user, a group, or both. `CREATE USER` is an alias for `CREATE ROLE` that assumes `LOGIN`, so `CREATE ROLE app LOGIN` is equivalent, and any role can later be given `LOGIN`. Roles are cluster-wide rather than per database, and a role that can't log in can still own objects and be granted to other roles as a group.",
+      "difficulty": "easy",
+      "tags": ["security"],
+      "references": [
+        {
+          "title": "CREATE USER",
+          "url": "https://www.postgresql.org/docs/17/sql-createuser.html"
+        },
+        {
+          "title": "Database Roles",
+          "url": "https://www.postgresql.org/docs/17/database-roles.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "As `app_owner`, an admin grants read access as shown. A week later `app_owner` creates a table `app.invoices`. What happens when `reporting` selects from it?",
+      "code": {
+        "lang": "sql",
+        "source": "GRANT USAGE ON SCHEMA app TO reporting;\nGRANT SELECT ON ALL TABLES IN SCHEMA app TO reporting;"
+      },
+      "options": [
+        "It works, because ON ALL TABLES also covers tables created later",
+        "It works, because a new table inherits the privileges granted on its schema",
+        "It fails with permission denied, because the grant only covered tables that existed at the time",
+        "It fails, because USAGE on the schema must be granted again after each new table"
+      ],
+      "correct": [2],
+      "explanation": "`GRANT ... ON ALL TABLES IN SCHEMA` is a shortcut for granting on each table that **exists right now**; it leaves no rule behind for later tables. For future objects, use **`ALTER DEFAULT PRIVILEGES`**, run by (or `FOR ROLE`) the role that will create them: `ALTER DEFAULT PRIVILEGES IN SCHEMA app GRANT SELECT ON TABLES TO reporting;`. Schema `USAGE` is granted once and stays.",
+      "difficulty": "medium",
+      "tags": ["security"],
+      "references": [
+        {
+          "title": "ALTER DEFAULT PRIVILEGES",
+          "url": "https://www.postgresql.org/docs/17/sql-alterdefaultprivileges.html"
+        },
+        {
+          "title": "GRANT",
+          "url": "https://www.postgresql.org/docs/17/sql-grant.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in PostgreSQL, after `ALTER TABLE docs ENABLE ROW LEVEL SECURITY` and a policy, the table's owner still sees every row unless the table also has `FORCE ROW LEVEL SECURITY`.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. **Row-level security** policies apply to ordinary roles; the table owner normally bypasses them, as do superusers and roles with `BYPASSRLS`. `ALTER TABLE docs FORCE ROW LEVEL SECURITY` makes the owner subject to them too (superusers still bypass). For other roles, RLS enabled with no policy at all means **default deny**: they see no rows. So test policies while connected as the application's role, not as the owner.",
+      "difficulty": "medium",
+      "tags": ["security"],
+      "references": [
+        {
+          "title": "Row Security Policies",
+          "url": "https://www.postgresql.org/docs/17/ddl-rowsecurity.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why do PostgreSQL deployments with thousands of short-lived client connections put a pooler such as PgBouncer in front of the server?",
+      "options": [
+        "PostgreSQL starts a separate backend process for each connection, so thousands of them waste memory and CPU",
+        "The pooler spreads each client's queries across several backends, so they run in parallel",
+        "The pooler caches query results, so repeated SELECTs never reach the database",
+        "PostgreSQL limits each database to 100 connections, and the pooler spreads clients across databases"
+      ],
+      "correct": [0],
+      "explanation": "PostgreSQL uses a **process per connection**: each client gets its own backend process with its own memory, and every new connection means starting one and authenticating. Thousands of mostly idle connections waste memory and slow the server, and `max_connections` (100 by default, for the whole server, changeable only with a restart) caps them anyway. A **connection pooler** keeps a few dozen server connections open and lends them to many clients in turn. It doesn't cache query results.",
+      "difficulty": "easy",
+      "tags": ["operations"],
+      "references": [
+        {
+          "title": "How Connections Are Established",
+          "url": "https://www.postgresql.org/docs/17/connect-estab.html"
+        },
+        {
+          "title": "Connections and Authentication: max_connections",
+          "url": "https://www.postgresql.org/docs/17/runtime-config-connection.html#GUC-MAX-CONNECTIONS"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "An app moves behind PgBouncer in **transaction** pooling mode, where each transaction may run on a different PostgreSQL connection. Which of these can break? Select all that apply.",
+      "options": [
+        "A SET search_path issued once, right after connecting",
+        "A lock taken with pg_advisory_lock and released minutes later",
+        "LISTEN on a channel to receive notifications",
+        "SET LOCAL statement_timeout inside an explicit transaction",
+        "NOTIFY sent from inside a transaction"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "Transaction pooling hands the server connection back to the pool at every commit, so anything tied to the **session** stays on a connection the client may never get again: a plain `SET`, a session-level advisory lock (held until released or the session ends), and a `LISTEN` registration. Things scoped to one transaction are safe: `SET LOCAL` lasts until commit, and `NOTIFY` is sent when its transaction commits. Use session pooling, or transaction-level forms such as `pg_advisory_xact_lock`, when you need them.",
+      "difficulty": "hard",
+      "tags": ["operations"],
+      "references": [
+        {
+          "title": "Explicit Locking: Advisory Locks",
+          "url": "https://www.postgresql.org/docs/17/explicit-locking.html#ADVISORY-LOCKS"
+        },
+        {
+          "title": "SET",
+          "url": "https://www.postgresql.org/docs/17/sql-set.html"
+        },
+        {
+          "title": "LISTEN",
+          "url": "https://www.postgresql.org/docs/17/sql-listen.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In PostgreSQL 17, which statements correctly contrast logical replication with streaming (physical) replication? Select all that apply.",
+      "options": [
+        "Logical replication can publish only selected tables",
+        "Logical replication can replicate to a server running a different major version",
+        "A streaming replica accepts writes to its own tables while it follows the primary",
+        "Logical replication applies schema changes such as ALTER TABLE on the subscriber automatically"
+      ],
+      "correct": [0, 1],
+      "explanation": "**Streaming replication** ships the WAL itself, so the standby is a block-for-block copy of the whole cluster on the same major version, and with hot standby it serves read-only queries. **Logical replication** decodes changes into row operations sent through publications and subscriptions, so it can pick tables and cross major versions (a common upgrade path), and the subscriber is an ordinary writable server. It doesn't replicate DDL, so schema changes must be applied on both sides by hand.",
+      "difficulty": "medium",
+      "tags": ["operations"],
+      "references": [
+        {
+          "title": "Logical Replication",
+          "url": "https://www.postgresql.org/docs/17/logical-replication.html"
+        },
+        {
+          "title": "Logical Replication: Restrictions",
+          "url": "https://www.postgresql.org/docs/17/logical-replication-restrictions.html"
+        },
+        {
+          "title": "Hot Standby",
+          "url": "https://www.postgresql.org/docs/17/hot-standby.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This is the only backup of a PostgreSQL database. At 15:40 someone drops a table by mistake. What can you restore?",
+      "code": {
+        "lang": "bash",
+        "source": "# crontab: dump every night at 02:00\n0 2 * * * pg_dump -Fc -f /backups/shop.dump shop"
+      },
+      "options": [
+        "The database as of 02:00, losing every change made since",
+        "The database as of 15:39, by replaying the dump up to that time",
+        "Only the dropped table, as it was at 15:39",
+        "Nothing, because a custom-format dump can only be restored on the same server"
+      ],
+      "correct": [0],
+      "explanation": "`pg_dump` writes a **logical snapshot** of the database as it was when the dump started, so restoring it (with `pg_restore`, since `-Fc` is the custom format) brings back 02:00 and everything later is lost. Getting back to 15:39 is **point-in-time recovery**: it needs a physical base backup plus continuous WAL archiving, and replays the archived WAL up to a target time. A dump has no WAL to replay.",
+      "difficulty": "medium",
+      "tags": ["operations"],
+      "references": [
+        {
+          "title": "SQL Dump",
+          "url": "https://www.postgresql.org/docs/17/backup-dump.html"
+        },
+        {
+          "title": "Continuous Archiving and Point-in-Time Recovery (PITR)",
+          "url": "https://www.postgresql.org/docs/17/continuous-archiving.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On a fresh PostgreSQL 17 server, the `SELECT` fails with `pg_stat_statements must be loaded via \"shared_preload_libraries\"`. What fixes it?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE EXTENSION pg_stat_statements;\n\nSELECT query, calls, mean_exec_time\nFROM pg_stat_statements\nORDER BY total_exec_time DESC\nLIMIT 5;"
+      },
+      "options": [
+        "Run CREATE EXTENSION in the postgres database, where extensions are shared by all databases",
+        "Add pg_stat_statements to shared_preload_libraries and call pg_reload_conf(); no restart is needed",
+        "Run ANALYZE so that the view has statistics to report",
+        "Add pg_stat_statements to shared_preload_libraries in postgresql.conf and restart the server"
+      ],
+      "correct": [3],
+      "explanation": "`CREATE EXTENSION` installs an extension's SQL objects in the current database, but **pg_stat_statements** also needs shared memory set up at server start, so its library must be listed in **`shared_preload_libraries`**. That setting is read only at startup, so a reload isn't enough: the server needs a restart. Most extensions, such as `pg_trgm`, need only `CREATE EXTENSION`, run in each database that uses them.",
+      "difficulty": "medium",
+      "tags": ["operations"],
+      "references": [
+        {
+          "title": "pg_stat_statements",
+          "url": "https://www.postgresql.org/docs/17/pgstatstatements.html"
+        },
+        {
+          "title": "CREATE EXTENSION",
+          "url": "https://www.postgresql.org/docs/17/sql-createextension.html"
+        }
+      ]
+    }
+  ]
+}
