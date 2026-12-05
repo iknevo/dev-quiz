@@ -1,0 +1,953 @@
+{
+  "version": 1,
+  "category": "analytics-sql",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "How many rows does this recursive query return?",
+      "code": {
+        "lang": "sql",
+        "source": "WITH RECURSIVE days AS (\n  SELECT DATE '2026-01-01' AS d\n  UNION ALL\n  SELECT d + 1 FROM days WHERE d < DATE '2026-01-05'\n)\nSELECT * FROM days;"
+      },
+      "options": [
+        "5 rows, January 1 through January 5",
+        "4 rows, January 1 through January 4",
+        "6 rows, January 1 through January 6",
+        "An error, because adding 1 to a date needs INTERVAL '1 day'"
+      ],
+      "correct": [0],
+      "explanation": "A **recursive CTE** starts with the non-recursive term (Jan 1), then keeps running the recursive term on the rows produced by the previous pass. The `WHERE` is checked on the *previous* row: Jan 4 still passes and produces Jan 5, then Jan 5 fails, the pass returns nothing and the recursion stops. `date + integer` adds days and stays a `date`. In PostgreSQL, `generate_series` is the shorter way to build a date series; the recursive form also works in databases that lack it.",
+      "difficulty": "easy",
+      "tags": ["ctes", "dates"],
+      "references": [
+        {
+          "title": "Recursive Queries",
+          "url": "https://www.postgresql.org/docs/17/queries-with.html#QUERIES-WITH-RECURSIVE"
+        },
+        {
+          "title": "Date/Time Functions and Operators",
+          "url": "https://www.postgresql.org/docs/17/functions-datetime.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A query defines three CTEs, and only the last one, `tree`, refers to itself. Where does the `RECURSIVE` keyword go in PostgreSQL?",
+      "options": [
+        "Directly before tree, as in WITH a AS (...), b AS (...), RECURSIVE tree AS (...)",
+        "After every CTE in the list, because recursive and plain CTEs can't be mixed",
+        "Once, right after WITH, and it applies to every CTE in the list",
+        "Nowhere: PostgreSQL detects the self-reference and makes the CTE recursive"
+      ],
+      "correct": [2],
+      "explanation": "`RECURSIVE` is written **once, immediately after `WITH`**, and applies to the whole list; the CTEs that don't refer to themselves work as before (it also lets an item refer to one defined later in the list). Putting it before a later CTE's name is a syntax error. It isn't optional either: without it, the self-reference fails with `relation \"tree\" does not exist`, because a plain `WITH` item can't see itself.",
+      "difficulty": "easy",
+      "tags": ["ctes"],
+      "references": [
+        {
+          "title": "SELECT: WITH Clause",
+          "url": "https://www.postgresql.org/docs/17/sql-select.html#SQL-WITH"
+        },
+        {
+          "title": "Recursive Queries",
+          "url": "https://www.postgresql.org/docs/17/queries-with.html#QUERIES-WITH-RECURSIVE"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Ana has orders of 10, 20 and 30, and Bo has one order of 60. What does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "WITH totals AS (\n  SELECT customer, SUM(amount) AS total\n  FROM orders\n  GROUP BY customer\n)\nSELECT AVG(total) FROM totals;"
+      },
+      "options": [
+        "60, the average total per customer",
+        "30, the average order amount",
+        "120, the sum of all orders",
+        "Two rows, 60 and 60, one for each customer"
+      ],
+      "correct": [0],
+      "explanation": "Chaining a CTE lets you **aggregate in two steps**: `totals` has one row per customer (60 and 60), and the outer query averages those rows, giving 60. Averaging the raw orders instead weighs each order equally and answers a different question, the average order amount (30). The outer `SELECT` has no `GROUP BY` of its own, so it reads `totals` like any two-row table and returns one row; the grouping inside the CTE doesn't carry over.",
+      "difficulty": "medium",
+      "tags": ["ctes", "aggregation"],
+      "references": [
+        {
+          "title": "WITH Queries (Common Table Expressions)",
+          "url": "https://www.postgresql.org/docs/17/queries-with.html"
+        },
+        {
+          "title": "Aggregate Expressions",
+          "url": "https://www.postgresql.org/docs/17/sql-expressions.html#SYNTAX-AGGREGATES"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`employees(id, manager_id)` holds the rows (1, NULL), (2, 1), (3, 1), (4, 2), (5, 4) and (6, NULL). What does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "WITH RECURSIVE chain AS (\n  SELECT id, 1 AS depth\n  FROM employees\n  WHERE id = 1\n  UNION ALL\n  SELECT e.id, c.depth + 1\n  FROM employees e\n  JOIN chain c ON e.manager_id = c.id\n)\nSELECT COUNT(*), MAX(depth) FROM chain;"
+      },
+      "options": [
+        "6 rows and a maximum depth of 4",
+        "3 rows and a maximum depth of 2",
+        "5 rows and a maximum depth of 3",
+        "5 rows and a maximum depth of 4"
+      ],
+      "correct": [3],
+      "explanation": "The non-recursive term seeds the result with employee 1 at depth 1. Each pass of the **recursive term** joins the rows found in the previous pass to their direct reports: 2 and 3 (depth 2), then 4 (depth 3), then 5 (depth 4), and the next pass finds nobody, so the recursion stops. That walks the whole subtree, not only direct reports. Employee 6 has no manager and isn't under 1, so it never joins in: 5 rows, maximum depth 4.",
+      "difficulty": "medium",
+      "tags": ["ctes"],
+      "references": [
+        {
+          "title": "Recursive Queries",
+          "url": "https://www.postgresql.org/docs/17/queries-with.html#QUERIES-WITH-RECURSIVE"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: `edges` holds ('a', 'b') and ('b', 'a'), so this query never finishes. Changing `UNION ALL` to `UNION` makes it finish, because `UNION` discards rows the recursion has already produced.",
+      "code": {
+        "lang": "sql",
+        "source": "WITH RECURSIVE walk AS (\n  SELECT 'a'::text AS node, 0 AS depth\n  UNION ALL\n  SELECT e.dst, w.depth + 1\n  FROM edges e\n  JOIN walk w ON e.src = w.node\n)\nSELECT * FROM walk;"
+      },
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "`UNION` only discards rows that are **completely identical** to earlier ones. Because each row carries `depth`, visiting `a` again produces `('a', 2)`, then `('a', 4)` and so on, never a duplicate, so the cycle still loops forever. Drop the column that keeps changing, stop at a maximum depth, or track the path: PostgreSQL's `CYCLE node SET is_cycle USING path` clause does this for you.",
+      "difficulty": "hard",
+      "tags": ["ctes"],
+      "references": [
+        {
+          "title": "Cycle Detection",
+          "url": "https://www.postgresql.org/docs/17/queries-with.html#QUERIES-WITH-CYCLE"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`sales` has 5 rows: 2 in the east region and 3 in the west. How many rows does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT region, SUM(amount) OVER (PARTITION BY region) AS region_total\nFROM sales;"
+      },
+      "options": [
+        "2, one per region, as with GROUP BY region",
+        "5, one per input row, each carrying its region's total",
+        "3, because the largest partition decides the row count",
+        "7, the 5 rows plus a subtotal row for each region"
+      ],
+      "correct": [1],
+      "explanation": "A **window function** computes across a set of related rows but, unlike `GROUP BY`, doesn't collapse them: every input row stays in the output. `PARTITION BY region` only decides which rows each calculation sees, so both east rows show 400 and all three west rows show 600. To get one row per region you need `GROUP BY region` instead.",
+      "difficulty": "easy",
+      "tags": ["window-functions"],
+      "references": [
+        {
+          "title": "Window Functions (tutorial)",
+          "url": "https://www.postgresql.org/docs/17/tutorial-window.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`sales` holds amounts 100 and 300 in the east region and 200, 200 and 200 in the west. What is `pct` on the row with amount 300?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT id, amount,\n  ROUND(100.0 * amount / SUM(amount) OVER (), 1) AS pct\nFROM sales;"
+      },
+      "options": ["30.0", "100.0", "75.0", "20.0"],
+      "correct": [0],
+      "explanation": "An empty `OVER ()` makes the **whole result set one partition**, so `SUM(amount) OVER ()` is the grand total, 1000, on every row, and 300 is 30.0% of it. It isn't limited to the current row (which would give 100.0) and doesn't split by region (75.0) unless you add `PARTITION BY region`. This is the standard way to show each row's share of the total next to the row itself.",
+      "difficulty": "easy",
+      "tags": ["window-functions"],
+      "references": [
+        {
+          "title": "Window Functions (tutorial)",
+          "url": "https://www.postgresql.org/docs/17/tutorial-window.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in PostgreSQL, the `ORDER BY` inside `OVER (...)` also sorts the rows the query returns, so the query needs no `ORDER BY` of its own.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "The window's `ORDER BY` only controls the order in which **the window function processes rows** (which row is first for `ROW_NUMBER`, how a running sum accumulates). The output often happens to come out in that order, because PostgreSQL sorts the input for the window, but the docs say not to rely on it, and a query with two different windows can't follow both. Only a top-level `ORDER BY` guarantees the order of the result.",
+      "difficulty": "easy",
+      "tags": ["window-functions"],
+      "references": [
+        {
+          "title": "Window Function Processing",
+          "url": "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-WINDOW"
+        },
+        {
+          "title": "Window Functions (tutorial)",
+          "url": "https://www.postgresql.org/docs/17/tutorial-window.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "This query fails with \"window functions are not allowed in WHERE\". Which rewrites return each customer's latest order in PostgreSQL? Select all that apply.",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT customer_id, order_id, ordered_at\nFROM orders\nWHERE ROW_NUMBER() OVER (\n  PARTITION BY customer_id ORDER BY ordered_at DESC\n) = 1;"
+      },
+      "options": [
+        "Compute the ROW_NUMBER as a column in a CTE, then keep rn = 1 in the outer query",
+        "Move the condition into a HAVING clause, which is checked after window functions run",
+        "Compute the ROW_NUMBER as a column in a subquery in FROM, then keep rn = 1 outside it",
+        "Add QUALIFY ROW_NUMBER() OVER (...) = 1, PostgreSQL's filter for window results"
+      ],
+      "correct": [0, 2],
+      "explanation": "Window functions run **after `WHERE`, `GROUP BY` and `HAVING`**, so none of those clauses can see their results; the fix is to compute the number one level down (a CTE or a subquery) and filter it outside. `HAVING` is rejected for the same reason as `WHERE`. `QUALIFY` exists in engines such as Snowflake, BigQuery and DuckDB, but PostgreSQL doesn't support it.",
+      "difficulty": "medium",
+      "tags": ["window-functions", "ranking"],
+      "references": [
+        {
+          "title": "Window Functions (tutorial)",
+          "url": "https://www.postgresql.org/docs/17/tutorial-window.html"
+        },
+        {
+          "title": "Window Function Processing",
+          "url": "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-WINDOW"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about window functions in PostgreSQL are true? Select all that apply.",
+      "options": [
+        "One query can use several window functions with different PARTITION BY clauses",
+        "A window function call can be nested inside another, as in SUM(ROW_NUMBER() OVER ()) OVER ()",
+        "A WINDOW clause can name a window definition that several OVER clauses then reuse",
+        "PARTITION BY accepts only plain column names, not expressions such as amount > 150",
+        "Ordinary aggregates such as SUM and AVG act as window functions when followed by OVER"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "Each `OVER` clause defines its own window, so one query can slice the same rows several ways, and `WINDOW w AS (...)` lets several calls share one definition by name. Any ordinary aggregate becomes a **window function** when it has an `OVER` clause. `PARTITION BY` takes expressions, just like `GROUP BY`. What PostgreSQL rejects is nesting: \"window function calls cannot be nested\"; compute the inner one in a subquery first.",
+      "difficulty": "medium",
+      "tags": ["window-functions"],
+      "references": [
+        {
+          "title": "Window Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-window.html"
+        },
+        {
+          "title": "SELECT: WINDOW Clause",
+          "url": "https://www.postgresql.org/docs/17/sql-select.html#SQL-WINDOW"
+        },
+        {
+          "title": "Window Function Calls",
+          "url": "https://www.postgresql.org/docs/17/sql-expressions.html#SYNTAX-WINDOW-FUNCTIONS"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`sales` holds 100 and 300 in the east region and 200, 200 and 200 in the west. What does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT region,\n  SUM(amount) AS total,\n  ROUND(100.0 * SUM(amount) / SUM(SUM(amount)) OVER (), 1) AS share\nFROM sales\nGROUP BY region\nORDER BY region;"
+      },
+      "options": [
+        "An error, because aggregate function calls cannot be nested",
+        "One row per sale, because the window function undoes the GROUP BY",
+        "One row per region with its share of all sales: east 40.0, west 60.0",
+        "One row per region with a share of 100.0, since each window sees one group"
+      ],
+      "correct": [2],
+      "explanation": "Window functions are evaluated **after grouping**, over the group rows. So the inner `SUM(amount)` is the ordinary per-region aggregate, and the outer `SUM(...) OVER ()` adds those two group totals into 1000 for the share. Nesting two plain aggregates would be an error, but an aggregate inside a window function's argument is allowed. The `OVER ()` window is all group rows, not just the current group.",
+      "difficulty": "medium",
+      "tags": ["window-functions", "aggregation"],
+      "references": [
+        {
+          "title": "Window Function Processing",
+          "url": "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-WINDOW"
+        },
+        {
+          "title": "Window Functions (tutorial)",
+          "url": "https://www.postgresql.org/docs/17/tutorial-window.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`daily(day, amount)` has no rows for March 3 and 4. What are `by_rows` and `by_range` on 2026-03-06?",
+      "code": {
+        "lang": "sql",
+        "source": "-- ('2026-03-01', 10), ('2026-03-02', 20),\n-- ('2026-03-05', 40), ('2026-03-06', 80)\nSELECT day, amount,\n  SUM(amount) OVER (\n    ORDER BY day ROWS BETWEEN 2 PRECEDING AND CURRENT ROW\n  ) AS by_rows,\n  SUM(amount) OVER (\n    ORDER BY day RANGE BETWEEN INTERVAL '2 days' PRECEDING AND CURRENT ROW\n  ) AS by_range\nFROM daily;"
+      },
+      "options": [
+        "by_rows is 140 and by_range is 120",
+        "by_rows is 140 and by_range is 140",
+        "by_rows is 120 and by_range is 140",
+        "by_rows is 120 and by_range is 120"
+      ],
+      "correct": [0],
+      "explanation": "**`ROWS`** counts physical rows: the current row and the two before it, whatever their dates, so 20 + 40 + 80 = 140. **`RANGE`** with an offset compares values of the single `ORDER BY` column: rows whose `day` is within 2 days of March 6 (March 4 to 6), so only 40 + 80 = 120. With gaps in the data, `ROWS` silently stretches the window back to March 2; for a true \"last N days\" figure, use `RANGE` with an interval or fill the gaps first.",
+      "difficulty": "hard",
+      "tags": ["window-functions", "running-totals"],
+      "references": [
+        {
+          "title": "Window Function Calls",
+          "url": "https://www.postgresql.org/docs/17/sql-expressions.html#SYNTAX-WINDOW-FUNCTIONS"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Customer ana ordered a pen on Jan 3, ink on Jan 10 and a pad on Jan 20. What does `latest` show on ana's three rows, in date order?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT customer, ordered_at, product,\n  LAST_VALUE(product) OVER (\n    PARTITION BY customer ORDER BY ordered_at\n  ) AS latest\nFROM orders;"
+      },
+      "options": ["pen, ink, pad", "pad, pad, pad", "pen, pen, pen", "NULL, NULL, pad"],
+      "correct": [0],
+      "explanation": "`LAST_VALUE` returns the last row of the **window frame**, not of the partition. With an `ORDER BY` and no frame clause, the frame runs from the start of the partition to the current row (and its peers), so the last row of the frame is the current row itself. Write `ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING` to get pad on every row, or use `FIRST_VALUE` with `ORDER BY ordered_at DESC`.",
+      "difficulty": "hard",
+      "tags": ["window-functions", "offsets"],
+      "references": [
+        {
+          "title": "Window Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-window.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The scores are 95, 90, 90, 80 and 70. What does `rk` hold, from the top score down?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT player, score,\n  RANK() OVER (ORDER BY score DESC) AS rk\nFROM scores;"
+      },
+      "options": ["1, 2, 2, 3, 4", "1, 2, 3, 4, 5", "1, 3, 3, 4, 5", "1, 2, 2, 4, 5"],
+      "correct": [3],
+      "explanation": "**`RANK`** gives tied rows the same rank and then leaves a gap: the row after the two 2s is the fourth row, so it gets 4. `DENSE_RANK` would give 1, 2, 2, 3, 4 (no gaps), and `ROW_NUMBER` would give 1 to 5 with the tie broken arbitrarily. Pick by the question you're answering: \"how many rows are ahead of me\" is `RANK`, \"which distinct value is this\" is `DENSE_RANK`.",
+      "difficulty": "easy",
+      "tags": ["ranking"],
+      "references": [
+        {
+          "title": "Window Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-window.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Salaries are 150, 140, 140, 120 in eng and 90, 90, 80, 70 in ops. How many rows does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "WITH ranked AS (\n  SELECT dept, name, salary,\n    RANK() OVER (PARTITION BY dept ORDER BY salary DESC) AS rk\n  FROM staff\n)\nSELECT * FROM ranked WHERE rk <= 2;"
+      },
+      "options": [
+        "4, two per department, because rk <= 2 caps each partition at two rows",
+        "5, three from eng and two from ops",
+        "6, three from each department",
+        "7, because each tie also pulls in the next salary down"
+      ],
+      "correct": [1],
+      "explanation": "Ranks restart in each partition. In eng, `RANK` gives 1, 2, 2, 4, so three rows pass `rk <= 2`; in ops it gives 1, 1, 3, 4, so only the two tied 90s pass. **Top N per group** with `RANK` keeps ties and can return more or fewer than N rows per group; `DENSE_RANK` would return 6 here (80 ranks 2 in ops), and `ROW_NUMBER` exactly 4.",
+      "difficulty": "medium",
+      "tags": ["ranking"],
+      "references": [
+        {
+          "title": "Window Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-window.html"
+        },
+        {
+          "title": "Window Functions (tutorial)",
+          "url": "https://www.postgresql.org/docs/17/tutorial-window.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How does `NTILE(3)` split these 7 rows?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT x, NTILE(3) OVER (ORDER BY x) AS bucket\nFROM generate_series(1, 7) AS x;"
+      },
+      "options": [
+        "Into buckets of 2, 2 and 3 rows",
+        "Into buckets of 3, 3 and 1 rows",
+        "Into buckets of 3, 2 and 2 rows",
+        "Into buckets of 2, 2 and 2 rows, plus a fourth bucket with 1 row"
+      ],
+      "correct": [2],
+      "explanation": "**`NTILE(n)`** always returns bucket numbers 1 to n and divides the rows as equally as possible: 7 rows into 3 buckets is 2 each with 1 left over, and the leftover goes to the first bucket, so the sizes are 3, 2, 2. It never creates an extra bucket, and it doesn't fill buckets to ceil(7/3) = 3 and leave the last one short.",
+      "difficulty": "medium",
+      "tags": ["ranking"],
+      "references": [
+        {
+          "title": "Window Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-window.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Customer 7's two most recent orders have exactly the same `created_at`. What does this query return for customer 7?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT *\nFROM (\n  SELECT order_id, customer_id,\n    ROW_NUMBER() OVER (\n      PARTITION BY customer_id ORDER BY created_at DESC\n    ) AS rn\n  FROM orders\n) AS t\nWHERE rn = 1;"
+      },
+      "options": [
+        "Both tied orders, since peers share the same row number",
+        "The tied order with the lower order_id, since ties fall back to the primary key",
+        "An error, because ROW_NUMBER requires an ORDER BY that is unique",
+        "One of the tied orders, and which one isn't guaranteed"
+      ],
+      "correct": [3],
+      "explanation": "`ROW_NUMBER` always hands out distinct numbers, so exactly one row gets 1, but **tied rows are numbered in an unspecified order**: nothing falls back to the primary key, and the pick can change with the plan or the data. Add a tiebreaker to make it deterministic, such as `ORDER BY created_at DESC, order_id DESC`. Giving peers the same number is what `RANK` and `DENSE_RANK` do.",
+      "difficulty": "medium",
+      "tags": ["ranking", "patterns"],
+      "references": [
+        {
+          "title": "Window Functions (tutorial)",
+          "url": "https://www.postgresql.org/docs/17/tutorial-window.html"
+        },
+        {
+          "title": "Window Function Processing",
+          "url": "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-WINDOW"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Each query keeps the latest order per customer, and some customers have two orders at the same latest `created_at`. Which ones always return exactly one row per customer? Select all that apply.",
+      "options": [
+        "Keep rows where ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at DESC) = 1",
+        "Keep rows where RANK() OVER (PARTITION BY customer_id ORDER BY created_at DESC) = 1",
+        "Keep rows where DENSE_RANK() OVER (PARTITION BY customer_id ORDER BY created_at DESC) = 1",
+        "SELECT DISTINCT ON (customer_id) * FROM orders ORDER BY customer_id, created_at DESC",
+        "Keep rows where created_at = MAX(created_at) OVER (PARTITION BY customer_id)"
+      ],
+      "correct": [0, 3],
+      "explanation": "`ROW_NUMBER` numbers every row distinctly, so exactly one row per partition gets 1, and PostgreSQL's **`DISTINCT ON`** keeps exactly the first row of each group. Both pick an arbitrary row among the ties unless you add a tiebreaker. `RANK` and `DENSE_RANK` give both tied orders rank 1, and comparing with a windowed `MAX(created_at)` matches both of them too, so those return two rows for such customers.",
+      "difficulty": "hard",
+      "tags": ["ranking", "patterns"],
+      "references": [
+        {
+          "title": "Window Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-window.html"
+        },
+        {
+          "title": "SELECT: DISTINCT Clause",
+          "url": "https://www.postgresql.org/docs/17/sql-select.html#SQL-DISTINCT"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`monthly` has rows for January (200), February (250) and March (300). What is `prev` on the January row?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT month, revenue,\n  LAG(revenue) OVER (ORDER BY month) AS prev\nFROM monthly;"
+      },
+      "options": ["0", "NULL", "200, its own revenue", "300, wrapping around to the last row"],
+      "correct": [1],
+      "explanation": "**`LAG(value, offset, default)`** reads the row `offset` rows earlier in the partition (1 by default). The first row has no earlier row, so it gets the default, which is NULL unless you pass one: `LAG(revenue, 1, 0)` would show 0. Nothing wraps around, and the current row never stands in for the missing one.",
+      "difficulty": "easy",
+      "tags": ["offsets"],
+      "references": [
+        {
+          "title": "Window Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-window.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Customer ana ordered on 2026-01-03, 2026-01-10 and 2026-01-20 (`ordered_at` is a `date`). What is `days_in` on her Jan 20 row?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT customer, ordered_at,\n  ordered_at - FIRST_VALUE(ordered_at) OVER (\n    PARTITION BY customer ORDER BY ordered_at\n  ) AS days_in\nFROM orders;"
+      },
+      "options": ["17", "10", "0", "NULL"],
+      "correct": [0],
+      "explanation": "**`FIRST_VALUE`** returns the value from the first row of the window frame, and the default frame always starts at the beginning of the partition, so it is ana's first order date on every row: Jan 20 minus Jan 3 is 17 days. 10 is the gap to the *previous* order, which is what `LAG(ordered_at)` would give. (`LAST_VALUE` is the one that the default frame trips up.)",
+      "difficulty": "easy",
+      "tags": ["offsets", "dates"],
+      "references": [
+        {
+          "title": "Window Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-window.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`revenue` is an `integer` column: January is 200 and February is 250. What is `pct_change` on the February row?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT month,\n  (revenue - LAG(revenue) OVER (ORDER BY month))\n    / LAG(revenue) OVER (ORDER BY month) * 100 AS pct_change\nFROM monthly;"
+      },
+      "options": ["25", "25.00", "0", "0.25"],
+      "correct": [2],
+      "explanation": "In PostgreSQL, **dividing an integer by an integer truncates** toward zero: 50 / 200 is 0, and 0 * 100 is still 0. Multiply by a numeric first, `100.0 * (revenue - LAG(revenue) OVER w) / LAG(revenue) OVER w`, or cast to `numeric`, to get 25.0; wrap the divisor in `NULLIF(..., 0)` if a period can be zero. Moving `* 100` before the division only helps when the result is a whole number.",
+      "difficulty": "medium",
+      "tags": ["offsets"],
+      "references": [
+        {
+          "title": "Mathematical Functions and Operators",
+          "url": "https://www.postgresql.org/docs/17/functions-math.html"
+        },
+        {
+          "title": "Window Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-window.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`monthly` has rows for January (200), February (250) and April (300), but none for March. What does `mom` show on the April row?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT month,\n  revenue - LAG(revenue) OVER (ORDER BY month) AS mom\nFROM monthly;"
+      },
+      "options": [
+        "NULL, because the March row is missing",
+        "300, because a missing March counts as 0",
+        "50, the change since February",
+        "100, the change since January"
+      ],
+      "correct": [2],
+      "explanation": "**`LAG` looks back a number of rows, not a calendar period.** The row before April is February, so the \"month over month\" change is really a two-month change, 300 - 250 = 50, with no warning. Build the full list of months first (a `generate_series` of months `LEFT JOIN`ed to the data) so March exists as a row; then April's `LAG` is March's value, NULL or 0 as you choose.",
+      "difficulty": "hard",
+      "tags": ["offsets", "dates"],
+      "references": [
+        {
+          "title": "Window Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-window.html"
+        },
+        {
+          "title": "Series Generating Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-srf.html#FUNCTIONS-SRF-SERIES"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Daily signups on four consecutive days are 5, 3, 8 and 4. What is `running` on the third day?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT day, signups,\n  SUM(signups) OVER (ORDER BY day) AS running\nFROM daily_signups;"
+      },
+      "options": ["8", "11", "16", "20"],
+      "correct": [2],
+      "explanation": "Adding `ORDER BY` to an aggregate's window turns it into a **running total**: the default frame runs from the first row of the partition up to the current row, so day 3 sums 5 + 3 + 8 = 16. Without the `ORDER BY`, every row would show the grand total, 20.",
+      "difficulty": "easy",
+      "tags": ["running-totals"],
+      "references": [
+        {
+          "title": "Window Functions (tutorial)",
+          "url": "https://www.postgresql.org/docs/17/tutorial-window.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in `SUM(amount) OVER (PARTITION BY customer_id ORDER BY paid_at)`, the running total starts again from zero for each customer.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "A window frame never crosses a **partition** boundary. `PARTITION BY customer_id` splits the rows by customer, and `ORDER BY paid_at` accumulates within each one, so each customer's first payment starts a fresh total. Leave out `PARTITION BY` to get a single running total across all customers.",
+      "difficulty": "easy",
+      "tags": ["running-totals", "window-functions"],
+      "references": [
+        {
+          "title": "Window Functions (tutorial)",
+          "url": "https://www.postgresql.org/docs/17/tutorial-window.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "You want a trailing 3-row moving average: the current row and the two rows before it, ordered by `day`. Which frame clauses give it? Select all that apply.",
+      "options": [
+        "ROWS BETWEEN 2 PRECEDING AND CURRENT ROW",
+        "ROWS BETWEEN 3 PRECEDING AND CURRENT ROW",
+        "ROWS 2 PRECEDING",
+        "ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING",
+        "ROWS BETWEEN CURRENT ROW AND 2 FOLLOWING"
+      ],
+      "correct": [0, 2],
+      "explanation": "The offset counts rows *besides* the current one, so **2 PRECEDING** plus the current row is 3 rows; 3 PRECEDING makes it 4. When the frame end is omitted it defaults to `CURRENT ROW`, so `ROWS 2 PRECEDING` is the same frame. `1 PRECEDING AND 1 FOLLOWING` is also 3 rows, but centered, so it looks ahead. Near the start of the partition the frame simply has fewer rows: the first average is over one row.",
+      "difficulty": "medium",
+      "tags": ["running-totals", "window-functions"],
+      "references": [
+        {
+          "title": "Window Function Calls",
+          "url": "https://www.postgresql.org/docs/17/sql-expressions.html#SYNTAX-WINDOW-FUNCTIONS"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`payments` has two rows on 2026-05-02. What does `running` show on those two rows?",
+      "code": {
+        "lang": "sql",
+        "source": "-- ('2026-05-01', 10), ('2026-05-02', 20),\n-- ('2026-05-02', 30), ('2026-05-03', 40)\nSELECT paid_on, amount,\n  SUM(amount) OVER (ORDER BY paid_on) AS running\nFROM payments;"
+      },
+      "options": [
+        "30 on one and 60 on the other",
+        "60 on both",
+        "50 on both",
+        "20 on one and 30 on the other"
+      ],
+      "correct": [1],
+      "explanation": "The default frame is **`RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`**, and in `RANGE` mode the current row includes all its **peers**, the rows with the same `ORDER BY` value. So both May 2 rows sum through the whole May 2 group: 10 + 20 + 30 = 60. For a row-by-row total, write `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW` and add a tiebreaker column to the `ORDER BY`, or the order within the tie is arbitrary.",
+      "difficulty": "hard",
+      "tags": ["running-totals", "window-functions"],
+      "references": [
+        {
+          "title": "Window Function Calls",
+          "url": "https://www.postgresql.org/docs/17/sql-expressions.html#SYNTAX-WINDOW-FUNCTIONS"
+        },
+        {
+          "title": "Window Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-window.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "March 19, 2026 is a Thursday. What does this return in PostgreSQL?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT DATE_TRUNC('week', TIMESTAMP '2026-03-19 14:25:00');"
+      },
+      "options": [
+        "2026-03-15 00:00:00, the Sunday that starts the week",
+        "2026-03-16 00:00:00, the Monday that starts the week",
+        "2026-03-19 00:00:00, midnight of the same day",
+        "2026-03-15 14:25:00, the Sunday at the same time of day"
+      ],
+      "correct": [1],
+      "explanation": "**`DATE_TRUNC`** zeroes every field smaller than the one you name, so the time becomes midnight. For `'week'` it moves back to the start of the **ISO 8601 week, which begins on Monday**, regardless of locale, so the result is Monday, March 16. If your business week starts on Sunday, shift the input before truncating and shift back after.",
+      "difficulty": "easy",
+      "tags": ["dates"],
+      "references": [
+        {
+          "title": "date_trunc",
+          "url": "https://www.postgresql.org/docs/17/functions-datetime.html#FUNCTIONS-DATETIME-TRUNC"
+        },
+        {
+          "title": "EXTRACT, date_part",
+          "url": "https://www.postgresql.org/docs/17/functions-datetime.html#FUNCTIONS-DATETIME-EXTRACT"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this return in PostgreSQL?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT DATE '2026-03-01' - DATE '2026-02-01' AS gap;"
+      },
+      "options": [
+        "The interval 1 mon",
+        "The interval 28 days",
+        "An error, because dates can only be subtracted with AGE()",
+        "The integer 28"
+      ],
+      "correct": [3],
+      "explanation": "**Subtracting two `date` values gives an `integer`**, the number of days between them, which is convenient for \"days since signup\" and can be compared or averaged directly. Subtracting two `timestamp` values is what gives an `interval` (such as `28 days`), and `AGE()` is the function that answers in months (`1 mon`).",
+      "difficulty": "easy",
+      "tags": ["dates"],
+      "references": [
+        {
+          "title": "Date/Time Functions and Operators",
+          "url": "https://www.postgresql.org/docs/17/functions-datetime.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Signups happened on June 1 (two), June 3 and June 5. What does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT d::date AS day, COUNT(s.user_id) AS n\nFROM generate_series(\n  TIMESTAMP '2026-06-01', TIMESTAMP '2026-06-05', INTERVAL '1 day'\n) AS d\nLEFT JOIN signups s\n  ON s.signed_up_at >= d AND s.signed_up_at < d + INTERVAL '1 day'\nGROUP BY d\nORDER BY d;"
+      },
+      "options": [
+        "3 rows, only the days that have signups",
+        "5 rows, with 0 in n for June 2 and June 4",
+        "5 rows, with NULL in n for June 2 and June 4",
+        "4 rows, because generate_series stops before the end value"
+      ],
+      "correct": [1],
+      "explanation": "**`generate_series`** with timestamps and an interval step produces every day from start to stop, **including the stop value**, so there are 5 days. The `LEFT JOIN` keeps days with no signups, and `COUNT(s.user_id)` counts only non-NULL values, so those days show 0 rather than NULL (which `COUNT(*)` would turn into a wrong 1). Using a half-open range in the join also catches signups late on June 5.",
+      "difficulty": "medium",
+      "tags": ["dates", "patterns"],
+      "references": [
+        {
+          "title": "Series Generating Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-srf.html#FUNCTIONS-SRF-SERIES"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this return in PostgreSQL?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT DATE '2026-01-31' + INTERVAL '1 month';"
+      },
+      "options": [
+        "2026-03-03 00:00:00, overflowing past the end of February",
+        "2026-03-02 00:00:00, because a month interval is 30 days",
+        "An error, because February 31 doesn't exist",
+        "2026-02-28 00:00:00, the last day of February"
+      ],
+      "correct": [3],
+      "explanation": "Adding a **month interval** advances the month and keeps the day of the month, unless that day is past the end of the new month; then PostgreSQL uses the **last day of that month**. So January 31 becomes February 28 (the result is a `timestamp`). Overflowing into March is how JavaScript's `Date` behaves, not PostgreSQL. One consequence: adding 1 month twice gives March 28, while adding 2 months gives March 31.",
+      "difficulty": "medium",
+      "tags": ["dates"],
+      "references": [
+        {
+          "title": "Date/Time Functions and Operators",
+          "url": "https://www.postgresql.org/docs/17/functions-datetime.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The session `TimeZone` is `UTC` and `created_at` is a `timestamptz`. Which expression, in place of `<day>`, counts events per calendar day in New York?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT <day> AS day, COUNT(*)\nFROM events\nGROUP BY 1\nORDER BY 1;"
+      },
+      "options": [
+        "DATE_TRUNC('day', created_at, 'America/New_York')",
+        "DATE_TRUNC('day', created_at) AT TIME ZONE 'America/New_York'",
+        "created_at::date",
+        "DATE_TRUNC('day', created_at::timestamp)"
+      ],
+      "correct": [0],
+      "explanation": "Truncating a `timestamptz` to a day means \"midnight in some time zone\", and by default that zone is the **session `TimeZone`**. The three-argument form truncates in the zone you name, so an event at 03:00 UTC lands on the previous New York day. Converting with `AT TIME ZONE` *after* truncating only relabels the UTC midnights, and both casts also use the session zone, so all three group by UTC days.",
+      "difficulty": "hard",
+      "tags": ["dates"],
+      "references": [
+        {
+          "title": "date_trunc",
+          "url": "https://www.postgresql.org/docs/17/functions-datetime.html#FUNCTIONS-DATETIME-TRUNC"
+        },
+        {
+          "title": "AT TIME ZONE and AT LOCAL",
+          "url": "https://www.postgresql.org/docs/17/functions-datetime.html#FUNCTIONS-DATETIME-ZONECONVERT"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in PostgreSQL, a `FILTER (WHERE ...)` clause works with any aggregate, so `SUM(amount) FILTER (WHERE status = 'paid')` adds up only the paid orders.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "**`FILTER`** can follow any aggregate call (`COUNT`, `SUM`, `AVG`, `ARRAY_AGG` and so on): only rows where its condition is true are fed to that aggregate, while other aggregates in the same `SELECT` still see every row. That makes it the readable way to do **conditional aggregation**, such as paid and refunded totals side by side in one pass. The portable equivalent is `SUM(CASE WHEN status = 'paid' THEN amount END)`.",
+      "difficulty": "easy",
+      "tags": ["aggregation"],
+      "references": [
+        {
+          "title": "Aggregate Expressions",
+          "url": "https://www.postgresql.org/docs/17/sql-expressions.html#SYNTAX-AGGREGATES"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "For one week, the seven daily values of `COUNT(DISTINCT user_id)` add up to 70. What is `COUNT(DISTINCT user_id)` over the whole week's rows?",
+      "options": [
+        "At most 70, and less if any user was active on more than one day",
+        "Exactly 70, because each daily count already used DISTINCT",
+        "Exactly 10, the daily average over the 7 days",
+        "Exactly 70 minus the number of users who were active on all 7 days"
+      ],
+      "correct": [0],
+      "explanation": "`COUNT(DISTINCT ...)` removes duplicates **only within its own group**. A user active on three days is counted once in each of those daily counts, so three times in the sum, but only once in the weekly count. Distinct counts aren't additive: weekly or monthly active users must be counted over the period's rows directly, never by summing daily figures.",
+      "difficulty": "easy",
+      "tags": ["aggregation"],
+      "references": [
+        {
+          "title": "Aggregate Expressions",
+          "url": "https://www.postgresql.org/docs/17/sql-expressions.html#SYNTAX-AGGREGATES"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Ad 1 has 10 impression events and 2 click events. What does this query report for ad 1?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT ad_id,\n  COUNT(CASE WHEN event_type = 'click' THEN 1 ELSE 0 END) AS clicks,\n  COUNT(CASE WHEN event_type = 'impression' THEN 1 ELSE 0 END) AS impressions\nFROM events\nGROUP BY ad_id;"
+      },
+      "options": [
+        "clicks 2 and impressions 10",
+        "clicks 12 and impressions 12",
+        "clicks 0 and impressions 0",
+        "clicks 2 and impressions 12"
+      ],
+      "correct": [1],
+      "explanation": "`COUNT(expr)` counts every row where the expression is **not NULL**, and `ELSE 0` makes it 0 rather than NULL, so both columns count all 12 rows. For **conditional aggregation**, either `SUM` the 1s and 0s, drop the `ELSE` so non-matching rows become NULL (`COUNT(CASE WHEN ... THEN 1 END)`), or write `COUNT(*) FILTER (WHERE event_type = 'click')`.",
+      "difficulty": "medium",
+      "tags": ["aggregation"],
+      "references": [
+        {
+          "title": "Aggregate Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-aggregate.html"
+        },
+        {
+          "title": "Conditional Expressions: CASE",
+          "url": "https://www.postgresql.org/docs/17/functions-conditional.html#FUNCTIONS-CASE"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about this query's result are true in PostgreSQL? Select all that apply.",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT\n  percentile_cont(0.5) WITHIN GROUP (ORDER BY x) AS cont,\n  percentile_disc(0.5) WITHIN GROUP (ORDER BY x) AS disc\nFROM (VALUES (1), (2), (3), (10)) AS v(x);"
+      },
+      "options": [
+        "cont is 2.5, interpolated between the two middle values",
+        "disc is 3, the upper of the two middle values",
+        "disc is 2, the first value whose position reaches the 0.5 fraction",
+        "cont is 4, the mean of the four values",
+        "PostgreSQL also has a built-in median(x) aggregate that returns the same as cont"
+      ],
+      "correct": [0, 2],
+      "explanation": "Both are **ordered-set aggregates**, written with `WITHIN GROUP (ORDER BY ...)`. `percentile_cont` interpolates between neighboring values when the fraction falls between them, giving the textbook median 2.5; `percentile_disc` always returns an actual input value, the first one whose position reaches the fraction, which is 2. The mean is 4, a different statistic that the outlier 10 drags up. PostgreSQL has no built-in `median`; `percentile_cont(0.5)` is the idiom.",
+      "difficulty": "medium",
+      "tags": ["aggregation"],
+      "references": [
+        {
+          "title": "Aggregate Functions: Ordered-Set Aggregate Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-aggregate.html#FUNCTIONS-ORDEREDSET-TABLE"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "`rs` has sales for products pen and ink in regions east and west. Which statements about this query's result are true? Select all that apply.",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT region, product, SUM(amount) AS total,\n  GROUPING(product) AS g\nFROM rs\nGROUP BY ROLLUP (region, product);"
+      },
+      "options": [
+        "It has a subtotal row for each region, with NULL in product",
+        "It has a total row for each product across all regions",
+        "It has one grand-total row, with NULL in both region and product",
+        "g is 1 on the subtotal and grand-total rows, which tells them apart from a real NULL product",
+        "It returns the same rows as GROUP BY region, product, plus only the grand total"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "**`ROLLUP (region, product)`** is shorthand for the grouping sets `(region, product)`, `(region)` and `()`: the detail rows, a subtotal per region and a grand total, 7 rows here. Columns left out of a grouping set show NULL, and **`GROUPING(product)`** returns 1 when product isn't part of the row's grouping, so you can tell a subtotal from a product that is genuinely NULL. Per-product totals across regions need `CUBE`, which adds the `(product)` set.",
+      "difficulty": "hard",
+      "tags": ["aggregation"],
+      "references": [
+        {
+          "title": "GROUPING SETS, CUBE, and ROLLUP",
+          "url": "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-GROUPING-SETS"
+        },
+        {
+          "title": "Aggregate Functions: Grouping Operations",
+          "url": "https://www.postgresql.org/docs/17/functions-aggregate.html#FUNCTIONS-GROUPING-TABLE"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "User 1 viewed, then purchased. User 2 purchased, then viewed. User 3 only viewed, and user 4 only purchased. What count does this funnel query return?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT COUNT(DISTINCT v.user_id)\nFROM events v\nJOIN events p\n  ON p.user_id = v.user_id\n AND p.event = 'purchase'\n AND p.at > v.at\nWHERE v.event = 'view';"
+      },
+      "options": ["2", "3", "4", "1"],
+      "correct": [3],
+      "explanation": "A **funnel** step counts users who did the next step *after* the previous one. The self-join pairs each view with a later purchase by the same user, and only user 1 has one; user 2's purchase came before the view. Counting users who simply have both events would give 2, and counting purchasers would give 3. `COUNT(DISTINCT ...)` keeps a user who viewed several times from being counted more than once.",
+      "difficulty": "medium",
+      "tags": ["patterns"],
+      "references": [
+        {
+          "title": "Joined Tables",
+          "url": "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-JOIN"
+        },
+        {
+          "title": "Aggregate Expressions",
+          "url": "https://www.postgresql.org/docs/17/sql-expressions.html#SYNTAX-AGGREGATES"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You want each user's most recent login. What happens when this runs in PostgreSQL?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT DISTINCT ON (user_id) user_id, logged_at, device\nFROM logins\nORDER BY logged_at DESC;"
+      },
+      "options": [
+        "It fails: DISTINCT ON must match the leftmost ORDER BY expressions",
+        "It returns one row per user, each with that user's latest login",
+        "It returns one row per user, but which login is kept is unpredictable",
+        "It returns only the single most recent login across all users"
+      ],
+      "correct": [0],
+      "explanation": "**`DISTINCT ON (user_id)`** keeps the first row of each group of equal `user_id` values, so the rows must be sorted by `user_id` first; PostgreSQL rejects the query otherwise. Write `ORDER BY user_id, logged_at DESC`: the leading column forms the groups and the rest decides which row comes first. It's a compact way to **deduplicate** to the latest row per key, as long as you add a tiebreaker when timestamps can tie.",
+      "difficulty": "medium",
+      "tags": ["patterns"],
+      "references": [
+        {
+          "title": "SELECT: DISTINCT Clause",
+          "url": "https://www.postgresql.org/docs/17/sql-select.html#SQL-DISTINCT"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Users 1, 2 and 3 were first active in January: user 2 only in January, user 1 again on Feb 10, and user 3 on Jan 31 and again on Mar 2. What is `month_1` for the January cohort?",
+      "code": {
+        "lang": "sql",
+        "source": "WITH firsts AS (\n  SELECT user_id, DATE_TRUNC('month', MIN(active_on))::date AS cohort\n  FROM activity\n  GROUP BY user_id\n)\nSELECT f.cohort,\n  COUNT(DISTINCT f.user_id) AS cohort_size,\n  COUNT(DISTINCT a.user_id) FILTER (\n    WHERE DATE_TRUNC('month', a.active_on)::date = f.cohort + INTERVAL '1 month'\n  ) AS month_1\nFROM firsts f\nJOIN activity a USING (user_id)\nGROUP BY f.cohort;"
+      },
+      "options": ["0", "1", "2", "3"],
+      "correct": [1],
+      "explanation": "A **retention cohort** groups users by the calendar month of their first activity, then asks who was active in the following calendar month. Only user 1 was active in February. User 3 came back just 30 days after Jan 31, but that was in March, so with calendar months it counts as month 2, not month 1; all of user 2's activity was in January. Calendar-month cohorts and \"within 30 days\" retention answer different questions, so pick one and label it.",
+      "difficulty": "hard",
+      "tags": ["patterns", "dates", "ctes"],
+      "references": [
+        {
+          "title": "date_trunc",
+          "url": "https://www.postgresql.org/docs/17/functions-datetime.html#FUNCTIONS-DATETIME-TRUNC"
+        },
+        {
+          "title": "Aggregate Expressions",
+          "url": "https://www.postgresql.org/docs/17/sql-expressions.html#SYNTAX-AGGREGATES"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "User 1 clicked at 10:00, 10:20, 11:05, 11:30 and 12:00. What does `session_no` hold on those rows, in time order?",
+      "code": {
+        "lang": "sql",
+        "source": "WITH flagged AS (\n  SELECT user_id, clicked_at,\n    CASE\n      WHEN clicked_at - LAG(clicked_at) OVER w <= INTERVAL '30 minutes'\n      THEN 0 ELSE 1\n    END AS new_session\n  FROM clicks\n  WINDOW w AS (PARTITION BY user_id ORDER BY clicked_at)\n)\nSELECT user_id, clicked_at,\n  SUM(new_session) OVER (\n    PARTITION BY user_id ORDER BY clicked_at\n  ) AS session_no\nFROM flagged;"
+      },
+      "options": ["0, 0, 1, 1, 1", "1, 1, 2, 2, 3", "1, 1, 2, 2, 2", "1, 2, 3, 4, 5"],
+      "correct": [2],
+      "explanation": "This is **sessionization**: flag a row as a new session when the gap since the previous click exceeds 30 minutes, then take a running sum of the flags. The first click has no previous row, so `LAG` is NULL, the comparison is NULL, and `CASE` falls to `ELSE 1`: it starts session 1. 10:20 is 20 minutes later (same session), 11:05 is 45 minutes later (session 2), 11:30 comes 25 minutes later, and 12:00 exactly 30 minutes later, which still passes `<=`, so both stay in session 2.",
+      "difficulty": "hard",
+      "tags": ["patterns", "offsets", "running-totals"],
+      "references": [
+        {
+          "title": "Window Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-window.html"
+        },
+        {
+          "title": "Conditional Expressions: CASE",
+          "url": "https://www.postgresql.org/docs/17/functions-conditional.html#FUNCTIONS-CASE"
+        }
+      ]
+    }
+  ]
+}

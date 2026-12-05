@@ -15,7 +15,7 @@ Track `data` · "Data analysis" · icon `chart` · color `sw-5` · "Python, pand
 | [alexeygrigorev/data-science-interviews](https://github.com/alexeygrigorev/data-science-interviews) (theory, SQL) | CC BY 4.0     | Adapt                          |
 | [postgresql.org](https://www.postgresql.org/docs/current/) (window functions, aggregates)                         | PostgreSQL    | Facts and references           |
 
-**Reference hosts:** `docs.python.org`, `pandas.pydata.org`, `numpy.org`, `matplotlib.org`, `seaborn.pydata.org`, `itl.nist.gov`, `postgresql.org`, `scikit-learn.org`, `en.wikipedia.org` (statistics concepts only).
+**Reference hosts:** `docs.python.org`, `pandas.pydata.org`, `numpy.org`, `matplotlib.org`, `seaborn.pydata.org`, `itl.nist.gov`, `postgresql.org`, `scikit-learn.org`, `en.wikipedia.org` (statistics and visualization concepts only, such as misleading graphs).
 
 **Code:** `python` and `sql`.
 
@@ -98,3 +98,17 @@ Track `data` · "Data analysis" · icon `chart` · color `sw-5` · "Python, pand
 - `matplotlib` (7): Figure vs. Axes, the object-oriented vs. `pyplot` interfaces, subplots, labels, saving figures.
 - `seaborn` (5): figure-level vs. axes-level functions, `hue`, `histplot`/`boxplot`/`scatterplot`, tidy (long-form) data.
 - `storytelling` (5): titles that state the finding, annotation, decluttering, dashboards vs. reports.
+
+## Attribution and provenance
+
+The questions were written with AI assistance for DevQuiz, against the official docs. A separate agent then fact-checked each file:
+
+- ran every Python, pandas, NumPy, Matplotlib and seaborn snippet (Python 3.14 kept to 3.12 behavior, pandas 3.1, NumPy 2.5, Matplotlib 3.11, seaborn 0.13) and inspected the real outputs and objects
+- recomputed every statistics answer with SciPy and a simulation
+- ran every analytics query against PostgreSQL 18, keeping only answers that also hold on 17
+
+A maintainer reviewed a sample. PostgreSQL links point at the version 17 docs.
+
+One question was adapted from **[alexeygrigorev/data-science-interviews](https://github.com/alexeygrigorev/data-science-interviews)** (CC BY 4.0, Alexey Grigorev and contributors), rewritten and corrected against the docs:
+
+- `technical.md`, SQL question 8: click-through rate per ad from an events table (became the `COUNT(CASE … ELSE 0 END)` bug in `analytics-sql.json`)

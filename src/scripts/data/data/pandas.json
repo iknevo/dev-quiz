@@ -1,0 +1,1036 @@
+{
+  "version": 1,
+  "category": "pandas",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "What are the types of `a` and `b`?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ndf = pd.DataFrame({\"city\": [\"Oslo\", \"Rome\"], \"temp\": [4.0, 18.5]})\na = df[\"temp\"]\nb = df[[\"temp\"]]"
+      },
+      "options": [
+        "Both are Series; the extra brackets only make a copy of the column",
+        "a is a Series and b is a one-column DataFrame",
+        "Both are one-column DataFrames that share the same index",
+        "a is a NumPy array and b is a Series named temp"
+      ],
+      "correct": [1],
+      "explanation": "Indexing a DataFrame with **a single label** returns that column as a `Series`, a one-dimensional labeled array that keeps the frame's index. Indexing with **a list of labels** returns a `DataFrame` with those columns, even when the list holds only one label. That is why `df[[\"temp\"]]` keeps two dimensions and prints with a column header, while `df[\"temp\"]` prints as a single labeled column of values.",
+      "difficulty": "easy",
+      "tags": ["structures", "selection"],
+      "references": [
+        {
+          "title": "Indexing and selecting data: Basics",
+          "url": "https://pandas.pydata.org/docs/user_guide/indexing.html#basics"
+        },
+        {
+          "title": "Intro to data structures",
+          "url": "https://pandas.pydata.org/docs/user_guide/dsintro.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What dtype does pandas infer for the `visits` column?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ndf = pd.DataFrame({\"name\": [\"Ana\", \"Ben\", \"Cy\"], \"visits\": [3, None, 5]})\nprint(df.dtypes[\"visits\"])"
+      },
+      "options": ["int64", "float64", "object", "Int64, the nullable integer dtype"],
+      "correct": [1],
+      "explanation": "`None` in a list of numbers is stored as `NaN`, and `NaN` is a floating-point value, so the column is **upcast to `float64`**: a NumPy `int64` column has no way to represent a missing value. The nullable `Int64` dtype (capital I) can hold integers with `<NA>`, but pandas only uses it when you ask for it, for example with `dtype=\"Int64\"` or `astype(\"Int64\")`.",
+      "difficulty": "medium",
+      "tags": ["structures", "cleaning"],
+      "references": [
+        {
+          "title": "Working with missing data: Values considered “missing”",
+          "url": "https://pandas.pydata.org/docs/user_guide/missing_data.html#values-considered-missing"
+        },
+        {
+          "title": "Nullable integer data type",
+          "url": "https://pandas.pydata.org/docs/user_guide/integer_na.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these does `df.info()` report about a DataFrame? Select all that apply.",
+      "options": [
+        "The number of non-null values in each column",
+        "The dtype of each column",
+        "An estimate of the memory the DataFrame uses",
+        "The mean and standard deviation of each numeric column",
+        "The number of distinct values in each column"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**`info()`** prints a concise summary: the index type and range, then one line per column with its **non-null count** and **dtype**, and finally the dtype counts and memory usage. It's the quickest way to spot missing values and wrong dtypes after loading a file. Summary statistics such as mean and standard deviation come from `describe()`, and distinct counts from `nunique()`.",
+      "difficulty": "easy",
+      "tags": ["structures"],
+      "references": [
+        {
+          "title": "pandas.DataFrame.info",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.info.html"
+        },
+        {
+          "title": "pandas.DataFrame.describe",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.describe.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: the labels in a pandas index must be unique.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "**Duplicate labels are allowed.** `pd.Series([1, 2, 3], index=[\"a\", \"a\", \"b\"])` is valid, and `s[\"a\"]` then returns a Series with both matching rows instead of a scalar, which can surprise code that expects one value. Check with `index.is_unique`, or forbid duplicates on an object with `set_flags(allows_duplicate_labels=False)`. Some operations, such as reindexing, do fail when labels repeat.",
+      "difficulty": "easy",
+      "tags": ["structures"],
+      "references": [
+        {
+          "title": "Duplicate Labels",
+          "url": "https://pandas.pydata.org/docs/user_guide/duplicates.html"
+        },
+        {
+          "title": "pandas.Index.is_unique",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.Index.is_unique.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How many rows do `x` and `y` have?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ndf = pd.DataFrame(\n    {\"score\": [90, 75, 82, 60, 88]},\n    index=[\"a\", \"b\", \"c\", \"d\", \"e\"],\n)\nx = df.loc[\"b\":\"d\"]\ny = df.iloc[1:3]"
+      },
+      "options": [
+        "x has 3 rows and y has 2",
+        "Both have 2 rows",
+        "Both have 3 rows",
+        "x has 2 rows and y has 3"
+      ],
+      "correct": [0],
+      "explanation": "**`.loc` slices by label, and both ends are included**: `\"b\":\"d\"` gives b, c and d. **`.iloc` slices by position and excludes the stop**, like a Python list: `1:3` gives positions 1 and 2 (b and c). The label rule exists because with labels there is often no obvious \"next\" label to stop before.",
+      "difficulty": "easy",
+      "tags": ["selection"],
+      "references": [
+        {
+          "title": "Indexing and selecting data: Selection by label",
+          "url": "https://pandas.pydata.org/docs/user_guide/indexing.html#selection-by-label"
+        },
+        {
+          "title": "Indexing and selecting data: Selection by position",
+          "url": "https://pandas.pydata.org/docs/user_guide/indexing.html#selection-by-position"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ns = pd.Series([10, 20, 30], index=[2, 1, 0])\nprint(s.loc[0], s.iloc[0])"
+      },
+      "options": ["30 10", "10 10", "30 30", "10 30"],
+      "correct": [0],
+      "explanation": "`.loc` looks up **labels**, and integers are valid labels: `s.loc[0]` finds the row labeled 0, which holds 30. `.iloc` looks up **positions**: `s.iloc[0]` is the first row, which holds 10. Integer labels that don't match positions are common after `sort_values` or filtering, which is why it pays to say which one you mean.",
+      "difficulty": "medium",
+      "tags": ["selection"],
+      "references": [
+        {
+          "title": "Indexing and selecting data: Selection by label",
+          "url": "https://pandas.pydata.org/docs/user_guide/indexing.html#selection-by-label"
+        },
+        {
+          "title": "Indexing and selecting data: Selection by position",
+          "url": "https://pandas.pydata.org/docs/user_guide/indexing.html#selection-by-position"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In pandas 3, what does `s[0]` do?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ns = pd.Series([10, 20, 30], index=[\"a\", \"b\", \"c\"])\ns[0]"
+      },
+      "options": [
+        "It returns 10, falling back to position because the index holds strings",
+        "It raises a KeyError: the integer is looked up as a label",
+        "It returns 10 and emits a FutureWarning about positional access",
+        "It returns a one-row Series containing 10"
+      ],
+      "correct": [1],
+      "explanation": "In pandas 3, **`Series[]` always treats integer keys as labels**, never as positions, the same way `DataFrame[]` does. There is no label 0 here, so it raises `KeyError`. pandas 2 fell back to the position on a non-integer index and warned that this would go away, which is the behavior the tempting options describe. Use `s.iloc[0]` for the first element.",
+      "difficulty": "hard",
+      "tags": ["selection"],
+      "references": [
+        {
+          "title": "What's new in 3.0.0",
+          "url": "https://pandas.pydata.org/docs/whatsnew/v3.0.0.html"
+        },
+        {
+          "title": "Indexing and selecting data: Selection by position",
+          "url": "https://pandas.pydata.org/docs/user_guide/indexing.html#selection-by-position"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which expression selects the rows where `temp` is above 10 and `city` is \"Rome\"?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ndf = pd.DataFrame({\"city\": [\"Oslo\", \"Rome\", \"Lima\"], \"temp\": [4, 18, 21]})"
+      },
+      "options": [
+        "df[df.temp > 10 and df.city == \"Rome\"]",
+        "df[df.temp > 10 & df.city == \"Rome\"]",
+        "df[(df.temp > 10) & (df.city == \"Rome\")]",
+        "df.loc[df.temp > 10, df.city == \"Rome\"]"
+      ],
+      "correct": [2],
+      "explanation": "Boolean masks are combined with the **element-wise operators `&`, `|` and `~`**, and each comparison needs **parentheses** because `&` binds more tightly than `>` and `==`. Python's `and` asks for the truth value of a whole Series, which is ambiguous, so it raises `ValueError`. Without parentheses, Python evaluates `10 & df.city` first and fails. In `.loc[rows, cols]` the second mask is matched against the columns, so it fails to align.",
+      "difficulty": "easy",
+      "tags": ["selection"],
+      "references": [
+        {
+          "title": "Indexing and selecting data: Boolean indexing",
+          "url": "https://pandas.pydata.org/docs/user_guide/indexing.html#boolean-indexing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the `@` in the query string do?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ndf = pd.DataFrame({\"city\": [\"Oslo\", \"Rome\", \"Lima\"], \"temp\": [4, 18, 21]})\nlimit = 15\nhot = df.query(\"temp > @limit\")"
+      },
+      "options": [
+        "It refers to the local Python variable named limit",
+        "It looks up limit as an index level name instead of a column",
+        "It marks limit as a column name that contains spaces",
+        "It makes the comparison inclusive, like >="
+      ],
+      "correct": [0],
+      "explanation": "Inside **`DataFrame.query`**, bare names refer to columns (and index levels), while a name prefixed with **`@`** refers to a variable in the calling scope. So `\"temp > @limit\"` compares the `temp` column with the local `limit`. Column names that contain spaces are written in backticks, not with `@`.",
+      "difficulty": "easy",
+      "tags": ["selection"],
+      "references": [
+        {
+          "title": "pandas.DataFrame.query",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.query.html"
+        },
+        {
+          "title": "Indexing and selecting data: The query() Method",
+          "url": "https://pandas.pydata.org/docs/user_guide/indexing.html#the-query-method"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `df[1:3]` select?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ndf = pd.DataFrame({\"score\": [90, 75, 82, 60, 88]})\ndf[1:3]"
+      },
+      "options": [
+        "Columns at positions 1 and 2",
+        "Rows with labels 1 through 3, both included",
+        "The rows at positions 1 and 2",
+        "Nothing: it raises a KeyError, because [] on a DataFrame only selects columns"
+      ],
+      "correct": [2],
+      "explanation": "Plain **`[]` on a DataFrame does two jobs**: a label or a list of labels selects **columns**, but a **slice selects rows**, a convenience for a very common operation. An integer slice is positional and excludes the stop, so `1:3` returns the rows at positions 1 and 2. To make the intent explicit, write `df.iloc[1:3]` for positions or `df.loc[1:3]` for labels (which would include label 3).",
+      "difficulty": "medium",
+      "tags": ["selection"],
+      "references": [
+        {
+          "title": "Indexing and selecting data: Slicing ranges",
+          "url": "https://pandas.pydata.org/docs/user_guide/indexing.html#slicing-ranges"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which expressions select the rows where `city` is \"Oslo\" or \"Rome\"? Select all that apply.",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ndf = pd.DataFrame({\"city\": [\"Oslo\", \"Rome\", \"Lima\", \"Rome\"], \"temp\": [4, 18, 21, 25]})"
+      },
+      "options": [
+        "df[df.city.isin([\"Oslo\", \"Rome\"])]",
+        "df.query('city in [\"Oslo\", \"Rome\"]')",
+        "df[(df.city == \"Oslo\") | (df.city == \"Rome\")]",
+        "df[df.city == [\"Oslo\", \"Rome\"]]",
+        "df.loc[df.city in [\"Oslo\", \"Rome\"]]"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**`isin`** builds a mask that is True where the value is in the list, `query` supports the same test with **`in`**, and two equality masks joined with `|` give the same rows. Comparing a Series with a list using `==` compares element by element, so the lengths must match and here it raises `ValueError`. Python's `in` operator asks whether a value is in the Series as a whole and can't produce a mask.",
+      "difficulty": "medium",
+      "tags": ["selection"],
+      "references": [
+        {
+          "title": "Indexing and selecting data: Indexing with isin",
+          "url": "https://pandas.pydata.org/docs/user_guide/indexing.html#indexing-with-isin"
+        },
+        {
+          "title": "Indexing and selecting data: The in and not in operators",
+          "url": "https://pandas.pydata.org/docs/user_guide/indexing.html#the-in-and-not-in-operators"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What shape does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ndf = pd.DataFrame(\n    {\n        \"a\": [1, None, 3, 4],\n        \"b\": [\"x\", \"y\", None, \"z\"],\n        \"note\": [None, None, None, None],\n    }\n)\nprint(df.dropna().shape)"
+      },
+      "options": ["(2, 3)", "(0, 3)", "(2, 2)", "(4, 2)"],
+      "correct": [1],
+      "explanation": "By default **`dropna()` drops every row that has at least one missing value** (`axis=0`, `how=\"any\"`). The `note` column is empty, so every row has a missing value and all four are dropped, leaving the 3 columns and no rows. Drop the empty column first with `dropna(axis=1, how=\"all\")`, or limit the check with `subset=[\"a\", \"b\"]`.",
+      "difficulty": "medium",
+      "tags": ["cleaning"],
+      "references": [
+        {
+          "title": "pandas.DataFrame.dropna",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.dropna.html"
+        },
+        {
+          "title": "Working with missing data: Dropping missing data",
+          "url": "https://pandas.pydata.org/docs/user_guide/missing_data.html#dropping-missing-data"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which row labels does `out` keep?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ndf = pd.DataFrame(\n    {\n        \"email\": [\"a@x.io\", \"b@x.io\", \"a@x.io\", \"c@x.io\", \"b@x.io\"],\n        \"plan\": [\"free\", \"pro\", \"pro\", \"free\", \"pro\"],\n    }\n)\nout = df.drop_duplicates(subset=\"email\", keep=\"last\")"
+      },
+      "options": ["[0, 1, 3]", "[3]", "[2, 3, 4]", "[2, 4]"],
+      "correct": [2],
+      "explanation": "**`drop_duplicates(subset=...)`** compares only the listed columns, and **`keep`** picks which row of each duplicate group survives: `\"first\"` (the default) keeps 0, 1 and 3, `\"last\"` keeps the latest occurrence of each email (2, 3 and 4), and `False` drops every duplicated email, leaving only 3. Rows 2 and 4 alone are what `duplicated(subset=\"email\")` marks as repeats with the default `keep=\"first\"`.",
+      "difficulty": "medium",
+      "tags": ["cleaning"],
+      "references": [
+        {
+          "title": "pandas.DataFrame.drop_duplicates",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.drop_duplicates.html"
+        },
+        {
+          "title": "pandas.DataFrame.duplicated",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.duplicated.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this runs?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ns = pd.Series([1, None, 3])\ns.astype(int)"
+      },
+      "options": [
+        "It raises an error: NumPy integers can't hold NaN",
+        "It returns 1, 0, 3, turning the missing value into 0",
+        "It returns 1, NaN, 3 with dtype int64",
+        "It silently drops the missing value and returns 1, 3"
+      ],
+      "correct": [0],
+      "explanation": "The Series is `float64` because of the missing value, and **NumPy integer dtypes have no missing value**, so `astype(int)` raises an error (`IntCastingNaNError`) rather than guess a number. Either fill or drop the missing values first, or convert to the **nullable `\"Int64\"` dtype**, which stores integers alongside `<NA>`.",
+      "difficulty": "easy",
+      "tags": ["cleaning"],
+      "references": [
+        {
+          "title": "Nullable integer data type",
+          "url": "https://pandas.pydata.org/docs/user_guide/integer_na.html"
+        },
+        {
+          "title": "pandas.DataFrame.astype",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.astype.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In pandas 3, with the default string dtype, what does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ns = pd.Series([\"Apple\", None, \"banana\", \"mango\"])\nmask = s.str.contains(\"an\")\nprint(mask.tolist(), mask.dtype)"
+      },
+      "options": [
+        "[False, None, True, True] object",
+        "[False, <NA>, True, True] boolean",
+        "It raises a TypeError, because None is not a string",
+        "[False, False, True, True] bool"
+      ],
+      "correct": [3],
+      "explanation": "pandas 3 stores text in the **`str` dtype**, whose missing value is `NaN`. Its string methods that return booleans give a plain **`bool` Series with `False` for missing values**, so the result can be used as a mask directly. With the older `object` dtype the missing value propagated as `None` and the mask was `object` dtype, and with the opt-in `\"string\"` dtype it propagates as `<NA>` in a nullable `boolean` Series.",
+      "difficulty": "hard",
+      "tags": ["cleaning"],
+      "references": [
+        {
+          "title": "Working with text data: StringDtype with np.nan NA values",
+          "url": "https://pandas.pydata.org/docs/user_guide/text.html#stringdtype-with-np-nan-na-values"
+        },
+        {
+          "title": "Migration Guides: The new string data type",
+          "url": "https://pandas.pydata.org/docs/user_guide/migration.html#the-new-string-data-type"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A column with a few repeated text values is converted with `astype(\"category\")`. Which statements are true? Select all that apply.",
+      "options": [
+        "Values are stored as small integer codes into a list of categories, which usually saves memory",
+        "Assigning a value that isn't one of the categories raises an error instead of adding it",
+        "After a filter, value_counts still lists every category, even ones with no rows left",
+        "Sorting the column always orders the values alphabetically, ignoring the category order",
+        "The column can now hold any Python object, like object dtype"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "A **categorical** keeps each distinct value once and stores an integer code per row, so repeated strings take far less memory. The set of categories is fixed: setting a new value raises `TypeError` until you add it with `cat.add_categories`. Filtering keeps the categories, so methods such as `value_counts` report **every category, even unused ones**, with a count of 0. Sorting follows the order of the categories, not the alphabet.",
+      "difficulty": "medium",
+      "tags": ["cleaning"],
+      "references": [
+        {
+          "title": "Categorical data: Setting",
+          "url": "https://pandas.pydata.org/docs/user_guide/categorical.html#setting"
+        },
+        {
+          "title": "Categorical data: Operations",
+          "url": "https://pandas.pydata.org/docs/user_guide/categorical.html#operations"
+        },
+        {
+          "title": "Categorical data: Sorting and order",
+          "url": "https://pandas.pydata.org/docs/user_guide/categorical.html#sorting-and-order"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: `df[df[\"x\"] == np.nan]` returns no rows, even when `x` has missing values.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "**`NaN` is not equal to anything, not even itself**, so `df[\"x\"] == np.nan` is False on every row and the filter keeps nothing. Missing values are detected with **`isna()`** (or `notna()` for the opposite), which also recognizes `None`, `NaT` and `pd.NA`.",
+      "difficulty": "easy",
+      "tags": ["cleaning"],
+      "references": [
+        {
+          "title": "Working with missing data: Values considered “missing”",
+          "url": "https://pandas.pydata.org/docs/user_guide/missing_data.html#values-considered-missing"
+        },
+        {
+          "title": "pandas.Series.isna",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.Series.isna.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is `out`?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ndf = pd.DataFrame({\"team\": [\"red\", \"blue\", \"red\", \"blue\"], \"pts\": [3, 5, 4, 1]})\nout = df.groupby(\"team\")[\"pts\"].sum()"
+      },
+      "options": [
+        "A Series with the original 4 rows, each holding its team's total",
+        "A Series indexed by team, with red 7 and blue 6, in order of first appearance",
+        "A DataFrame with the columns team and pts and one row per original row",
+        "A Series indexed by team, with blue 6 and red 7"
+      ],
+      "correct": [3],
+      "explanation": "`groupby` **splits** the rows by team, **applies** `sum` to each group's points and **combines** the results into one row per group, indexed by the group keys. Keys are **sorted by default** (`sort=True`), so blue comes before red; pass `sort=False` to keep the order of first appearance. A result with one value per original row is what `transform` produces.",
+      "difficulty": "easy",
+      "tags": ["groupby"],
+      "references": [
+        {
+          "title": "Group by: split-apply-combine",
+          "url": "https://pandas.pydata.org/docs/user_guide/groupby.html"
+        },
+        {
+          "title": "Group by: split-apply-combine: GroupBy sorting",
+          "url": "https://pandas.pydata.org/docs/user_guide/groupby.html#groupby-sorting"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ndf = pd.DataFrame(\n    {\"team\": [\"red\", \"blue\", \"red\", \"blue\", \"red\"], \"pts\": [3, 5, None, 2, 4]}\n)\ng = df.groupby(\"team\")\nprint(g.size()[\"red\"], g[\"pts\"].count()[\"red\"])"
+      },
+      "options": ["3 3", "2 2", "3 2", "2 3"],
+      "correct": [2],
+      "explanation": "**`size()`** counts the rows in each group, whatever they contain, so red has 3. **`count()`** counts the non-missing values in a column, so red's `NaN` isn't counted and it has 2. Use `size` for \"how many records\" and `count` for \"how many records have this value\".",
+      "difficulty": "medium",
+      "tags": ["groupby"],
+      "references": [
+        {
+          "title": "pandas.api.typing.DataFrameGroupBy.size",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.size.html"
+        },
+        {
+          "title": "pandas.api.typing.DataFrameGroupBy.count",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.count.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does this use `transform(\"sum\")` rather than `agg(\"sum\")`?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ndf = pd.DataFrame({\"team\": [\"red\", \"blue\", \"red\", \"blue\"], \"pts\": [3, 5, 4, 1]})\ndf[\"share\"] = df[\"pts\"] / df.groupby(\"team\")[\"pts\"].transform(\"sum\")"
+      },
+      "options": [
+        "transform returns one value per row, so each row gets its own team's total",
+        "transform is faster because it skips the split step and sums the whole column once",
+        "agg would work the same way; transform only changes the name of the result",
+        "transform sorts the groups by size first, which agg doesn't"
+      ],
+      "correct": [0],
+      "explanation": "**`transform`** returns a result **with the same index as the input**: every row gets its group's total, so the division lines up row by row. `agg(\"sum\")` returns one row per team, indexed by team name, and dividing the row-indexed `pts` by it aligns on labels that don't match, which gives `NaN` everywhere. This is the usual way to compute shares of a group or to subtract a group mean.",
+      "difficulty": "medium",
+      "tags": ["groupby"],
+      "references": [
+        {
+          "title": "Group by: split-apply-combine: Transformation",
+          "url": "https://pandas.pydata.org/docs/user_guide/groupby.html#transformation"
+        },
+        {
+          "title": "pandas.api.typing.DataFrameGroupBy.transform",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.api.typing.DataFrameGroupBy.transform.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ndf = pd.DataFrame({\"team\": [\"red\", \"blue\", \"red\"], \"pts\": [3, 5, 4]})\nout = df.groupby(\"team\").agg(\n    total=(\"pts\", \"sum\"),\n    games=(\"pts\", \"count\"),\n)\nprint(out.columns.tolist())"
+      },
+      "options": [
+        "['pts_sum', 'pts_count']",
+        "['total', 'games']",
+        "[('pts', 'sum'), ('pts', 'count')]",
+        "['team', 'total', 'games']"
+      ],
+      "correct": [1],
+      "explanation": "With **named aggregation**, each keyword argument is an output column and its value is a `(column, function)` pair, so the result gets flat columns named after the keywords. The group key becomes the index, not a column, unless you pass `as_index=False` or call `reset_index()`. The MultiIndex columns in another option are what a dict of lists such as `{\"pts\": [\"sum\", \"count\"]}` produces.",
+      "difficulty": "easy",
+      "tags": ["groupby"],
+      "references": [
+        {
+          "title": "Group by: split-apply-combine: Named aggregation",
+          "url": "https://pandas.pydata.org/docs/user_guide/groupby.html#named-aggregation"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ndf = pd.DataFrame(\n    {\"region\": [\"N\", None, \"S\", \"N\", None], \"sales\": [10, 20, 30, 40, 50]}\n)\nprint(df.groupby(\"region\")[\"sales\"].sum().sum())"
+      },
+      "options": ["80", "150", "NaN", "It raises a ValueError, because a group key is missing"],
+      "correct": [0],
+      "explanation": "**`groupby` drops rows whose key is missing** by default (`dropna=True`), so the two rows with no region, worth 70, are left out and the group totals add up to 80 instead of 150. Nothing warns you about it. Pass **`dropna=False`** to keep a `NaN` group, or fill the missing keys first with something like `\"unknown\"`.",
+      "difficulty": "hard",
+      "tags": ["groupby", "cleaning"],
+      "references": [
+        {
+          "title": "Group by: split-apply-combine: GroupBy dropna",
+          "url": "https://pandas.pydata.org/docs/user_guide/groupby.html#groupby-dropna"
+        },
+        {
+          "title": "pandas.DataFrame.groupby",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.groupby.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `m` are true? Select all that apply.",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ndf = pd.DataFrame({\"team\": [\"red\", \"blue\", \"red\"], \"pts\": [3, 5, 4], \"ast\": [1, 2, 0]})\nm = df.groupby(\"team\").agg({\"pts\": [\"sum\", \"mean\"]})"
+      },
+      "options": [
+        "m has one row per team, with team as the index",
+        "m's columns are a MultiIndex, with entries such as (\"pts\", \"sum\")",
+        "m[\"pts\"][\"mean\"] gives each team's average points",
+        "m also holds the sum and mean of ast, since it's numeric too",
+        "m.columns.tolist() returns ['sum', 'mean']"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "Passing a **dict to `agg`** restricts the aggregation to the listed columns, so `ast` is left out. A **list of functions** for a column produces one output column per function, labeled with a two-level **MultiIndex** of (column, function). `m[\"pts\"]` selects the outer level and returns a DataFrame with `sum` and `mean` columns. Named aggregation gives flat column names instead.",
+      "difficulty": "medium",
+      "tags": ["groupby"],
+      "references": [
+        {
+          "title": "Group by: split-apply-combine: Applying multiple functions at once",
+          "url": "https://pandas.pydata.org/docs/user_guide/groupby.html#applying-multiple-functions-at-once"
+        },
+        {
+          "title": "Group by: split-apply-combine: Applying different functions to DataFrame columns",
+          "url": "https://pandas.pydata.org/docs/user_guide/groupby.html#applying-different-functions-to-dataframe-columns"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In pandas 3, which groups appear in the output?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ndf = pd.DataFrame(\n    {\n        \"size\": pd.Categorical([\"S\", \"L\", \"S\"], categories=[\"S\", \"M\", \"L\"]),\n        \"qty\": [1, 2, 3],\n    }\n)\nprint(df.groupby(\"size\")[\"qty\"].sum())"
+      },
+      "options": [
+        "S, M and L, with 0 for M",
+        "S, M and L, with NaN for M",
+        "S and L only",
+        "L and S only, in alphabetical order"
+      ],
+      "correct": [2],
+      "explanation": "For a **categorical grouper**, `observed` decides whether unused categories get a group, and **in pandas 3 it defaults to `True`**: only categories that occur (S and L) appear, in category order. With `observed=False` every category appears, and M sums to 0. Note that `value_counts` on the same column does list M with a count of 0.",
+      "difficulty": "hard",
+      "tags": ["groupby", "cleaning"],
+      "references": [
+        {
+          "title": "Group by: split-apply-combine: Handling of (un)observed Categorical values",
+          "url": "https://pandas.pydata.org/docs/user_guide/groupby.html#handling-of-un-observed-categorical-values"
+        },
+        {
+          "title": "pandas.DataFrame.groupby",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.groupby.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: like `merge`, `DataFrame.join` matches rows on the columns the two frames share and does an inner join by default.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "**`join` aligns on the index of the other frame**, matched against the caller's index (or against a column named with `on=`), and its default is **`how=\"left\"`**, so every row of the caller is kept. `merge` is the one that matches on common columns and defaults to `how=\"inner\"`. If both frames have a column with the same name, `join` needs `lsuffix` or `rsuffix`.",
+      "difficulty": "easy",
+      "tags": ["joins"],
+      "references": [
+        {
+          "title": "pandas.DataFrame.join",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.join.html"
+        },
+        {
+          "title": "Merge, join, concatenate and compare: DataFrame.join()",
+          "url": "https://pandas.pydata.org/docs/user_guide/merging.html#dataframe-join"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\norders = pd.DataFrame(\n    {\"user_id\": [1, 1, 2], \"date\": [\"2026-01-02\", \"2026-01-05\", \"2026-01-03\"]}\n)\nusers = pd.DataFrame(\n    {\"user_id\": [1, 2], \"name\": [\"Ana\", \"Ben\"], \"date\": [\"2025-06-01\", \"2025-07-01\"]}\n)\nprint(orders.merge(users, on=\"user_id\").columns.tolist())"
+      },
+      "options": [
+        "['user_id', 'date', 'name']",
+        "['user_id', 'date', 'name', 'date']",
+        "['user_id', 'date_left', 'name', 'date_right']",
+        "['user_id', 'date_x', 'name', 'date_y']"
+      ],
+      "correct": [3],
+      "explanation": "When both frames have a **non-key column with the same name**, `merge` keeps both and adds the **`suffixes`**, `(\"_x\", \"_y\")` by default, for the left and right frame. Neither side overwrites the other. Pass names that say what the columns mean, such as `suffixes=(\"_order\", \"_signup\")`.",
+      "difficulty": "easy",
+      "tags": ["joins"],
+      "references": [
+        {
+          "title": "Merge, join, concatenate and compare: Overlapping value columns",
+          "url": "https://pandas.pydata.org/docs/user_guide/merging.html#overlapping-value-columns"
+        },
+        {
+          "title": "pandas.merge",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.merge.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How many rows does the merge return?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\nleft = pd.DataFrame({\"sku\": [\"A\", \"A\", \"B\"], \"store\": [1, 2, 1]})\nright = pd.DataFrame({\"sku\": [\"A\", \"A\", \"A\", \"B\"], \"price\": [9, 10, 11, 5]})\nprint(len(left.merge(right, on=\"sku\")))"
+      },
+      "options": ["3", "4", "7", "12"],
+      "correct": [2],
+      "explanation": "When a key repeats on **both** sides, `merge` returns the **Cartesian product** of the matching rows: the 2 left rows for A each pair with the 3 right rows for A (6 rows), and B adds 1, for 7. This many-to-many blow-up is a classic cause of inflated totals after a join. Pass `validate` (for example `\"many_to_one\"`) to make pandas raise when a side you expect to be unique isn't.",
+      "difficulty": "hard",
+      "tags": ["joins"],
+      "references": [
+        {
+          "title": "Merge, join, concatenate and compare: Merge types",
+          "url": "https://pandas.pydata.org/docs/user_guide/merging.html#merge-types"
+        },
+        {
+          "title": "Merge, join, concatenate and compare: Merge key uniqueness",
+          "url": "https://pandas.pydata.org/docs/user_guide/merging.html#merge-key-uniqueness"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You merge `orders` (many rows per customer) with `customers` (meant to have one row per customer) using `orders.merge(customers, on=\"customer_id\")`. Which argument makes the merge raise if `customers` has duplicate keys?",
+      "options": [
+        "how=\"left\"",
+        "validate=\"one_to_many\"",
+        "indicator=True",
+        "validate=\"many_to_one\""
+      ],
+      "correct": [3],
+      "explanation": "**`validate`** checks key uniqueness before merging and raises `MergeError` if it doesn't hold. `\"many_to_one\"` means the left keys may repeat but the **right keys must be unique**, which is exactly the guarantee about `customers`. `\"one_to_many\"` checks the left side instead, so it would fail on `orders`. `indicator=True` only adds a `_merge` column saying where each row came from.",
+      "difficulty": "medium",
+      "tags": ["joins"],
+      "references": [
+        {
+          "title": "Merge, join, concatenate and compare: Merge key uniqueness",
+          "url": "https://pandas.pydata.org/docs/user_guide/merging.html#merge-key-uniqueness"
+        },
+        {
+          "title": "pandas.merge",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.merge.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `c` are true? Select all that apply.",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\na = pd.DataFrame({\"x\": [1, 2]})\nb = pd.DataFrame({\"x\": [3], \"y\": [4]})\nc = pd.concat([a, b])"
+      },
+      "options": [
+        "c has 3 rows and the columns x and y",
+        "c's index is 0, 1, 0, because the original indexes are kept",
+        "y is NaN in the rows that came from a, so y has dtype float64",
+        "c has no y column, because concat keeps only the columns both frames share",
+        "c has 2 rows, because concat aligns the frames on their index like a join"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "`concat` stacks the frames along `axis=0` and takes the **union of the columns** (`join=\"outer\"` by default), filling the gaps with `NaN`, which turns an integer column into `float64`. It **keeps each frame's index**, so labels repeat; pass `ignore_index=True` for a fresh 0 to n-1 index. `join=\"inner\"` keeps only shared columns, and side-by-side alignment on the index is `axis=1`.",
+      "difficulty": "medium",
+      "tags": ["joins"],
+      "references": [
+        {
+          "title": "pandas.concat",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.concat.html"
+        },
+        {
+          "title": "Merge, join, concatenate and compare: Ignoring indexes on the concatenation axis",
+          "url": "https://pandas.pydata.org/docs/user_guide/merging.html#ignoring-indexes-on-the-concatenation-axis"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about reshaping `sales` are true? Select all that apply.",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\nsales = pd.DataFrame(\n    {\"day\": [\"Mon\", \"Mon\", \"Tue\"], \"shop\": [\"A\", \"A\", \"B\"], \"units\": [3, 5, 4]}\n)"
+      },
+      "options": [
+        "sales.pivot(index=\"day\", columns=\"shop\", values=\"units\") raises a ValueError, because Mon and A appear together twice",
+        "sales.pivot_table(index=\"day\", columns=\"shop\", values=\"units\") puts 4.0 in the Mon/A cell, the mean of 3 and 5",
+        "pivot_table with aggfunc=\"sum\" and fill_value=0 gives 8 for Mon/A and 0 for Tue/A",
+        "pivot keeps the last value, 5, for Mon/A",
+        "pivot_table adds up duplicates by default, giving 8 for Mon/A"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**`pivot`** only reshapes: each index/column pair must appear once, and a duplicate raises `ValueError`. **`pivot_table`** aggregates the duplicates, and its default `aggfunc` is **`\"mean\"`**, not sum. Empty cells are `NaN` unless you pass `fill_value`. Reach for `pivot_table` whenever the data can contain repeats.",
+      "difficulty": "hard",
+      "tags": ["reshaping"],
+      "references": [
+        {
+          "title": "Reshaping and pivot tables: Pivot and pivot table",
+          "url": "https://pandas.pydata.org/docs/user_guide/reshaping.html#pivot-and-pivot-table"
+        },
+        {
+          "title": "pandas.DataFrame.pivot_table",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.pivot_table.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\nwide = pd.DataFrame(\n    {\"city\": [\"Oslo\", \"Rome\"], \"jan\": [-3, 8], \"feb\": [-2, 9], \"mar\": [1, 12]}\n)\nlong = wide.melt(id_vars=\"city\")\nprint(long.shape, long.columns.tolist())"
+      },
+      "options": [
+        "(6, 2) ['variable', 'value']",
+        "(6, 3) ['city', 'variable', 'value']",
+        "(3, 3) ['variable', 'Oslo', 'Rome']",
+        "(2, 4) ['city', 'jan', 'feb', 'mar']"
+      ],
+      "correct": [1],
+      "explanation": "**`melt`** turns wide data into long data: the `id_vars` columns are kept and every other column becomes rows, one per id and column, so 2 cities × 3 months = 6 rows. The old column names go into **`variable`** and the cells into **`value`**, unless you pass `var_name` and `value_name`. Long data like this is what `groupby` and seaborn expect.",
+      "difficulty": "easy",
+      "tags": ["reshaping"],
+      "references": [
+        {
+          "title": "Reshaping and pivot tables: melt() and wide_to_long()",
+          "url": "https://pandas.pydata.org/docs/user_guide/reshaping.html#melt-and-wide-to-long"
+        },
+        {
+          "title": "pandas.melt",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.melt.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\nidx = pd.MultiIndex.from_tuples(\n    [(\"Mon\", \"A\"), (\"Mon\", \"B\"), (\"Tue\", \"A\")], names=[\"day\", \"shop\"]\n)\ns = pd.Series([3, 5, 4], index=idx)\nwide = s.unstack()\nprint(wide.loc[\"Tue\", \"B\"], wide[\"A\"].dtype)"
+      },
+      "options": [
+        "0 int64",
+        "nan int64",
+        "It raises a KeyError, because Tue has no B row",
+        "nan float64"
+      ],
+      "correct": [3],
+      "explanation": "**`unstack`** moves the innermost index level (`shop`) into the columns. Every day/shop pair gets a cell, and the pair that didn't exist (Tue, B) is filled with `NaN`. Since a NumPy integer column can't hold `NaN`, **the columns become `float64`**, even column A, whose values are all present. Pass `fill_value=0` to fill the gaps and keep integers.",
+      "difficulty": "hard",
+      "tags": ["reshaping"],
+      "references": [
+        {
+          "title": "Reshaping and pivot tables: Missing data",
+          "url": "https://pandas.pydata.org/docs/user_guide/reshaping.html#missing-data"
+        },
+        {
+          "title": "pandas.Series.unstack",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.Series.unstack.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is `pct.loc[\"free\", True]`?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\nt = pd.DataFrame(\n    {\n        \"plan\": [\"free\", \"free\", \"pro\", \"pro\", \"free\"],\n        \"churned\": [True, False, False, False, True],\n    }\n)\npct = pd.crosstab(t[\"plan\"], t[\"churned\"], normalize=\"index\")"
+      },
+      "options": [
+        "1.0: every user who churned is on the free plan",
+        "About 0.67: two of the three free users churned",
+        "0.4: two of all five users are on the free plan and churned",
+        "2: the number of free users who churned"
+      ],
+      "correct": [1],
+      "explanation": "**`crosstab`** counts how often each combination occurs, and **`normalize=\"index\"`** divides each row by its total, so the cells give the churn split within each plan: 2 of 3 free users churned. `normalize=\"columns\"` divides by column totals (all churned users are free, 1.0), `normalize=\"all\"` divides by the grand total (0.4), and no normalization gives the raw count, 2.",
+      "difficulty": "medium",
+      "tags": ["reshaping"],
+      "references": [
+        {
+          "title": "Reshaping and pivot tables: Normalization",
+          "url": "https://pandas.pydata.org/docs/user_guide/reshaping.html#normalization"
+        },
+        {
+          "title": "pandas.crosstab",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.crosstab.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens to the string \"not a date\"?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ns = pd.Series([\"2026-03-01\", \"not a date\", \"2026-03-15\"])\nout = pd.to_datetime(s, errors=\"coerce\")"
+      },
+      "options": [
+        "It becomes NaT, the missing value for datetimes",
+        "It is kept as a string, so the result has object dtype",
+        "The call raises a ValueError naming the bad string",
+        "It becomes 1970-01-01, the Unix epoch"
+      ],
+      "correct": [0],
+      "explanation": "With **`errors=\"coerce\"`**, `to_datetime` turns anything it can't parse into **`NaT`** (\"not a time\"), the datetime counterpart of `NaN`, and the result is still a datetime Series. The default, `errors=\"raise\"`, raises `ValueError` on the first bad value. After coercing, `isna()` shows which rows failed to parse.",
+      "difficulty": "easy",
+      "tags": ["time-series", "cleaning"],
+      "references": [
+        {
+          "title": "Time series / date functionality: Invalid data",
+          "url": "https://pandas.pydata.org/docs/user_guide/timeseries.html#invalid-data"
+        },
+        {
+          "title": "pandas.to_datetime",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.to_datetime.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is `daily`?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\nidx = pd.to_datetime([\"2026-01-01\", \"2026-01-02\", \"2026-01-05\"])\ns = pd.Series([10, 20, 30], index=idx)\ndaily = s.resample(\"D\").sum()"
+      },
+      "options": [
+        "3 rows, one per date that has data",
+        "5 rows, with NaN for 2026-01-03 and 2026-01-04",
+        "5 rows, with 20 carried forward into 2026-01-03 and 2026-01-04",
+        "5 rows, with 0 for 2026-01-03 and 2026-01-04"
+      ],
+      "correct": [3],
+      "explanation": "**`resample`** builds a regular grid of bins from the first timestamp to the last, so the empty days get rows too. Each bin is aggregated like a group, and **the sum of an empty bin is 0**, because `min_count` defaults to 0 (`mean` would give `NaN`, and `sum(min_count=1)` also gives `NaN`). Grouping by the date instead would return only the 3 dates that have data, hiding the gaps.",
+      "difficulty": "hard",
+      "tags": ["time-series"],
+      "references": [
+        {
+          "title": "Time series / date functionality: Resampling",
+          "url": "https://pandas.pydata.org/docs/user_guide/timeseries.html#resampling"
+        },
+        {
+          "title": "pandas.api.typing.Resampler.sum",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.api.typing.Resampler.sum.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ns = pd.Series(\n    [1.0, 2.0, 4.0, 8.0],\n    index=pd.to_datetime([\"2026-01-01\", \"2026-01-02\", \"2026-01-05\", \"2026-01-06\"]),\n)\nprint(s.rolling(\"3D\").sum()[\"2026-01-05\"])"
+      },
+      "options": ["7.0", "6.0", "nan", "4.0"],
+      "correct": [3],
+      "explanation": "A window given as an **offset** like `\"3D\"` covers a span of time, not a number of rows, and it is closed on the right: for 2026-01-05 it holds the rows after 2026-01-02 and up to 2026-01-05. Only the value 4.0 falls in it. For offset windows **`min_periods` defaults to 1**, so there is no `NaN`. A row-based `rolling(3)` would sum the last three rows and print 7.0.",
+      "difficulty": "hard",
+      "tags": ["time-series"],
+      "references": [
+        {
+          "title": "Windowing operations: Rolling window",
+          "url": "https://pandas.pydata.org/docs/user_guide/window.html#rolling-window"
+        },
+        {
+          "title": "pandas.Series.rolling",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.Series.rolling.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What values does `change` hold?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\nsales = pd.Series([100, 110, 99], index=[\"Jan\", \"Feb\", \"Mar\"])\nchange = sales / sales.shift(1) - 1"
+      },
+      "options": [
+        "About 0.10, then about -0.10, then NaN: each month against the next one",
+        "NaN, then about 0.10, then about -0.10: each month against the one before",
+        "NaN, then 10, then -11: the difference from the month before",
+        "NaN, NaN, then about -0.01: the change over two months"
+      ],
+      "correct": [1],
+      "explanation": "**`shift(1)`** moves the values down one row, so each row lines up with the previous month's value, and the first row, with nothing before it, gets `NaN`. Dividing by the shifted Series gives period-over-period growth, which is what `pct_change()` computes. The absolute difference is `diff()`, and `shift(-1)` would compare with the next row instead.",
+      "difficulty": "medium",
+      "tags": ["time-series"],
+      "references": [
+        {
+          "title": "pandas.Series.shift",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.Series.shift.html"
+        },
+        {
+          "title": "Time series / date functionality: Shifting / lagging",
+          "url": "https://pandas.pydata.org/docs/user_guide/timeseries.html#shifting-lagging"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In pandas 3, what does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ndf = pd.DataFrame({\"qty\": [1, 5, 8], \"flag\": [0, 0, 0]})\ndf[df[\"qty\"] > 3][\"flag\"] = 1\nprint(df[\"flag\"].tolist())"
+      },
+      "options": [
+        "[0, 1, 1]",
+        "[0, 0, 0]",
+        "[1, 1, 1]",
+        "Nothing: the assignment raises an error before print runs"
+      ],
+      "correct": [1],
+      "explanation": "This is **chained assignment**: `df[df[\"qty\"] > 3]` returns a new object, and the assignment updates that object, not `df`. Under **Copy-on-Write**, the default and only mode in pandas 3, such an intermediate result always behaves as a copy, so chained assignment never changes the original. pandas flags the line with a `ChainedAssignmentError`, but despite the name it is a **warning**, not an exception, so `print` still runs. Do it in one step: `df.loc[df[\"qty\"] > 3, \"flag\"] = 1`.",
+      "difficulty": "medium",
+      "tags": ["cow", "selection"],
+      "references": [
+        {
+          "title": "Migration Guides: Chained Assignment",
+          "url": "https://pandas.pydata.org/docs/user_guide/migration.html#chained-assignment"
+        },
+        {
+          "title": "Indexing and selecting data: Why does assignment fail when using chained indexing?",
+          "url": "https://pandas.pydata.org/docs/user_guide/indexing.html#why-does-assignment-fail-when-using-chained-indexing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In pandas 3, what does this print?",
+      "code": {
+        "lang": "python",
+        "source": "import pandas as pd\n\ndf = pd.DataFrame({\"a\": [1, 2, 3]})\ncol = df[\"a\"]\ncol.iloc[0] = 100\nprint(df[\"a\"].iloc[0], col.iloc[0])"
+      },
+      "options": [
+        "100 100",
+        "1 1",
+        "1 100",
+        "Nothing: col is read-only, so the assignment raises an error"
+      ],
+      "correct": [2],
+      "explanation": "Under **Copy-on-Write**, any object derived from another behaves as a copy. `col` shares `df`'s data only until one of them is modified; the write to `col` triggers the copy, so `col` changes and `df` doesn't. Before CoW, selecting a column could return a view and the same code also changed `df`. To change the frame, write to it directly, for example `df.loc[0, \"a\"] = 100`.",
+      "difficulty": "hard",
+      "tags": ["cow"],
+      "references": [
+        {
+          "title": "Migration Guides: Copy-on-Write (CoW)",
+          "url": "https://pandas.pydata.org/docs/user_guide/migration.html#copy-on-write-cow"
+        },
+        {
+          "title": "Migration Guides: Previous behavior",
+          "url": "https://pandas.pydata.org/docs/user_guide/migration.html#previous-behavior"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in pandas 3, `df2 = df.reset_index(drop=True)` doesn't copy the data right away; `df2` shares it with `df` until one of them is modified.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "Copy-on-Write gives methods like `reset_index`, `rename` and `drop` (of columns) a **lazy copy**: the result shares memory with the original, and the actual copy happens only when one of the two objects is written to. That keeps method chains cheap while still guaranteeing that modifying `df2` never changes `df`.",
+      "difficulty": "medium",
+      "tags": ["cow"],
+      "references": [
+        {
+          "title": "Migration Guides: Description",
+          "url": "https://pandas.pydata.org/docs/user_guide/migration.html#description"
+        },
+        {
+          "title": "Migration Guides: Copy-on-Write optimizations",
+          "url": "https://pandas.pydata.org/docs/user_guide/migration.html#copy-on-write-optimizations"
+        }
+      ]
+    }
+  ]
+}
