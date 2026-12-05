@@ -65,7 +65,7 @@ export function SubmissionItemCard({
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <p className="line-clamp-3 font-medium break-words">{item.fields.prompt}</p>
+            <p className="line-clamp-3 font-medium wrap-break-word">{item.fields.prompt}</p>
             <p className="text-muted-foreground text-xs">
               {proposedCategoryName ?? categoryName ?? "—"}
               {item.kind === "edit" && " · changes a live question"}

@@ -75,7 +75,7 @@ export function QuestionDiff({
           <p className="pixel-label text-xs">{change.label}</p>
           <div
             className={cn(
-              "border-destructive bg-card text-muted-foreground border-l-4 px-3 py-2 text-sm break-words whitespace-pre-wrap line-through decoration-1",
+              "border-destructive bg-card text-muted-foreground border-l-4 px-3 py-2 text-sm wrap-break-word whitespace-pre-wrap line-through decoration-1",
               change.mono && "font-mono text-xs"
             )}
           >
@@ -84,7 +84,7 @@ export function QuestionDiff({
           </div>
           <div
             className={cn(
-              "border-success bg-card border-l-4 px-3 py-2 text-sm break-words whitespace-pre-wrap",
+              "border-success bg-card border-l-4 px-3 py-2 text-sm wrap-break-word whitespace-pre-wrap",
               change.mono && "font-mono text-xs"
             )}
           >

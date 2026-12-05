@@ -73,7 +73,7 @@ export function OpenReports() {
                     <Badge variant={report.reason === "wrong_answer" ? "destructive" : "secondary"}>
                       {REPORT_REASON_LABELS[report.reason]}
                     </Badge>
-                    {report.note && <p className="mt-1 text-sm break-words">{report.note}</p>}
+                    {report.note && <p className="mt-1 text-sm wrap-break-word">{report.note}</p>}
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden md:table-cell">
                     {dateFormat.format(report.createdAt)}

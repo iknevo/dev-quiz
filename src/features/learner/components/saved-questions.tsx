@@ -98,7 +98,7 @@ export function SavedQuestions({ saved }: { saved: SavedQuestion[] }) {
             <li key={q.id} className="flex items-start gap-3">
               <CategoryIcon icon={q.category.icon} color={q.category.color} />
               <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <p className="line-clamp-2 break-words">{q.prompt}</p>
+                <p className="line-clamp-2 wrap-break-word">{q.prompt}</p>
                 <p className="text-muted-foreground text-xs">
                   {q.category.name} · saved {dateFormat.format(q.savedAt)}
                 </p>
