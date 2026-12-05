@@ -9,6 +9,7 @@ DevQuiz's own code is under the MIT License in [`LICENSE`](LICENSE). The files b
 | Adapted questions from h5bp's [Front-end Developer Interview Questions](https://github.com/h5bp/Front-end-Developer-Interview-Questions) | `src/scripts/data/h5bp/`                     | MIT                                      |
 | One question adapted from [alexeygrigorev/data-science-interviews](https://github.com/alexeygrigorev/data-science-interviews)            | `src/scripts/data/data/analytics-sql.json`   | CC BY 4.0                                |
 | Questions adapted from [donnemartin/system-design-primer](https://github.com/donnemartin/system-design-primer)                           | `src/scripts/data/backend/`                  | CC BY 4.0                                |
+| A few questions adapted from [FAQGURU/FAQGURU](https://github.com/FAQGURU/FAQGURU)                                                       | `src/scripts/data/frontend/`                 | MIT                                      |
 
 Packages installed from npm (Next.js, Better Auth, Base UI, pixelarticons, Shiki, Tone.js and the rest) aren't copied into this repository. Their licenses ship with the packages.
 
@@ -91,3 +92,29 @@ One question in `src/scripts/data/data/analytics-sql.json` is adapted from SQL q
 ## donnemartin/system-design-primer
 
 Some questions in `src/scripts/data/backend/system-design.json` and `src/scripts/data/backend/caching.json` are adapted from [The System Design Primer](https://github.com/donnemartin/system-design-primer), Copyright 2017 Donne Martin, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). They were changed: rewritten as multiple-choice questions with new options, explanations and references. The adapted sections are listed in [`src/scripts/data/backend/README.md`](src/scripts/data/backend/README.md).
+
+## FAQGURU
+
+A few questions in `src/scripts/data/frontend/vue.json` and `src/scripts/data/frontend/angular.json` are adapted from [FAQGURU](https://github.com/FAQGURU/FAQGURU)'s Vue.js and Angular topics, rewritten as multiple choice for current versions with new options, explanations and references; see [`src/scripts/data/frontend/README.md`](src/scripts/data/frontend/README.md).
+
+> MIT License
+>
+> Copyright (c) 2018-Present FAQGURU
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.

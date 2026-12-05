@@ -1,0 +1,620 @@
+{
+  "version": 1,
+  "category": "network",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "A page loads 30 files from one origin over a single connection on a lossy mobile network, and one packet is lost. Why does HTTP/3 handle this better than HTTP/2?",
+      "options": [
+        "UDP retransmits lost packets on its own, so HTTP/3 needs no recovery logic",
+        "HTTP/3 opens one connection per file, so a lost packet delays only that file",
+        "QUIC recovers lost packets per stream, so only the stream missing data waits",
+        "HTTP/3 compresses headers more tightly, so fewer of its packets get lost"
+      ],
+      "correct": [2],
+      "explanation": "HTTP/2 multiplexes all its streams over one **TCP** connection, and TCP hands data over strictly in order, so one lost segment stalls every stream until it is retransmitted: **transport-level head-of-line blocking**. HTTP/3 runs over **QUIC**, which sits on UDP and detects and retransmits losses separately for each stream, so the other files keep arriving. UDP itself retransmits nothing; QUIC adds that on top. Like HTTP/2, HTTP/3 still multiplexes all the files over one connection.",
+      "difficulty": "medium",
+      "tags": ["http"],
+      "references": [
+        {
+          "title": "QUIC",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/QUIC"
+        },
+        {
+          "title": "Head-of-line blocking",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Head_of_line_blocking"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On a first visit, `https://shop.example` answers over HTTP/2 with this header. What does it do?",
+      "code": {
+        "lang": "bash",
+        "source": "HTTP/2 200\ncontent-type: text/html; charset=utf-8\nalt-svc: h3=\":443\"; ma=86400"
+      },
+      "options": [
+        "Lets the browser use HTTP/3 on port 443 for later connections, for up to a day",
+        "Makes the browser repeat this same request over HTTP/3 before it renders the page",
+        "Redirects the browser to an h3 address, which then appears in the address bar",
+        "Allows the browser to cache this page for 86400 seconds, but only over HTTP/3"
+      ],
+      "correct": [0],
+      "explanation": "A browser's first connection to a server usually goes over TCP, because nothing has told it yet that the server speaks QUIC (unless a DNS `HTTPS` record already did). The **Alt-Svc** header advertises an alternative service: here `h3` (HTTP/3) on port 443 of the same host, valid for `ma=86400` seconds. The browser may use it for future connections to this origin; the URL and the origin don't change, and the response it already has is used as is. `ma` is how long the advertisement stays fresh, not a caching rule for the page.",
+      "difficulty": "hard",
+      "tags": ["http"],
+      "references": [
+        {
+          "title": "Alt-Svc header",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Alt-Svc"
+        },
+        {
+          "title": "HTTP/3",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/HTTP_3"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`curl -v` prints this for an HTTP/2 request. What are the fields whose names start with a colon?",
+      "code": {
+        "lang": "bash",
+        "source": "* [HTTP/2] [1] [:method: GET]\n* [HTTP/2] [1] [:scheme: https]\n* [HTTP/2] [1] [:authority: shop.example]\n* [HTTP/2] [1] [:path: /cart?id=7]\n* [HTTP/2] [1] [user-agent: curl/8.23.0]\n* [HTTP/2] [1] [accept: */*]"
+      },
+      "options": [
+        "Debugging labels that curl adds to its output and never sends to the server",
+        "Pseudo-headers that carry what the HTTP/1.1 request line and Host header held",
+        "Hop-by-hop headers, like Connection, that each proxy strips and then rewrites",
+        "Trailer fields that the client sends after the request body has been sent"
+      ],
+      "correct": [1],
+      "explanation": "HTTP/2 has no text request line. The method, scheme, authority and path travel as **pseudo-header fields** whose names begin with `:`, inside a binary HEADERS frame, and `:authority` plays the part of HTTP/1.1's `Host` header. A response has just one, `:status`. Connection-specific headers such as `Connection` and `Keep-Alive` are the opposite case: HTTP/2 forbids them, because the protocol manages its own connection.",
+      "difficulty": "medium",
+      "tags": ["http"],
+      "references": [
+        {
+          "title": "HTTP messages: Pseudo-headers",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Messages#pseudo-headers"
+        },
+        {
+          "title": "Connection header",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Connection"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A page sends this request with `fetch`. Which of these headers does the browser drop or replace with its own value, without throwing an error? Select all that apply.",
+      "code": {
+        "lang": "js",
+        "source": "await fetch(\"/api/profile\", {\n  method: \"POST\",\n  headers: {\n    Cookie: \"theme=dark\",\n    Host: \"admin.example\",\n    \"Content-Length\": \"999\",\n    Authorization: \"Bearer abc123\",\n    \"X-Requested-With\": \"XMLHttpRequest\",\n  },\n  body: \"{}\",\n});"
+      },
+      "options": ["Cookie", "Host", "Content-Length", "Authorization", "X-Requested-With"],
+      "correct": [0, 1, 2],
+      "explanation": "`Cookie`, `Host` and `Content-Length` are **forbidden request headers**: the browser keeps full control of them, so `fetch` silently ignores the page's values. It sends cookies from its own cookie store, the real host, and the actual body length (2 here, not 999). `Authorization` and custom headers such as `X-Requested-With` can be set freely, although on a cross-origin request they make the browser send a CORS preflight first.",
+      "difficulty": "medium",
+      "tags": ["http"],
+      "references": [
+        {
+          "title": "Forbidden request header",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Forbidden_request_header"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: an HTTP/1.1 connection is closed after each response unless the request sends `Connection: keep-alive`.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. In HTTP/1.1, **persistent connections are the default**: the connection stays open for more requests until one side sends `Connection: close` or an idle timeout ends it. The `keep-alive` value is needed only to opt in under HTTP/1.0, where connections closed by default, and HTTP/2 forbids the `Connection` header altogether. Reusing the connection saves a new TCP (and TLS) handshake per request, though an HTTP/1.1 connection still carries one request at a time.",
+      "difficulty": "easy",
+      "tags": ["http"],
+      "references": [
+        {
+          "title": "Connection management in HTTP/1.x: Persistent connections",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Connection_management_in_HTTP_1.x#persistent_connections"
+        },
+        {
+          "title": "Connection header",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Connection"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A dashboard's **Refresh** button must download a full new copy from the server, with no conditional request, and the result should replace the stored copy so later normal `fetch` calls reuse it. Which `cache` option does that?",
+      "options": ["no-store", "no-cache", "reload", "force-cache"],
+      "correct": [2],
+      "explanation": "With `cache: \"reload\"` the browser ignores any stored copy, fetches from the network and **updates the cache** with the result. `no-store` also skips the cache but never writes to it, so later calls keep getting the old entry. `no-cache` sends a conditional request when a copy is stored, so the server can answer 304 and the old body is reused, and `force-cache` returns any stored copy, even a stale one.",
+      "difficulty": "medium",
+      "tags": ["caching"],
+      "references": [
+        {
+          "title": "RequestInit: cache",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/RequestInit#cache"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Chrome, a user presses the normal reload button (not a hard reload). The page's HTML is served with `Cache-Control: no-cache` and an `ETag`, and its `app.js` was cached 2 minutes ago with `Cache-Control: max-age=3600`. What does the browser request?",
+      "options": [
+        "Conditional requests for both the HTML and app.js, to check that neither has changed",
+        "A conditional request for the HTML only; app.js comes from the cache with no request",
+        "Full downloads of both files, sent without any conditional headers like If-None-Match",
+        "Nothing at all, because a reload restores the page from the back/forward cache"
+      ],
+      "correct": [1],
+      "explanation": "A normal reload revalidates the **main document**: Chrome sends it with `Cache-Control: max-age=0`, which becomes a conditional request when there's a validator. For subresources that are still fresh, Chrome **skips revalidation on reload**, so `app.js` comes straight from the cache. Full downloads without validators are what a hard reload does, the same as `fetch` with `cache: \"reload\"`. Browsers that do revalidate subresources on reload skip it for responses marked `immutable`.",
+      "difficulty": "hard",
+      "tags": ["caching"],
+      "references": [
+        {
+          "title": "HTTP caching: Reload and force reload",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching#reload_and_force_reload"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A product page is served with `Cache-Control: no-cache` and has nothing that blocks the back/forward cache. The user clicks a link, then presses Back. In a browser with a back/forward cache, what happens?",
+      "options": [
+        "The browser revalidates the HTML with the server before it shows the page",
+        "The page is downloaded again, because no-cache rules out the back/forward cache",
+        "The stored HTML is shown, but every script on the page runs again from the start",
+        "The page is restored from a snapshot in memory, and no request is sent"
+      ],
+      "correct": [3],
+      "explanation": "The **back/forward cache** keeps a snapshot of the whole page in memory, JavaScript heap included, and it's separate from the HTTP cache. `no-cache` and `max-age=0` only govern reuse of stored HTTP responses, so they don't affect bfcache eligibility, and a restored page is neither revalidated nor re-run; its `pageshow` event has `persisted` set to `true`. `Cache-Control: no-store` is different: browsers have historically kept such pages out of the bfcache, though Chrome has begun to relax that.",
+      "difficulty": "hard",
+      "tags": ["caching"],
+      "references": [
+        {
+          "title": "Back/forward cache",
+          "url": "https://web.dev/articles/bfcache"
+        },
+        {
+          "title": "Window: pageshow event",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/pageshow_event"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The browser has `/api/me` cached with `ETag: \"v1\"` and `Cache-Control: no-cache`, and the resource hasn't changed on the server. What does this log?",
+      "code": {
+        "lang": "js",
+        "source": "const a = await fetch(\"/api/me\");\nconst b = await fetch(\"/api/me\", {\n  headers: { \"If-None-Match\": '\"v1\"' },\n});\nconsole.log(a.status, b.status);"
+      },
+      "options": ["200 304", "304 304", "200 200", "304 200"],
+      "correct": [0],
+      "explanation": "When the **browser's HTTP cache** revalidates a stored response and gets `304 Not Modified`, it refreshes the stored headers and hands the page the cached response, so `a.status` is `200`, with the full body. When your code sets a conditional header such as `If-None-Match` itself, the browser leaves its cache out of that request, so the server's `304` reaches your code as is, with an empty body. Leave validators to the browser unless you keep your own copy of the data.",
+      "difficulty": "hard",
+      "tags": ["caching", "http"],
+      "references": [
+        {
+          "title": "HTTP conditional requests: Cache update",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Conditional_requests#cache_update"
+        },
+        {
+          "title": "304 Not Modified",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/304"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a response stored with the Cache API (`cache.put()` or `cache.add()`) is removed automatically once its `Cache-Control: max-age` runs out.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. The **Cache API** used by service workers ignores HTTP caching headers: an entry stays, `max-age=1` or not, until your code deletes or replaces it, or the browser evicts the whole origin's storage under pressure. That is why service workers version their cache names and delete old caches when they activate. The HTTP cache is the one that honors `Cache-Control`.",
+      "difficulty": "easy",
+      "tags": ["caching"],
+      "references": [
+        {
+          "title": "Cache",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Cache"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A page on `https://app.example` calls an API on `https://api.example.net` with `fetch`. Which of these requests make the browser send a preflight `OPTIONS` request first? Select all that apply.",
+      "options": [
+        "A POST with a Content-Type: application/json header",
+        "A POST whose body is a URLSearchParams object",
+        "A GET with an Authorization: Bearer header",
+        "A DELETE with no custom headers and no body",
+        "A GET with an Accept: application/json header"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "A cross-origin request skips the preflight only if it's a **simple request**: `GET`, `HEAD` or `POST`, with only CORS-safelisted headers, and a `Content-Type` of `text/plain`, `multipart/form-data` or `application/x-www-form-urlencoded`, which is what a `URLSearchParams` body sends. `application/json`, an `Authorization` header and the `DELETE` method each fall outside that, so the browser sends an `OPTIONS` **preflight** and makes the real request only if the server approves. `Accept` is a safelisted header, so that GET stays simple.",
+      "difficulty": "medium",
+      "tags": ["cors"],
+      "references": [
+        {
+          "title": "Cross-Origin Resource Sharing (CORS): Simple requests",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS#simple_requests"
+        },
+        {
+          "title": "Cross-Origin Resource Sharing (CORS): Preflighted requests",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS#preflighted_requests"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The page on `https://shop.example` runs `fetch(\"https://api.example.net/cart\", { credentials: \"include\" })`, and this exchange happens. What does the page's code get?",
+      "code": {
+        "lang": "bash",
+        "source": "GET /cart HTTP/1.1\nHost: api.example.net\nOrigin: https://shop.example\nCookie: sid=abc123\n\nHTTP/1.1 200 OK\nAccess-Control-Allow-Origin: *\nAccess-Control-Allow-Credentials: true\nContent-Type: application/json"
+      },
+      "options": [
+        "The JSON body, because Access-Control-Allow-Credentials: true allows cookies",
+        "The JSON body, because the browser removed the cookie before sending it",
+        "A rejected promise, because a credentialed response can't use the * wildcard",
+        "An opaque response with status 0, whose body the page can't read"
+      ],
+      "correct": [2],
+      "explanation": "For a request sent with credentials, the browser requires `Access-Control-Allow-Origin` to name the **exact origin** (here `https://shop.example`) together with `Access-Control-Allow-Credentials: true`. With the `*` wildcard it blocks the response, logs a CORS error, and `fetch` rejects with a `TypeError`. The request still went out with its cookie, as the exchange shows: the check protects the response, not the server. A server that echoes the caller's origin from an allowlist should also send `Vary: Origin`.",
+      "difficulty": "medium",
+      "tags": ["cors"],
+      "references": [
+        {
+          "title": "Cross-Origin Resource Sharing (CORS): Requests with credentials",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS#requests_with_credentials"
+        },
+        {
+          "title": "Access-Control-Allow-Credentials header",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Credentials"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A page on `https://app.example` runs this, and the API's response carries the headers in the comment. What is logged?",
+      "code": {
+        "lang": "js",
+        "source": "// Response headers:\n//   Access-Control-Allow-Origin: https://app.example\n//   Content-Type: application/json\n//   X-Request-Id: 7f3a\nconst res = await fetch(\"https://api.example.net/orders\");\nconsole.log(res.headers.get(\"Content-Type\"), res.headers.get(\"X-Request-Id\"));"
+      },
+      "options": ["application/json 7f3a", "null null", "null 7f3a", "application/json null"],
+      "correct": [3],
+      "explanation": "A script reading a cross-origin response sees only the **CORS-safelisted response headers** (`Cache-Control`, `Content-Language`, `Content-Length`, `Content-Type`, `Expires`, `Last-Modified` and `Pragma`), plus any the server lists in **`Access-Control-Expose-Headers`**, such as `Access-Control-Expose-Headers: X-Request-Id`. The header did arrive, and DevTools shows it, but `get()` returns `null`. The request itself succeeds, because `Access-Control-Allow-Origin` matches the page.",
+      "difficulty": "easy",
+      "tags": ["cors"],
+      "references": [
+        {
+          "title": "Access-Control-Expose-Headers header",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Expose-Headers"
+        },
+        {
+          "title": "CORS-safelisted response header",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/CORS-safelisted_response_header"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An API answers preflights like this. A page on `https://app.example` then sends the same cross-origin `PUT /items/7` once a minute for 10 minutes. How many preflights does the browser send?",
+      "code": {
+        "lang": "bash",
+        "source": "OPTIONS /items/7 HTTP/1.1\nHost: api.example.net\nOrigin: https://app.example\nAccess-Control-Request-Method: PUT\n\nHTTP/1.1 204 No Content\nAccess-Control-Allow-Origin: https://app.example\nAccess-Control-Allow-Methods: PUT"
+      },
+      "options": [
+        "Ten, because without Access-Control-Max-Age the result is kept for 5 seconds",
+        "One, because a successful preflight is remembered until the page is closed",
+        "One, because browsers keep preflight results for 24 hours unless told otherwise",
+        "Ten, because a PUT can never reuse a preflight result, whatever the headers say"
+      ],
+      "correct": [0],
+      "explanation": "A preflight result goes into the browser's **preflight cache** for as long as **`Access-Control-Max-Age`** says, and when the header is missing the default is only **5 seconds**. A minute apart, every `PUT` needs a new `OPTIONS` round trip. Sending `Access-Control-Max-Age: 600` would let one preflight cover all ten requests; browsers cap the value (Chromium at 2 hours, Firefox at 24 hours).",
+      "difficulty": "hard",
+      "tags": ["cors"],
+      "references": [
+        {
+          "title": "Access-Control-Max-Age header",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Max-Age"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An API sends no CORS headers, so a developer testing in Chrome adds `mode: \"no-cors\"` to read its JSON. What does this log?",
+      "code": {
+        "lang": "js",
+        "source": "const res = await fetch(\"https://api.other.example/data.json\", {\n  mode: \"no-cors\",\n});\nconsole.log(res.type, res.status);\nconsole.log(JSON.stringify(await res.text()));"
+      },
+      "options": [
+        "cors 200, then the JSON text",
+        "opaque 0, then an empty string",
+        "basic 200, then an empty string",
+        "Nothing: fetch rejects with a TypeError"
+      ],
+      "correct": [1],
+      "explanation": "`mode: \"no-cors\"` doesn't switch CORS off for reading; it asks for an **opaque response**. The request is sent, but the page gets `type` `\"opaque\"`, `status` `0`, no readable headers and an empty body, so `text()` resolves to `\"\"`. It suits requests whose response the page never needs to read, not fetching data. To read the JSON, the API must send CORS headers, or the page must call it through its own server.",
+      "difficulty": "medium",
+      "tags": ["cors"],
+      "references": [
+        {
+          "title": "Request: mode property",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Request/mode"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The server answers this request with a 404 status and a JSON body, `{\"error\":\"No such user\"}`. What does the code log?",
+      "code": {
+        "lang": "js",
+        "source": "try {\n  const res = await fetch(\"/api/users/999\");\n  const data = await res.json();\n  console.log(\"ok\", res.ok, data);\n} catch (err) {\n  console.log(\"caught\", err.name);\n}"
+      },
+      "options": [
+        "caught TypeError, since fetch rejects on a 404",
+        "caught Error, since fetch throws on any 4xx or 5xx",
+        "caught SyntaxError, since a 404 has no JSON body",
+        "ok false, then the error object from the body"
+      ],
+      "correct": [3],
+      "explanation": "A `fetch()` promise **rejects only on network-level failures**: no connection, a CORS block or an abort. An HTTP error status is still a complete response, so `fetch` resolves, `res.ok` is `false` (it's `true` only for statuses 200 to 299, the 2xx family), and `res.json()` parses the error body. Check `res.ok` or `res.status` yourself and throw if you need the error path.",
+      "difficulty": "easy",
+      "tags": ["transports", "http"],
+      "references": [
+        {
+          "title": "Window: fetch() method",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch"
+        },
+        {
+          "title": "Response: ok property",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Response/ok"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The server takes 8 seconds to answer this request. What does the `catch` block log?",
+      "code": {
+        "lang": "js",
+        "source": "try {\n  const res = await fetch(\"/api/report\", {\n    signal: AbortSignal.timeout(5000),\n  });\n  console.log(await res.json());\n} catch (err) {\n  console.log(err.name);\n}"
+      },
+      "options": ["AbortError", "TimeoutError", "TypeError", "NetworkError"],
+      "correct": [1],
+      "explanation": "**`AbortSignal.timeout(ms)`** returns a signal that aborts by itself after the delay, with a `TimeoutError` `DOMException` as its reason, and `fetch` rejects with that reason. Calling `abort()` on an `AbortController` with no argument produces an `AbortError` instead, so the name tells a timeout apart from a user's cancel. A `TypeError` is what a network failure produces. The signal also covers the body: an abort while `res.json()` is reading rejects that call too.",
+      "difficulty": "medium",
+      "tags": ["transports"],
+      "references": [
+        {
+          "title": "AbortSignal: timeout() static method",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static"
+        },
+        {
+          "title": "Using the Fetch API: Canceling a request",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch#canceling_a_request"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The server sends the status and headers at once, then streams the body over about 3 seconds. Roughly what are `t1 - t0` and `t2 - t0`?",
+      "code": {
+        "lang": "js",
+        "source": "const t0 = performance.now();\nconst res = await fetch(\"/export\");\nconst t1 = performance.now();\nconst text = await res.text();\nconst t2 = performance.now();"
+      },
+      "options": [
+        "About 3 s and about 3 s: fetch waits for the whole body to arrive",
+        "About 0 s and about 0 s: text() returns what has arrived so far",
+        "About 0 s and about 3 s: fetch resolves once the headers arrive",
+        "About 3 s and about 6 s: text() downloads the body a second time"
+      ],
+      "correct": [2],
+      "explanation": "The `fetch()` promise **resolves as soon as the status and headers arrive**, possibly before any of the body has. The body is a `ReadableStream`: `text()` and `json()` wait for all of it, while `res.body.getReader()` hands you each chunk as it comes in, which is how you show progress or process a long export as it downloads. A body can be read only once, so a second `text()` call rejects instead of downloading again.",
+      "difficulty": "medium",
+      "tags": ["transports"],
+      "references": [
+        {
+          "title": "Using the Fetch API: Handling the response",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch#handling_the_response"
+        },
+        {
+          "title": "Using the Fetch API: Streaming the response body",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch#streaming_the_response_body"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A page reads prices with `new EventSource(\"/prices\")`. The server sends this, then the connection drops. What does the browser do next?",
+      "code": {
+        "lang": "bash",
+        "source": "retry: 3000\nid: 41\ndata: {\"price\": 101}\n\nid: 42\ndata: {\"price\": 102}"
+      },
+      "options": [
+        "Waits about 3 seconds, then reconnects and sends Last-Event-ID: 42",
+        "Fires error and stays closed until the page creates a new EventSource",
+        "Reconnects at once and sends Range: 42- to resume where it stopped",
+        "Waits about 3 seconds, then reconnects and replays events 41 and 42"
+      ],
+      "correct": [0],
+      "explanation": "**EventSource reconnects by itself** when the connection drops. The `retry:` field sets the wait in milliseconds, and the last `id:` received is sent as the **`Last-Event-ID`** request header on the new connection, so the server can resume after event 42. The browser keeps no copy of past events to replay. It stops reconnecting when the server answers with a status other than 200 (204 No Content is the documented way to say stop) or a content type other than `text/event-stream`, or when the page calls `close()`.",
+      "difficulty": "hard",
+      "tags": ["transports"],
+      "references": [
+        {
+          "title": "Using server-sent events: Fields",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events#fields"
+        },
+        {
+          "title": "HTML Standard: The Last-Event-ID header",
+          "url": "https://html.spec.whatwg.org/multipage/server-sent-events.html#the-last-event-id-header"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`new WebSocket(\"wss://chat.example/ws\")` starts with this request. Which status code does the server send to accept it?",
+      "code": {
+        "lang": "bash",
+        "source": "GET /ws HTTP/1.1\nHost: chat.example\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Key: x3JJHMbDL1EzLkh9GBhXDw==\nSec-WebSocket-Version: 13\nOrigin: https://chat.example"
+      },
+      "options": [
+        "200 OK, echoing the Upgrade header",
+        "204 No Content",
+        "426 Upgrade Required",
+        "101 Switching Protocols"
+      ],
+      "correct": [3],
+      "explanation": "The WebSocket opening handshake is an ordinary HTTP/1.1 `GET` with `Upgrade: websocket`. The server accepts with **`101 Switching Protocols`** and a `Sec-WebSocket-Accept` header derived from the client's `Sec-WebSocket-Key`, and from then on the connection carries WebSocket frames instead of HTTP. A `200`, even one that echoes the `Upgrade` header, leaves the connection speaking HTTP. `426 Upgrade Required` is the reverse situation: a server telling the client that it has to switch protocols.",
+      "difficulty": "easy",
+      "tags": ["transports"],
+      "references": [
+        {
+          "title": "Writing WebSocket servers",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API/Writing_WebSocket_servers"
+        },
+        {
+          "title": "101 Switching Protocols",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/101"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about WebRTC are true? Select all that apply.",
+      "options": [
+        "WebRTC leaves it to the app to carry offers and answers between the peers",
+        "A STUN server helps a browser behind NAT discover its public address",
+        "All audio and video between the peers flows through the signaling server",
+        "It carries only audio and video, so other data still needs a WebSocket"
+      ],
+      "correct": [0, 1],
+      "explanation": "WebRTC connects browsers **peer to peer**, but first they must swap session descriptions (SDP offers and answers) and ICE candidates over a **signaling** channel that WebRTC leaves to you: a WebSocket, `fetch`, anything. **STUN** tells a peer its public address behind NAT, and when no direct path works, a **TURN** server relays the traffic. The signaling server only passes those setup messages along; media and data then go between the peers (through TURN only when they must), and an `RTCDataChannel` carries arbitrary data, not just audio and video.",
+      "difficulty": "easy",
+      "tags": ["transports"],
+      "references": [
+        {
+          "title": "Signaling and video calling",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Signaling_and_video_calling"
+        },
+        {
+          "title": "Introduction to WebRTC protocols",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Protocols"
+        },
+        {
+          "title": "WebRTC API",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A user on public Wi-Fi opens `https://shop.example/orders?id=42` while someone watches the traffic. Once the TLS handshake is done, what can the observer no longer read?",
+      "options": [
+        "Only the request and response bodies; the path, query and headers stay readable",
+        "Only cookies and bodies; the full URL stays readable because routers need it",
+        "The path, query string, headers, cookies and bodies of requests and responses",
+        "Everything, including which server IP address the browser is connected to"
+      ],
+      "correct": [2],
+      "explanation": "After the handshake, client and server encrypt every HTTP message with the key they agreed on, **headers as well as bodies**, and the path and query string are part of the request. Routers need only IP addresses and ports to deliver packets, so those stay visible, which means the server's address isn't hidden, and the hostname usually leaks too, through the DNS lookup and the handshake itself. Sensitive data in a query string is still a bad idea, but because URLs end up in history and server logs, not because HTTPS exposes them on the wire.",
+      "difficulty": "easy",
+      "tags": ["tls"],
+      "references": [
+        {
+          "title": "Transport Layer Security (TLS): TLS handshake",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Transport_Layer_Security#tls_handshake"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "During the TLS handshake, the server presents its certificate. What does the browser establish by validating it?",
+      "options": [
+        "That the public key belongs to this domain, as vouched for by a trusted CA",
+        "That the site is safe to use and has been checked for phishing and malware",
+        "That the company running the site is a registered, legitimate business",
+        "That the rest of the session is encrypted with the certificate's public key"
+      ],
+      "correct": [0],
+      "explanation": "A certificate binds a **public key to a domain name**, signed by a certificate authority. The browser checks that the signature chains back to a root certificate it ships with and that the name matches the site, so it knows it's talking to whoever holds that domain's private key. It says nothing about whether the site is honest: phishing sites get valid certificates too. Traffic isn't encrypted with the certificate's key either: the session key comes from the handshake's key agreement, and the certificate only proves who took part in it.",
+      "difficulty": "easy",
+      "tags": ["tls"],
+      "references": [
+        {
+          "title": "Transport Layer Security (TLS): Server authentication",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Transport_Layer_Security#server_authentication"
+        },
+        {
+          "title": "Certificate authority",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Certificate_authority"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: browsers ignore a `Strict-Transport-Security` header that arrives on a plain `http://` response.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. A header received over insecure HTTP could have been injected or altered by an attacker on the network, so browsers **only honor HSTS from HTTPS responses**. A site should answer `http://` with a 301 to `https://` and send the header on the HTTPS response. From then on the browser rewrites `http://` URLs for that host to `https://` before any request leaves, and won't let the user click through certificate errors. The very first visit is still exposed, which the HSTS preload list addresses.",
+      "difficulty": "easy",
+      "tags": ["tls"],
+      "references": [
+        {
+          "title": "Strict-Transport-Security header",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about Certificate Transparency (CT) are true? Select all that apply.",
+      "options": [
+        "CAs submit newly issued certificates to public, append-only logs",
+        "Chrome rejects a publicly trusted certificate that comes without valid SCTs",
+        "Domain owners can monitor the logs for certificates they never requested",
+        "The logs encrypt each certificate so only the domain owner can read it",
+        "A logged certificate that gets revoked stops working at once in every browser"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**Certificate Transparency** has certificates recorded in public, append-only logs built on Merkle trees. Logging a certificate returns a **signed certificate timestamp** (SCT), usually embedded in the certificate itself, and Chrome refuses publicly trusted certificates whose SCTs don't satisfy its CT policy; Safari and recent Firefox versions have similar requirements. Because anyone can read the logs, a domain owner or a monitoring service can spot a certificate that a CA mis-issued for their domain. CT makes mis-issuance visible: it doesn't hide certificates, and it doesn't revoke anything by itself.",
+      "difficulty": "medium",
+      "tags": ["tls"],
+      "references": [
+        {
+          "title": "Certificate Transparency: Implementation",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Certificate_Transparency#implementation"
+        },
+        {
+          "title": "Certificate Transparency: Browser requirements",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Certificate_Transparency#browser_requirements"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A page served from `https://shop.example` still has these two tags pointing at plain HTTP. What do current browsers do with them?",
+      "code": {
+        "lang": "html",
+        "source": "<img src=\"http://cdn.example/photo.jpg\" alt=\"Product photo\" />\n<script src=\"http://cdn.example/app.js\"></script>"
+      },
+      "options": [
+        "Load both over HTTP, and show a not-secure warning in the address bar",
+        "Block both requests, and log a mixed content error for each one",
+        "Request the image over HTTPS instead, and block the script outright",
+        "Request both over HTTPS instead, and fall back to HTTP if that fails"
+      ],
+      "correct": [2],
+      "explanation": "HTTP resources on an HTTPS page are **mixed content**, and browsers sort them into two kinds. An `img`, `audio` or `video` with a `src` is **upgradable**: the browser rewrites the URL to `https` and, if the server can't serve it that way, the image just fails to load, with no retry over HTTP. Scripts, stylesheets, iframes and `fetch` calls are **blockable**, because they could read or rewrite the page, so the request is never sent. Loading images over HTTP with only a warning is what older browsers did.",
+      "difficulty": "medium",
+      "tags": ["tls"],
+      "references": [
+        {
+          "title": "Mixed content: Upgradable content",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content#upgradable_content"
+        },
+        {
+          "title": "Mixed content: Blockable content",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content#blockable_content"
+        }
+      ]
+    }
+  ]
+}

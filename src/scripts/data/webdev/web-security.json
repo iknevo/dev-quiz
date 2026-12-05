@@ -1,0 +1,989 @@
+{
+  "version": 1,
+  "category": "web-security",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "A forum saves each comment to its database and renders it unescaped on the thread page. An attacker posts a comment containing a script, and it runs for everyone who opens the thread. Which kind of XSS is this?",
+      "options": [
+        "Reflected XSS, because the payload comes back in the server's response",
+        "DOM-based XSS, because the script ends up running in the victim's DOM",
+        "Stored XSS, because the payload is saved and served to every later visitor",
+        "Self-XSS, because the attacker has to submit the payload from their own account"
+      ],
+      "correct": [2],
+      "explanation": "In **stored (persistent) XSS** the payload is saved on the server, here as a comment, and delivered to every user who views the page, with no crafted link needed. Reflected XSS also comes back in a response, but only in the response to the request that carried it (usually a link the victim must open). DOM-based XSS describes *where* the unsafe handling happens: in client-side JavaScript rather than in the server's template. Every kind ends with script running in the victim's browser.",
+      "difficulty": "easy",
+      "tags": ["xss"],
+      "references": [
+        {
+          "title": "Cross-site scripting (XSS)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Attacks/XSS"
+        },
+        {
+          "title": "DOM based XSS Prevention Cheat Sheet",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html#introduction"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: A DOM-based XSS payload can sit in the URL fragment (after `#`), which the browser never sends to the server, so server-side input filtering can't see it.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. The fragment stays in the browser: it isn't part of the HTTP request. If client-side code reads `location.hash` and passes it to a sink such as `innerHTML`, the whole attack happens in the page, and nothing in the server's logs or filters ever sees the payload. That is why **DOM-based XSS** has to be fixed in the client code: use text sinks like `textContent`, sanitize HTML, or enforce Trusted Types.",
+      "difficulty": "easy",
+      "tags": ["xss"],
+      "references": [
+        {
+          "title": "DOM based XSS Prevention Cheat Sheet",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html#introduction"
+        },
+        {
+          "title": "Cross-site scripting (XSS): Client and server XSS",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Attacks/XSS#client_and_server_xss"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This EJS template HTML-escapes the user's website with `<%= %>`. A user saves `javascript:alert(document.cookie)` as their website. Is the link safe?",
+      "code": {
+        "lang": "html",
+        "source": "<a href=\"<%= user.website %>\" rel=\"nofollow\">Website</a>"
+      },
+      "options": [
+        "Yes, because escaping turns quotes and angle brackets into entities",
+        "No, escaping leaves the value unchanged, so it runs when clicked",
+        "No, because EJS skips escaping for values written inside attributes",
+        "Yes, because browsers no longer run javascript: URLs found in href"
+      ],
+      "correct": [1],
+      "explanation": "HTML escaping only stops the value from **breaking out** of the attribute: it encodes characters such as `<`, `>`, `&` and quotes. This payload contains none of them, so it lands in `href` intact, and a **`javascript:` URL** runs its code in the page's origin when the link is followed. Encoding has to fit the context: for a URL, parse it (for example with `new URL()`) and allow only `http:` and `https:`. Browsers still execute `javascript:` URLs unless a CSP blocks them.",
+      "difficulty": "medium",
+      "tags": ["xss"],
+      "references": [
+        {
+          "title": "javascript: URLs",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Schemes/javascript"
+        },
+        {
+          "title": "Cross-site scripting (XSS): Output encoding",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Attacks/XSS#output_encoding"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "`s` is a string fully controlled by an attacker. Which of these lines can run the attacker's JavaScript? Select all that apply.",
+      "options": [
+        "el.insertAdjacentHTML(\"beforeend\", s)",
+        "setTimeout(s, 0)",
+        "location.href = s",
+        "el.setAttribute(\"title\", s)",
+        "el.append(document.createTextNode(s))"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "`insertAdjacentHTML` parses `s` as markup, so `<img src=x onerror=...>` runs. `setTimeout` with a **string** evaluates it as code, like `eval`. Assigning `location.href` navigates, and a `javascript:` URL runs in the current page. A text node is never parsed as HTML, and setting an ordinary attribute such as `title` only stores a string: a quote inside `s` can't close the attribute, because no markup is being parsed. OWASP lists `setAttribute` with a safe attribute name and `createTextNode` among the **safe sinks**; an event-handler name like `onclick` would not be safe.",
+      "difficulty": "medium",
+      "tags": ["xss"],
+      "references": [
+        {
+          "title": "Cross Site Scripting Prevention Cheat Sheet: Safe Sinks",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html#safe-sinks"
+        },
+        {
+          "title": "Cross-site scripting (XSS): Trusted types",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Attacks/XSS#trusted_types"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The server HTML-encodes a user's name before writing it into this `onclick` attribute, and an attacker chose the name that produced this markup. What happens when the button is clicked?",
+      "code": {
+        "lang": "html",
+        "source": "<script>\n  function greet(name) {\n    alert(\"Hello, \" + name);\n  }\n</script>\n<button onclick=\"greet('&#39;);alert(document.domain);//')\">Say hi</button>"
+      },
+      "options": [
+        "The alert shows the name with the literal &#39; entity codes still in it",
+        "Nothing runs, since entity-encoded quotes are a JavaScript syntax error",
+        "The alert shows the name as plain text, quotes and semicolons included",
+        "greet('') runs, then alert(document.domain), since entities decode first"
+      ],
+      "correct": [3],
+      "explanation": "The HTML parser **decodes character references in attribute values** before the handler is compiled as JavaScript, so the browser runs `greet('');alert(document.domain);//')`. HTML encoding protects the HTML layer only; inside an event handler the data is in a **JavaScript context**, where the encoded quote becomes a real one again. OWASP calls event-handler values a dangerous context: don't put untrusted data there at all, and attach handlers with `addEventListener` instead.",
+      "difficulty": "hard",
+      "tags": ["xss"],
+      "references": [
+        {
+          "title": "DOM based XSS Prevention Cheat Sheet: Rule #3",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html#rule-3-be-careful-when-inserting-untrusted-data-into-the-event-handler-and-javascript-code-subcontexts-within-an-execution-context"
+        },
+        {
+          "title": "Cross Site Scripting Prevention Cheat Sheet: Dangerous Contexts",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html#dangerous-contexts"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A comment box accepts rich text, so the page sanitizes it with DOMPurify 3 using the default settings. What does this log?",
+      "code": {
+        "lang": "js",
+        "source": "const dirty =\n  '<p>Hi <a href=\"javascript:alert(1)\">me</a><img src=x onerror=alert(2)></p>';\n\nconsole.log(DOMPurify.sanitize(dirty));"
+      },
+      "options": [
+        "<p>Hi <a>me</a><img src=\"x\"></p>",
+        "<p>Hi me</p>",
+        "&lt;p&gt;Hi &lt;a href=...&gt;me&lt;/a&gt;...&lt;/p&gt;",
+        "<p>Hi <a href=\"javascript:alert(1)\">me</a><img src=\"x\"></p>"
+      ],
+      "correct": [0],
+      "explanation": "A **sanitizer** keeps safe markup and removes only what can run code: here the `onerror` handler and the `javascript:` URL, so the `<p>`, `<a>` and `<img>` elements survive without those attributes. Stripping every tag would destroy the formatting the feature exists for, and escaping everything is output encoding, not sanitizing. Dropping event handlers alone isn't enough, since `javascript:` URLs run too. OWASP recommends DOMPurify and warns not to modify its output afterwards.",
+      "difficulty": "medium",
+      "tags": ["xss"],
+      "references": [
+        {
+          "title": "Cross-site scripting (XSS): Sanitization",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Attacks/XSS#sanitization"
+        },
+        {
+          "title": "Cross Site Scripting Prevention Cheat Sheet: HTML Sanitization",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html#html-sanitization"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The page is served with `Content-Security-Policy: require-trusted-types-for 'script'` and no default policy. In a browser that enforces Trusted Types (Baseline 2026), what happens?",
+      "code": {
+        "lang": "js",
+        "source": "const box = document.querySelector(\"#box\");\n\nbox.textContent = \"<b>hi</b>\";\nbox.innerHTML = \"<b>hi</b>\";"
+      },
+      "options": [
+        "Both lines throw, since every DOM write now needs a TrustedHTML value",
+        "The textContent line works; the innerHTML line throws a TypeError",
+        "Both lines work, but the browser sanitizes the innerHTML string first",
+        "Both lines work, and only a violation report is sent for innerHTML"
+      ],
+      "correct": [1],
+      "explanation": "With **Trusted Types** enforced, injection sinks that parse HTML or run code (`innerHTML`, `insertAdjacentHTML`, string `eval`, script URLs) reject plain strings with a `TypeError`; they accept only objects created by a policy from `trustedTypes.createPolicy()`. `textContent` never parses markup, so it isn't a sink. The browser doesn't sanitize anything for you: the policy's own function decides what is safe. Reports without blocking happen only under `Content-Security-Policy-Report-Only`. Trusted Types became Baseline in 2026, so older browsers ignore the directive.",
+      "difficulty": "hard",
+      "tags": ["xss", "csp"],
+      "references": [
+        {
+          "title": "Trusted Types API",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Trusted_Types_API#using_a_csp_to_enforce_trusted_types"
+        },
+        {
+          "title": "Prevent DOM-based cross-site scripting vulnerabilities with Trusted Types",
+          "url": "https://web.dev/articles/trusted-types"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A page is served with this policy and includes `<script src=\"https://cdn.jsdelivr.net/npm/lodash/lodash.min.js\"></script>`. What happens to the script?",
+      "code": {
+        "lang": "bash",
+        "source": "Content-Security-Policy: default-src 'self'; img-src *"
+      },
+      "options": [
+        "Blocked: without script-src, scripts fall back to default-src 'self'",
+        "It loads: a policy without script-src leaves scripts unrestricted",
+        "It loads: img-src * widens the other fetch directives as well",
+        "It loads: default-src only governs fetch() and XMLHttpRequest calls"
+      ],
+      "correct": [0],
+      "explanation": "**`default-src`** is the fallback for every fetch directive the policy leaves out, `script-src` included, so scripts may come only from the page's own origin and the CDN file is blocked. A directive that *is* present replaces the fallback for its own type only: `img-src *` allows images from anywhere and nothing else. `fetch()` and XHR fall under `connect-src`, which also falls back to `default-src`.",
+      "difficulty": "easy",
+      "tags": ["csp"],
+      "references": [
+        {
+          "title": "Content-Security-Policy: default-src directive",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/default-src"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The server sends `Content-Security-Policy: script-src 'nonce-q1w2e3r4'` with the same nonce in every response, and the template writes it into each script tag. Why does this undermine the policy?",
+      "code": {
+        "lang": "html",
+        "source": "<script nonce=\"q1w2e3r4\" src=\"/app.js\"></script>"
+      },
+      "options": [
+        "Browsers cache nonces, so a repeated value makes them skip the check",
+        "Nonces only apply to inline scripts, so app.js is blocked regardless",
+        "An attacker can read it once and put it on a script tag they inject",
+        "A nonce must be the SHA-256 hash of the script, so a fixed one never matches"
+      ],
+      "correct": [2],
+      "explanation": "A **nonce** works only because an attacker who injects markup can't know it. A fixed value is visible in any page's source, so an injected `<script nonce=\"q1w2e3r4\">` passes the check. Per MDN, a nonce has to be unguessable and freshly generated for each response; web.dev recommends a cryptographically random value, ideally 128 bits or more. Nonces work on external scripts too, and a hash is a separate mechanism (`'sha256-...'`).",
+      "difficulty": "medium",
+      "tags": ["csp"],
+      "references": [
+        {
+          "title": "Content Security Policy (CSP): Strict CSP",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP#strict_csp"
+        },
+        {
+          "title": "Mitigate cross-site scripting (XSS) with a strict Content Security Policy (CSP)",
+          "url": "https://web.dev/articles/strict-csp"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A page's CSP is `script-src 'sha256-...'`, where the hash was computed from exactly `console.log('hi')`. Which of these inline scripts run?",
+      "code": {
+        "lang": "html",
+        "source": "<script>console.log('hi')</script>\n<script>console.log('hi');</script>\n<script> console.log('hi')</script>"
+      },
+      "options": [
+        "Only the first, since the hash covers the exact text, spaces included",
+        "All three, since whitespace and semicolons are normalized before hashing",
+        "The first two, since a trailing semicolon doesn't change the parsed code",
+        "None, since CSP hashes can allow only external scripts with integrity"
+      ],
+      "correct": [0],
+      "explanation": "A **hash source** matches the bytes between `<script>` and `</script>`, so any difference, even a leading space or an added semicolon, gives a different digest and the script is blocked. That makes hashes a good fit for static inline scripts that never change, and brittle for anything generated. Hashes allow inline scripts (CSP Level 3 also lets them match external scripts that carry an `integrity` attribute), but they don't cover inline event handler attributes.",
+      "difficulty": "medium",
+      "tags": ["csp"],
+      "references": [
+        {
+          "title": "Content-Security-Policy: script-src directive (Unsafe inline script)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src#unsafe_inline_script"
+        },
+        {
+          "title": "Mitigate cross-site scripting (XSS) with a strict Content Security Policy (CSP)",
+          "url": "https://web.dev/articles/strict-csp"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The page is served with `script-src 'nonce-r4nd' 'strict-dynamic' https://cdn.example`. Which of the two external scripts, `w.js` and `lib.js`, run?",
+      "code": {
+        "lang": "html",
+        "source": "<script nonce=\"r4nd\">\n  const s = document.createElement(\"script\");\n  s.src = \"https://widgets.example/w.js\";\n  document.head.append(s);\n</script>\n<script src=\"https://cdn.example/lib.js\"></script>"
+      },
+      "options": [
+        "Both: one is added by a trusted script, and the other's host is listed",
+        "Only lib.js, since widgets.example isn't in the policy's host list",
+        "Only w.js, since strict-dynamic makes browsers ignore the host list",
+        "Neither, since strict-dynamic requires a nonce on every script element"
+      ],
+      "correct": [2],
+      "explanation": "**`'strict-dynamic'`** passes the trust of a nonced (or hashed) script on to scripts it creates with `createElement`, so `w.js` loads from a host the policy never mentions. In return, host allowlists and `'self'` are ignored, so the plain `<script src>` for `lib.js` is blocked: it has no nonce and wasn't added by a trusted script. Browsers without CSP3 support ignore `'strict-dynamic'` and use the host list instead, which is why policies keep one as a fallback.",
+      "difficulty": "hard",
+      "tags": ["csp"],
+      "references": [
+        {
+          "title": "Content-Security-Policy: script-src directive (strict-dynamic)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src#strict-dynamic"
+        },
+        {
+          "title": "Content Security Policy Cheat Sheet: strict-dynamic",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html#strict-dynamic"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Before enforcing a policy, a team sends it as this header. The page still has an inline `<script>`. What happens to it?",
+      "code": {
+        "lang": "bash",
+        "source": "Reporting-Endpoints: csp-endpoint=\"https://example.com/csp-reports\"\nContent-Security-Policy-Report-Only: script-src 'self'; report-to csp-endpoint"
+      },
+      "options": [
+        "It's blocked, and a report is sent to csp-endpoint",
+        "It runs, and the violation is reported to csp-endpoint",
+        "It runs, and nothing is reported, since report-to needs an enforced policy",
+        "It's blocked, but only for users who haven't visited the page before"
+      ],
+      "correct": [1],
+      "explanation": "**`Content-Security-Policy-Report-Only`** applies the policy without enforcing it: everything runs as before, and each violation is reported (here to the endpoint named `csp-endpoint` in a `Reporting-Endpoints` header) and fires a `securitypolicyviolation` event. That lets you find what an enforced policy would break before switching the header name. Unlike an enforced policy, a report-only policy can't be delivered in a `<meta>` element.",
+      "difficulty": "easy",
+      "tags": ["csp"],
+      "references": [
+        {
+          "title": "Content-Security-Policy-Report-Only header",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy-Report-Only"
+        },
+        {
+          "title": "Content Security Policy (CSP): Testing your policy",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP#testing_your_policy"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Under `Content-Security-Policy: script-src 'nonce-abc123' 'unsafe-inline'`, current browsers still block an inline script that has no nonce.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. When a source list contains a **nonce or a hash**, browsers ignore `'unsafe-inline'`, so only scripts with the right nonce run (inline event handlers are blocked too). The keyword is kept on purpose as a fallback: browsers that only understand CSP Level 1 don't know nonces and use `'unsafe-inline'` instead, so the page still works there. It's a backward-compatibility trick, not a way to loosen the policy.",
+      "difficulty": "medium",
+      "tags": ["csp"],
+      "references": [
+        {
+          "title": "Content Security Policy (CSP): Strict CSP",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP#strict_csp"
+        },
+        {
+          "title": "Mitigate cross-site scripting (XSS) with a strict Content Security Policy (CSP)",
+          "url": "https://web.dev/articles/strict-csp"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which of these endpoints is open to cross-site request forgery?",
+      "options": [
+        "A public GET /search page that works the same without signing in",
+        "POST /settings/email, authenticated only by the session cookie",
+        "POST /settings/email that rejects requests without the page's per-session token",
+        "GET /settings, which only displays the signed-in user's email address"
+      ],
+      "correct": [1],
+      "explanation": "CSRF needs three things: a request that **changes state**, authentication that rides on what the browser attaches automatically (a **cookie**), and parameters the attacker can predict. The cookie-only email change has all three: another site can submit a form to it, and the browser may add the session cookie. A public search has no victim identity to abuse, a per-session token is something the attacker can't supply, and a read-only page gives the attacker nothing, since the forged request's response goes to the victim's browser, not to them.",
+      "difficulty": "easy",
+      "tags": ["csrf"],
+      "references": [
+        {
+          "title": "Cross-site request forgery (CSRF)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Attacks/CSRF"
+        },
+        {
+          "title": "Cross-Site Request Forgery Prevention Cheat Sheet",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html#introduction"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The session cookie is `sid=...; HttpOnly; Secure; SameSite=Lax`. A page on another site links to `https://app.example/account/delete`, and a signed-in user clicks the link. What happens?",
+      "code": {
+        "lang": "js",
+        "source": "app.get(\"/account/delete\", requireLogin, async (req, res) => {\n  await deleteAccount(req.user.id);\n  res.redirect(\"/goodbye\");\n});"
+      },
+      "options": [
+        "The account is deleted, since Lax sends cookies on top-level GET navigations",
+        "Nothing, since Lax withholds the cookie from every cross-site request",
+        "Nothing, since HttpOnly cookies aren't sent on links followed from other sites",
+        "The account is deleted only in browsers that don't support SameSite"
+      ],
+      "correct": [0],
+      "explanation": "**`SameSite=Lax`** blocks the cookie on cross-site subrequests and on unsafe methods such as `POST`, but still sends it on a **top-level navigation with a safe method**, which is exactly what following a link is. Because this route changes state on `GET`, Lax doesn't stop it. OWASP calls this the most common way SameSite defenses fail: keep every state change on `POST`, `PUT` or `DELETE`, and still use a CSRF token or Fetch Metadata check. `HttpOnly` only hides the cookie from scripts.",
+      "difficulty": "medium",
+      "tags": ["csrf", "cookies"],
+      "references": [
+        {
+          "title": "Set-Cookie header: SameSite Lax",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#lax"
+        },
+        {
+          "title": "CSRF Prevention Cheat Sheet: Limitations of SameSite",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html#limitations-of-samesite"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A hidden form on another site made the browser send this request. Which headers let the server tell that it came from another site and reject it? Select all that apply.",
+      "code": {
+        "lang": "bash",
+        "source": "POST /settings/email HTTP/1.1\nHost: app.example\nOrigin: https://evil.example\nSec-Fetch-Site: cross-site\nContent-Type: application/x-www-form-urlencoded\nCookie: sid=k2Jx9QpT\n\nemail=attacker%40evil.example"
+      },
+      "options": ["Origin", "Sec-Fetch-Site", "Host", "Cookie", "Content-Type"],
+      "correct": [0, 1],
+      "explanation": "The browser sets **`Origin`** to the page that started the request, and **`Sec-Fetch-Site: cross-site`** says the initiator was another site; page scripts can't set or forge either one. Checking them is a token-free CSRF defense, and `Sec-Fetch-Site` has been Baseline since 2023 (OWASP still pairs it with an `Origin` check for older browsers). `Host` names your own server, the cookie is attached automatically (which is the whole problem), and any HTML form can send `application/x-www-form-urlencoded`.",
+      "difficulty": "medium",
+      "tags": ["csrf"],
+      "references": [
+        {
+          "title": "Cross-site request forgery (CSRF): Fetch metadata",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Attacks/CSRF#fetch_metadata"
+        },
+        {
+          "title": "Sec-Fetch-Site header",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Fetch-Site"
+        },
+        {
+          "title": "CSRF Prevention Cheat Sheet: Using Standard Headers to Verify Origin",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html#using-standard-headers-to-verify-origin"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The session cookie on `app.example.com` is host-only and `SameSite=Strict`. An attacker takes over the abandoned subdomain `promo.example.com` and hosts an auto-submitting form that posts to `app.example.com`. Is the cookie sent?",
+      "options": [
+        "No, because Strict withholds the cookie from any other origin's requests",
+        "No, because form submissions never carry SameSite=Strict cookies",
+        "Yes, but only if the cookie had been set with Domain=example.com",
+        "Yes, because both hosts share the registrable domain, so it's same-site"
+      ],
+      "correct": [3],
+      "explanation": "SameSite compares **sites** (scheme plus registrable domain, `example.com` here), not origins. A request from `promo.example.com` to `app.example.com` is same-site, so even a Strict cookie goes along, and the host-only scoping doesn't matter, because it limits where the cookie is sent, not who triggers the request. Any sibling subdomain you don't control, or one taken over, can therefore forge requests. Back SameSite with CSRF tokens or an exact `Origin` check.",
+      "difficulty": "hard",
+      "tags": ["csrf", "cookies"],
+      "references": [
+        {
+          "title": "CSRF Prevention Cheat Sheet: Limitations of SameSite",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html#limitations-of-samesite"
+        },
+        {
+          "title": "\"Same-site\" and \"same-origin\"",
+          "url": "https://web.dev/articles/same-site-same-origin#same-site-cross-site"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: A per-session CSRF token checked on every POST still protects a form on a page that has an XSS hole.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. Script injected through **XSS** runs in your own origin, so it can read the token from the page (or fetch a fresh one) and send a perfectly valid request. OWASP's CSRF cheat sheet says XSS can defeat all CSRF mitigations. CSRF defenses stop *other sites* from forging requests; they do nothing once an attacker runs code on yours. Fix the XSS first, and keep the tokens.",
+      "difficulty": "easy",
+      "tags": ["csrf", "xss"],
+      "references": [
+        {
+          "title": "Cross-Site Request Forgery Prevention Cheat Sheet",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html#introduction"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`https://app.example.com` sends these two headers. Which of the cookies does the browser then send to `https://api.app.example.com`?",
+      "code": {
+        "lang": "bash",
+        "source": "Set-Cookie: a=1; Path=/; Secure\nSet-Cookie: b=1; Domain=app.example.com; Path=/; Secure"
+      },
+      "options": [
+        "Both, since each was set by app.example.com itself",
+        "Only a, since a cookie without Domain covers its host and subdomains",
+        "Only b, since naming the host in Domain also covers its subdomains",
+        "Neither, since cookies are never shared with a different host"
+      ],
+      "correct": [2],
+      "explanation": "Without a `Domain` attribute, a cookie is **host-only**: it goes back only to the exact host that set it. Setting `Domain` to that very host looks equivalent but is broader, because a specified domain **always includes its subdomains**. So `b` reaches `api.app.example.com` and `a` doesn't. Leave `Domain` out for session cookies unless subdomains really need them.",
+      "difficulty": "hard",
+      "tags": ["cookies"],
+      "references": [
+        {
+          "title": "Set-Cookie header: Domain",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#domaindomain-value"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A widget that's embedded on other sites sets this cookie over HTTPS. What do Chrome and Firefox do with it?",
+      "code": {
+        "lang": "bash",
+        "source": "Set-Cookie: widget_session=8f2c; SameSite=None; Path=/"
+      },
+      "options": [
+        "Store it and send it on cross-site requests, as SameSite=None asks",
+        "Reject it, because a SameSite=None cookie must also be Secure",
+        "Store it but treat it as SameSite=Lax, because Secure is missing",
+        "Store it but send it only while the embedding page is on HTTPS"
+      ],
+      "correct": [1],
+      "explanation": "**`SameSite=None`** opts a cookie into cross-site use, and browsers that implement the current rules require it to carry **`Secure`** as well; without it, Chrome and Firefox refuse to store the cookie at all, rather than downgrading it. The fix is `SameSite=None; Secure`. Safari doesn't enforce this rule yet, so test there separately, and remember that browsers may still restrict third-party cookies on top of it.",
+      "difficulty": "easy",
+      "tags": ["cookies"],
+      "references": [
+        {
+          "title": "Set-Cookie header: SameSite None",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#none"
+        },
+        {
+          "title": "SameSite cookies explained",
+          "url": "https://web.dev/articles/samesite-cookies-explained"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A bank sets its session cookie with `SameSite=Strict`. A signed-in customer clicks a link to the bank in their webmail. What do they see on that first page load?",
+      "options": [
+        "Their account page, since following a link is a top-level navigation",
+        "A browser prompt asking whether to send the bank's cookie this time",
+        "Their account page, but any form they submit there gets rejected",
+        "A signed-out page, since the cookie isn't sent on that navigation"
+      ],
+      "correct": [3],
+      "explanation": "**`SameSite=Strict`** sends the cookie only on requests that start from the cookie's own site. Arriving from a webmail link is a cross-site navigation, so the bank sees no session and renders a signed-out page; once the user moves around inside the bank, requests are same-site and the cookie returns. That's why some sites pair a Lax cookie for staying signed in with a Strict one for sensitive actions. Lax would have sent the cookie on this link.",
+      "difficulty": "easy",
+      "tags": ["cookies"],
+      "references": [
+        {
+          "title": "Set-Cookie header: SameSite Strict",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#strict"
+        },
+        {
+          "title": "SameSite cookies explained",
+          "url": "https://web.dev/articles/samesite-cookies-explained"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these cookies does a browser that supports cookie prefixes accept? Each is sent by `app.example.com` over the scheme shown. Select all that apply.",
+      "options": [
+        "HTTPS: __Secure-pref=1; Secure; Domain=example.com; Path=/",
+        "HTTPS: __Secure-pref=1; Secure; Path=/settings",
+        "HTTPS: __Secure-pref=1; Domain=example.com; Path=/",
+        "HTTP: __Secure-pref=1; Secure; Path=/"
+      ],
+      "correct": [0, 1],
+      "explanation": "The only rule for a **`__Secure-`** cookie is that an HTTPS response sets it and it carries `Secure`; unlike `__Host-`, it may have a `Domain` and any `Path`. So the first two are accepted. The third lacks `Secure`, and the fourth comes from a plain-HTTP page, so the browser refuses both. The prefix lets a server trust that the cookie was set over HTTPS, which an ordinary name can't promise. A browser without prefix support would treat these as ordinary cookies, so see it as defense in depth.",
+      "difficulty": "hard",
+      "tags": ["cookies"],
+      "references": [
+        {
+          "title": "Set-Cookie header: Cookie prefixes",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#cookie_prefixes"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: An iframe from `widget.example` embedded on `news.example` receives the same `SameSite=None; Secure` cookies that `widget.example` set when the user visited it directly, in every major browser's default settings.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. In that iframe, `widget.example`'s cookies are **third-party cookies**, and browsers handle them differently. Firefox's default Total Cookie Protection gives each top-level site its own cookie jar, so the iframe on `news.example` doesn't see the cookies set on `widget.example` itself, and Safari's tracking prevention restricts them too. Chrome still allows them by default. Embedded widgets can't rely on them; options include the Storage Access API or partitioned cookies.",
+      "difficulty": "medium",
+      "tags": ["cookies"],
+      "references": [
+        {
+          "title": "Third-party cookies",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Privacy/Guides/Third-party_cookies#how_do_browsers_handle_third-party_cookies"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Taking a site to be the scheme plus the registrable domain (eTLD+1), which of these pairs are same-site but cross-origin? Select all that apply.",
+      "options": [
+        "https://example.com and https://example.com:8443",
+        "https://www.example.co.uk and https://shop.example.co.uk",
+        "https://alice.github.io and https://bob.github.io",
+        "http://example.com and https://example.com",
+        "https://example.com/a and https://example.com/b"
+      ],
+      "correct": [0, 1],
+      "explanation": "An **origin** is scheme, host and port; a **site** is scheme plus registrable domain, which ignores ports and subdomains. A different port changes the origin but not the site, and `www` and `shop` under `example.co.uk` share the site because `co.uk` is a public suffix. `github.io` is on the Public Suffix List too, so `alice.github.io` and `bob.github.io` are separate sites. Changing the scheme changes both, and two paths on one origin are same-origin. SameSite cookies and `Sec-Fetch-Site` use the site; the same-origin policy uses the origin.",
+      "difficulty": "medium",
+      "tags": ["origin", "cookies"],
+      "references": [
+        {
+          "title": "\"Same-site\" and \"same-origin\"",
+          "url": "https://web.dev/articles/same-site-same-origin#same-site-cross-site"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This page is meant to take commands only from its parent, `https://shop.example`. What is the main flaw?",
+      "code": {
+        "lang": "js",
+        "source": "const banner = document.querySelector(\"#banner\");\n\nwindow.addEventListener(\"message\", (event) => {\n  if (event.data.type === \"set-theme\") {\n    document.body.dataset.theme = event.data.theme;\n  }\n  if (event.data.type === \"show-banner\") {\n    banner.innerHTML = event.data.html;\n  }\n});"
+      },
+      "options": [
+        "It never checks event.origin, so any site framing or opening it can inject HTML",
+        "postMessage delivers only between same-origin windows, so the handler never fires",
+        "event.data always arrives as a string, so event.data.type is always undefined",
+        "Messages are dispatched to document, so a listener on window never receives them"
+      ],
+      "correct": [0],
+      "explanation": "Any window that holds a reference to this one can send it messages: a site that frames it or opens it in a popup can post `{ type: \"show-banner\", html: \"<img src=x onerror=...>\" }`. MDN says to **verify the sender** with `event.origin` (compare it exactly, for example `event.origin === \"https://shop.example\"`) and still validate the data. `postMessage` exists precisely for cross-origin messaging, `data` is a structured clone and can be an object, and the event fires on `window`. Using `textContent` instead of `innerHTML` would also remove the XSS.",
+      "difficulty": "medium",
+      "tags": ["origin", "xss"],
+      "references": [
+        {
+          "title": "Window: postMessage() method: Security concerns",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns"
+        },
+        {
+          "title": "HTML5 Security Cheat Sheet: Web Messaging",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html#web-messaging"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A checkout page hands a token to its embedded payment iframe like this. What is the risk of passing `\"*\"`?",
+      "code": {
+        "lang": "js",
+        "source": "const frame = document.querySelector(\"#payment-frame\");\n\nframe.contentWindow.postMessage({ token: paymentToken }, \"*\");"
+      },
+      "options": [
+        "The message is broadcast to every tab and frame, not only to this frame",
+        "The token is serialized into the iframe's URL, where it ends up in logs",
+        "The message is dropped, since a target origin of * matches no origin",
+        "If the frame has navigated to another origin, that page gets the token"
+      ],
+      "correct": [3],
+      "explanation": "The second argument is the **target origin**: the browser delivers the message only if the window's current document has that origin, and silently drops it otherwise. `\"*\"` turns the check off. The frame's location can change without your page knowing (MDN warns that a malicious site can navigate it), and the token then goes to whatever page is loaded there. Pass the exact origin, such as `\"https://pay.example\"`. The message still goes to that one window only, and nothing ends up in a URL.",
+      "difficulty": "medium",
+      "tags": ["origin"],
+      "references": [
+        {
+          "title": "Window: postMessage() method: targetOrigin",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#targetorigin"
+        },
+        {
+          "title": "Window: postMessage() method: Security concerns",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An API authenticates with a `SameSite=None; Secure` session cookie and sets CORS headers with this Express middleware. In Chrome, which sends third-party cookies by default, what can a page on any other site do?",
+      "code": {
+        "lang": "js",
+        "source": "app.use((req, res, next) => {\n  res.set(\"Access-Control-Allow-Origin\", req.headers.origin);\n  res.set(\"Access-Control-Allow-Credentials\", \"true\");\n  next();\n});"
+      },
+      "options": [
+        "Nothing, since browsers refuse credentials unless the allowed origin is fixed",
+        "Send requests with the cookie, but never read the responses",
+        "Read the signed-in user's data with fetch and credentials: include",
+        "Read the responses, but only for requests sent without cookies"
+      ],
+      "correct": [2],
+      "explanation": "Echoing the request's `Origin` back with **`Access-Control-Allow-Credentials: true`** tells the browser that *every* origin may read credentialed responses. The browser only checks that the two headers match the requesting page, so an attacker's page can call `fetch(url, { credentials: \"include\" })`, have the victim's cookie attached, and read the JSON. The browser can't tell a reflected value from a deliberate one. Firefox and Safari keep third-party cookies out of such requests by default, but that doesn't protect Chrome users or attacks from your own sibling subdomains. Compare `Origin` against an explicit allowlist, and send `Vary: Origin`.",
+      "difficulty": "hard",
+      "tags": ["origin"],
+      "references": [
+        {
+          "title": "Access-Control-Allow-Origin header",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Origin#examples"
+        },
+        {
+          "title": "CSRF Prevention Cheat Sheet: Custom Headers and CORS",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html#custom-headers-and-cors"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An API's CORS allowlist includes the origin `null`, so testers can call it from pages opened as local files. Why is that dangerous?",
+      "options": [
+        "Any site can send Origin: null from a sandboxed iframe and pass the check",
+        "The value null matches every origin, the same as the * wildcard",
+        "Browsers send Origin: null on all same-origin requests, which bypasses CSRF checks",
+        "Allowing null turns off the preflight for every origin that calls the API"
+      ],
+      "correct": [0],
+      "explanation": "Several kinds of documents have an **opaque origin** that serializes as `null`: `file:` and `data:` pages, and sandboxed documents. Any attacker can create one, for example with `<iframe sandbox=\"allow-scripts\" srcdoc=\"...\">`, and requests from it carry `Origin: null`, so allowing `null` effectively allows anyone. MDN says to avoid `null` as an allowed origin. It doesn't behave like `*`; it's simply a value attackers can produce on demand.",
+      "difficulty": "hard",
+      "tags": ["origin"],
+      "references": [
+        {
+          "title": "Access-Control-Allow-Origin header: null",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Origin#null"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A static host doesn't allow custom headers, so the page adds this tag to stop clickjacking. Does it work?",
+      "code": {
+        "lang": "html",
+        "source": "<head>\n  <meta http-equiv=\"Content-Security-Policy\" content=\"frame-ancestors 'none'\" />\n</head>"
+      },
+      "options": [
+        "Yes, because a meta CSP and a header CSP support the same directives",
+        "No, browsers ignore frame-ancestors when it's set in a meta tag",
+        "Yes, but only once the page's own scripts have finished loading",
+        "No, because frame-ancestors accepts only origins, so 'none' is invalid"
+      ],
+      "correct": [1],
+      "explanation": "**`frame-ancestors`** isn't supported in a `<meta>` element; Chromium logs that it ignored it, and the page can still be framed. The policy must arrive as a **response header**. `'none'` is a valid value (similar to `X-Frame-Options: DENY`). If your host can't set headers, it can't protect pages from framing; choose one that can.",
+      "difficulty": "medium",
+      "tags": ["origin", "csp"],
+      "references": [
+        {
+          "title": "Content-Security-Policy: frame-ancestors directive",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors"
+        },
+        {
+          "title": "Content Security Policy (CSP): Clickjacking protection",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP#clickjacking_protection"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`https://shop.example.com` responds with `Strict-Transport-Security: max-age=31536000; includeSubDomains`. For which hosts will the browser then refuse plain HTTP?",
+      "options": [
+        "example.com and every host under it, since the policy covers the whole site",
+        "Only shop.example.com, since includeSubDomains takes effect only when preloaded",
+        "Every host under example.com except shop.example.com's own subdomains",
+        "shop.example.com and the hosts under it, such as cdn.shop.example.com"
+      ],
+      "correct": [3],
+      "explanation": "**`includeSubDomains`** extends the policy from the host that sent it down to its subdomains, so `cdn.shop.example.com` is covered, but never up or sideways: `example.com` and `api.example.com` are untouched. To cover a whole domain, the apex `example.com` itself must send the header with `includeSubDomains` (which the preload list also requires), and a browser has to visit it. MDN advises every subdomain to send its own header anyway, since a browser may reach a subdomain before the parent.",
+      "difficulty": "medium",
+      "tags": ["transport"],
+      "references": [
+        {
+          "title": "Strict-Transport-Security header: Subdomains",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security#subdomains"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A user on `https://shop.example/cart?id=42` follows links. No `Referrer-Policy` is set anywhere, so current browsers use their default. Which of these describe the `Referer` header sent correctly? Select all that apply.",
+      "options": [
+        "To https://shop.example/checkout, it sends https://shop.example/cart?id=42",
+        "To https://partner.example/, it sends https://shop.example/",
+        "To https://partner.example/, it sends https://shop.example/cart?id=42",
+        "To http://partner.example/, it sends https://shop.example/",
+        "To http://shop.example/, it sends https://shop.example/cart?id=42"
+      ],
+      "correct": [0, 1],
+      "explanation": "The default policy is **`strict-origin-when-cross-origin`**: the full URL (path and query included) for same-origin requests, only the origin for cross-origin requests that stay on HTTPS, and **no `Referer` at all** when going from HTTPS to HTTP, even to the same host. Leaving the query string out of cross-origin referrers keeps values like IDs or tokens from leaking to other sites, and dropping the header on a downgrade keeps it off the unencrypted network. The older default, `no-referrer-when-downgrade`, sent the full URL to every HTTPS site.",
+      "difficulty": "medium",
+      "tags": ["transport"],
+      "references": [
+        {
+          "title": "Referrer-Policy header: strict-origin-when-cross-origin",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy#strict-origin-when-cross-origin_2"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The CDN is compromised and starts serving a modified `lib.min.js`. What does the browser do with this script tag?",
+      "code": {
+        "lang": "html",
+        "source": "<script\n  src=\"https://cdn.example/lib@4.2.0/lib.min.js\"\n  integrity=\"sha384-oqVuAfXRKap7fdgcCY5uykM6+R9GqQ8K/uxy9rx7HNQlGYl1kPzQho1wx4JwY8wC\"\n  crossorigin=\"anonymous\"\n></script>"
+      },
+      "options": [
+        "Runs the file and logs an integrity warning in the console",
+        "Refuses to run it, treating the response as a network error",
+        "Fetches the original version of the file from its HTTP cache",
+        "Runs the file, since the CDN still has a valid TLS certificate"
+      ],
+      "correct": [1],
+      "explanation": "With **Subresource Integrity**, the browser hashes the file it receives and compares the result with the `integrity` value. If they don't match, it refuses the resource and returns a network error, so the script never runs (Chromium logs the digest it computed). TLS only proves you reached the CDN, not that the CDN served the file you reviewed. The trade-off: you must update the hash whenever you change versions.",
+      "difficulty": "easy",
+      "tags": ["transport", "supply-chain"],
+      "references": [
+        {
+          "title": "Subresource Integrity",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Subresource_Integrity#how_browsers_handle_subresource_integrity"
+        },
+        {
+          "title": "Third Party Javascript Management Cheat Sheet: Subresource Integrity",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Third_Party_Javascript_Management_Cheat_Sheet.html#subresource-integrity"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The hash in this tag is correct, and the CDN sends `Access-Control-Allow-Origin: *`. The page is on another origin, and the script still doesn't run. Why?",
+      "code": {
+        "lang": "html",
+        "source": "<script\n  src=\"https://cdn.example/lib@4.2.0/lib.min.js\"\n  integrity=\"sha384-oqVuAfXRKap7fdgcCY5uykM6+R9GqQ8K/uxy9rx7HNQlGYl1kPzQho1wx4JwY8wC\"\n></script>"
+      },
+      "options": [
+        "Without crossorigin it's a no-cors request, which SRI can't check",
+        "integrity accepts only sha256 values, so the sha384 hash is ignored",
+        "SRI needs an exact origin in Access-Control-Allow-Origin, so * is refused",
+        "SRI works only for same-origin scripts, so cross-origin files always fail"
+      ],
+      "correct": [0],
+      "explanation": "A cross-origin resource checked with **SRI** must be fetched with **CORS**. Without a `crossorigin` attribute, the script is requested in `no-cors` mode, the response is opaque, and browsers refuse to apply integrity to it, so the load fails however correct the hash is. Add `crossorigin=\"anonymous\"`; `Access-Control-Allow-Origin: *` is then enough. `sha256`, `sha384` and `sha512` are all valid, and same-origin scripts don't need the attribute.",
+      "difficulty": "hard",
+      "tags": ["transport", "supply-chain"],
+      "references": [
+        {
+          "title": "Subresource Integrity: no-cors mode and the crossorigin attribute",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Subresource_Integrity#no-cors_mode_and_the_crossorigin_attribute"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A shop adds a chat widget to its checkout page with a plain `<script src=\"https://chat-widget.example/w.js\"></script>`. What can that script do?",
+      "options": [
+        "Change only the DOM elements it creates, since it comes from another origin",
+        "Anything the page's own scripts can, since it runs in the shop's origin",
+        "Read the page but not change it, unless the tag has a crossorigin attribute",
+        "Nothing outside the sandbox that browsers put around third-party scripts"
+      ],
+      "correct": [1],
+      "explanation": "A script's origin is the **page's** origin, not the server it was downloaded from. The widget can read and change the whole DOM, including card fields, read non-`HttpOnly` cookies and storage, and send data wherever the CSP allows. OWASP compares this to XSS: the vendor, or anyone who compromises the vendor, gets the same privileges as your own code. Limit what you include, pin versions with SRI, and put untrusted widgets in a sandboxed iframe.",
+      "difficulty": "easy",
+      "tags": ["supply-chain"],
+      "references": [
+        {
+          "title": "Third Party Javascript Management Cheat Sheet: Risk 2",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Third_Party_Javascript_Management_Cheat_Sheet.html#risk-2-execution-of-arbitrary-code-on-client-systems"
+        },
+        {
+          "title": "Same-origin policy: Cross-origin network access",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Same-origin_policy#cross-origin_network_access"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In current browsers, which of these give the page opened at `https://other.example` a non-null `window.opener`? Select all that apply.",
+      "code": {
+        "lang": "html",
+        "source": "<a href=\"https://other.example\" target=\"_blank\">Link 1</a>\n<a href=\"https://other.example\" target=\"_blank\" rel=\"opener\">Link 2</a>\n<a href=\"https://other.example\" target=\"_blank\" rel=\"noreferrer\">Link 3</a>\n<button onclick=\"window.open('https://other.example')\">Button 1</button>\n<button onclick=\"window.open('https://other.example', '_blank', 'noopener')\">\n  Button 2\n</button>"
+      },
+      "options": [
+        "The link with target=\"_blank\" and no rel attribute",
+        "The link with target=\"_blank\" and rel=\"opener\"",
+        "The link with target=\"_blank\" and rel=\"noreferrer\"",
+        "The button that calls window.open with only the URL",
+        "The button that calls window.open with the \"noopener\" feature"
+      ],
+      "correct": [1, 3],
+      "explanation": "Links with `target=\"_blank\"` now **imply `noopener`**, so the new page's `window.opener` is `null` unless you opt back in with `rel=\"opener\"`; `noreferrer` implies `noopener` too. `window.open()` keeps the old behavior: without the `\"noopener\"` (or `\"noreferrer\"`) feature, the opened page gets a reference to your window and can redirect it with `window.opener.location`, the **reverse tabnabbing** trick. Pass `\"noopener,noreferrer\"` whenever you open untrusted URLs from script.",
+      "difficulty": "hard",
+      "tags": ["supply-chain", "origin"],
+      "references": [
+        {
+          "title": "rel=\"noopener\" HTML attribute value",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel/noopener"
+        },
+        {
+          "title": "Window: open() method (noopener)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/open#noopener"
+        },
+        {
+          "title": "HTML5 Security Cheat Sheet: Tabnabbing",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html#tabnabbing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A teammate added a dependency to `package.json` but didn't commit the updated `package-lock.json`. What does this CI step do?",
+      "code": {
+        "lang": "bash",
+        "source": "npm ci"
+      },
+      "options": [
+        "Installs from package.json and rewrites the lockfile to match it",
+        "Installs from the lockfile and ignores the new entry in package.json",
+        "Stops with an error, because package.json and the lockfile disagree",
+        "Installs the newest allowed version of each dependency, then warns"
+      ],
+      "correct": [2],
+      "explanation": "**`npm ci`** installs exactly what the lockfile records and refuses to run when `package.json` and `package-lock.json` are out of sync, instead of resolving new versions. `npm install` would quietly resolve the difference and update the lockfile, which is how unreviewed versions slip into builds. OWASP recommends `npm ci` (or `yarn install --frozen-lockfile`) in CI so every build installs the dependency tree you reviewed.",
+      "difficulty": "easy",
+      "tags": ["supply-chain"],
+      "references": [
+        {
+          "title": "NPM Security Cheat Sheet: Enforce the lockfile",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/NPM_Security_Cheat_Sheet.html#2-enforce-the-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does OWASP suggest installing npm packages with `--ignore-scripts`, or setting `ignore-scripts=true` in `.npmrc`?",
+      "options": [
+        "A package's install scripts can run any command on the installing machine",
+        "Lifecycle scripts slow installs down, which breaks caching in CI pipelines",
+        "It keeps packages from running code at runtime inside the browser bundle",
+        "It stops dependencies from rewriting the project's package-lock.json file"
+      ],
+      "correct": [0],
+      "explanation": "Packages can declare **lifecycle scripts** such as `preinstall` and `postinstall`, and npm runs them during `npm install`, for transitive dependencies too. A malicious or hijacked package can use them to steal tokens and secrets from developer machines and CI before any of its code is imported. Turning scripts off closes that path; the few packages that really need a build step can be allowed one by one. It does nothing about the code you ship to the browser.",
+      "difficulty": "easy",
+      "tags": ["supply-chain"],
+      "references": [
+        {
+          "title": "NPM Security Cheat Sheet: Minimize attack surfaces by ignoring run-scripts",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/NPM_Security_Cheat_Sheet.html#3-minimize-attack-surfaces-by-ignoring-run-scripts"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An SPA keeps its access token in `localStorage`, and an attacker finds an XSS hole. What can they do that they couldn't if the session were an `HttpOnly` cookie instead?",
+      "options": [
+        "Nothing more, since script can read HttpOnly cookies as easily as localStorage",
+        "Copy the token and keep using it from their own machine after the tab closes",
+        "Only use the token while the tab is open, since localStorage clears on close",
+        "Nothing more, since localStorage is encrypted with a key scripts can't read"
+      ],
+      "correct": [1],
+      "explanation": "Any script in the origin can read **`localStorage`**, so XSS can send the token to the attacker, who replays it from anywhere until it expires. An **`HttpOnly`** cookie can't be read by script; XSS can still make requests that carry it while the victim's page is open, but can't take it away. `localStorage` survives closing the browser (`sessionStorage` is the one cleared with the tab) and isn't encrypted. OWASP advises against keeping tokens in Web Storage.",
+      "difficulty": "easy",
+      "tags": ["auth-ui", "cookies"],
+      "references": [
+        {
+          "title": "Session Management Cheat Sheet: The localStorage API",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#the-localstorage-api"
+        },
+        {
+          "title": "Set-Cookie header: HttpOnly",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#httponly"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A logout endpoint sends this response over HTTPS. What does the browser do?",
+      "code": {
+        "lang": "bash",
+        "source": "HTTP/1.1 200 OK\nClear-Site-Data: \"cookies\", \"storage\"\nContent-Type: text/html"
+      },
+      "options": [
+        "Asks the server to delete the user's session and stored data from its database",
+        "Deletes cookies that aren't HttpOnly, leaving HttpOnly ones to the server",
+        "Deletes the site's cookies and storage, such as localStorage and IndexedDB",
+        "Clears cookies and storage, but only in the tab that received the response"
+      ],
+      "correct": [2],
+      "explanation": "**`Clear-Site-Data`** is a response header that tells the browser to wipe data for the response's origin: `\"cookies\"` removes its cookies (`HttpOnly` ones included, plus those of its subdomains) and `\"storage\"` clears localStorage, sessionStorage, IndexedDB and service worker registrations, in every tab. MDN suggests it for logout. It only cleans up the browser: the server must still invalidate the session itself. It works only in secure contexts.",
+      "difficulty": "medium",
+      "tags": ["auth-ui"],
+      "references": [
+        {
+          "title": "Clear-Site-Data header",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Clear-Site-Data"
+        },
+        {
+          "title": "Session Management Cheat Sheet: Web Content Caching and Clear-Site-Data",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#web-content-caching-and-clear-site-data"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A user signs out in one tab, but two other tabs of the same app still show their data. Which browser API lets the signing-out tab tell the others to clear their state?",
+      "options": [
+        "sessionStorage, whose changes are shared by every tab of the origin",
+        "window.opener, which links every tab that was opened from the app",
+        "The History API, whose popstate event fires in every open tab of the origin",
+        "BroadcastChannel, which sends messages to same-origin tabs on a channel"
+      ],
+      "correct": [3],
+      "explanation": "A **`BroadcastChannel`** with a shared name lets same-origin windows, tabs, iframes and workers message each other without holding references, so the signing-out tab can post `\"logout\"` and the others clear their state and go to the sign-in page. It's been Baseline since 2022. `sessionStorage` belongs to a single tab, `opener` exists only for windows one page opened, and `popstate` fires only in the tab whose history changed.",
+      "difficulty": "easy",
+      "tags": ["auth-ui"],
+      "references": [
+        {
+          "title": "Broadcast Channel API",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Broadcast_Channel_API"
+        }
+      ]
+    }
+  ]
+}

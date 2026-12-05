@@ -1,0 +1,842 @@
+{
+  "version": 1,
+  "category": "testing",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "This test follows the arrange, act, assert pattern. Which part is the **act** step?",
+      "code": {
+        "lang": "ts",
+        "source": "test(\"applies a 10% discount code\", () => {\n  const cart = new Cart();\n  cart.add({ sku: \"mug\", price: 20 });\n\n  cart.applyCode(\"SAVE10\");\n\n  expect(cart.total()).toBe(18);\n});"
+      },
+      "options": [
+        "new Cart() and cart.add(), which put the cart into a known starting state",
+        "cart.applyCode(\"SAVE10\"), the one call whose effect the test checks",
+        "expect(cart.total()).toBe(18), because calling total() runs the discount math",
+        "The test title, because it names the action that the whole test performs"
+      ],
+      "correct": [1],
+      "explanation": "The **arrange, act, assert** pattern splits a test into three steps: arrange builds the objects and state the test needs (a cart holding a mug), act performs the one behavior under test (applying the code), and assert checks the outcome. Calling `total()` inside `expect` only reads the result of the action, so it belongs to the assert step. Keeping a single act per test means a failure points at one behavior.",
+      "difficulty": "easy",
+      "tags": ["unit"],
+      "references": [
+        {
+          "title": "Defining test cases and priorities",
+          "url": "https://web.dev/articles/ta-test-cases"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This Vitest test fails, and the failure message says the two objects look the same. Why?",
+      "code": {
+        "lang": "ts",
+        "source": "function createUser(name: string) {\n  return { name, role: \"member\" };\n}\n\ntest(\"creates a member\", () => {\n  expect(createUser(\"Ada\")).toBe({ name: \"Ada\", role: \"member\" });\n});"
+      },
+      "options": [
+        "toBe compares with Object.is, and these are two separate objects",
+        "toBe compares objects key by key and also requires the same key order",
+        "toBe only accepts primitives, so it throws as soon as it gets an object",
+        "toBe checks the prototype, and the returned object has a different one"
+      ],
+      "correct": [0],
+      "explanation": "`toBe` is `Object.is`: primitives are compared by value, but objects only match if they are **the same reference**. `createUser` builds a new object, and the literal in the assertion is another one, so they are never identical, even with the same keys in the same order. To compare structure, use `toEqual` or `toStrictEqual`; Vitest's failure message itself suggests `toStrictEqual`. Both sides are plain objects, so the prototype isn't the problem.",
+      "difficulty": "easy",
+      "tags": ["unit"],
+      "references": [
+        {
+          "title": "expect: toBe",
+          "url": "https://vitest.dev/api/expect.html#tobe"
+        },
+        {
+          "title": "expect: toEqual",
+          "url": "https://vitest.dev/api/expect.html#toequal"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In Vitest 5, which of these assertions pass? Select all that apply.",
+      "code": {
+        "lang": "ts",
+        "source": "class Money {\n  constructor(public amount: number) {}\n}\n\nconst draft = { id: 1, note: undefined };\nconst price = new Money(5);"
+      },
+      "options": [
+        "expect(draft).toEqual({ id: 1 })",
+        "expect(draft).toStrictEqual({ id: 1 })",
+        "expect(price).toEqual({ amount: 5 })",
+        "expect(price).toStrictEqual({ amount: 5 })",
+        "expect([, 1]).toEqual([undefined, 1])"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "`toEqual` compares structure recursively and is forgiving in three ways: it ignores properties whose value is `undefined`, treats an array hole like `undefined`, and doesn't care which class built the object. **`toStrictEqual`** checks all three, so it fails on the `note: undefined` key and on a `Money` instance compared with a plain object (and would fail the sparse-array case too). Reach for `toStrictEqual` when the exact shape matters, for example when an API must not send an `undefined` key.",
+      "difficulty": "hard",
+      "tags": ["unit", "tools"],
+      "references": [
+        {
+          "title": "expect: toStrictEqual",
+          "url": "https://vitest.dev/api/expect.html#tostrictequal"
+        },
+        {
+          "title": "expect: toEqual",
+          "url": "https://vitest.dev/api/expect.html#toequal"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Vitest 5, `fetchUser` returns a promise that resolves to `{ id: 1, name: \"Ada\" }`. What happens when this test runs?",
+      "code": {
+        "lang": "ts",
+        "source": "test(\"loads the user\", () => {\n  expect(fetchUser(1)).resolves.toEqual({ id: 1, name: \"Ada\" });\n});"
+      },
+      "options": [
+        "It passes before the promise settles, because the test function returns nothing",
+        "It passes, because Vitest awaits every resolves assertion at the end of the test",
+        "It fails with an error saying the asynchronous assertion was not awaited",
+        "It times out after 5 seconds, because the test never returns the promise"
+      ],
+      "correct": [2],
+      "explanation": "`resolves` makes the matcher return a promise, so the assertion must be awaited (`await expect(...).resolves.toEqual(...)` in an `async` test). **In Vitest 5 an unawaited asynchronous assertion fails the test**, even when the value would match, and the error points at that line. Vitest 4 auto-awaited it at the end of the test and only printed a warning, which is the behavior the second option describes. Jest doesn't check at all: the test can finish before the assertion settles, as the first option says, so a mismatch may go unreported.",
+      "difficulty": "medium",
+      "tags": ["unit", "tools"],
+      "references": [
+        {
+          "title": "Migration Guide: Unawaited Asynchronous Assertions Fail the Test",
+          "url": "https://vitest.dev/guide/migration.html#unawaited-asynchronous-assertions-fail-the-test"
+        },
+        {
+          "title": "expect: resolves",
+          "url": "https://vitest.dev/api/expect.html#resolves"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in Vitest, `vi.spyOn(cart, \"total\")` still runs the real `total` method when the code calls it, unless you give the spy a mock implementation.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. A **spy** wraps the existing method: it records every call, its arguments and its result, and by default it calls through to the original, so behavior doesn't change. You replace the behavior only when you ask for it, with `mockReturnValue` or `mockImplementation`, and `mockRestore()` puts the original method back. A bare `vi.fn()` is different: with no implementation it returns `undefined`.",
+      "difficulty": "easy",
+      "tags": ["unit", "tools"],
+      "references": [
+        {
+          "title": "Mocking Functions",
+          "url": "https://vitest.dev/guide/mocking/functions.html"
+        },
+        {
+          "title": "Vi: vi.spyOn",
+          "url": "https://vitest.dev/api/vi.html#vi-spyon"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`isWeekend` is hard to unit test because its result depends on the day the test runs. Which change makes it a pure function?",
+      "code": {
+        "lang": "ts",
+        "source": "export function isWeekend(): boolean {\n  const day = new Date().getDay();\n  return day === 0 || day === 6;\n}"
+      },
+      "options": [
+        "Store new Date() in a module-level constant when the file is first loaded",
+        "Read Date.now() instead of new Date(), because it returns a plain number",
+        "Make the function async, so a test can await the current date before asserting",
+        "Take the date as a parameter, isWeekend(date: Date), and call date.getDay()"
+      ],
+      "correct": [3],
+      "explanation": "A **pure function** returns a result that depends only on its arguments and has no side effects. Reading the clock is a hidden input, so the same call gives different answers on different days. Passing the date in makes the input explicit, and a test can simply call `isWeekend(new Date(2026, 11, 5))`. A module-level constant still depends on when the file loaded, and `Date.now()` reads the same clock. (Fake timers with `vi.setSystemTime` can pin the clock, but that controls the hidden input instead of removing it.)",
+      "difficulty": "medium",
+      "tags": ["unit"],
+      "references": [
+        {
+          "title": "Types of automated testing",
+          "url": "https://web.dev/learn/testing/get-started/test-types"
+        },
+        {
+          "title": "Mocking Dates",
+          "url": "https://vitest.dev/guide/mocking/dates.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Vitest 5, this test fails with `Error: Invalid port` instead of passing. What is the fix?",
+      "code": {
+        "lang": "ts",
+        "source": "function parsePort(value: string): number {\n  const port = Number(value);\n  if (!Number.isInteger(port)) throw new Error(\"Invalid port\");\n  return port;\n}\n\ntest(\"rejects text\", () => {\n  expect(parsePort(\"http\")).toThrow(\"Invalid port\");\n});"
+      },
+      "options": [
+        "Use toThrowError, because toThrow matches error classes but not messages",
+        "Wrap the call in a function: expect(() => parsePort(\"http\")).toThrow(...)",
+        "Make the test async and assert with await expect(...).rejects.toThrow()",
+        "Pass /Invalid port/ instead, because a plain string must match the whole message"
+      ],
+      "correct": [1],
+      "explanation": "JavaScript evaluates `parsePort(\"http\")` **before** `expect` is called, so the error is thrown while building the argument and escapes the test. `toThrow` needs a function it can call inside its own try/catch, hence `expect(() => parsePort(\"http\")).toThrow(\"Invalid port\")`. A string argument already matches as a substring of the message, in Vitest 5 `toThrowError` is only a deprecated alias (Jest 30 removed it), and `rejects` is for promises, while `parsePort` is synchronous.",
+      "difficulty": "medium",
+      "tags": ["unit"],
+      "references": [
+        {
+          "title": "expect: toThrow",
+          "url": "https://vitest.dev/api/expect.html#tothrow"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "According to Testing Library's guide to query priority, which query should be your first choice for finding almost any element?",
+      "options": [
+        "getByTestId, because test IDs stay stable when the visible copy changes",
+        "getByText, because visible text is the first thing a user reads",
+        "getByLabelText, because every element can be reached through a label",
+        "getByRole, usually with the name option to match the accessible name"
+      ],
+      "correct": [3],
+      "explanation": "`getByRole` queries anything exposed in the **accessibility tree** and filters by accessible name, which is how both mouse users and assistive technology find controls, so the docs call it the top preference for just about everything. If an element can't be found by role, the UI may be inaccessible. `getByLabelText` is the go-to for form fields and `getByText` for non-interactive content, while test IDs come last because users can't see them.",
+      "difficulty": "easy",
+      "tags": ["components"],
+      "references": [
+        {
+          "title": "About Queries: Priority",
+          "url": "https://testing-library.com/docs/queries/about#priority"
+        },
+        {
+          "title": "Guiding Principles",
+          "url": "https://testing-library.com/docs/guiding-principles"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which Testing Library query finds this input?",
+      "code": {
+        "lang": "tsx",
+        "source": "render(\n  <label>\n    Email\n    <input type=\"email\" />\n  </label>,\n);"
+      },
+      "options": [
+        "screen.getByRole(\"textbox\", { name: /email/i })",
+        "screen.getByRole(\"email\", { name: \"Email\" })",
+        "screen.getByRole(\"input\", { name: \"Email\" })",
+        "screen.getByPlaceholderText(\"Your email address\")"
+      ],
+      "correct": [0],
+      "explanation": "Role queries match the element's **ARIA role**, not its tag name or `type` attribute. An `<input type=\"email\">` without a `list` attribute has the implicit role `textbox`, like a text input, and the wrapping `<label>` gives it the accessible name \"Email\". The `name` option accepts a string or a regular expression. There is no `input` or `email` role, and the input has no `placeholder`, so the placeholder query finds nothing.",
+      "difficulty": "easy",
+      "tags": ["components"],
+      "references": [
+        {
+          "title": "ByRole",
+          "url": "https://testing-library.com/docs/queries/byrole"
+        },
+        {
+          "title": "<input type=\"email\">",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/email"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in Testing Library, `queryByRole` returns `null` when nothing matches, and returns the first element when several elements match.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. `queryBy` differs from `getBy` only when there are **zero** matches: it returns `null` instead of throwing, which is why it's used to assert that something is absent. With **more than one** match, `queryBy` throws just like `getBy`. When several matches are expected, use `queryAllBy` or `getAllBy`, or narrow the search with `within`.",
+      "difficulty": "medium",
+      "tags": ["components"],
+      "references": [
+        {
+          "title": "About Queries: Types of Queries",
+          "url": "https://testing-library.com/docs/queries/about#types-of-queries"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Counter` renders \"Count: 0\" and an Add button that increments it. Why does this test fail?",
+      "code": {
+        "lang": "tsx",
+        "source": "test(\"increments\", async () => {\n  const user = userEvent.setup();\n  render(<Counter />);\n\n  user.click(screen.getByRole(\"button\", { name: \"Add\" }));\n\n  expect(screen.getByText(\"Count: 1\")).toBeInTheDocument();\n});"
+      },
+      "options": [
+        "user.click returns a promise, and without await the assertion runs first",
+        "userEvent.setup() has to run after render, or the session never reaches the component",
+        "getByText runs before React re-renders, so findByText is needed even with an await",
+        "user.click only fires pointer events, so React's onClick handler never runs in jsdom"
+      ],
+      "correct": [0],
+      "explanation": "In user-event 14 every interaction API is **asynchronous**: `user.click` returns a promise, and the events are dispatched as it runs. Without `await`, the assertion runs while the count still reads 0. With `await user.click(...)`, the click completes and React Testing Library has flushed the update, so `getByText(\"Count: 1\")` passes without `findByText`. The docs recommend calling `userEvent.setup()` before rendering, not after.",
+      "difficulty": "medium",
+      "tags": ["components"],
+      "references": [
+        {
+          "title": "Introduction | Testing Library",
+          "url": "https://testing-library.com/docs/user-event/intro"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Report` shows \"Summary ready\" about 1.5 seconds after it mounts. With Testing Library's default settings, what happens in this test?",
+      "code": {
+        "lang": "tsx",
+        "source": "test(\"shows the summary\", async () => {\n  render(<Report />);\n  expect(await screen.findByText(\"Summary ready\")).toBeInTheDocument();\n});"
+      },
+      "options": [
+        "findByText gives up and rejects after about 1 second, so the test fails",
+        "findByText resolves to null after 1 second, so toBeInTheDocument fails",
+        "findByText checks the DOM once, like getByText, then rejects right away",
+        "findByText keeps retrying until the test's own 5 second timeout, so it passes"
+      ],
+      "correct": [0],
+      "explanation": "A `findBy` query is a **`getBy` query wrapped in `waitFor`**: it retries until the element appears or its timeout runs out, and the default timeout is 1000 ms. At 1.5 s the text is too late, so the promise rejects with the usual \"Unable to find\" error; it never resolves to `null`. Pass a longer timeout as the third argument, `findByText(\"Summary ready\", {}, { timeout: 2000 })`.",
+      "difficulty": "medium",
+      "tags": ["components"],
+      "references": [
+        {
+          "title": "About Queries: Types of Queries",
+          "url": "https://testing-library.com/docs/queries/about#types-of-queries"
+        },
+        {
+          "title": "Async Methods",
+          "url": "https://testing-library.com/docs/dom-testing-library/api-async"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This test passes, but React logs \"An update to Profile inside a test was not wrapped in act(...)\". `fetchName` is `vi.fn(() => Promise.resolve(\"Ada\"))`. Which change fixes it and keeps the test meaningful?",
+      "code": {
+        "lang": "tsx",
+        "source": "function Profile({ load }: { load: () => Promise<string> }) {\n  const [name, setName] = useState<string | null>(null);\n  useEffect(() => {\n    load().then(setName);\n  }, [load]);\n  return <p>{name ? `Hello ${name}` : \"Loading\"}</p>;\n}\n\ntest(\"shows a loading state\", () => {\n  render(<Profile load={fetchName} />);\n  expect(screen.getByText(\"Loading\")).toBeInTheDocument();\n});"
+      },
+      "options": [
+        "Wrap the render call in act(() => { ... }) so that the effect's update is covered",
+        "Silence console.error in a beforeEach, since the warning doesn't change the result",
+        "Make the test function async, so that Vitest waits for pending promises to settle",
+        "Finish with expect(await screen.findByText(\"Hello Ada\")).toBeInTheDocument()"
+      ],
+      "correct": [3],
+      "explanation": "The promise resolves **after** `render` has returned, so `setName` updates the component outside any `act` scope, and the test never looks at what the user sees next. Awaiting a `findBy` query (or `waitFor`) waits for that update and asserts on it, which is the fix Testing Library's FAQ prefers. A synchronous `act` around `render` only covers work done during the call, and the `.then` runs later. Making the test `async` changes nothing on its own, and silencing the log hides a real gap.",
+      "difficulty": "hard",
+      "tags": ["components"],
+      "references": [
+        {
+          "title": "FAQ | Testing Library",
+          "url": "https://testing-library.com/docs/react-testing-library/faq"
+        },
+        {
+          "title": "Async Methods",
+          "url": "https://testing-library.com/docs/dom-testing-library/api-async"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In this test, `fireEvent.change` gives the disabled input the value \"Ada\" and calls `onChange`. What would `await user.type(input, \"Ada\")` from user-event 14 do instead?",
+      "code": {
+        "lang": "tsx",
+        "source": "test(\"a disabled field can't be edited\", () => {\n  const onChange = vi.fn();\n  render(<input aria-label=\"Name\" disabled onChange={onChange} />);\n  const input = screen.getByRole(\"textbox\", { name: \"Name\" });\n\n  fireEvent.change(input, { target: { value: \"Ada\" } });\n\n  expect(onChange).not.toHaveBeenCalled(); // fails\n});"
+      },
+      "options": [
+        "The same thing, because user.type ends up calling fireEvent.change for the text",
+        "Nothing: the value stays empty and onChange isn't called, as with a real user",
+        "Throw an error, because user.type can only type into an element that has focus",
+        "Set the value to \"Ada\" but skip onChange, because disabled inputs drop events"
+      ],
+      "correct": [1],
+      "explanation": "`fireEvent` dispatches one DOM event on any element, with no checks: here it sets the value directly and React runs `onChange`, a state no user could reach. **user-event simulates the whole interaction** and adds interactability checks, so, like a browser, it won't type into a disabled field: the value stays empty and no handler runs. user-event focuses the element itself as part of typing, so focus isn't a precondition. This is why Testing Library recommends user-event for interactions.",
+      "difficulty": "hard",
+      "tags": ["components"],
+      "references": [
+        {
+          "title": "Introduction | Testing Library",
+          "url": "https://testing-library.com/docs/user-event/intro"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Following Playwright's best practices, which locator should a test use to click the Submit button?",
+      "options": [
+        "page.locator(\"#checkout > div.form > button.btn-primary\")",
+        "page.locator(\"//form/div[3]/button\")",
+        "page.getByRole(\"button\", { name: \"Submit\" })",
+        "page.locator(\"button.btn-primary\").nth(0)"
+      ],
+      "correct": [2],
+      "explanation": "Playwright recommends **user-facing locators** such as `getByRole` with the accessible name, because they describe the page the way users and assistive technology perceive it and keep working when the markup or CSS is refactored. Long CSS chains and XPath tie the test to the DOM structure, and `nth(0)` depends on element order, so all three break on changes users never notice.",
+      "difficulty": "easy",
+      "tags": ["e2e"],
+      "references": [
+        {
+          "title": "Best Practices | Playwright",
+          "url": "https://playwright.dev/docs/best-practices"
+        },
+        {
+          "title": "Locators | Playwright",
+          "url": "https://playwright.dev/docs/locators"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Before `locator.click()` acts, Playwright auto-waits for actionability checks. Which of these does it wait for? Select all that apply.",
+      "options": [
+        "The element is visible, meaning it has a non-empty bounding box",
+        "The element is enabled, such as a button without the disabled attribute",
+        "No other element, like an overlay, would catch the click at that point",
+        "The page has had no network requests in flight for at least 500 milliseconds",
+        "The element's opacity is above 0, so that a sighted user could actually see it"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "For a click, Playwright waits until the locator resolves to one element that is **visible, stable, receives events** (no overlay would intercept the click) **and is enabled**, and isn't inert; if that doesn't happen within the timeout, the action fails. Network activity isn't part of it. An element with `opacity: 0` still counts as visible, since visibility only requires a non-empty box and no `visibility: hidden`.",
+      "difficulty": "medium",
+      "tags": ["e2e"],
+      "references": [
+        {
+          "title": "Auto-waiting | Playwright",
+          "url": "https://playwright.dev/docs/actionability"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The \"Saved\" message appears about half a second after the click, and the second line often fails. What should replace it?",
+      "code": {
+        "lang": "ts",
+        "source": "await page.getByRole(\"button\", { name: \"Save\" }).click();\nexpect(await page.getByText(\"Saved\").isVisible()).toBe(true);"
+      },
+      "options": [
+        "await page.waitForTimeout(1000), followed by the same isVisible() check",
+        "await page.getByText(\"Saved\").isVisible({ timeout: 5000 })",
+        "expect(page.getByText(\"Saved\")).toBeTruthy()",
+        "await expect(page.getByText(\"Saved\")).toBeVisible()"
+      ],
+      "correct": [3],
+      "explanation": "`isVisible()` reports the state at that instant, so the generic `expect` checks a boolean once, often before the message exists. A **web-first assertion** like `toBeVisible()` retries until the condition holds or the expect timeout (5 s by default) runs out. `isVisible`'s `timeout` option is deprecated and ignored, a fixed `waitForTimeout` is slow and still flaky, and `toBeTruthy()` on a locator always passes because a locator is just an object.",
+      "difficulty": "easy",
+      "tags": ["e2e"],
+      "references": [
+        {
+          "title": "Best Practices | Playwright",
+          "url": "https://playwright.dev/docs/best-practices"
+        },
+        {
+          "title": "Locator: isVisible",
+          "url": "https://playwright.dev/docs/api/class-locator#locator-is-visible"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Test A signs in through the UI. Test B, next in the same file, opens `/dashboard` expecting to be signed in, but lands on the sign-in page. Why?",
+      "options": [
+        "Tests in one file run in parallel by default, so B started before A had signed in",
+        "Playwright clears cookies only at the end of each file, so B has to reload first",
+        "Each test gets a new browser context, so A's cookies and storage aren't there",
+        "page.goto opens a new tab, and new tabs don't share the session of earlier ones"
+      ],
+      "correct": [2],
+      "explanation": "Playwright Test creates a **fresh browser context**, an incognito-like profile, for every test, so cookies, `localStorage` and `sessionStorage` from test A are gone in test B. That isolation keeps tests independent and debuggable. To start B signed in, sign in in a `beforeEach` hook or reuse a saved storage state from a setup project. By default, tests in a single file run in order in one worker, not in parallel.",
+      "difficulty": "easy",
+      "tags": ["e2e"],
+      "references": [
+        {
+          "title": "Isolation | Playwright",
+          "url": "https://playwright.dev/docs/browser-contexts"
+        },
+        {
+          "title": "Parallelism | Playwright",
+          "url": "https://playwright.dev/docs/test-parallel"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A Playwright suite runs with `retries: 2`. One test fails on its first run and passes on its first retry. Which statements are true? Select all that apply.",
+      "options": [
+        "The report lists that test as flaky rather than as passed",
+        "By default the run still succeeds, unless failOnFlakyTests is enabled",
+        "The retry runs in a new worker process that starts its own browser",
+        "The retry reuses the first attempt's page, so state from the failure carries over",
+        "It is retried a second time anyway and counts as passed only if both retries pass"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "Playwright marks a test that failed first and then passed on a retry as **flaky**, and a flaky test doesn't fail the run unless you set `failOnFlakyTests` (or `--fail-on-flaky-tests`), which is useful on CI. After any failure, Playwright discards the worker process and its browser and starts a new one, so the retry begins from a clean state. Retries stop at the first pass; a flaky result is a signal to fix the test, not a green light.",
+      "difficulty": "medium",
+      "tags": ["e2e"],
+      "references": [
+        {
+          "title": "Retries | Playwright",
+          "url": "https://playwright.dev/docs/test-retries"
+        },
+        {
+          "title": "TestConfig: failOnFlakyTests",
+          "url": "https://playwright.dev/docs/api/class-testconfig#test-config-fail-on-flaky-tests"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: because `buy` was created before the size change re-rendered the button, `buy.click()` fails with a stale-element error, so the locator has to be created again.",
+      "code": {
+        "lang": "ts",
+        "source": "const buy = page.getByRole(\"button\", { name: \"Buy\" });\n\n// Choosing a size re-renders the Buy button\nawait page.getByRole(\"radio\", { name: \"Large\" }).check();\n\nawait buy.click();"
+      },
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. A **locator** is a lazy description of how to find an element, not a reference to a DOM node. Every time it's used for an action, Playwright looks up the up-to-date element, so after a re-render `buy.click()` finds and clicks the new button. That's why locators can be defined once, for example in a page object, and reused across navigations and re-renders.",
+      "difficulty": "medium",
+      "tags": ["e2e"],
+      "references": [
+        {
+          "title": "Locators | Playwright",
+          "url": "https://playwright.dev/docs/locators"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does the classic test pyramid put many unit tests at its base and only a few end-to-end tests at its top?",
+      "options": [
+        "Unit tests are fast and cheap to maintain; E2E tests are slower and costlier",
+        "Unit tests give more confidence than E2E tests, because they check every line",
+        "E2E tests can't run in CI, so they're kept for manual checks before a release",
+        "The pyramid shows the order in which to write tests, starting with unit tests"
+      ],
+      "correct": [0],
+      "explanation": "The **test pyramid** ranks layers by cost: unit tests are quick to run and simple to maintain, so you can afford many, while E2E tests need the full stack and a simulated user, so they're slower and more expensive and are kept for critical journeys. E2E tests actually give the **most** confidence, because they're closest to how users use the app; the pyramid trades some of that confidence for speed and cost. It says how many tests to have at each level, not in which order to write them.",
+      "difficulty": "easy",
+      "tags": ["strategy"],
+      "references": [
+        {
+          "title": "Pyramid or crab? Find a testing strategy that fits",
+          "url": "https://web.dev/articles/ta-strategies"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Compared with the classic test pyramid, what does the testing trophy add and emphasize?",
+      "options": [
+        "It adds manual testing at the bottom and puts the most weight on E2E tests",
+        "It adds static analysis at the base and weights integration tests most",
+        "It drops unit tests and runs every check as an E2E test in a real browser",
+        "It adds performance tests on top and puts the most weight on unit tests"
+      ],
+      "correct": [1],
+      "explanation": "The **testing trophy** (from Kent C. Dodds, building on \"Write tests. Not too many. Mostly integration.\") adds **static analysis**, such as linting and type checking, as its base, and makes integration tests the largest layer because they balance cost and confidence best. Unit and E2E tests remain, just with less emphasis than in the pyramid. Heavy E2E or manual testing describes the ice cone or the crab instead.",
+      "difficulty": "easy",
+      "tags": ["strategy"],
+      "references": [
+        {
+          "title": "Pyramid or crab? Find a testing strategy that fits",
+          "url": "https://web.dev/articles/ta-strategies"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The coverage report for `shippingCost` shows 100% line coverage but less than 100% branch coverage. What does the gap mean?",
+      "code": {
+        "lang": "js",
+        "source": "export function shippingCost(total, isMember) {\n  const base = total > 50 ? 0 : 5;\n  return isMember ? 0 : base;\n}\n\ntest(\"members ship free\", () => {\n  expect(shippingCost(20, true)).toBe(0);\n});"
+      },
+      "options": [
+        "Branch coverage counts every ternary twice, so it can't reach 100% here",
+        "The test has one assertion, and branch coverage needs one assertion per branch",
+        "Line coverage ignores return statements, so 100% only reflects the first line",
+        "Both lines ran, but some condition outcomes, such as a non-member, never ran"
+      ],
+      "correct": [3],
+      "explanation": "**Line coverage** counts the lines that executed, and both lines did. **Branch coverage** counts the outcomes of each decision: here `total > 50` was never true and `isMember` was never false, so a bug in the non-member price would go unnoticed. Neither metric looks at assertions; they only measure which code ran, so branch coverage is a better guide to which paths still need a test.",
+      "difficulty": "medium",
+      "tags": ["strategy"],
+      "references": [
+        {
+          "title": "Four common types of code coverage",
+          "url": "https://web.dev/articles/ta-code-coverage"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A component fetches `/api/products` and renders the list. For a Vitest component test, which approach exercises the most of your own code while staying fast and deterministic?",
+      "options": [
+        "Intercept the HTTP request with Mock Service Worker and return a fixed response",
+        "Mock the component's useProducts hook with vi.mock so it returns the list directly",
+        "Call the staging API, so the test sees the same kind of data as production",
+        "Pass the list as a prop in tests and skip the fetching code when testing"
+      ],
+      "correct": [0],
+      "explanation": "Mocking at the **network boundary** keeps your fetch call, response parsing, hook and component all under test, while the response stays fixed and nothing leaves the machine. Vitest's docs recommend Mock Service Worker for this, because it intercepts requests without any change to application code. Mocking your own hook skips everything below it, and a real staging API makes the test slow and dependent on data and uptime you don't control.",
+      "difficulty": "medium",
+      "tags": ["strategy", "tools"],
+      "references": [
+        {
+          "title": "Mocking Requests",
+          "url": "https://vitest.dev/guide/mocking/requests.html"
+        },
+        {
+          "title": "To test or not to test, a technical perspective",
+          "url": "https://web.dev/articles/ta-what-to-test"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: when fixing a reported bug test-first, you write a test that reproduces the bug and see it fail before you change the code.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. Writing the test first, as in **test-driven development**, proves that the test can actually detect the bug: if it passed before the fix, it would be checking the wrong thing. Once the fix makes it pass, it stays in the suite as a **regression test** that stops the same bug from coming back.",
+      "difficulty": "easy",
+      "tags": ["strategy"],
+      "references": [
+        {
+          "title": "Types of automated testing",
+          "url": "https://web.dev/learn/testing/get-started/test-types"
+        },
+        {
+          "title": "Tools of the trade",
+          "url": "https://web.dev/learn/testing/assertions/tools"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Your Playwright checkout test fails whenever the payment provider's sandbox is down. Following Playwright's best practices, what should you do?",
+      "options": [
+        "Set retries to 5 so that the test passes once the sandbox is back online",
+        "Stub the provider's API calls with page.route and a fixed response",
+        "Delete the test, since E2E tests should never touch a payment flow",
+        "Raise the test timeout to several minutes to ride out short outages"
+      ],
+      "correct": [1],
+      "explanation": "Playwright's advice is to **test only what you control**: a third-party service can be slow, change, or go down, and then your test fails for reasons unrelated to your code. Stub just that dependency with `page.route` and `route.fulfill`, and keep the rest of the flow real. Retries and longer timeouts only hide the outage and slow the suite, and the checkout itself is exactly the kind of critical journey worth an E2E test.",
+      "difficulty": "medium",
+      "tags": ["strategy", "e2e"],
+      "references": [
+        {
+          "title": "Best Practices | Playwright",
+          "url": "https://playwright.dev/docs/best-practices"
+        },
+        {
+          "title": "To test or not to test, a technical perspective",
+          "url": "https://web.dev/articles/ta-what-to-test"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Unit tests for `ProfileCard` mock `api.getUser()` to resolve to `{ name: \"Ada\" }`. The real API now returns `{ fullName: \"Ada\" }`. The app shows a blank name, yet every unit test passes. What does this illustrate?",
+      "options": [
+        "Unit tests should never replace a dependency, so the mock was the mistake from the start",
+        "Branch coverage was too low, and raising it would have flagged the renamed field",
+        "A mock encodes assumptions about a dependency, so a test against the real one is needed",
+        "A snapshot test of ProfileCard would have caught it, since the rendered name changed"
+      ],
+      "correct": [2],
+      "explanation": "A mock returns what you **assumed** the dependency returns, so when the real contract changes, the mocked tests keep passing. Catching that takes a test that talks to the real thing, or to a shared contract: an integration or E2E test. Mocking is still right for isolating units; it just lowers confidence about the seams. A snapshot or more coverage wouldn't help, because the mock still returns `{ name: \"Ada\" }`, so the rendered output in the test never changed.",
+      "difficulty": "hard",
+      "tags": ["strategy"],
+      "references": [
+        {
+          "title": "To test or not to test, a technical perspective",
+          "url": "https://web.dev/articles/ta-what-to-test"
+        },
+        {
+          "title": "Pyramid or crab? Find a testing strategy that fits",
+          "url": "https://web.dev/articles/ta-strategies"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`debounce` restarts a 300 ms `setTimeout` on every call. With Vitest's fake timers, how many times has `save` been called after the last line, and why?",
+      "code": {
+        "lang": "ts",
+        "source": "vi.useFakeTimers();\nconst save = vi.fn();\nconst onInput = debounce(save, 300);\n\nonInput();\nvi.advanceTimersByTime(200);\nonInput();\nvi.advanceTimersByTime(200);"
+      },
+      "options": [
+        "Once, because 400 ms have passed since onInput was first called",
+        "Twice, once for each call to onInput",
+        "Zero times, because the second call restarted the timer 200 ms ago",
+        "Zero times, because fake timers only fire once vi.runAllTimers() is called"
+      ],
+      "correct": [2],
+      "explanation": "`vi.advanceTimersByTime(ms)` moves the fake clock forward and runs every timer that comes due on the way. The first call schedules `save` for 300 ms, but the second call, at 200 ms, clears it and schedules a new one for 500 ms; the clock stops at 400 ms, so nothing has fired yet. One more `vi.advanceTimersByTime(100)` calls `save` once. `runAllTimers` is just another way to flush timers; advancing the clock runs due timers too.",
+      "difficulty": "medium",
+      "tags": ["tools"],
+      "references": [
+        {
+          "title": "Vi: vi.advanceTimersByTime",
+          "url": "https://vitest.dev/api/vi.html#vi-advancetimersbytime"
+        },
+        {
+          "title": "Timers",
+          "url": "https://vitest.dev/guide/mocking/timers.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This Vitest test fails: `onRetry` was called 0 times. Why?",
+      "code": {
+        "lang": "ts",
+        "source": "async function retryLater(load: () => Promise<void>, onRetry: () => void) {\n  await load();\n  setTimeout(onRetry, 1000);\n}\n\ntest(\"schedules a retry\", () => {\n  vi.useFakeTimers();\n  const onRetry = vi.fn();\n  retryLater(() => Promise.resolve(), onRetry);\n\n  vi.advanceTimersByTime(1000);\n\n  expect(onRetry).toHaveBeenCalledTimes(1);\n});"
+      },
+      "options": [
+        "The timer is only set after await load() resumes, and that hasn't happened yet",
+        "Fake timers don't replace timers that are scheduled from inside async functions",
+        "advanceTimersByTime(1000) stops just short of 1000 ms, so the call needs 1001",
+        "vi.useFakeTimers() has to be called at the top level, before retryLater exists"
+      ],
+      "correct": [0],
+      "explanation": "`await load()` resumes `retryLater` in a **microtask**, and the synchronous `vi.advanceTimersByTime` runs before any microtask gets a chance. So when the clock moves, `setTimeout` hasn't been called yet, and there's nothing to fire. **`await vi.advanceTimersByTimeAsync(1000)`** lets pending promises settle while it advances, so the timer is scheduled and then runs. Fake timers do cover timers set inside async functions, and a timer due at exactly 1000 ms runs when you advance by 1000.",
+      "difficulty": "hard",
+      "tags": ["tools"],
+      "references": [
+        {
+          "title": "Vi: vi.advanceTimersByTimeAsync",
+          "url": "https://vitest.dev/api/vi.html#vi-advancetimersbytimeasync"
+        },
+        {
+          "title": "Timers",
+          "url": "https://vitest.dev/guide/mocking/timers.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `toMatchSnapshot()` in Vitest 5 are true? Select all that apply.",
+      "options": [
+        "On a first local run with no stored snapshot, Vitest writes one and passes",
+        "In CI, where process.env.CI is set, a missing snapshot fails the run instead",
+        "It compares the rendered pixels of the component, like a screenshot test",
+        "toMatchInlineSnapshot stores its value in a __snapshots__ folder beside the test",
+        "vitest -u accepts every failing snapshot's new output, intended or not"
+      ],
+      "correct": [0, 1, 4],
+      "explanation": "A snapshot test records a **serialized value** the first time it runs locally and passes, so whatever the code output at that moment becomes the expected result, bugs included. In CI, Vitest doesn't write snapshots: missing, mismatched or obsolete ones fail the run. `-u` (or `u` in watch mode) accepts every current output, which is why snapshot diffs need reading in code review. Inline snapshots are written into the test file itself, and pixel comparisons are a separate feature (`toMatchScreenshot` in browser mode).",
+      "difficulty": "medium",
+      "tags": ["tools"],
+      "references": [
+        {
+          "title": "Snapshot: CI behavior",
+          "url": "https://vitest.dev/guide/snapshot.html#ci-behavior"
+        },
+        {
+          "title": "Snapshot: Updating Snapshots",
+          "url": "https://vitest.dev/guide/snapshot.html#updating-snapshots"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Vitest 5 with the default config, this assertion fails, although `initAnalytics` does call `track(\"init\")`. Why?",
+      "code": {
+        "lang": "ts",
+        "source": "const track = vi.fn();\n\nbeforeAll(() => {\n  initAnalytics(track); // calls track(\"init\")\n});\n\ntest(\"initializes analytics\", () => {\n  expect(track).toHaveBeenCalledWith(\"init\");\n});"
+      },
+      "options": [
+        "beforeAll runs after the first test has finished, so track hasn't been called yet",
+        "clearMocks is on by default, so mock call history is wiped before each test",
+        "Vitest loads a fresh copy of the module for each test, so track is a different mock",
+        "toHaveBeenCalledWith only counts calls made inside the body of the test itself"
+      ],
+      "correct": [1],
+      "explanation": "**In Vitest 5, `clearMocks` defaults to `true`**: Vitest calls `vi.clearAllMocks()` before every test, which empties each mock's recorded calls but keeps its implementation. A call made in `beforeAll` (or at the top of the module) is therefore gone by the time the test asserts; calls made in `beforeEach` or the test body still count. Set `clearMocks: false` to get the old behavior, which Vitest 4 and Jest use by default.",
+      "difficulty": "medium",
+      "tags": ["tools"],
+      "references": [
+        {
+          "title": "Migration Guide: clearMocks is Enabled by Default",
+          "url": "https://vitest.dev/guide/migration.html#clearmocks-is-enabled-by-default"
+        },
+        {
+          "title": "clearMocks | Config",
+          "url": "https://vitest.dev/config/clearmocks"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Running in Node with Vitest, why does `price.convert(3)` still return 6?",
+      "code": {
+        "lang": "ts",
+        "source": "// price.ts\nexport function getRate() {\n  return 2;\n}\nexport function convert(amount: number) {\n  return amount * getRate();\n}\n\n// price.test.ts\nimport * as price from \"./price\";\n\ntest(\"uses the mocked rate\", () => {\n  vi.spyOn(price, \"getRate\").mockReturnValue(10);\n  expect(price.convert(3)).toBe(30);\n});"
+      },
+      "options": [
+        "vi.spyOn can't patch ES module exports, so the spy was never actually installed",
+        "mockReturnValue only applies after the original getRate has run once",
+        "Spies made inside a test only take effect from the next test onward",
+        "convert calls its local getRate binding, which the spy doesn't replace"
+      ],
+      "correct": [3],
+      "explanation": "The spy replaces `getRate` on the module's **exports object**, so a call like `price.getRate()` from the test returns 10. But `convert` calls its own local `getRate` binding inside `price.ts`, which the spy doesn't touch, so it still multiplies by 2. Vitest's docs list this as a mocking pitfall: calls between functions in the same file can't be mocked from outside. Move `getRate` to another module, or pass the rate in.",
+      "difficulty": "hard",
+      "tags": ["tools", "unit"],
+      "references": [
+        {
+          "title": "Mocking Modules: Pitfalls",
+          "url": "https://vitest.dev/guide/mocking/modules.html#mocking-modules-pitfalls"
+        },
+        {
+          "title": "Vi: vi.spyOn",
+          "url": "https://vitest.dev/api/vi.html#vi-spyon"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Vitest 5, what does this code log?",
+      "code": {
+        "lang": "ts",
+        "source": "const getPrice = vi.fn(() => 100);\n\ngetPrice.mockReturnValue(50);\ngetPrice.mockReset();\n\nconsole.log(getPrice());"
+      },
+      "options": [
+        "undefined, because mockReset swaps in an empty function",
+        "50, because mockReset only clears the recorded calls",
+        "100, because mockReset restores the function given to vi.fn",
+        "Nothing: a reset mock throws until it gets a new implementation"
+      ],
+      "correct": [2],
+      "explanation": "**`mockReset`** clears the call history and removes any implementation set later, such as `mockReturnValue(50)`. In Vitest it then falls back to the implementation passed to `vi.fn(impl)`, so the mock returns 100 again; only a bare `vi.fn()` goes back to returning `undefined`. Jest's `mockReset` differs: it always leaves an empty function that returns `undefined`. Clearing history alone is `mockClear`.",
+      "difficulty": "hard",
+      "tags": ["tools"],
+      "references": [
+        {
+          "title": "Mocks: mockReset",
+          "url": "https://vitest.dev/api/mock.html#mockreset"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Vitest 5, the config is `test: { environment: \"jsdom\" }`. The second test fails with `Found multiple elements with the role \"button\"`. Why?",
+      "code": {
+        "lang": "tsx",
+        "source": "import { render, screen } from \"@testing-library/react\";\nimport { expect, test } from \"vitest\";\n\ntest(\"renders Save\", () => {\n  render(<SaveButton />);\n  expect(screen.getByRole(\"button\", { name: \"Save\" })).toBeInTheDocument();\n});\n\ntest(\"renders Save again\", () => {\n  render(<SaveButton />);\n  expect(screen.getByRole(\"button\", { name: \"Save\" })).toBeInTheDocument();\n});"
+      },
+      "options": [
+        "React 19 renders every root twice in development, so each button appears twice",
+        "screen searches every document created in the file, not only the current test's",
+        "RTL's auto cleanup needs a global afterEach, and Vitest globals are off",
+        "render has to be wrapped in act(), or React keeps the previous root mounted"
+      ],
+      "correct": [2],
+      "explanation": "React Testing Library registers its automatic **cleanup** (unmounting what `render` mounted) through a global `afterEach`. Vitest doesn't provide global APIs unless `globals: true` is set (Jest does by default, so there it just works), so the first test's button is still in `document.body` when the second test renders another. Enable `globals`, or call `cleanup()` in an `afterEach` in a setup file. `render` already wraps its work in `act`, and there's one document per test file, which is exactly why leftovers pile up.",
+      "difficulty": "hard",
+      "tags": ["tools", "components"],
+      "references": [
+        {
+          "title": "Setup | Testing Library",
+          "url": "https://testing-library.com/docs/react-testing-library/setup"
+        },
+        {
+          "title": "globals | Config",
+          "url": "https://vitest.dev/config/globals"
+        }
+      ]
+    }
+  ]
+}

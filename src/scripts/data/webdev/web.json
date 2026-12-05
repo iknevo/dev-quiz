@@ -1,0 +1,565 @@
+{
+  "version": 1,
+  "category": "web",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "A click handler runs this code, and `doOneSecondOfWork()` keeps the main thread busy for about a second. What color does the user see on the box while the handler runs and just after?",
+      "code": {
+        "lang": "js",
+        "source": "button.addEventListener(\"click\", () => {\n  box.style.background = \"red\";\n  doOneSecondOfWork();\n  box.style.background = \"blue\";\n});"
+      },
+      "options": [
+        "Red right away, held for about a second, then blue",
+        "Its old color for about a second, then blue",
+        "Red for one frame (about 16 ms), then blue once the handler ends",
+        "Its old color, and blue only after another task forces a repaint"
+      ],
+      "correct": [1],
+      "explanation": "Painting is a step of the **event loop** that happens *between* tasks, after the microtask queue has been drained. The click handler is one task, so while it runs the browser can't render: the red value is written to the style but never painted, and the user sees the old color until the handler returns and the next rendering step paints blue. A style write is not painted on its own, and the browser doesn't stop a running task to draw a frame; that's also why long tasks freeze the page.",
+      "difficulty": "easy",
+      "tags": ["browser"],
+      "references": [
+        {
+          "title": "HTML Standard: Event loop processing model",
+          "url": "https://html.spec.whatwg.org/multipage/webappapis.html#event-loop-processing-model"
+        },
+        {
+          "title": "Using microtasks in JavaScript with queueMicrotask()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/HTML_DOM_API/Microtask_guide"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a visible tab, in what order does this log?",
+      "code": {
+        "lang": "js",
+        "source": "requestAnimationFrame(() => {\n  console.log(\"raf 1\");\n  Promise.resolve().then(() => console.log(\"microtask\"));\n});\n\nrequestAnimationFrame(() => console.log(\"raf 2\"));"
+      },
+      "options": [
+        "raf 1, raf 2, microtask",
+        "microtask, raf 1, raf 2",
+        "raf 1, microtask, raf 2",
+        "raf 1, raf 2 on the following frame, then microtask"
+      ],
+      "correct": [2],
+      "explanation": "Both callbacks are requested in the same task, so they run in the same frame, in the order they were registered, during the rendering step before paint. After each callback returns, the JavaScript stack is empty, and the browser runs a **microtask checkpoint**, so the promise callback logs before `raf 2`. The tempting answer treats a frame's `requestAnimationFrame` callbacks as one uninterrupted batch, but microtasks are drained after every callback, not only at the end of a task.",
+      "difficulty": "hard",
+      "tags": ["browser"],
+      "references": [
+        {
+          "title": "Window: requestAnimationFrame() method",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame"
+        },
+        {
+          "title": "Using microtasks in JavaScript with queueMicrotask(): Microtasks",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/HTML_DOM_API/Microtask_guide#microtasks"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In a visible tab with an idle main thread, a callback that keeps rescheduling itself with `setTimeout(fn, 0)` runs again with no added delay every time.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. The HTML standard counts how deeply timers are **nested**: once a chain of `setTimeout` calls made from inside timer callbacks is five deep, any delay under 4 ms is raised to **4 ms**. In Chromium, such a chain ran its first few callbacks back to back and then about 4 ms apart. So a long job split into zero-delay timeout chunks loses a few milliseconds per chunk, and background tabs throttle timers much harder. A delay of 0 means as soon as possible after the current task, not immediately.",
+      "difficulty": "medium",
+      "tags": ["browser"],
+      "references": [
+        {
+          "title": "Window: setTimeout() method: Nested timeouts",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/setTimeout#nested_timeouts"
+        },
+        {
+          "title": "HTML Standard: Timers",
+          "url": "https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timers"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A page on `https://shop.example` uses resources from `https://cdn.other.example`, which sends no CORS headers. Which of these does the same-origin policy allow the page to do? Select all that apply.",
+      "options": [
+        "Show an image from the other origin in an img element",
+        "Run a script from the other origin with a script element",
+        "Read the pixels of that image after drawing it onto a canvas",
+        "Read the document of an iframe loaded from the other origin",
+        "Send a message to that iframe with postMessage"
+      ],
+      "correct": [0, 1, 4],
+      "explanation": "The rule of thumb of the **same-origin policy** is that cross-origin *embedding* is allowed and cross-origin *reading* is not. Images, scripts and iframes can all be embedded, and `postMessage` is the sanctioned channel between windows of different origins. Drawing a cross-origin image without CORS approval **taints** the canvas, so `getImageData()` throws a `SecurityError`, and touching `iframe.contentWindow.document` across origins throws one too.",
+      "difficulty": "medium",
+      "tags": ["browser"],
+      "references": [
+        {
+          "title": "Same-origin policy",
+          "url": "https://web.dev/articles/same-origin-policy"
+        },
+        {
+          "title": "Use cross-origin images in a canvas: Security and tainted canvases",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/How_to/CORS_enabled_image#security_and_tainted_canvases"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A page on `http://localhost:4100` runs this code. Then a page on `http://localhost:4200`, in the same browser, reads `document.cookie` and `localStorage.getItem(\"theme\")`. What does it get?",
+      "code": {
+        "lang": "js",
+        "source": "document.cookie = \"theme=dark\";\nlocalStorage.setItem(\"theme\", \"dark\");"
+      },
+      "options": [
+        "The cookie, but null from localStorage",
+        "An empty cookie string and null from localStorage",
+        "Both values, since the host name is the same",
+        "The localStorage value, but an empty cookie string"
+      ],
+      "correct": [0],
+      "explanation": "A different port makes a different origin, and **Web Storage** (like IndexedDB) is partitioned by origin, so the page on port 4200 gets `null`. **Cookies** follow their own, older scoping rules: domain and path, with no port in them, so a cookie set by `localhost:4100` is also readable on `localhost:4200`. That's why apps on different ports of one host shouldn't count on cookies to keep them apart. The tempting answer, neither value, assumes cookies follow the origin model too.",
+      "difficulty": "hard",
+      "tags": ["browser", "apis"],
+      "references": [
+        {
+          "title": "Same-origin policy: Cross-origin data storage access",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy#cross-origin_data_storage_access"
+        },
+        {
+          "title": "Window: localStorage property",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage"
+        },
+        {
+          "title": "Using HTTP cookies: Define where cookies are sent",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookies#define_where_cookies_are_sent"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This page includes a large photo that takes two seconds to download. When does each listener run?",
+      "code": {
+        "lang": "html",
+        "source": "<script>\n  document.addEventListener(\"DOMContentLoaded\", () => console.log(\"DOM ready\"));\n  window.addEventListener(\"load\", () => console.log(\"loaded\"));\n</script>\n<p>Hello</p>\n<img src=\"/big-photo.jpg\" alt=\"Harbor at dusk\" />"
+      },
+      "options": [
+        "Both run once the photo has finished downloading",
+        "Both run as soon as the HTML has been parsed",
+        "loaded runs once the HTML is parsed, DOM ready after the photo arrives",
+        "DOM ready runs once the HTML is parsed, loaded after the photo arrives"
+      ],
+      "correct": [3],
+      "explanation": "**`DOMContentLoaded`** fires when the HTML has been fully parsed and deferred and module scripts have run; it doesn't wait for images, iframes or async scripts. **`load`** fires on `window` only when the whole page has loaded, images included (except lazy-loaded ones). So code that only needs the DOM belongs in `DOMContentLoaded` (or a deferred script), and waiting for `load` delays it for no reason.",
+      "difficulty": "easy",
+      "tags": ["browser"],
+      "references": [
+        {
+          "title": "Document: DOMContentLoaded event",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Document/DOMContentLoaded_event"
+        },
+        {
+          "title": "Window: load event",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/load_event"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A mostly static article page has one interactive comment widget. With an **islands architecture**, what does the page send to the browser?",
+      "options": [
+        "A JavaScript bundle that renders the whole page in the browser, article included",
+        "Server-rendered HTML, plus JavaScript for the whole page so every component hydrates",
+        "Server-rendered HTML, plus JavaScript only for the widget, which hydrates on its own",
+        "Static HTML only, because an islands page can't contain interactive components"
+      ],
+      "correct": [2],
+      "explanation": "In an **islands architecture** the page is rendered to HTML on the server or at build time, and each interactive part is an independent island that loads and hydrates its own JavaScript. The static article ships no component code at all. It's one way to get the **partial hydration** web.dev describes. The second option is classic full hydration, where the client re-renders every component, even ones that never change.",
+      "difficulty": "easy",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Rendering on the web: Partial rehydration",
+          "url": "https://web.dev/articles/rendering-on-the-web#partial-rehydration"
+        },
+        {
+          "title": "Fixing your website's JavaScript performance: Strategies for mitigating hydration issues",
+          "url": "https://developer.mozilla.org/en-US/blog/fix-javascript-performance/#strategies_for_mitigating_hydration_issues"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A store has 200,000 product pages that must be indexable and served from a CDN cache. Prices change a few times a day, and a full static build takes hours. Which rendering strategy fits best?",
+      "options": [
+        "Static generation of every page at build time, with a full rebuild after each price change",
+        "Generate each page on its first request, cache it, and regenerate it after a set time",
+        "Client-side rendering from one empty HTML shell that fetches the product in the browser",
+        "Server-side rendering on every request, with caching turned off so prices stay current"
+      ],
+      "correct": [1],
+      "explanation": "This pattern is usually called **incremental static regeneration**: pages are generated on demand (or ahead of time for the popular ones), served as cached static HTML, and regenerated after a revalidation window or when the data changes. Visitors and crawlers get fast, complete HTML, and no build has to render all 200,000 pages. A full static build doesn't scale here, because static rendering must produce a file for every URL; uncached SSR can't be served from the CDN cache, and an empty CSR shell gives crawlers nothing to index.",
+      "difficulty": "medium",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Rendering on the web: Static rendering",
+          "url": "https://web.dev/articles/rendering-on-the-web#static"
+        },
+        {
+          "title": "Rendering on the web: Server-side rendering versus static rendering",
+          "url": "https://web.dev/articles/rendering-on-the-web#server-side-versus-static"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these pages are poor fits for static generation at build time? Select all that apply.",
+      "options": [
+        "A page showing the signed-in user's cart and saved addresses",
+        "A search results page for whatever query the visitor types",
+        "A documentation page whose text changes with each docs release",
+        "A blog post that is edited a few times a year"
+      ],
+      "correct": [0, 1],
+      "explanation": "Static generation renders one HTML file per URL ahead of time and serves the same file to everyone. **Personalized** pages don't fit, because every visitor needs different HTML, and neither do pages with an **unbounded set of URLs** such as arbitrary search queries, which can't be listed at build time. Render those per request or on the client. Docs and blog posts are the classic static case: an edit only needs a rebuild.",
+      "difficulty": "easy",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Rendering on the web: Static rendering",
+          "url": "https://web.dev/articles/rendering-on-the-web#static"
+        },
+        {
+          "title": "Rendering on the web: Server-side rendering versus static rendering",
+          "url": "https://web.dev/articles/rendering-on-the-web#server-side-versus-static"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This server streams HTML: it flushes the page shell, then waits for a slow section. The reviews request fails. What can the server still do about it?",
+      "code": {
+        "lang": "js",
+        "source": "res.writeHead(200, { \"Content-Type\": \"text/html\" });\nres.write(\"<html><body><header>…</header>\");\n\ntry {\n  res.write(await renderReviews());\n} catch {\n  // the reviews API failed\n}\nres.end(\"</body></html>\");"
+      },
+      "options": [
+        "Switch the status to 500, so that caches and crawlers see the failure",
+        "Add a Location header and a 302, sending the user to an error page",
+        "Discard what it has sent and restart the response with a fallback page",
+        "Write fallback HTML in place of the reviews; the 200 is already sent"
+      ],
+      "correct": [3],
+      "explanation": "An HTTP response starts with its **status line and headers**, and the body follows. Once the first chunk is flushed, the `200` and the headers are on the wire and can't be taken back: in Node.js, changing `res.statusCode` then has no effect and `res.setHeader()` throws `ERR_HTTP_HEADERS_SENT`. A **streaming** renderer therefore handles late failures inside the markup, with fallback HTML or a client-side redirect. That's the trade-off of streaming: content arrives sooner, but checks that decide the status (auth, redirects, not found) must run before the first flush.",
+      "difficulty": "hard",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "HTTP messages: HTTP responses",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Messages#http_responses"
+        },
+        {
+          "title": "Rendering on the web: Streaming server-side rendering",
+          "url": "https://web.dev/articles/rendering-on-the-web#stream"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Many server-rendering frameworks embed the data a page was rendered from in its HTML, for example as JSON in a script tag. What does that serialized data let the client do?",
+      "options": [
+        "Hydrate with the same data the server used, without requesting it again",
+        "Let search engines read the page's data without parsing its markup",
+        "Show the page's content before the HTML itself has been parsed",
+        "Skip downloading the component JavaScript, since the data alone is enough"
+      ],
+      "correct": [0],
+      "explanation": "To hydrate, the client must render the same output the server did, so it needs the same data. Embedding that data as **serialized state** avoids a second round of requests and a mismatch between the two renders. The cost, the \"rehydration problem\" web.dev warns about, is that the content travels twice, once as HTML and once as data, alongside the component code. Crawlers read the HTML, not this JSON, and the component code is still required to make the page interactive.",
+      "difficulty": "medium",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Rendering on the web: A rehydration problem: One app for the price of two",
+          "url": "https://web.dev/articles/rendering-on-the-web#rehydration-duplication"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Two tabs have the same origin open, and both run this listener. Tab A then calls `localStorage.setItem(\"cart\", \"3\")`. Where does the listener run?",
+      "code": {
+        "lang": "js",
+        "source": "window.addEventListener(\"storage\", (event) => {\n  console.log(event.key, event.oldValue, event.newValue);\n});"
+      },
+      "options": [
+        "In both tabs, tab A first and then tab B",
+        "Only in tab A, the tab that made the change",
+        "Only in tab B, the other tab on the same origin",
+        "In neither, until tab B reads cart with getItem"
+      ],
+      "correct": [2],
+      "explanation": "The **`storage` event** fires in the *other* documents that share the storage area, never in the one that made the change, which makes it a simple way to sync state such as a cart or a sign-out across tabs. The tab that called `setItem` already knows what it changed and can react directly. For `sessionStorage`, the event only reaches frames in the same tab, because each tab has its own session storage.",
+      "difficulty": "medium",
+      "tags": ["apis"],
+      "references": [
+        {
+          "title": "Window: storage event",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/storage_event"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this log?",
+      "code": {
+        "lang": "js",
+        "source": "localStorage.setItem(\"user\", { name: \"Ada\" });\nconsole.log(localStorage.getItem(\"user\"));"
+      },
+      "options": [
+        "{ name: \"Ada\" }, the object that was stored",
+        "[object Object]",
+        "null, because the value wasn't a string",
+        "Nothing: setItem throws a TypeError for objects"
+      ],
+      "correct": [1],
+      "explanation": "**Web Storage** keys and values are always strings, so `setItem` converts the object with its default string conversion and stores `\"[object Object]\"`: the data is lost without an error. Store structured data with `JSON.stringify()` and read it back with `JSON.parse()`, or use **IndexedDB**, which stores objects (and files) directly.",
+      "difficulty": "easy",
+      "tags": ["apis"],
+      "references": [
+        {
+          "title": "Using the Web Storage API",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Web_Storage_API/Using_the_Web_Storage_API"
+        },
+        {
+          "title": "Storage: setItem() method",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Storage/setItem"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This code puts two orders in one IndexedDB transaction, with a `fetch` in between. What happens?",
+      "code": {
+        "lang": "js",
+        "source": "const tx = db.transaction(\"orders\", \"readwrite\");\nconst store = tx.objectStore(\"orders\");\nstore.put({ id: 1, total: 10 });\n\nconst res = await fetch(\"/api/tax\");\nconst { tax } = await res.json();\n\nstore.put({ id: 2, total: 10 + tax });"
+      },
+      "options": [
+        "Both orders are saved when the transaction commits after the second put",
+        "Neither order is saved, because the fetch makes the transaction roll back",
+        "The second put runs in a new transaction that IndexedDB opens automatically",
+        "Order 1 is committed, and the second put throws a TransactionInactiveError"
+      ],
+      "correct": [3],
+      "explanation": "An IndexedDB transaction is **active** only in the task that created it and in its requests' event handlers. When control returns to the event loop and no requests are pending, it **commits automatically**. Awaiting `fetch` yields to the event loop, so order 1 is committed and the later `put` throws `TransactionInactiveError`. Nothing rolls back, and no new transaction is opened for you. Fetch the data first, then open the transaction and make all its requests together.",
+      "difficulty": "hard",
+      "tags": ["apis"],
+      "references": [
+        {
+          "title": "IDBTransaction",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/IDBTransaction"
+        },
+        {
+          "title": "Using IndexedDB",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A site's updated service worker has installed, but the old one still controls the user's only open tab. The user presses reload. Which worker controls the reloaded page?",
+      "options": [
+        "The old one, since the page stays its client during the reload",
+        "The new one, since reloading closes the old worker's only client",
+        "Both, with the new worker taking requests the old one hasn't cached",
+        "Neither, since no worker controls a page until the browser restarts"
+      ],
+      "correct": [0],
+      "explanation": "An updated worker stays **waiting** until the old one controls zero clients, so only one version runs at a time. During a navigation the current page isn't unloaded until the new response arrives, so the old and new pages overlap and the old worker never loses its last client: reloading doesn't activate the update. Closing or navigating away from every controlled tab does, or the worker can call **`self.skipWaiting()`**, usually in its `install` handler.",
+      "difficulty": "medium",
+      "tags": ["apis"],
+      "references": [
+        {
+          "title": "The service worker lifecycle: Waiting",
+          "url": "https://web.dev/articles/service-worker-lifecycle#waiting"
+        },
+        {
+          "title": "ServiceWorkerGlobalScope: skipWaiting() method",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerGlobalScope/skipWaiting"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A visitor's first page load registers this service worker. It installs and activates while the page is open, but the page's later requests skip its fetch handler until a reload. What change fixes that?",
+      "code": {
+        "lang": "js",
+        "source": "// sw.js\nself.addEventListener(\"fetch\", (event) => {\n  event.respondWith(\n    caches.match(event.request).then((hit) => hit ?? fetch(event.request)),\n  );\n});"
+      },
+      "options": [
+        "Call self.skipWaiting() in the install event",
+        "Register the worker with { scope: \"/\" } as an option",
+        "Call clients.claim() in the activate event",
+        "Wrap the respondWith call in event.waitUntil()"
+      ],
+      "correct": [2],
+      "explanation": "By default a page is controlled by a service worker only if its own navigation went through one, so a page that loaded before the worker existed stays **uncontrolled** until its next navigation. **`clients.claim()`** in the `activate` handler makes the active worker take control of the uncontrolled pages in its scope right away. `skipWaiting()` only skips the waiting phase of an *update*; it doesn't take over pages that loaded without a worker, and `/sw.js` already covers `/` by default.",
+      "difficulty": "medium",
+      "tags": ["apis"],
+      "references": [
+        {
+          "title": "Clients: claim() method",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Clients/claim"
+        },
+        {
+          "title": "The service worker lifecycle: clients.claim",
+          "url": "https://web.dev/articles/service-worker-lifecycle#clientsclaim"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The target is far below the fold when this runs, and the user hasn't scrolled. What is logged?",
+      "code": {
+        "lang": "js",
+        "source": "const observer = new IntersectionObserver((entries) => {\n  for (const entry of entries) console.log(entry.isIntersecting);\n});\n\nobserver.observe(document.querySelector(\"#footer-ad\"));"
+      },
+      "options": [
+        "Nothing, until the target scrolls into view",
+        "false, once, soon after observe is called",
+        "false on every scroll event until the target shows",
+        "Nothing, until a threshold option is passed in"
+      ],
+      "correct": [1],
+      "explanation": "An **IntersectionObserver** always calls back in the first rendering cycle after `observe()`, reporting the target's current state, even if it's off screen. So this logs `false` once; after that, the callback runs only when the target crosses a threshold (by default, as soon as any part of it enters or leaves the viewport), never on every scroll. Code that counts each callback as \"visible\" double-counts that first call, so check `entry.isIntersecting`.",
+      "difficulty": "medium",
+      "tags": ["apis"],
+      "references": [
+        {
+          "title": "IntersectionObserver: observe() method",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/observe"
+        },
+        {
+          "title": "Intersection Observer API",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Intersection_Observer_API"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Baseline, what does it mean that a feature is **Newly available**?",
+      "options": [
+        "It works in at least one major engine and is on track to ship in the rest",
+        "It has been supported in every core browser for at least 30 months",
+        "It works in every core browser once the recommended polyfill is loaded",
+        "It works in the latest stable version of every core browser"
+      ],
+      "correct": [3],
+      "explanation": "**Newly available** means the feature is supported in current versions of all the core browsers: Chrome and Firefox on desktop and Android, Edge, and Safari on macOS and iOS. Thirty months after that date it becomes **Widely available**, the level most sites can use without worrying about support. Before it reaches every core browser, it has *Limited availability*, and polyfills don't count toward Baseline status at all.",
+      "difficulty": "easy",
+      "tags": ["standards"],
+      "references": [
+        {
+          "title": "Baseline",
+          "url": "https://web.dev/baseline"
+        },
+        {
+          "title": "How to think about Baseline and polyfills: Where does Baseline come in?",
+          "url": "https://web.dev/articles/baseline-and-polyfills#where_does_baseline_come_in"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Your code must run in browsers that predate these ES2020–ES2024 features. Which can a polyfill provide, without a transpiler? Select all that apply.",
+      "options": [
+        "Object.groupBy",
+        "Array.prototype.findLast",
+        "Optional chaining (a?.b)",
+        "Nullish coalescing (a ?? b)"
+      ],
+      "correct": [0, 1],
+      "explanation": "A **polyfill** is ordinary JavaScript that checks for a missing built-in and defines it, which works for new functions and methods such as `Object.groupBy` and `findLast`. New **syntax** is different: an older engine can't parse `?.` or `??`, so the script that uses them fails with a `SyntaxError`, and no polyfill can fix a parse error. Syntax has to be rewritten into older syntax at build time by a **transpiler** such as Babel, TypeScript or esbuild.",
+      "difficulty": "easy",
+      "tags": ["standards"],
+      "references": [
+        {
+          "title": "How to think about Baseline and polyfills: What are polyfills?",
+          "url": "https://web.dev/articles/baseline-and-polyfills#what_are_polyfills"
+        },
+        {
+          "title": "Polyfills and the evolution of the Web",
+          "url": "https://www.w3.org/2001/tag/doc/polyfills/#consider-the-slowest-least-capable-devices"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Before enabling a layout that depends on the `:has()` selector, a script checks whether the browser supports it. Which check is reliable?",
+      "options": [
+        "CSS.supports(\"selector(:has(a))\")",
+        "CSS.supports(\":has(a)\")",
+        "\"has\" in CSS",
+        "document.querySelector(\":has(a)\") !== null"
+      ],
+      "correct": [0],
+      "explanation": "The one-argument form of **`CSS.supports()`** takes the same conditions as `@supports`, and selector support is tested with the `selector()` function. A bare `\":has(a)\"` isn't a valid condition, so it returns `false` even in browsers that support `:has()`. Selectors aren't properties of the `CSS` namespace, so the `in` check is always false. `querySelector` depends on whether a matching element happens to exist, and it throws a `SyntaxError` in browsers without support.",
+      "difficulty": "medium",
+      "tags": ["standards"],
+      "references": [
+        {
+          "title": "CSS: supports() static method",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/CSS/supports_static"
+        },
+        {
+          "title": "Implementing feature detection",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Testing/Feature_detection"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On `https://shop.example`, `\"serviceWorker\" in navigator` is true. On the staging copy at plain `http://staging.shop.example`, in the same browser, it's false. Why?",
+      "options": [
+        "The browser turns off service workers on subdomains of a site that has one",
+        "The staging server has to send a Service-Worker-Allowed header first",
+        "Service workers exist only in secure contexts, and plain http isn't one",
+        "The in check stays false until a worker is registered on that origin"
+      ],
+      "correct": [2],
+      "explanation": "`navigator.serviceWorker` is restricted to **secure contexts**: on an insecure page the property isn't exposed at all, so feature detection reports false even though the browser supports it. HTTPS pages are secure contexts, and so are local origins such as `http://localhost` and `127.0.0.1`, which is why the same code works in local development but not on a plain-http staging host. Use `isSecureContext` to tell \"unsupported\" apart from \"insecure\". `Service-Worker-Allowed` only widens a worker's scope.",
+      "difficulty": "hard",
+      "tags": ["standards", "apis"],
+      "references": [
+        {
+          "title": "Secure contexts: Potentially trustworthy origins",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts#potentially_trustworthy_origins"
+        },
+        {
+          "title": "Features restricted to secure contexts",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts/features_restricted_to_secure_contexts"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: If the script on this page fails to load, a user who types a valid email address and clicks Subscribe still sends it to the server.",
+      "code": {
+        "lang": "html",
+        "source": "<form action=\"/subscribe\" method=\"post\">\n  <label>Email <input type=\"email\" name=\"email\" required /></label>\n  <button>Subscribe</button>\n</form>\n<script type=\"module\" src=\"/subscribe-enhance.js\"></script>"
+      },
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. The form works on its own: native submission posts the `email` field to `/subscribe` without any JavaScript. The script can then enhance it, for example by intercepting `submit` and sending the data with `fetch` to show an inline message. That's **progressive enhancement** in practice. Had the button been a `div` with only a click handler, a failed script would leave a dead control.",
+      "difficulty": "easy",
+      "tags": ["standards"],
+      "references": [
+        {
+          "title": "Progressive enhancement",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Progressive_Enhancement"
+        },
+        {
+          "title": "Sending form data",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Forms/Sending_and_retrieving_form_data"
+        }
+      ]
+    }
+  ]
+}

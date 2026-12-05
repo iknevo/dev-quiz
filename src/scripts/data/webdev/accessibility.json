@@ -1,0 +1,1026 @@
+{
+  "version": 1,
+  "category": "accessibility",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "WCAG 2.2 groups all of its success criteria under four principles. Which four are they?",
+      "options": [
+        "Perceivable, Operable, Usable, Reliable",
+        "Perceivable, Operable, Understandable, Robust",
+        "Visible, Navigable, Understandable, Compatible",
+        "Perceivable, Accessible, Readable, Responsive"
+      ],
+      "correct": [1],
+      "explanation": "The principles spell **POUR**: content must be *perceivable* (text alternatives, captions, contrast), *operable* (keyboard access, enough time, no seizure triggers), *understandable* (readable, predictable, help with input) and *robust* (it works with current and future user agents, including assistive technologies). Under them sit 13 guidelines, and under those the testable success criteria. \"Compatible\" is the name of guideline 4.1, which sits under Robust; it isn't a principle.",
+      "difficulty": "easy",
+      "tags": ["wcag"],
+      "references": [
+        {
+          "title": "Introduction to Understanding WCAG 2.2: The Four Principles of Accessibility",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/intro#understanding-the-four-principles-of-accessibility"
+        },
+        {
+          "title": "Accessibility Principles",
+          "url": "https://www.w3.org/WAI/fundamentals/accessibility-principles/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A contract requires WCAG 2.2 Level AA conformance. Which success criteria must each page satisfy?",
+      "options": [
+        "Only the Level AA criteria, which replace the Level A ones",
+        "The Level AA criteria, with the Level A ones recommended but optional",
+        "Every Level A criterion and every Level AA criterion",
+        "The Level AA criteria plus at least half of the Level AAA ones"
+      ],
+      "correct": [2],
+      "explanation": "Conformance levels are cumulative: **Level AA** means the page satisfies all Level A *and* all Level AA success criteria (or a conforming alternate version is provided). AA builds on A rather than replacing it, so a page that fails a Level A criterion such as 2.1.1 Keyboard can't claim AA. WCAG asks nothing of AAA for an AA claim, and W3C doesn't recommend requiring AAA as a policy for whole sites, because some content can't meet every AAA criterion.",
+      "difficulty": "easy",
+      "tags": ["wcag"],
+      "references": [
+        {
+          "title": "Web Content Accessibility Guidelines (WCAG) 2.2: Conformance Level",
+          "url": "https://www.w3.org/TR/WCAG22/#cc1"
+        },
+        {
+          "title": "Understanding Conformance",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/conformance"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: under WCAG 2.2 Level AA, a link that is half covered by a sticky footer when it receives keyboard focus fails 2.4.11 Focus Not Obscured (Minimum).",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. **2.4.11 Focus Not Obscured (Minimum)** (AA) fails only when the focused component is *entirely* hidden by author-created content, so a link that is half covered passes, although W3C still advises keeping the covered part small. The stricter **2.4.12 Focus Not Obscured (Enhanced)** (AAA) requires that no part of it is hidden. A sufficient technique for sticky headers and footers is CSS `scroll-padding`, which keeps focused elements scrolled clear of them.",
+      "difficulty": "hard",
+      "tags": ["wcag", "keyboard"],
+      "references": [
+        {
+          "title": "Understanding Success Criterion 2.4.11: Focus Not Obscured (Minimum)",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A toolbar packs 20×20 CSS px icon buttons edge to edge, and nothing else on the page offers their actions. How does it fare against 2.5.8 Target Size (Minimum) at WCAG 2.2 Level AA?",
+      "options": [
+        "It passes, because 2.5.8 asks for at least 16×16 CSS px and these buttons are bigger",
+        "It fails: undersized targets need spacing so 24 px circles centered on them don't overlap",
+        "It fails, because at Level AA every pointer target must be at least 44×44 CSS px in size",
+        "It passes, because 2.5.8 is a Level AAA criterion and isn't required for Level AA"
+      ],
+      "correct": [1],
+      "explanation": "**2.5.8 Target Size (Minimum)** (AA, new in 2.2) asks for pointer targets of at least **24×24 CSS px**. A smaller target can still pass through the *spacing* exception: a 24 px circle centered on it must not intersect another target or another undersized target's circle. Buttons 20 px wide that touch have centers 20 px apart, so their circles overlap, and the *equivalent* exception doesn't help because no other control offers the actions. 44×44 is the AAA criterion, 2.5.5 Target Size (Enhanced).",
+      "difficulty": "medium",
+      "tags": ["wcag"],
+      "references": [
+        {
+          "title": "Understanding Success Criterion 2.5.8: Target Size (Minimum)",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A login form blocks pasting into its password field \"for security\". Which WCAG 2.2 AA success criterion does this put at risk?",
+      "code": {
+        "lang": "html",
+        "source": "<label for=\"pw\">Password</label>\n<input id=\"pw\" type=\"password\" autocomplete=\"current-password\" />\n\n<script>\n  document.querySelector(\"#pw\").addEventListener(\"paste\", (event) => {\n    event.preventDefault();\n  });\n</script>"
+      },
+      "options": [
+        "1.3.5 Identify Input Purpose, because the field no longer exposes what it is for",
+        "2.1.1 Keyboard, because pasting with Ctrl+V is a keyboard shortcut that is now blocked",
+        "3.3.2 Labels or Instructions, because users aren't told that pasting is blocked",
+        "3.3.8 Accessible Authentication (Minimum), since users can't paste a saved password"
+      ],
+      "correct": [3],
+      "explanation": "**3.3.8 Accessible Authentication (Minimum)** (AA, new in 2.2) says a cognitive function test, such as remembering a password, can't be required unless something helps with it, and its examples of help are password managers filling the field and copy and paste. W3C's Understanding page says that blocking paste or autofill fails the criterion unless another method is offered. The field still exposes its purpose through `autocomplete`, and the problem isn't keyboard-specific: pasting from a menu is blocked too.",
+      "difficulty": "medium",
+      "tags": ["wcag", "forms"],
+      "references": [
+        {
+          "title": "Understanding Success Criterion 3.3.8: Accessible Authentication (Minimum)",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A design shows a small, light subheading inside a section titled with an `<h2>`. How should you mark up that subheading?",
+      "options": [
+        "As an h3, with CSS to make it look small and light",
+        "As an h5, because its default size already matches the design",
+        "As a p in bold, because it looks more like body text than a heading",
+        "As another h2, with a class that makes its font smaller"
+      ],
+      "correct": [0],
+      "explanation": "Heading **levels describe structure**, not size: a subsection of an `<h2>` section is an `<h3>`, and CSS decides how it looks. Headings are one of the main ways screen reader users move around a page, so an `<h5>` suggests two missing levels, another `<h2>` claims it's a sibling section, and a bold `<p>` drops out of the heading list altogether. W3C's tutorial advises against skipping ranks when opening a subsection.",
+      "difficulty": "easy",
+      "tags": ["semantics"],
+      "references": [
+        {
+          "title": "Headings",
+          "url": "https://www.w3.org/WAI/tutorials/page-structure/headings/"
+        },
+        {
+          "title": "Assistive Technology testing",
+          "url": "https://web.dev/learn/accessibility/test-assistive-technology"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This logo is the only content of a link to the site's home page. Which `alt` text fits it best?",
+      "code": {
+        "lang": "html",
+        "source": "<a href=\"/\">\n  <img src=\"/img/acme-logo.svg\" alt=\"…\" />\n</a>"
+      },
+      "options": [
+        "Acme logo",
+        "Blue and white Acme company logo",
+        "Acme home page",
+        "Nothing: use alt=\"\", because a logo is decorative"
+      ],
+      "correct": [2],
+      "explanation": "When an image is the only content of a link, its alt text becomes the **link's accessible name**, so it should say where the link goes or what it does: W3C's own example is \"W3C home\", not \"W3C logo\". A description of how the logo looks leaves users guessing about the destination. `alt=\"\"` would leave the link with no name at all, because an image that does a job is functional, not decorative.",
+      "difficulty": "easy",
+      "tags": ["semantics"],
+      "references": [
+        {
+          "title": "Functional Images: Image used alone as a linked logo",
+          "url": "https://www.w3.org/WAI/tutorials/images/functional/#example-1-image-used-alone-as-a-linked-logo"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which of these two sections is exposed as a `region` landmark?",
+      "code": {
+        "lang": "html",
+        "source": "<section>\n  <h2>Reviews</h2>\n  <p>4.8 out of 5 from 120 reviews.</p>\n</section>\n\n<section aria-labelledby=\"faq-title\">\n  <h2 id=\"faq-title\">FAQ</h2>\n  <p>Shipping takes 2 to 4 days.</p>\n</section>"
+      },
+      "options": [
+        "Both, because every section element maps to the region role",
+        "Both, because the h2 inside each one gives the section its name",
+        "Only the second, because only it has an accessible name",
+        "Neither, because a region landmark needs an explicit role attribute"
+      ],
+      "correct": [2],
+      "explanation": "A `<section>` maps to **region** only when it has an accessible name, for example from `aria-labelledby` pointing at its heading; without one it's generic. A heading inside a section doesn't name it automatically. APG describes a region as content important enough for users to navigate to and says a region landmark must have a label; `role=\"region\"` is only needed when you aren't using `<section>`.",
+      "difficulty": "medium",
+      "tags": ["semantics", "aria"],
+      "references": [
+        {
+          "title": "Landmark Regions: Region",
+          "url": "https://www.w3.org/WAI/ARIA/apg/practices/landmark-regions/#aria_lh_region"
+        },
+        {
+          "title": "<section>: The Generic Section element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/section"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This pricing table looks right, but assistive technology has no column headers to relate its cells to. What's the fix?",
+      "code": {
+        "lang": "html",
+        "source": "<table>\n  <tr>\n    <td><b>Plan</b></td>\n    <td><b>Price</b></td>\n  </tr>\n  <tr>\n    <td>Pro</td>\n    <td>$12</td>\n  </tr>\n</table>"
+      },
+      "options": [
+        "Add role=\"heading\" to each of the bold cells in the first row",
+        "Move the first row's text into a caption element above the table",
+        "Describe the columns in a paragraph linked with aria-describedby",
+        "Make the first row's cells th elements with scope=\"col\""
+      ],
+      "correct": [3],
+      "explanation": "Header cells must be **`<th>`**: they map to the `columnheader` role, which lets assistive technologies relate each data cell to its header. `scope=\"col\"` states the direction explicitly, which W3C recommends for larger or ambiguous tables. Bold text is only visual, `role=\"heading\"` would create page headings rather than table headers, and a `<caption>` names the whole table, not its columns.",
+      "difficulty": "medium",
+      "tags": ["semantics"],
+      "references": [
+        {
+          "title": "Tables with One Header",
+          "url": "https://www.w3.org/WAI/tutorials/tables/one-header/"
+        },
+        {
+          "title": "Tables Tutorial",
+          "url": "https://www.w3.org/WAI/tutorials/tables/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these buttons pass 2.5.3 Label in Name (Level A)? Select all that apply.",
+      "options": [
+        "<button aria-label=\"Search the catalog\">Search</button>",
+        "<button aria-label=\"Submit\">Send</button>",
+        "<button>Next <span class=\"visually-hidden\">page</span></button>",
+        "<button aria-label=\"Order now\">Place order</button>"
+      ],
+      "correct": [0, 2],
+      "explanation": "**2.5.3 Label in Name** requires a control's accessible name to *contain* the text of its visible label, ideally at the start. Speech input users activate controls by saying what they see, so \"Search the catalog\" and \"Next page\" still work for someone who says \"Search\" or \"Next\". \"Submit\" and \"Order now\" replace the visible words, so saying \"Send\" or \"Place order\" may match nothing. It's one more reason to build names from visible text.",
+      "difficulty": "hard",
+      "tags": ["wcag", "aria"],
+      "references": [
+        {
+          "title": "Understanding Success Criterion 2.5.3: Label in Name",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A page has a main menu in the header and a second menu in the footer, each in its own `<nav>`. What does APG recommend adding?",
+      "options": [
+        "Nothing, because two navigation landmarks are told apart by their position",
+        "A distinct label on each, such as aria-label=\"Main\" and aria-label=\"Footer\"",
+        "role=\"navigation\" on both nav elements, so they are exposed as landmarks",
+        "Nothing, because only the first nav element on a page becomes a landmark"
+      ],
+      "correct": [1],
+      "explanation": "When a landmark role appears more than once, APG says each instance should get a **unique label**, so a user browsing the landmark list can tell \"Main\" from \"Footer\". Leave the role out of the label: \"Main navigation\" would be read along with the role as \"navigation\" twice. Every `<nav>` is a navigation landmark already, so `role=\"navigation\"` adds nothing. The one exception is two navs with identical links, which should share a label.",
+      "difficulty": "medium",
+      "tags": ["semantics", "aria"],
+      "references": [
+        {
+          "title": "Landmark Regions: Navigation",
+          "url": "https://www.w3.org/WAI/ARIA/apg/practices/landmark-regions/#aria_lh_navigation"
+        },
+        {
+          "title": "Landmark Regions: Step 3: Label areas",
+          "url": "https://www.w3.org/WAI/ARIA/apg/practices/landmark-regions/#aria_lh_step3"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How many `banner` landmarks does this page expose to assistive technology?",
+      "code": {
+        "lang": "html",
+        "source": "<body>\n  <div class=\"page\">\n    <header>\n      <a href=\"/\">Acme</a>\n      <form role=\"search\">…</form>\n    </header>\n    <main>\n      <article>\n        <header><h1>Release notes</h1></header>\n        <p>…</p>\n      </article>\n    </main>\n  </div>\n</body>"
+      },
+      "options": [
+        "One: the site header, because a wrapping div doesn't change its context",
+        "Two: every header element maps to the banner role wherever it sits",
+        "None: a header is only a banner when it's a direct child of body",
+        "One: the article's header, because it introduces the main content"
+      ],
+      "correct": [0],
+      "explanation": "A `<header>` is the **banner** landmark when its context is the body: it isn't inside `<article>`, `<aside>`, `<main>`, `<nav>` or `<section>`, or an element with one of their roles. A plain `<div>` isn't one of those, so the site header still counts. The article's header only introduces that article and isn't a landmark: Chromium 159 exposes it with the `sectionheader` role that HTML-AAM now specifies, while MDN still lists `generic`, and neither is a landmark role.",
+      "difficulty": "medium",
+      "tags": ["semantics"],
+      "references": [
+        {
+          "title": "Landmark Regions: Banner",
+          "url": "https://www.w3.org/WAI/ARIA/apg/practices/landmark-regions/#aria_lh_banner"
+        },
+        {
+          "title": "<header> HTML header element: Accessibility",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/header#accessibility"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about what is in the Tab order are true? Select all that apply.",
+      "options": [
+        "aria-disabled=\"true\" takes an element out of the Tab order",
+        "tabindex=\"-1\" lets script focus an element but keeps it out of the Tab order",
+        "A positive tabindex is the recommended way to fix a confusing focus order",
+        "tabindex=\"0\" adds an element to the Tab order at its position in the source",
+        "An a element with no href attribute is not in the Tab order by default"
+      ],
+      "correct": [1, 3, 4],
+      "explanation": "A **negative `tabindex`** makes an element focusable by script (and by click) but skips it in Tab navigation, which suits a heading you move focus to after a client-side route change. **`0`** puts an element that isn't focusable by default into the Tab order at its source position. MDN recommends using only those two values: positive ones jump elements ahead of everything else and make the order harder to follow, so fix the source order instead. An `<a>` without `href` is only a placeholder: it isn't a link and isn't focusable, so real links need an `href` and actions a `<button>`. `aria-disabled` only reports a state and doesn't change focus.",
+      "difficulty": "easy",
+      "tags": ["keyboard"],
+      "references": [
+        {
+          "title": "tabindex",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/tabindex"
+        },
+        {
+          "title": "<a> HTML anchor element: Technical summary",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/a#technical_summary"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With nothing focused yet, in what order does pressing Tab move through these buttons?",
+      "code": {
+        "lang": "html",
+        "source": "<button>A</button>\n<button tabindex=\"2\">B</button>\n<button tabindex=\"1\">C</button>\n<button tabindex=\"0\">D</button>\n<button tabindex=\"1\">E</button>"
+      },
+      "options": ["A, B, C, D, E", "D, C, E, B, A", "C, E, B, D, A", "C, E, B, A, D"],
+      "correct": [3],
+      "explanation": "Elements with a **positive `tabindex`** come first, in ascending order of the value, with ties (C and E) in source order. After them come all elements with `tabindex=\"0\"` or that are focusable by default, in source order, so A comes before D: an explicit `0` doesn't outrank a plain button. Because this order so easily drifts from the visual one, MDN recommends using only `0` and `-1`, and axe flags positive values as a best-practice issue.",
+      "difficulty": "medium",
+      "tags": ["keyboard"],
+      "references": [
+        {
+          "title": "tabindex",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/tabindex"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is this first link on the page for?",
+      "code": {
+        "lang": "html",
+        "source": "<body>\n  <a class=\"skip-link\" href=\"#main\">Skip to main content</a>\n  <header>…</header>\n  <nav>…</nav>\n  <main id=\"main\">…</main>\n</body>"
+      },
+      "options": [
+        "It lets keyboard users skip the header and navigation repeated on each page",
+        "It tells search engines which part of the page holds the main content",
+        "It is only for screen reader users, so it can stay invisible even when focused",
+        "It moves the main element to the start of the Tab order once the page loads"
+      ],
+      "correct": [0],
+      "explanation": "A **skip link** is a common way to meet 2.4.1 Bypass Blocks (Level A): without one, keyboard users Tab through the same header and navigation on every page before reaching the content. It's usually hidden until it receives focus and then shown, because sighted keyboard users need it as much as screen reader users do. Following it scrolls to `#main` and moves the starting point for the next Tab there; it doesn't reorder anything.",
+      "difficulty": "easy",
+      "tags": ["keyboard"],
+      "references": [
+        {
+          "title": "Understanding Success Criterion 2.4.1: Bypass Blocks",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A reset stylesheet ships this rule and adds no other focus style. Which WCAG 2.2 AA requirement does it break?",
+      "code": {
+        "lang": "css",
+        "source": "button:focus {\n  outline: none;\n}"
+      },
+      "options": [
+        "2.4.3 Focus Order, because Tab now skips over the buttons entirely",
+        "2.4.7 Focus Visible, because nothing shows which button has focus",
+        "2.1.1 Keyboard, because Enter no longer activates the buttons",
+        "1.4.3 Contrast (Minimum), because the button text gets lighter"
+      ],
+      "correct": [1],
+      "explanation": "Removing the outline without a replacement is W3C's documented failure **F78** of **2.4.7 Focus Visible** (AA). Focus still moves in the same order and Enter still works, but a sighted keyboard user can no longer see where they are. If you restyle focus instead, the new indicator needs at least 3:1 contrast against its surroundings (1.4.11 Non-text Contrast); `:focus-visible` lets you show it for keyboard users without showing it after every mouse click.",
+      "difficulty": "medium",
+      "tags": ["keyboard", "visual"],
+      "references": [
+        {
+          "title": "Understanding Success Criterion 2.4.7: Focus Visible",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html"
+        },
+        {
+          "title": "F78: Failure of Success Criteria 1.4.11, 2.4.7, and 2.4.13 due to styling element outlines",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F78"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The user opens this dialog with the Delete… button, then activates Cancel. Where does keyboard focus go?",
+      "code": {
+        "lang": "html",
+        "source": "<button id=\"open\">Delete…</button>\n<dialog id=\"confirm\">\n  <p>Delete this file?</p>\n  <button id=\"cancel\">Cancel</button>\n  <button id=\"ok\">Delete</button>\n</dialog>\n\n<script>\n  const dialog = document.querySelector(\"#confirm\");\n  document.querySelector(\"#open\").addEventListener(\"click\", () => {\n    dialog.showModal();\n  });\n  document.querySelector(\"#cancel\").addEventListener(\"click\", () => {\n    dialog.close();\n  });\n</script>"
+      },
+      "options": [
+        "To the start of the document, as if the page had just loaded",
+        "Back to the Delete… button that had focus before the dialog opened",
+        "Nowhere: it stays on the Cancel button inside the closed dialog",
+        "To the first focusable element after the dialog in source order"
+      ],
+      "correct": [1],
+      "explanation": "When a dialog opened with `showModal()` closes, the browser **restores focus** to the element that was focused before it opened, so the user carries on from the Delete… button. APG's modal dialog pattern asks for exactly this, and a dialog built from a `div` would have to do it in script. Leaving focus on an element that's no longer displayed, or dropping it at the top of the page, makes keyboard and screen reader users lose their place.",
+      "difficulty": "medium",
+      "tags": ["keyboard"],
+      "references": [
+        {
+          "title": "HTML Standard: The dialog element",
+          "url": "https://html.spec.whatwg.org/multipage/interactive-elements.html#the-dialog-element"
+        },
+        {
+          "title": "Dialog (Modal) Pattern",
+          "url": "https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a modal dialog that keeps Tab focus cycling inside it fails 2.1.2 No Keyboard Trap, even when Escape closes it.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. W3C's Understanding page for **2.1.2 No Keyboard Trap** says restricting focus to a modal dialog doesn't fail the criterion, as long as users can leave it with the keyboard, using standard exit methods or a method they are told about; Escape is the one most environments expect. A real trap is a component that takes focus and offers no keyboard way out, such as some embedded players. Keeping Tab inside the dialog is in fact what APG's modal pattern requires.",
+      "difficulty": "medium",
+      "tags": ["keyboard"],
+      "references": [
+        {
+          "title": "Understanding Success Criterion 2.1.2: No Keyboard Trap",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html"
+        },
+        {
+          "title": "Dialog (Modal) Pattern",
+          "url": "https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This toolbar uses a roving tabindex. Focus is on Bold, and the user presses the Right Arrow key. What should happen?",
+      "code": {
+        "lang": "html",
+        "source": "<div role=\"toolbar\" aria-label=\"Text formatting\">\n  <button tabindex=\"0\">Bold</button>\n  <button tabindex=\"-1\">Italic</button>\n  <button tabindex=\"-1\">Underline</button>\n</div>"
+      },
+      "options": [
+        "Nothing, because arrow keys belong to the screen reader and the page shouldn't handle them",
+        "The browser moves focus to Italic by itself, because the toolbar role adds arrow-key support",
+        "Script moves focus to Italic, sets its tabindex to 0 and sets Bold's tabindex to -1",
+        "Script sets all three buttons to tabindex 0, so both Tab and the arrows reach each one"
+      ],
+      "correct": [2],
+      "explanation": "In a **roving tabindex**, only one item of a composite widget is in the Tab sequence (`tabindex=\"0\"`) and the others have `-1`. Your script handles the arrow keys, moving focus and the `0` along with it, so Tab enters and leaves the toolbar in a single step and comes back to the last active item. ARIA roles never add keyboard behavior: `role=\"toolbar\"` only tells assistive technology what the widget is.",
+      "difficulty": "hard",
+      "tags": ["keyboard", "aria"],
+      "references": [
+        {
+          "title": "Developing a Keyboard Interface: Managing Focus Within Components Using a Roving tabindex",
+          "url": "https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#kbd_roving_tabindex"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is this button's accessible name?",
+      "code": {
+        "lang": "html",
+        "source": "<span id=\"cart-label\">Cart</span>\n<button aria-labelledby=\"cart-label\" aria-label=\"Shopping bag\" title=\"Open cart\">\n  <svg aria-hidden=\"true\" width=\"16\" height=\"16\"></svg> 3\n</button>"
+      },
+      "options": ["Shopping bag", "3", "Open cart", "Cart"],
+      "correct": [3],
+      "explanation": "In the **accessible name computation**, `aria-labelledby` comes first and overrides everything else. Next comes `aria-label`, then native labeling (a `<label>`, or for a button its content), and `title` only as a last resort. So the name is \"Cart\": the `aria-label` and the visible \"3\" are ignored, and Chromium exposes the `title` as the description instead. The SVG adds nothing because `aria-hidden` removes it.",
+      "difficulty": "medium",
+      "tags": ["aria"],
+      "references": [
+        {
+          "title": "Providing Accessible Names and Descriptions: Naming with Referenced Content Via aria-labelledby",
+          "url": "https://www.w3.org/WAI/ARIA/apg/practices/names-and-descriptions/#naming_with_aria-labelledby"
+        },
+        {
+          "title": "Accessible Name and Description Computation 1.2: Computation steps",
+          "url": "https://www.w3.org/TR/accname-1.2/#computation-steps"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `aria-describedby` do for this password field?",
+      "code": {
+        "lang": "html",
+        "source": "<label for=\"pw\">Password</label>\n<input id=\"pw\" type=\"password\" aria-describedby=\"pw-hint\" />\n<p id=\"pw-hint\">At least 12 characters.</p>"
+      },
+      "options": [
+        "Makes the hint the field's accessible description, separate from its name",
+        "Replaces the label, so the field's accessible name becomes the hint text",
+        "Joins the hint to the label, forming one longer accessible name",
+        "Shows the hint as a tooltip whenever the field receives focus"
+      ],
+      "correct": [0],
+      "explanation": "`aria-describedby` sets the **accessible description**: supplementary text exposed separately from the name, which stays \"Password\". Keeping them apart keeps the name short, while assistive technology can still present the hint with the field. Combining several pieces of text into the *name* is what `aria-labelledby` with several ids does, and neither attribute changes anything on screen.",
+      "difficulty": "easy",
+      "tags": ["aria", "forms"],
+      "references": [
+        {
+          "title": "Providing Accessible Names and Descriptions: Describing with aria-describedby",
+          "url": "https://www.w3.org/WAI/ARIA/apg/practices/names-and-descriptions/#describing_with_aria-describedby"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Screen reader users often aren't told when this \"Draft saved\" message appears. What's the most reliable fix?",
+      "code": {
+        "lang": "js",
+        "source": "function showSaved() {\n  const message = document.createElement(\"div\");\n  message.setAttribute(\"aria-live\", \"polite\");\n  message.textContent = \"Draft saved\";\n  document.body.append(message);\n}"
+      },
+      "options": [
+        "Add aria-atomic=\"true\", so the new element is presented as a whole",
+        "Add tabindex=\"0\", so assistive technology notices the new element",
+        "Keep an empty live region in the initial HTML and update its text",
+        "Append the element first and set aria-live on it after its text is in"
+      ],
+      "correct": [2],
+      "explanation": "Assistive technologies announce **changes inside a live region they already know about**. An element that arrives with its text already inside, marked `aria-live` at the same moment, is often not registered in time. MDN's advice is to start with an empty live region, ideally in the initial markup, and change its content later. `aria-atomic` only controls whether the whole region or just the changed part is presented, and setting `aria-live` after the text is in is the same mistake in reverse.",
+      "difficulty": "hard",
+      "tags": ["aria"],
+      "references": [
+        {
+          "title": "ARIA live regions",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Guides/Live_regions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This button shows and hides the menu. Which attribute should the script update on the button so assistive technology knows whether the menu is open?",
+      "code": {
+        "lang": "html",
+        "source": "<button aria-controls=\"menu\">Menu</button>\n<ul id=\"menu\" hidden>\n  <li><a href=\"/account\">Account</a></li>\n  <li><a href=\"/orders\">Orders</a></li>\n</ul>"
+      },
+      "options": ["aria-pressed", "aria-expanded", "aria-selected", "aria-hidden"],
+      "correct": [1],
+      "explanation": "In the **disclosure** pattern, the button carries `aria-expanded=\"true\"` while the content is shown and `\"false\"` while it's hidden, optionally with `aria-controls` pointing at it. `aria-pressed` makes the button a toggle with an on or off meaning (like a Bold button), `aria-selected` belongs to options, tabs and grid cells, and `aria-hidden` on the button would hide the button itself. The `hidden` attribute already takes the closed menu out of the accessibility tree.",
+      "difficulty": "easy",
+      "tags": ["aria"],
+      "references": [
+        {
+          "title": "Disclosure (Show/Hide) Pattern",
+          "url": "https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/"
+        },
+        {
+          "title": "ARIA: aria-expanded attribute",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-expanded"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why can't you rely on this `aria-label`?",
+      "code": {
+        "lang": "html",
+        "source": "<div aria-label=\"Order summary\">\n  <p>2 items, $40</p>\n</div>"
+      },
+      "options": [
+        "aria-label only takes effect on elements inside a form",
+        "aria-label is only computed when the element also has an id",
+        "The text inside the div always overrides any aria-label",
+        "A div has the generic role, and ARIA prohibits naming it"
+      ],
+      "correct": [3],
+      "explanation": "A plain `<div>` has the implicit **generic** role, and WAI-ARIA 1.2 lists `aria-label` and `aria-labelledby` as prohibited on that role (\"Name From: prohibited\"), so support is inconsistent. Chromium still computes a name, which is why it can look fine in DevTools, and axe flags the attribute for review under its `aria-prohibited-attr` rule. Give the container a role that supports a name, such as `region`, or use a visible heading.",
+      "difficulty": "hard",
+      "tags": ["aria"],
+      "references": [
+        {
+          "title": "WAI-ARIA 1.2: generic role",
+          "url": "https://www.w3.org/TR/wai-aria-1.2/#generic"
+        },
+        {
+          "title": "Providing Accessible Names and Descriptions: Naming Role Guidance",
+          "url": "https://www.w3.org/WAI/ARIA/apg/practices/names-and-descriptions/#naming_role_guidance"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A teammate added `aria-hidden` so this toast isn't read twice. What problem does it cause?",
+      "code": {
+        "lang": "html",
+        "source": "<div class=\"toast\" aria-hidden=\"true\">\n  Message sent.\n  <button>Undo</button>\n</div>"
+      },
+      "options": [
+        "Undo can still get keyboard focus, but it's hidden from assistive technology",
+        "aria-hidden also hides the toast on screen, so sighted users lose it as well",
+        "None, because aria-hidden skips interactive children and Undo stays exposed",
+        "Browsers ignore aria-hidden on any element that contains a focusable button"
+      ],
+      "correct": [0],
+      "explanation": "`aria-hidden=\"true\"` removes an element **and all its descendants** from the accessibility tree, but it changes nothing on screen and doesn't stop focus. Keyboard focus can therefore land on an Undo button that assistive technology doesn't expose. W3C's rules of ARIA use say not to put `aria-hidden=\"true\"` (or `role=\"presentation\"`) on a focusable element or its ancestors, and axe reports this case as `aria-hidden-focus`.",
+      "difficulty": "medium",
+      "tags": ["aria"],
+      "references": [
+        {
+          "title": "Using ARIA: Fourth Rule of ARIA Use",
+          "url": "https://www.w3.org/TR/using-aria/#4thrule"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: this switch's accessible name is \"Mute notifications\", even though the span it references is hidden.",
+      "code": {
+        "lang": "html",
+        "source": "<span id=\"mute-label\" hidden>Mute notifications</span>\n<input type=\"checkbox\" role=\"switch\" aria-labelledby=\"mute-label\" />"
+      },
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. **`aria-labelledby`** uses the text of the elements it references **even when they're hidden** with the `hidden` attribute, `display: none` or `visibility: hidden`, as W3C's naming guide points out. That makes it useful for a name that isn't displayed, although APG's naming rules still prefer visible text. Without the reference, the hidden span would contribute nothing to any name.",
+      "difficulty": "hard",
+      "tags": ["aria"],
+      "references": [
+        {
+          "title": "Providing Accessible Names and Descriptions: Naming with Referenced Content Via aria-labelledby",
+          "url": "https://www.w3.org/WAI/ARIA/apg/practices/names-and-descriptions/#naming_with_aria-labelledby"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements agree with W3C's rules of ARIA use? Select all that apply.",
+      "options": [
+        "Give every element an explicit role, even when it has an implicit one",
+        "Don't change an element's native semantics unless you really have to",
+        "Using ul and li as the fallback skeleton of a scripted ARIA tree widget is fine",
+        "ARIA attributes are ignored unless the element also has a role attribute"
+      ],
+      "correct": [1, 2],
+      "explanation": "Using ARIA's **second rule** is not to change native semantics unless you really have to; its example is turning an `<h2>` into a tab. The same section notes that native elements with similar semantics are fine as a **fallback**, such as list markup under a scripted ARIA tree. Restating an element's implicit role is redundant, and attributes such as `aria-label` or `aria-describedby` work on native elements with no `role` at all.",
+      "difficulty": "medium",
+      "tags": ["aria"],
+      "references": [
+        {
+          "title": "Using ARIA: Second Rule of ARIA Use",
+          "url": "https://www.w3.org/TR/using-aria/#secondrule"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Clicking the word Email doesn't focus this field, and the field has no accessible name. What's wrong?",
+      "code": {
+        "lang": "html",
+        "source": "<label for=\"email\">Email</label>\n<input id=\"user-email\" type=\"email\" name=\"email\" />"
+      },
+      "options": [
+        "A label only works when it comes after its input in the source",
+        "Email fields can't use a label, so they need an aria-label instead",
+        "The for attribute must match the input's id, but here it matches its name",
+        "The label needs an id that the input points to with aria-describedby"
+      ],
+      "correct": [2],
+      "explanation": "`for` takes the **id** of the control it labels, so `for=\"email\"` points at nothing here: `name` is only the key the form submits. With a matching id, the label becomes the field's accessible name, and clicking it focuses the field, which gives everyone a larger target. Source order doesn't matter, and wrapping the input inside the label (implicit labeling) works without ids. `aria-describedby` would make the text a description, not a name.",
+      "difficulty": "easy",
+      "tags": ["forms", "semantics"],
+      "references": [
+        {
+          "title": "Labeling Controls: Associating labels explicitly",
+          "url": "https://www.w3.org/WAI/tutorials/forms/labels/#associating-labels-explicitly"
+        },
+        {
+          "title": "<label> HTML label element: Associating a label with a form control",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/label#associating_a_label_with_a_form_control"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This field uses a placeholder instead of a label. What is the main problem?",
+      "code": {
+        "lang": "html",
+        "source": "<input type=\"email\" name=\"email\" placeholder=\"Email address\" />"
+      },
+      "options": [
+        "Browsers refuse to submit a field that has a placeholder but no label",
+        "Placeholders only work on type=\"text\", so this email field shows nothing",
+        "The hint disappears once the user types, so no visible label remains",
+        "Placeholder text is kept out of the accessibility tree in every browser"
+      ],
+      "correct": [2],
+      "explanation": "A **placeholder** vanishes as soon as the field has a value, so someone who is interrupted, or checks the form before sending it, loses the prompt; MDN says it must never replace a `<label>`. Browsers do fall back to it for the accessible name when nothing else is set (Chromium computes one from it), but W3C's naming guide calls `placeholder` and `title` last-resort sources that give low-quality names. Use a visible label, and keep any placeholder for an example of the format.",
+      "difficulty": "easy",
+      "tags": ["forms"],
+      "references": [
+        {
+          "title": "placeholder: Accessibility concerns",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/placeholder#accessibility_concerns"
+        },
+        {
+          "title": "Providing Accessible Names and Descriptions: Rule 4: Avoid Browser Fallback",
+          "url": "https://www.w3.org/WAI/ARIA/apg/practices/names-and-descriptions/#naming_rule_avoid_fallback"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "After a failed submit, the only sign of an invalid ZIP code is the red border below. Which changes help users find and understand the error? Select all that apply.",
+      "code": {
+        "lang": "html",
+        "source": "<label for=\"zip\">ZIP code</label>\n<input id=\"zip\" name=\"zip\" class=\"invalid\" value=\"12\" />\n\n<style>\n  .invalid {\n    border: 1px solid red;\n  }\n</style>"
+      },
+      "options": [
+        "Make the border a brighter red and twice as thick as the others",
+        "Show a text message such as \"Enter a 5-digit ZIP code\" next to the field",
+        "Reference that message from the input with aria-describedby",
+        "Replace the label text with the error message, shown in red",
+        "Set aria-invalid=\"true\" on the input while its value is invalid"
+      ],
+      "correct": [1, 2, 4],
+      "explanation": "**3.3.1 Error Identification** (Level A) requires that the field in error be identified and the error described **in text**. A visible message next to the field, referenced with `aria-describedby`, reaches everyone, and `aria-invalid=\"true\"` exposes the error state (W3C technique ARIA21). A thicker or brighter border is still color and shape alone, with no description, and swapping the label for the error message takes away the field's name.",
+      "difficulty": "medium",
+      "tags": ["forms", "visual"],
+      "references": [
+        {
+          "title": "Understanding Success Criterion 3.3.1: Error Identification",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/error-identification.html"
+        },
+        {
+          "title": "User Notification",
+          "url": "https://www.w3.org/WAI/tutorials/forms/notifications/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Each radio button below has its own label, but the question \"Delivery speed\" isn't tied to them. What's the standard fix?",
+      "code": {
+        "lang": "html",
+        "source": "<p>Delivery speed</p>\n<label><input type=\"radio\" name=\"speed\" value=\"std\" /> Standard</label>\n<label><input type=\"radio\" name=\"speed\" value=\"exp\" /> Express</label>"
+      },
+      "options": [
+        "Turn the p into a label whose for attribute points at the first radio",
+        "Wrap the radios in a fieldset whose legend is \"Delivery speed\"",
+        "Give every radio the same aria-label of \"Delivery speed\"",
+        "Change the p into an h2, so it is read just before the options"
+      ],
+      "correct": [1],
+      "explanation": "A **`<fieldset>`** groups related controls and its **`<legend>`** names the group, so each radio keeps its own label (\"Standard\", \"Express\") and the shared question becomes the name of the group around them. A `<label>` belongs to one control, so pointing it at the first radio would mislabel that radio, and a shared `aria-label` would replace each radio's own name. A heading helps navigation but creates no programmatic link to the controls.",
+      "difficulty": "easy",
+      "tags": ["forms"],
+      "references": [
+        {
+          "title": "Grouping Controls",
+          "url": "https://www.w3.org/WAI/tutorials/forms/grouping/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This sign-up field collects the user's own first name. What does 1.3.5 Identify Input Purpose (AA) expect you to add?",
+      "code": {
+        "lang": "html",
+        "source": "<label for=\"fname\">First name</label>\n<input id=\"fname\" name=\"fname\" type=\"text\" />"
+      },
+      "options": [
+        "name=\"given-name\"",
+        "type=\"given-name\"",
+        "aria-label=\"First name\"",
+        "autocomplete=\"given-name\""
+      ],
+      "correct": [3],
+      "explanation": "**1.3.5 Identify Input Purpose** asks that fields collecting information *about the user* expose their purpose in a machine-readable way. In HTML that's the **`autocomplete`** attribute with a token from its fixed list, such as `given-name`, `email` or `tel`, so browsers can fill it in and tools can present it in familiar terms or icons. The `name` attribute is free text for the server, `given-name` isn't an input type (an unknown `type` falls back to text), and `aria-label` would only repeat the label.",
+      "difficulty": "medium",
+      "tags": ["forms", "wcag"],
+      "references": [
+        {
+          "title": "Understanding Success Criterion 1.3.5: Identify Input Purpose",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: the `required` attribute already exposes this field as required in the accessibility tree, so `aria-required=\"true\"` isn't needed for that.",
+      "code": {
+        "lang": "html",
+        "source": "<label for=\"email\">Email (required)</label>\n<input id=\"email\" name=\"email\" type=\"email\" required />"
+      },
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. Native **`required`** maps to the required state that assistive technology reads, and it also switches on the browser's built-in validation. `aria-required` exists for custom controls that can't use the native attribute; it only reports the state and validates nothing. MDN notes that adding both doesn't hurt, as a fallback for old browser and screen reader pairs. Show the requirement visibly too, for example in the label text.",
+      "difficulty": "easy",
+      "tags": ["forms", "aria"],
+      "references": [
+        {
+          "title": "required: Usability",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/required#usability"
+        },
+        {
+          "title": "HTML Accessibility API Mappings 1.0: required",
+          "url": "https://www.w3.org/TR/html-aam-1.0/#att-required"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Under 1.4.3 Contrast (Minimum) at WCAG 2.2 Level AA, what contrast ratio does normal-size body text need against its background?",
+      "options": ["At least 4.5:1", "At least 3:1", "At least 7:1", "At least 2.5:1"],
+      "correct": [0],
+      "explanation": "**1.4.3 Contrast (Minimum)** asks for **4.5:1** for normal text and 3:1 for large text. 7:1 is the AAA level, 1.4.6 Contrast (Enhanced). 3:1 is also the bar for UI component boundaries and meaningful graphics under 1.4.11 Non-text Contrast. Ratios run from 1:1, for the same color twice, to 21:1, for black on white.",
+      "difficulty": "easy",
+      "tags": ["visual"],
+      "references": [
+        {
+          "title": "Understanding Success Criterion 1.4.3: Contrast (Minimum)",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Under 1.4.3 Contrast (Minimum), which text counts as large, so that 3:1 contrast is enough? Select all that apply.",
+      "options": [
+        "18px text at normal weight",
+        "24px text at normal weight",
+        "16px bold text",
+        "20px bold text",
+        "Any text inside an h1 to h6 element"
+      ],
+      "correct": [1, 3],
+      "explanation": "**Large-scale text** is at least 18pt, or 14pt bold. At 1pt = 1.333 CSS px, that's **24px** at normal weight or about **18.5px** bold, so 24px regular and 20px bold qualify, while 18px regular and 16px bold need 4.5:1. Size and weight decide it, not the element: a small `<h4>` is normal text.",
+      "difficulty": "medium",
+      "tags": ["visual"],
+      "references": [
+        {
+          "title": "Understanding Success Criterion 1.4.3: Contrast (Minimum)",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html"
+        },
+        {
+          "title": "Web Content Accessibility Guidelines (WCAG) 2.2: large scale (text)",
+          "url": "https://www.w3.org/TR/WCAG22/#dfn-large-scale"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This 16px caption has a computed contrast ratio of about 4.48:1 against its background. Does it meet 1.4.3 Contrast (Minimum) at Level AA?",
+      "code": {
+        "lang": "css",
+        "source": ".caption {\n  color: #777777;\n  background: #ffffff;\n  font-size: 16px;\n  font-weight: 400;\n}"
+      },
+      "options": [
+        "No: it's below 4.5:1, and the threshold isn't rounded",
+        "Yes: 4.48 rounds to 4.5, which meets the threshold",
+        "Yes: secondary text such as a caption only needs 3:1",
+        "No: normal-size text needs at least 7:1 at Level AA"
+      ],
+      "correct": [0],
+      "explanation": "`#777777` on white works out to 4.48:1, and W3C treats the thresholds as exact: computed ratios are **not rounded**, and its own example is that 4.499:1 doesn't meet 4.5:1. At 16px and normal weight this is normal text, so it needs 4.5:1, whatever role the text plays; axe reports it as a color-contrast violation. One step darker, `#767676`, gives about 4.54:1 and passes. 7:1 is the AAA level.",
+      "difficulty": "hard",
+      "tags": ["visual"],
+      "references": [
+        {
+          "title": "Understanding Success Criterion 1.4.3: Contrast (Minimum)",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html"
+        },
+        {
+          "title": "Web Content Accessibility Guidelines (WCAG) 2.2: contrast ratio",
+          "url": "https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Valid fields get a light green outline and invalid ones a dark red outline, with no icon or text. The two colors differ by more than 3:1 in contrast. Does this pass 1.4.1 Use of Color?",
+      "options": [
+        "Yes: a lightness difference of 3:1 or more always counts as a second visual cue",
+        "No: users have to know which color means invalid, so another indicator is needed",
+        "Yes: 1.4.1 only covers text, so outlines and borders are outside its scope",
+        "No: 1.4.1 forbids using red and green together anywhere on the same page"
+      ],
+      "correct": [1],
+      "explanation": "W3C's Understanding page for **1.4.1 Use of Color** accepts a lightness difference of 3:1 as an extra cue when users only need to *tell elements apart*. But when users must know **which** color is which, its own example being a green outline for valid and red for invalid, an additional indicator is required whatever the contrast: an icon, text or a pattern. Red and green may appear together; color just can't be the only signal.",
+      "difficulty": "hard",
+      "tags": ["visual", "forms"],
+      "references": [
+        {
+          "title": "Understanding Success Criterion 1.4.1: Use of Color",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which media query should replace `/* ? */` so the animation stops for users who asked their operating system to reduce motion?",
+      "code": {
+        "lang": "css",
+        "source": ".hero {\n  animation: float 6s ease-in-out infinite;\n}\n\n/* ? */ {\n  .hero {\n    animation: none;\n  }\n}"
+      },
+      "options": [
+        "@media (prefers-reduced-motion: no-preference)",
+        "@media (prefers-contrast: less)",
+        "@media (update: slow)",
+        "@media (prefers-reduced-motion: reduce)"
+      ],
+      "correct": [3],
+      "explanation": "**`prefers-reduced-motion: reduce`** matches when the user has turned on a reduce-motion setting in their operating system. `no-preference` is the opposite case, which is handy for adding motion only for users who haven't opted out. `prefers-contrast` is about contrast, and `update` describes how quickly the output device can refresh. The feature is Baseline widely available.",
+      "difficulty": "easy",
+      "tags": ["visual"],
+      "references": [
+        {
+          "title": "prefers-reduced-motion",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A text input is identified only by its 1px `#cccccc` border on a white page, a contrast of about 1.6:1. How does it fare under WCAG 2.2 Level AA?",
+      "options": [
+        "It fails: the border needs at least 3:1 against the white around it",
+        "It fails: like text, the border needs at least 4.5:1 against white",
+        "It passes: contrast criteria at Level AA only apply to text",
+        "It passes: borders only have a contrast requirement at Level AAA"
+      ],
+      "correct": [0],
+      "explanation": "**1.4.11 Non-text Contrast** (AA) asks for **3:1** against adjacent colors for the visual information needed to identify UI components and their states. When the border is the only thing that shows where the input is, it must reach 3:1; W3C's passing example uses a `#767676` border. The 4.5:1 figure is for text (1.4.3), and the criterion exempts inactive (disabled) components.",
+      "difficulty": "medium",
+      "tags": ["visual"],
+      "references": [
+        {
+          "title": "Understanding Success Criterion 1.4.11: Non-text Contrast",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these checks still need a person, even after a clean automated scan with axe? Select all that apply.",
+      "options": [
+        "Whether each image's alt text accurately describes it",
+        "Whether an img element has an alt attribute at all",
+        "Whether the focus order makes sense and the focus indicator is visible",
+        "Whether text on a solid background reaches 4.5:1 contrast",
+        "Whether a video's captions match what is said"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "Automated rules check what can be decided from the DOM and computed styles: a **missing** `alt`, a missing label, the contrast of text on a solid color. Whether alt text is *accurate*, whether the focus order is *logical* and the indicator visible, and whether captions are correct all need judgment; web.dev's manual testing module puts them on the can't-be-automated side. For example, axe accepts `alt=\"image\"` and doesn't flag `outline: none` on focus.",
+      "difficulty": "easy",
+      "tags": ["testing"],
+      "references": [
+        {
+          "title": "Manual accessibility testing",
+          "url": "https://web.dev/learn/accessibility/test-manual"
+        },
+        {
+          "title": "Selecting Web Accessibility Evaluation Tools",
+          "url": "https://www.w3.org/WAI/test-evaluate/tools/selecting/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "axe-core reports no violations for this checkout control. What does a quick keyboard-only test show?",
+      "code": {
+        "lang": "html",
+        "source": "<div class=\"btn\" onclick=\"checkout()\">Checkout</div>"
+      },
+      "options": [
+        "Nothing new: a control that passes axe is keyboard accessible too",
+        "Tab never reaches it, so keyboard users can't check out",
+        "Tab reaches it, but pressing Enter is blocked by the browser",
+        "It works, because an onclick attribute makes an element focusable"
+      ],
+      "correct": [1],
+      "explanation": "A `<div>` with a click handler isn't focusable and has no role, yet no axe rule fails it, so the scan stays clean. Pressing **Tab** reveals the gap at once: focus skips straight past the control. That's why keyboard checks (Tab, Shift+Tab, Enter, Space, Escape) belong in every manual pass alongside automated tools. The fix is a real `<button>`.",
+      "difficulty": "easy",
+      "tags": ["testing", "keyboard"],
+      "references": [
+        {
+          "title": "Manual accessibility testing: Keyboard checks",
+          "url": "https://web.dev/learn/accessibility/test-manual#keyboard_checks"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "axe-core lists this text's color-contrast check under `incomplete`, not under `violations` or `passes`. What does that mean?",
+      "code": {
+        "lang": "html",
+        "source": "<div class=\"hero\" style=\"background-image: url(beach.jpg)\">\n  <p style=\"color: #ffffff\">Summer sale</p>\n</div>"
+      },
+      "options": [
+        "The contrast fails, but only at Level AAA, so axe files it in a separate list",
+        "The check timed out on the image, so running the scan again will settle it",
+        "The text counts as decorative, so the contrast rule doesn't apply to it",
+        "It couldn't decide, because the background is an image: check it by hand"
+      ],
+      "correct": [3],
+      "explanation": "axe sorts rule results into violations, passes, inapplicable and **incomplete**. Incomplete means the rule ran but couldn't reach a verdict, here because the text sits on a background image, so axe can't know which colors end up behind it. Treat these as items for manual review, not as passes: web.dev lists the contrast of text on gradients and images among checks that can't be automated.",
+      "difficulty": "hard",
+      "tags": ["testing", "visual"],
+      "references": [
+        {
+          "title": "Manual accessibility testing",
+          "url": "https://web.dev/learn/accessibility/test-manual"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This Playwright test passes, but a field on the page has `autocomplete=\"emial\"` (a typo), and axe has a rule for invalid autocomplete values. Why didn't the test fail?",
+      "code": {
+        "lang": "ts",
+        "source": "import AxeBuilder from \"@axe-core/playwright\";\nimport { expect, test } from \"@playwright/test\";\n\ntest(\"sign-up form has no WCAG A/AA violations\", async ({ page }) => {\n  await page.goto(\"/sign-up\");\n  const results = await new AxeBuilder({ page })\n    .withTags([\"wcag2a\", \"wcag2aa\"])\n    .analyze();\n  expect(results.violations).toEqual([]);\n});"
+      },
+      "options": [
+        "axe only validates autocomplete values when the page sets a lang attribute",
+        "analyze() skips form fields that don't have focus while the scan runs",
+        "That rule is tagged for WCAG 2.1 AA (wcag21aa), which this scan leaves out",
+        "Invalid tokens are always reported in incomplete, never in violations"
+      ],
+      "correct": [2],
+      "explanation": "axe tags each rule with the WCAG version and level of its criterion: `wcag2a` and `wcag2aa` cover WCAG 2.0, while criteria added later carry **`wcag21a`**, **`wcag21aa`** or **`wcag22aa`**. The autocomplete rule maps to 1.3.5, which arrived in 2.1, so `withTags([\"wcag2a\", \"wcag2aa\"])` excludes it; Playwright's guide uses all four 2.0 and 2.1 tags in its example of checking levels A and AA. Even then, some rules are off by default (axe's 2.2 target-size rule, for one), and no scan finds every WCAG failure.",
+      "difficulty": "hard",
+      "tags": ["testing", "forms"],
+      "references": [
+        {
+          "title": "Accessibility testing",
+          "url": "https://playwright.dev/docs/accessibility-testing"
+        }
+      ]
+    }
+  ]
+}

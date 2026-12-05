@@ -91,3 +91,13 @@ Most questions come from h5bp (`../h5bp/`, see its README; the files are marked 
 - `transport` (4): HTTPS, HSTS, mixed content, Subresource Integrity.
 - `supply-chain` (4): third-party scripts, dependency risks, lockfiles, `rel="noopener"`.
 - `auth-ui` (3): storing tokens in the browser, `localStorage` vs. cookies, logout and session expiry.
+
+## Attribution and provenance
+
+The top-ups and the Accessibility and Web security questions were written with AI assistance for DevQuiz, against the official docs and specs, and are all original: no question bank was adapted. A separate agent then fact-checked each file:
+
+- ran every HTML, CSS, accessibility, network, performance and security claim in Chromium through Playwright, with real response headers from local servers on two origins and two sites (CORS preflights, cookies and `SameSite`, CSP, Trusted Types, SRI, the event loop, service workers, Web Vitals entries, focus order and accessible names)
+- ran axe-core on test pages, and computed every contrast ratio with the WCAG formula
+- ran every testing snippet with Vitest 5, Testing Library on React 19 and Playwright
+
+A maintainer reviewed a sample. Baseline statuses come from MDN at the time of writing. MDN and the OWASP cheat sheets are CC BY-SA, so they supplied facts only.
