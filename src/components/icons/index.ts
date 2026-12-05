@@ -34,6 +34,7 @@ export { Download as DownloadIcon } from "pixelarticons/react/Download.js";
 export { ExternalLink as ExternalLinkIcon } from "pixelarticons/react/ExternalLink.js";
 export { Eye as EyeIcon } from "pixelarticons/react/Eye.js";
 export { EyeOff as EyeOffIcon } from "pixelarticons/react/EyeOff.js";
+export { FileText as FileTextIcon } from "pixelarticons/react/FileText.js";
 export { Filter as FilterIcon } from "pixelarticons/react/Filter.js";
 export { Fire as FireIcon } from "pixelarticons/react/Fire.js";
 export { Flag as FlagIcon } from "pixelarticons/react/Flag.js";

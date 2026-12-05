@@ -217,3 +217,49 @@ test("an admin can decline a proposed question with a reason", async ({ browser 
   await expect(main.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
   await expect(main.getByRole("button", { name: "Fix", exact: true })).toHaveCount(0);
 });
+
+test("a contributor can replace and remove a picked import file", async ({ page }) => {
+  await signUp(page, "Ivy Import", "ivy@e2e.dev");
+  await setRole("ivy@e2e.dev", "contributor");
+  await page.goto("/contribute/import");
+
+  const main = page.getByRole("main");
+  const picker = page.locator('input[type="file"]');
+  const example = main.locator("details", { hasText: "Example file" });
+  const row = {
+    type: "single",
+    prompt: "Which hook keeps a value between renders without re-rendering?",
+    options: ["useRef", "useState", "useMemo", "useEffect"],
+    correct: [0],
+    explanation: "A ref holds a mutable value, and changing it doesn't trigger a render.",
+    difficulty: "easy",
+  };
+  const file = (name: string, questions: object[]) => ({
+    name,
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ version: 1, category: "react", questions })),
+  });
+
+  // Before a file is picked, the guide is open.
+  await expect(example).toHaveAttribute("open", "");
+
+  await picker.setInputFiles(file("first.json", [row, { ...row, prompt: "?" }]));
+  await expect(main).toContainText("first.json");
+  await expect(main).toContainText(/2 row\(s\)\s*·\s*1 valid/);
+  await expect(main.getByRole("button", { name: /submit 1 valid/i })).toBeVisible();
+  await expect(example).not.toHaveAttribute("open");
+
+  // Picking another file replaces the first one and its preview.
+  await picker.setInputFiles(file("second.json", [row]));
+  await expect(main).toContainText("second.json");
+  await expect(main).not.toContainText("first.json");
+  await expect(main).toContainText(/1 row\(s\)\s*·\s*1 valid/);
+
+  // Removing it brings the drop zone back, with nothing to submit.
+  await main.getByRole("button", { name: "Remove second.json" }).click();
+  await expect(main).toContainText(/drop a \.json file/i);
+  await expect(main).not.toContainText("second.json");
+  await expect(main.getByRole("button", { name: /submit/i })).toHaveCount(0);
+  await expect(picker).toBeFocused();
+  await expect(example).toHaveAttribute("open", "");
+});
