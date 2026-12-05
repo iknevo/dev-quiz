@@ -4,7 +4,7 @@ import { useContributeCategories } from "../hooks/use-contribute";
 
 import { CodeBlock } from "@/components/common/code-block";
 import { PixelFrame } from "@/components/common/pixel-frame";
-import { DownloadIcon } from "@/components/icons";
+import { ChevronRightIcon, DownloadIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -101,8 +101,36 @@ const FIELDS: { name: string; required: boolean; rule: React.ReactNode }[] = [
   },
 ];
 
-/** How to write an import file, next to the uploader. */
-export function ImportFormatGuide() {
+/** One foldable part of the guide. */
+function Section({
+  title,
+  defaultOpen,
+  children,
+}: {
+  title: string;
+  defaultOpen: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <details open={defaultOpen} className="group border-border border-t-2 pt-3">
+      <summary className="pixel-label hover:text-primary flex cursor-pointer list-none items-center gap-2 text-sm outline-offset-2 [&::-webkit-details-marker]:hidden">
+        <ChevronRightIcon
+          className="pixelated size-6 transition-transform group-open:rotate-90"
+          aria-hidden="true"
+        />
+        {title}
+      </summary>
+      <div className="pt-3">{children}</div>
+    </details>
+  );
+}
+
+/**
+ * How to write an import file, under the uploader. The example and the field
+ * rules start open, and fold away once a file is picked (`collapsed`), so the
+ * preview isn't pushed down; the category slugs stay open.
+ */
+export function ImportFormatGuide({ collapsed = false }: { collapsed?: boolean }) {
   const { data: categories } = useContributeCategories();
 
   return (
@@ -119,53 +147,57 @@ export function ImportFormatGuide() {
         </Button>
       }
     >
-      <div className="flex flex-col gap-4 text-sm">
+      <div className="flex flex-col gap-3 text-sm">
         <p>
           One JSON file holds up to {MAX_IMPORT_ROWS} questions. Set <code>category</code> on the
           file (or on a row) to one of the slugs below; to fill a brand-new category, propose it
-          first and import from its page instead.
+          first and import from its page instead. Rows that break a rule, or repeat a question
+          already in the bank, are listed with the reason and skipped. Only the valid ones are sent
+          for review.
         </p>
-        <CodeBlock lang="json" source={JSON.stringify(IMPORT_EXAMPLE, null, 2)} />
 
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Field</TableHead>
-              <TableHead>Rules</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {FIELDS.map((field) => (
-              <TableRow key={field.name}>
-                <TableCell className="align-top font-mono text-xs">
-                  {field.name}
-                  {!field.required && (
-                    <span className="text-muted-foreground block font-sans">optional</span>
-                  )}
-                </TableCell>
-                <TableCell className="whitespace-normal">{field.rule}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        {/* Remounting on `collapsed` re-applies each section's starting state. */}
+        <div key={String(collapsed)} className="flex flex-col gap-3">
+          <Section title="Example file" defaultOpen={!collapsed}>
+            <CodeBlock lang="json" source={JSON.stringify(IMPORT_EXAMPLE, null, 2)} />
+          </Section>
 
-        <div className="flex flex-col gap-2">
-          <p className="pixel-label text-xs">Category slugs</p>
-          <ul className="flex flex-wrap gap-2">
-            {categories.map((c) => (
-              <li key={c.id}>
-                <code className="bg-muted border-border border-2 px-2 py-0.5" title={c.name}>
-                  {c.slug}
-                </code>
-              </li>
-            ))}
-          </ul>
+          <Section title="Field rules" defaultOpen={!collapsed}>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-40">Field</TableHead>
+                  <TableHead>Rules</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {FIELDS.map((field) => (
+                  <TableRow key={field.name}>
+                    <TableCell className="align-top font-mono text-xs">
+                      {field.name}
+                      {!field.required && (
+                        <span className="text-muted-foreground block font-sans">optional</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="whitespace-normal">{field.rule}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Section>
+
+          <Section title="Category slugs" defaultOpen>
+            <ul className="flex flex-wrap gap-2">
+              {categories.map((c) => (
+                <li key={c.id}>
+                  <code className="bg-muted border-border border-2 px-2 py-0.5" title={c.name}>
+                    {c.slug}
+                  </code>
+                </li>
+              ))}
+            </ul>
+          </Section>
         </div>
-
-        <p className="text-muted-foreground">
-          Rows that break a rule, or repeat a question already in the bank, are listed with the
-          reason and skipped. Only the valid ones are sent for review.
-        </p>
       </div>
     </PixelFrame>
   );
