@@ -2,10 +2,10 @@
 
 import type { ImportPreview } from "../server/questions.service";
 import { cn } from "cn";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { PixelFrame } from "@/components/common/pixel-frame";
-import { UploadIcon } from "@/components/icons";
+import { CloseIcon, FileTextIcon, UploadIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,20 +32,27 @@ export type JsonImportState = {
 };
 
 /**
- * Drop zone, server-side check and preview table for a v1 JSON file. The
- * caller decides what committing means (insert or submit for review) by
- * rendering `footer` under the preview.
+ * Drop zone, server-side check and preview table for a v1 JSON file. Once a
+ * file is picked, the drop zone becomes a bar with its name and Replace and
+ * Remove buttons. The caller decides what committing means (insert or submit
+ * for review) by rendering `footer` under the preview.
  */
 export function JsonImport({
   check,
   footer,
   hint = "Each row is validated and checked for duplicates first.",
+  onPickedChange,
 }: {
   check: (file: unknown) => Promise<ImportPreview>;
   footer: (state: JsonImportState) => React.ReactNode;
   hint?: string;
+  /** Called with `true` when a file is picked and `false` when it's removed. */
+  onPickedChange?: (picked: boolean) => void;
 }) {
+  const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  // Bumped on every pick and removal, so a check that finishes late is dropped.
+  const attempt = useRef(0);
   const [fileName, setFileName] = useState<string | null>(null);
   const [file, setFile] = useState<unknown>(null);
   const [result, setResult] = useState<ImportPreview | null>(null);
@@ -55,6 +62,7 @@ export function JsonImport({
   const [dragging, setDragging] = useState(false);
 
   const reset = () => {
+    attempt.current += 1;
     setFile(null);
     setFileName(null);
     setResult(null);
@@ -67,7 +75,10 @@ export function JsonImport({
     if (!picked) return;
 
     reset();
+    const current = attempt.current;
+
     setFileName(picked.name);
+    onPickedChange?.(true);
 
     if (picked.size > MAX_FILE_BYTES) {
       setFileError("The file is over 5 MB.");
@@ -87,48 +98,98 @@ export function JsonImport({
 
     setChecking(true);
     try {
-      setResult(await check(json));
+      const preview = await check(json);
+
+      if (current !== attempt.current) return;
+      setResult(preview);
       setFile(json);
     } catch (error) {
-      setFileError(errorMessage(error));
+      if (current === attempt.current) setFileError(errorMessage(error));
     } finally {
-      setChecking(false);
+      if (current === attempt.current) setChecking(false);
     }
+  };
+
+  const remove = () => {
+    reset();
+    setChecking(false);
+    onPickedChange?.(false);
+    // The bar (and the button that had focus) is gone: keep focus on the picker.
+    inputRef.current?.focus();
+  };
+
+  const dropHandlers = {
+    onDragOver: (event: React.DragEvent) => {
+      event.preventDefault();
+      setDragging(true);
+    },
+    onDragLeave: () => setDragging(false),
+    onDrop: (event: React.DragEvent) => {
+      event.preventDefault();
+      setDragging(false);
+      void load(event.dataTransfer.files[0]);
+    },
   };
 
   const rows = result?.rows.filter((r) => show === "all" || r.status === show) ?? [];
 
   return (
     <>
-      <label
-        onDragOver={(event) => {
-          event.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(event) => {
-          event.preventDefault();
-          setDragging(false);
-          void load(event.dataTransfer.files[0]);
-        }}
-        className={cn(
-          "border-border hover:bg-muted flex cursor-pointer flex-col items-center gap-3 border-2 border-dashed px-6 py-10 text-center has-focus-visible:outline-2 has-focus-visible:outline-offset-2",
-          dragging && "border-primary bg-muted"
-        )}
-      >
-        <UploadIcon className="pixelated size-12" aria-hidden="true" />
-        <span className="pixel-label text-sm">
-          {checking ? "Checking…" : (fileName ?? "Drop a .json file or click to pick")}
-        </span>
-        <span className="text-muted-foreground text-sm">{hint}</span>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="application/json,.json"
-          className="sr-only"
-          onChange={(event) => void load(event.target.files?.[0])}
-        />
-      </label>
+      <input
+        ref={inputRef}
+        id={inputId}
+        type="file"
+        accept="application/json,.json"
+        className="peer sr-only"
+        onChange={(event) => void load(event.target.files?.[0])}
+      />
+
+      {fileName === null ? (
+        <label
+          htmlFor={inputId}
+          {...dropHandlers}
+          className={cn(
+            "border-border hover:bg-muted peer-focus-visible:outline-ring flex cursor-pointer flex-col items-center gap-3 border-2 border-dashed px-6 py-10 text-center peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2",
+            dragging && "border-primary bg-muted"
+          )}
+        >
+          <UploadIcon className="pixelated size-12" aria-hidden="true" />
+          <span className="pixel-label text-sm">Drop a .json file or click to pick</span>
+          <span className="text-muted-foreground text-sm">{hint}</span>
+        </label>
+      ) : (
+        <div
+          {...dropHandlers}
+          className={cn(
+            "border-border bg-card flex flex-wrap items-center gap-x-3 gap-y-2 border-2 px-3 py-2",
+            dragging && "border-primary bg-muted border-dashed"
+          )}
+        >
+          <FileTextIcon className="pixelated size-6 shrink-0" aria-hidden="true" />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate font-mono text-sm">{fileName}</span>
+            <span className="text-muted-foreground text-xs" aria-live="polite">
+              {checking
+                ? "Checking…"
+                : result
+                  ? `${result.rows.length} row(s) · ${result.counts.valid} valid`
+                  : fileError
+                    ? "Couldn't read this file"
+                    : null}
+            </span>
+          </div>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => inputRef.current?.click()}>
+              <UploadIcon />
+              Replace
+            </Button>
+            <Button size="sm" variant="ghost" onClick={remove} aria-label={`Remove ${fileName}`}>
+              <CloseIcon />
+              Remove
+            </Button>
+          </div>
+        </div>
+      )}
 
       {fileError && (
         <p role="alert" className="border-destructive text-destructive-strong border-2 px-3 py-2">
