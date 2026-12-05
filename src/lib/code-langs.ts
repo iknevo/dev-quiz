@@ -15,6 +15,8 @@ export const CODE_LANGS = [
   "dart",
   "vue",
   "svelte",
+  "rust",
+  "toml",
   "dockerfile",
 ] as const;
 export type CodeLang = (typeof CODE_LANGS)[number];
