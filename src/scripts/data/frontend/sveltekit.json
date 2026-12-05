@@ -1,0 +1,976 @@
+{
+  "version": 1,
+  "category": "sveltekit",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "In SvelteKit, `src/routes/docs/[...path]/+page.js` handles a request for `/docs/guide/install`. What is `params.path`?",
+      "options": [
+        "An array of the segments, ['guide', 'install']",
+        "The string 'guide/install'",
+        "Only the last segment, the string 'install'",
+        "Undefined, since rest segments are read from url.pathname"
+      ],
+      "correct": [1],
+      "explanation": "A **rest parameter** `[...path]` captures all the remaining segments as one string joined by slashes, so `params.path` is `'guide/install'`. The array answer comes from Next.js, whose catch-all segments give an array; in SvelteKit you split the string yourself if you need the parts. Because a rest parameter matches almost anything, validate it, for example with a matcher.",
+      "difficulty": "easy",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "Advanced routing: Rest parameters",
+          "url": "https://svelte.dev/docs/kit/advanced-routing#Rest-parameters"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which URLs does `src/routes/[[lang]]/home/+page.svelte` match? Select all that apply.",
+      "options": ["/home", "/en/home", "/en/us/home", "/home/en"],
+      "correct": [0, 1],
+      "explanation": "Double brackets make a parameter **optional**: `[[lang]]/home` matches `/home` (with `lang` undefined) and `/en/home` (with `lang` set to `'en'`). An optional parameter stands for at most one segment, so `/en/us/home` doesn't match, and `/home/en` has an extra segment after `home`, where the route has none. Capturing several segments takes a rest parameter, `[...rest]`.",
+      "difficulty": "easy",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "Advanced routing: Optional parameters",
+          "url": "https://svelte.dev/docs/kit/advanced-routing#Optional-parameters"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In SvelteKit 3, the route `src/routes/items/[id=integer]/+page.server.ts` uses this matcher. What does its `load` receive as `params.id` for `/items/42`?",
+      "code": {
+        "lang": "ts",
+        "source": "// src/params.ts\nimport { defineParams } from \"@sveltejs/kit/params\";\n\nexport const params = defineParams({\n  integer: (param) => {\n    if (/^\\d+$/.test(param)) return Number(param);\n  },\n});"
+      },
+      "options": [
+        "The string '42', because URL params are always strings",
+        "The boolean true, which is the matcher's verdict",
+        "The number 42, which is the value the matcher returned",
+        "An object holding both forms, { raw: '42', value: 42 }"
+      ],
+      "correct": [2],
+      "explanation": "In SvelteKit 3 a matcher declared with **`defineParams`** validates and parses in one step: returning `undefined` means the route doesn't match, and any other value becomes the param, so `params.id` is the number `42` (typed as `number`). In SvelteKit 2 each matcher lived in its own `src/params/*.js` file and returned a boolean, so the param stayed a string. Keep the conversion symmetrical (`String(42)` gives back `'42'`) so `resolve` can rebuild the URL.",
+      "difficulty": "medium",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "Advanced routing: Matching",
+          "url": "https://svelte.dev/docs/kit/advanced-routing#Matching"
+        },
+        {
+          "title": "Migrating to SvelteKit v3: Params",
+          "url": "https://svelte.dev/docs/kit/migrating-to-sveltekit-3#Params"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In SvelteKit 3, when a param matcher returns `undefined` for a URL, SvelteKit responds with a 404 straight away instead of trying other routes.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. A failed matcher only means **this route doesn't match**. SvelteKit moves on to the other candidate routes in its sort order (params with matchers rank above plain ones, and an optional or rest param at the end of a route ranks lowest) and responds with a 404 only if none of them match. That's what lets `/items/[id=integer]` and `/items/[slug]` live side by side.",
+      "difficulty": "medium",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "Advanced routing: Matching",
+          "url": "https://svelte.dev/docs/kit/advanced-routing#Matching"
+        },
+        {
+          "title": "Advanced routing: Sorting",
+          "url": "https://svelte.dev/docs/kit/advanced-routing#Sorting"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`src/routes/admin/+layout.server.js` calls `error(403, 'Admins only')` in its `load`. Both `src/routes/admin/+error.svelte` and `src/routes/+error.svelte` exist. Which one renders?",
+      "options": [
+        "src/routes/admin/+error.svelte, because it sits next to the layout that threw",
+        "Neither: an error from a layout load always shows the static src/error.html page",
+        "Both, nested: the admin error page is rendered inside the root error page",
+        "src/routes/+error.svelte, because the boundary has to sit above the layout that threw"
+      ],
+      "correct": [3],
+      "explanation": "An `+error.svelte` renders **inside** the layouts of its own directory, so `admin/+error.svelte` would need the admin layout, which is what just failed. SvelteKit therefore uses the nearest error page *above* the failing layout, here `src/routes/+error.svelte`. The static `src/error.html` fallback is for errors in the root layout's own `load`, or when rendering the error page fails too.",
+      "difficulty": "hard",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "Routing: +error",
+          "url": "https://svelte.dev/docs/kit/routing#error"
+        },
+        {
+          "title": "Errors: Responses",
+          "url": "https://svelte.dev/docs/kit/errors#Responses"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Every page under `src/routes/(app)/` uses the `(app)` layout. The page in `src/routes/(app)/embed/[id]/` must render with only the root layout. What should its page file be named?",
+      "options": [
+        "+page@.svelte",
+        "+page.reset.svelte",
+        "+page@root.svelte",
+        "+page.svelte, with export const layout = false in its +page.js"
+      ],
+      "correct": [0],
+      "explanation": "Adding **`@`** to a page's file name resets its layout hierarchy to the named segment: `+page@(app).svelte` would keep the `(app)` layout, and an empty name, `+page@.svelte`, keeps only the root layout. The name after `@` must be a segment of the route, so `@root` means nothing here. There's no `.reset` file convention and no `layout` page option.",
+      "difficulty": "medium",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "Advanced routing: +page@",
+          "url": "https://svelte.dev/docs/kit/advanced-routing#Advanced-layouts-page"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A page's data comes from a database query that uses a secret connection string. Which file should export its `load` function?",
+      "options": [
+        "+page.js, since universal load functions run on the server for the first request",
+        "+page.server.js, since server load functions never run in the browser",
+        "+page.svelte, inside a script module block that runs once on the server",
+        "+layout.js, so the secret is loaded once and shared with every child page"
+      ],
+      "correct": [1],
+      "explanation": "**Server `load` functions** (`+page.server.js`, `+layout.server.js`) only ever run on the server, so they can use a database and private environment variables. A universal `load` in `+page.js` does run on the server during SSR, but it runs again in the browser on hydration and on every client-side navigation, so its code ships to the client. `+layout.js` is universal too.",
+      "difficulty": "easy",
+      "tags": ["load"],
+      "references": [
+        {
+          "title": "Loading data: Universal vs server",
+          "url": "https://svelte.dev/docs/kit/load#Universal-vs-server"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Both of these `load` functions apply to `/blog`. What is `data.title` in `src/routes/blog/+page.svelte`?",
+      "code": {
+        "lang": "js",
+        "source": "// src/routes/+layout.js\nexport function load() {\n  return { title: \"My site\", theme: \"dark\" };\n}\n\n// src/routes/blog/+page.js\nexport function load() {\n  return { title: \"Blog\" };\n}"
+      },
+      "options": [
+        "'My site', because layout data takes priority over page data",
+        "An array holding both values, ['My site', 'Blog']",
+        "'Blog', because the page's value replaces the layout's for that key",
+        "Undefined, because the same key in layout and page data is an error"
+      ],
+      "correct": [2],
+      "explanation": "A page's `data` prop **merges** the data of every layout above it with its own, and when keys collide the last `load` (the deepest one) wins: `{ title: 'Blog', theme: 'dark' }`. The root layout component still sees its own `title: 'My site'`. Values are never combined into arrays, and a repeated key isn't an error.",
+      "difficulty": "easy",
+      "tags": ["load"],
+      "references": [
+        {
+          "title": "Loading data: Layout data",
+          "url": "https://svelte.dev/docs/kit/load#Layout-data"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The comments should stream in after the post renders. Why do they arrive later than they need to?",
+      "code": {
+        "lang": "js",
+        "source": "// src/routes/blog/[slug]/+page.server.js\nexport async function load({ params }) {\n  return {\n    post: await loadPost(params.slug),\n    comments: loadComments(params.slug),\n  };\n}"
+      },
+      "options": [
+        "A server load can't return a promise, so SvelteKit awaits comments before sending anything",
+        "A streamed promise has to be wrapped in a defer() helper, or SvelteKit awaits it",
+        "Promises are only streamed when they're returned from a universal load in +page.js",
+        "loadComments isn't called until loadPost resolves, so the two requests run one after the other"
+      ],
+      "correct": [3],
+      "explanation": "An object literal's properties are evaluated in order, so the `await` on the post pauses the function before `loadComments` is even called. Put the un-awaited call first (or start both before awaiting) so the comments load while the post does. Returning a promise from a server `load` is fine: SvelteKit **streams** it, and `{#await data.comments}` shows it when it resolves. There's no `defer()` in SvelteKit, and a universal `load`'s promises are *not* streamed during SSR.",
+      "difficulty": "medium",
+      "tags": ["load"],
+      "references": [
+        {
+          "title": "Loading data: Streaming with promises",
+          "url": "https://svelte.dev/docs/kit/load#Streaming-with-promises"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In SvelteKit 3, the user is on `/blog/svelte?sort=new`. Which of these rerun this `load` function? Select all that apply.",
+      "code": {
+        "lang": "js",
+        "source": "// src/routes/blog/[tag]/+page.js\nimport { getPosts } from \"#lib/posts.js\";\n\nexport async function load({ params, url }) {\n  const sort = url.searchParams.get(\"sort\") ?? \"new\";\n  return { posts: await getPosts(params.tag, sort) };\n}"
+      },
+      "options": [
+        "Navigating to /blog/kit?sort=new",
+        "Navigating to /blog/svelte?sort=top",
+        "Navigating to /blog/svelte?sort=new&view=grid",
+        "Calling refreshAll() from the page"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "SvelteKit tracks what a `load` reads. This one read `params.tag`, so a new tag reruns it, and it called `url.searchParams.get('sort')`, so a new `sort` value does too. Search params are tracked **one by one**: adding `view=grid` changes the query string but not `sort`, so the function is skipped. `refreshAll()` reruns every active `load` whatever it depends on.",
+      "difficulty": "hard",
+      "tags": ["load"],
+      "references": [
+        {
+          "title": "Loading data: When do load functions rerun?",
+          "url": "https://svelte.dev/docs/kit/load#Rerunning-load-functions-When-do-load-functions-rerun"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In SvelteKit 3, the cart's `load` in `src/routes/+layout.js` calls `depends('app:cart')`. After adding an item, which call reruns only the `load` functions that declared that dependency?",
+      "options": [
+        "invalidate('app:cart')",
+        "refreshAll()",
+        "preloadData('app:cart')",
+        "goto('app:cart', { refreshAll: true })"
+      ],
+      "correct": [0],
+      "explanation": "**`invalidate(resource)`** from `$app/navigation` reruns the active `load` functions that depend on that URL, whether through `depends()` or (in a universal `load`) by fetching it. A custom key like `app:cart` works because any `[a-z]+:` prefix makes a valid URL. `refreshAll()` would update the cart too, but it reruns every `load` on the page. `preloadData` takes a page URL to preload, not a dependency key.",
+      "difficulty": "medium",
+      "tags": ["load", "navigation"],
+      "references": [
+        {
+          "title": "Loading data: Manual invalidation",
+          "url": "https://svelte.dev/docs/kit/load#Rerunning-load-functions-Manual-invalidation"
+        },
+        {
+          "title": "$app/navigation: invalidate",
+          "url": "https://svelte.dev/docs/kit/$app-navigation#invalidate"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: When a server `load` in `+page.server.js` calls `fetch('https://api.example.com/prices')`, calling `invalidate('https://api.example.com/prices')` in the browser reruns it.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. Only **universal** `load` functions pick up a dependency from the URLs they fetch. Server `load` functions never depend on a fetched URL automatically, so the URLs they call (which may contain secrets) aren't revealed to the client. Call `depends('app:prices')` (or `depends` with the URL) in the server `load` to make it invalidatable.",
+      "difficulty": "hard",
+      "tags": ["load"],
+      "references": [
+        {
+          "title": "Loading data: Manual invalidation",
+          "url": "https://svelte.dev/docs/kit/load#Rerunning-load-functions-Manual-invalidation"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`src/routes/admin/+layout.server.js` redirects non-admins in its `load`. A child `+page.server.js` load reads payroll data and writes an audit log, without calling `parent()`. What happens when a non-admin requests the page?",
+      "options": [
+        "The redirect stops the request before any child load function is called",
+        "The page load still runs alongside the layout load, though its data isn't sent",
+        "The page load only runs on client-side navigations, when layout loads are skipped",
+        "SvelteKit refuses to build the app because the page load doesn't await parent()"
+      ],
+      "correct": [1],
+      "explanation": "Layout and page `load` functions run **concurrently** unless the page awaits `parent()`. When the layout throws its redirect, the client never receives the page's data, but the page `load` has already run, side effects included. Layout loads also don't rerun on every client-side navigation. Guard such routes in the `handle` hook, check inside each page's server `load`, or have pages `await parent()` before touching protected data.",
+      "difficulty": "hard",
+      "tags": ["load", "hooks"],
+      "references": [
+        {
+          "title": "Loading data: Implications for authentication",
+          "url": "https://svelte.dev/docs/kit/load#Implications-for-authentication"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This page's `+page.server.js` exports `actions = { login, register }`. How should a Register button send the same form to the `register` action?",
+      "code": {
+        "lang": "svelte",
+        "source": "<form method=\"POST\" action=\"?/login\">\n  <input name=\"email\" type=\"email\" />\n  <input name=\"password\" type=\"password\" />\n  <button>Log in</button>\n  <!-- Register button goes here -->\n</form>"
+      },
+      "options": [
+        "<button name=\"action\" value=\"register\">Register</button>",
+        "<button formaction=\"/register\">Register</button>",
+        "<button formaction=\"?/register\">Register</button>",
+        "<button onclick=\"register()\">Register</button>"
+      ],
+      "correct": [2],
+      "explanation": "A **named action** is addressed with a query parameter that starts with a slash, `?/register`, and a button's `formaction` attribute posts the form there instead of to the form's `action`. `formaction=\"/register\"` would post to a different route, `/register`, which may have no actions at all. A `name`/`value` pair on the button is just one more form field; it doesn't pick the action.",
+      "difficulty": "easy",
+      "tags": ["form-actions"],
+      "references": [
+        {
+          "title": "Form actions: Named actions",
+          "url": "https://svelte.dev/docs/kit/form-actions#Named-actions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This action rejects a submission with no email. What does the page get back?",
+      "code": {
+        "lang": "js",
+        "source": "// src/routes/login/+page.server.js\nimport { fail } from \"@sveltejs/kit\";\n\nexport const actions = {\n  default: async ({ request }) => {\n    const data = await request.formData();\n    const email = data.get(\"email\");\n    if (!email) return fail(400, { email, missing: true });\n    // ...\n  },\n};"
+      },
+      "options": [
+        "The nearest +error.svelte page, rendered with status 400 and no form data",
+        "A 303 redirect back to the same page, with ?missing=true added to its URL",
+        "A JSON body that only enhanced forms can read; a plain form gets a blank page",
+        "The same page, with status 400 and its form prop set to { email, missing: true }"
+      ],
+      "correct": [3],
+      "explanation": "**`fail(status, data)`** reports a validation failure: the page renders again, `page.status` is the given status, and the data becomes the page's `form` prop (and `page.form`), so you can show a message and refill the input. It doesn't show an error page; that's what `error()` does. It works the same without JavaScript, which is the point of form actions.",
+      "difficulty": "easy",
+      "tags": ["form-actions"],
+      "references": [
+        {
+          "title": "Form actions: Validation errors",
+          "url": "https://svelte.dev/docs/kit/form-actions#Anatomy-of-an-action-Validation-errors"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In SvelteKit 3, this newsletter form lives in the root layout. A user submits it successfully from `/pricing`. What happens?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  import { enhance } from \"$app/forms\";\n</script>\n\n<form method=\"POST\" action=\"/newsletter?/subscribe\" use:enhance>\n  <input name=\"email\" type=\"email\" />\n  <button>Subscribe</button>\n</form>"
+      },
+      "options": [
+        "The app navigates to /newsletter, and that page receives the result as its form prop",
+        "The user stays on /pricing, and the /pricing page receives the result as its form prop",
+        "The document fully reloads at /newsletter, since enhance only handles same-page actions",
+        "Nothing visible: a cross-page result is dropped unless a callback passed to enhance handles it"
+      ],
+      "correct": [0],
+      "explanation": "In SvelteKit 3, `use:enhance` mirrors a native form submission: when the action belongs to another page it **navigates** there (adding a history entry), and that page gets the `form` prop and `page.status`. Staying on `/pricing` was the SvelteKit 2 behavior; to keep it, return a callback that calls `update({ navigate: false })`. Either way there's no full page reload.",
+      "difficulty": "hard",
+      "tags": ["form-actions"],
+      "references": [
+        {
+          "title": "Form actions: use:enhance",
+          "url": "https://svelte.dev/docs/kit/form-actions#Progressive-enhancement-use:enhance"
+        },
+        {
+          "title": "Migrating to SvelteKit v3: $app/forms",
+          "url": "https://svelte.dev/docs/kit/migrating-to-sveltekit-3#$app-forms"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A form with a plain `use:enhance` (no callback) posts to an action on its own page, which returns `{ success: true }`. What does SvelteKit do? Select all that apply.",
+      "options": [
+        "Updates the page's form prop and page.form with the returned data",
+        "Resets the form's fields",
+        "Reruns the page's load functions",
+        "Reloads the whole document to show the result",
+        "Leaves focus on the submit button so it can be pressed again"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "Without a callback, `use:enhance` does what a native submission would, minus the reload: it sets `form`, `page.form` and `page.status`, resets the `<form>`, reruns all `load` functions with `refreshAll` after a success, follows redirects with `goto`, and **resets focus** as a navigation does. Passing a callback replaces all of that; call `update()` inside it to get the defaults back.",
+      "difficulty": "medium",
+      "tags": ["form-actions"],
+      "references": [
+        {
+          "title": "Form actions: use:enhance",
+          "url": "https://svelte.dev/docs/kit/form-actions#Progressive-enhancement-use:enhance"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`handle` sets `event.locals.user` from the session cookie. After this `logout` action runs, the re-rendered page still shows the user as signed in. Why?",
+      "code": {
+        "lang": "js",
+        "source": "// src/routes/account/+page.server.js\nexport function load({ locals }) {\n  return { user: locals.user };\n}\n\nexport const actions = {\n  logout: async ({ cookies }) => {\n    cookies.delete(\"sessionid\");\n  },\n};"
+      },
+      "options": [
+        "cookies.delete only takes effect on the next request, after a full page reload",
+        "handle ran once, before the action, and doesn't rerun before load, so locals.user is stale",
+        "Actions can't change cookies, so logging out has to go through a +server.js endpoint",
+        "The load result is cached after the first request until refreshAll() is called"
+      ],
+      "correct": [1],
+      "explanation": "After an action, SvelteKit runs the page's `load` functions in the **same request**, and `handle` ran only once, before the action, so `locals.user` still holds the user read from the old cookie. Clear it in the action as well (`locals.user = null`), or redirect, which starts a fresh request. Deleting the cookie from an action works fine.",
+      "difficulty": "hard",
+      "tags": ["form-actions", "hooks"],
+      "references": [
+        {
+          "title": "Form actions: Loading data",
+          "url": "https://svelte.dev/docs/kit/form-actions#Loading-data"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This action saves the post, but instead of being redirected, the user always gets the \"Could not save\" failure. What's wrong?",
+      "code": {
+        "lang": "js",
+        "source": "import { fail, redirect } from \"@sveltejs/kit\";\n\nexport const actions = {\n  default: async ({ request }) => {\n    try {\n      const post = await savePost(await request.formData());\n      redirect(303, `/posts/${post.id}`);\n    } catch (e) {\n      return fail(500, { message: \"Could not save\" });\n    }\n  },\n};"
+      },
+      "options": [
+        "Form actions can't redirect; only load functions can",
+        "A redirect after a POST must use status 307, not 303",
+        "redirect() works by throwing, so the catch block swallows it",
+        "redirect() must be returned, as in return redirect(303, url)"
+      ],
+      "correct": [2],
+      "explanation": "**`redirect()` throws** a special object that SvelteKit catches further up, so inside a `try` block it lands in your `catch` like any other error. Redirect after the `try`/`catch`, or rethrow when `isRedirect(e)` is true. Adding `return` changes nothing, since the throw happens first. 303 is the right status after a form POST: it tells the browser to follow up with a GET.",
+      "difficulty": "medium",
+      "tags": ["form-actions"],
+      "references": [
+        {
+          "title": "Loading data: Redirects",
+          "url": "https://svelte.dev/docs/kit/load#Redirects"
+        },
+        {
+          "title": "Form actions: Redirects",
+          "url": "https://svelte.dev/docs/kit/form-actions#Anatomy-of-an-action-Redirects"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In SvelteKit 3, which value in the blank is the recommended, non-deprecated way to send `posts` as JSON from this endpoint?",
+      "code": {
+        "lang": "js",
+        "source": "// src/routes/api/posts/+server.js\nimport { getPosts } from \"#lib/server/posts.js\";\n\nexport async function GET() {\n  const posts = await getPosts();\n  return ____;\n}"
+      },
+      "options": [
+        "posts",
+        "json(posts), imported from @sveltejs/kit",
+        "{ status: 200, body: posts }",
+        "Response.json(posts)"
+      ],
+      "correct": [3],
+      "explanation": "A `+server.js` handler returns a standard web **`Response`**, and the built-in `Response.json(posts)` creates one with a JSON body and the `content-type` header. SvelteKit 3 deprecates its own `json()` helper in favour of it (and `text()` in favour of `new Response(text)`). A plain object, or the `{ status, body }` shape from pre-1.0 SvelteKit, isn't a valid return value.",
+      "difficulty": "easy",
+      "tags": ["server"],
+      "references": [
+        {
+          "title": "Routing: +server",
+          "url": "https://svelte.dev/docs/kit/routing#server"
+        },
+        {
+          "title": "Migrating to SvelteKit v3: json and text are deprecated",
+          "url": "https://svelte.dev/docs/kit/migrating-to-sveltekit-3#sveltejs-kit-json-and-text-are-deprecated"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`src/routes/products/` has both a `+page.svelte` and a `+server.js` that exports `GET` and `PATCH`. Which request is handled by the page rather than the endpoint?",
+      "options": [
+        "A browser loading /products from the address bar, with accept: text/html",
+        "fetch('/products') from client code, with accept: application/json",
+        "A PATCH request to /products sent with a form-data body",
+        "A PATCH request to /products sent from a page with accept: text/html"
+      ],
+      "correct": [0],
+      "explanation": "When a route has both, SvelteKit uses **content negotiation**: a `GET`, `POST` or `HEAD` whose `accept` header prefers `text/html` (a browser page load) gets the page, and other `GET`s go to `+server.js`. `PUT`, `PATCH`, `DELETE`, `OPTIONS` and `QUERY` never apply to pages, so they always reach the endpoint, whatever their headers. `GET` responses include `Vary: Accept` so caches keep the HTML and JSON apart.",
+      "difficulty": "medium",
+      "tags": ["server"],
+      "references": [
+        {
+          "title": "Routing: Content negotiation",
+          "url": "https://svelte.dev/docs/kit/routing#server-Content-negotiation"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In SvelteKit 3, which of these files are server-only modules, so that importing them into browser code fails the build? Select all that apply.",
+      "options": [
+        "src/lib/data/server/users.ts",
+        "src/lib/stripe.server.ts",
+        "src/server.ts",
+        "src/routes/admin/server/queries.ts",
+        "src/lib/db.client.ts"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "SvelteKit 3 treats a module as server-only if its file name has a **`server` segment** (`stripe.server.ts`, or a plain `server.ts`, which SvelteKit 2 didn't count) or if it sits in **any `server` directory**, not only `src/lib/server`. Directories inside `src/routes` (and `static`) are the exception, so `src/routes/admin/server/queries.ts` is an ordinary module. A `.client` segment means nothing special.",
+      "difficulty": "hard",
+      "tags": ["server"],
+      "references": [
+        {
+          "title": "Server-only modules: Your modules",
+          "url": "https://svelte.dev/docs/kit/server-only-modules#Your-modules"
+        },
+        {
+          "title": "Migrating to SvelteKit v3: Server-only modules",
+          "url": "https://svelte.dev/docs/kit/migrating-to-sveltekit-3#Server-only-modules"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This app adds a `code` property to `App.Error`. In SvelteKit 3, which call throws a 404 with a code in the non-deprecated way?",
+      "code": {
+        "lang": "ts",
+        "source": "// src/app.d.ts\ndeclare global {\n  namespace App {\n    interface Error {\n      code: string;\n    }\n  }\n}\n\nexport {};"
+      },
+      "options": [
+        "error(404, { message: 'Post not found', code: 'POST_MISSING' })",
+        "error(404, 'Post not found', { code: 'POST_MISSING' })",
+        "fail(404, { message: 'Post not found', code: 'POST_MISSING' })",
+        "throw new Error('Post not found', { cause: { status: 404, code: 'POST_MISSING' } })"
+      ],
+      "correct": [1],
+      "explanation": "In SvelteKit 3, **`error()`** takes the status, then the message as a string, then any extra `App.Error` properties as a third argument. One object as the second argument was the SvelteKit 2 form and is now deprecated. `fail()` belongs to form actions and re-renders the page with `form` data instead of an error page, and a plain thrown `Error` is an unknown error, which users see as a generic 500.",
+      "difficulty": "medium",
+      "tags": ["server"],
+      "references": [
+        {
+          "title": "@sveltejs/kit: error",
+          "url": "https://svelte.dev/docs/kit/@sveltejs-kit#error"
+        },
+        {
+          "title": "Errors: App errors",
+          "url": "https://svelte.dev/docs/kit/errors#App-errors"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A `GET` handler in `src/routes/api/orders/+server.js` calls `error(403, 'Forbidden')`. A client script requests it with `accept: application/json`. What does it get?",
+      "options": [
+        "The nearest +error.svelte page, rendered as HTML with status 403",
+        "A 500 response, since request handlers can't use the error helper",
+        "A 403 response whose JSON body describes the error",
+        "A 403 response with an empty body and no content type"
+      ],
+      "correct": [2],
+      "explanation": "`+error.svelte` pages are for rendering pages; they're **not used** for errors thrown in `+server.js` handlers (or in `handle`). There, SvelteKit responds with the error's status and either a JSON representation of the error or the fallback error page (customizable as `src/error.html`), depending on the request's `accept` header. A JSON client gets a 403 with the error as JSON.",
+      "difficulty": "medium",
+      "tags": ["server"],
+      "references": [
+        {
+          "title": "Routing: +server",
+          "url": "https://svelte.dev/docs/kit/routing#server"
+        },
+        {
+          "title": "Errors: Responses",
+          "url": "https://svelte.dev/docs/kit/errors#Responses"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "This `handle` hook stores the signed-in user on `event.locals`. Which of these can read `locals.user` directly? Select all that apply.",
+      "code": {
+        "lang": "js",
+        "source": "// src/hooks.server.js\nexport async function handle({ event, resolve }) {\n  event.locals.user = await getUser(event.cookies.get(\"sessionid\"));\n  return resolve(event);\n}"
+      },
+      "options": [
+        "A load function in +page.server.js",
+        "A GET handler in +server.js",
+        "A form action in +page.server.js",
+        "A load function in +page.js",
+        "The handleError hook in src/hooks.client.js"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**`event.locals`** lives on the server's `RequestEvent`, which server `load` functions, form actions and `+server.js` handlers all receive. A universal `load` in `+page.js` also runs in the browser, so it gets no `locals`; have a server `load` return what it needs, and it arrives as `data`. Client hooks run in the browser and never see server request state.",
+      "difficulty": "easy",
+      "tags": ["hooks"],
+      "references": [
+        {
+          "title": "Hooks: locals",
+          "url": "https://svelte.dev/docs/kit/hooks#handle-locals"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In what order do these logs appear for one request?",
+      "code": {
+        "lang": "js",
+        "source": "// src/hooks.server.js\nimport { sequence } from \"@sveltejs/kit/hooks\";\n\nasync function auth({ event, resolve }) {\n  console.log(\"auth: before\");\n  const response = await resolve(event);\n  console.log(\"auth: after\");\n  return response;\n}\n\nasync function timing({ event, resolve }) {\n  console.log(\"timing: before\");\n  const response = await resolve(event);\n  console.log(\"timing: after\");\n  return response;\n}\n\nexport const handle = sequence(auth, timing);"
+      },
+      "options": [
+        "auth: before, auth: after, timing: before, timing: after",
+        "timing: before, auth: before, auth: after, timing: after",
+        "auth: before, timing: before, auth: after, timing: after",
+        "auth: before, timing: before, timing: after, auth: after"
+      ],
+      "correct": [3],
+      "explanation": "**`sequence`** chains `handle` functions like middleware: `resolve` inside `auth` calls the next handler, `timing`, and `timing`'s `resolve` renders the route. So the code before `resolve` runs in the listed order and the code after it unwinds in reverse, like nested function calls. To pass data from one handler to the next, use `event.locals`.",
+      "difficulty": "medium",
+      "tags": ["hooks"],
+      "references": [
+        {
+          "title": "@sveltejs/kit/hooks: sequence",
+          "url": "https://svelte.dev/docs/kit/@sveltejs-kit-hooks#sequence"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In SvelteKit 3, a server `load` calls `error(404, 'Not found')`. What happens with the `handleError` hook in `src/hooks.server.js`?",
+      "options": [
+        "It's called with kind 'app' and the error body, which it can return unchanged",
+        "It isn't called, because errors created with error() are expected errors",
+        "It's called with kind 'unknown', and the user sees a 500 unless it returns a status",
+        "It's only called in production, so 404s don't clutter the dev server's log"
+      ],
+      "correct": [0],
+      "explanation": "SvelteKit 3 sends **every** error through `handleError`, with a `kind` saying where it came from: `'app'` for your `error()` calls, `'framework'` for SvelteKit's own (such as an unmatched route) and `'unknown'` for anything else that was thrown. An `'app'` error is already safe to show, so the hook usually returns it as is. Skipping expected errors was SvelteKit 2's behavior, so an upgraded hook that logs everything may start logging routine 404s.",
+      "difficulty": "medium",
+      "tags": ["hooks"],
+      "references": [
+        {
+          "title": "Hooks: handleError",
+          "url": "https://svelte.dev/docs/kit/hooks#handleError"
+        },
+        {
+          "title": "Migrating to SvelteKit v3: handleError receives all errors",
+          "url": "https://svelte.dev/docs/kit/migrating-to-sveltekit-3#Error-handling-handleError-receives-all-errors"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "During SSR, your `load` functions fetch `https://api.myapp.com` with the `fetch` they're given, but the server could reach the same API faster at `http://localhost:9999`. Which server hook can rewrite those requests?",
+      "options": ["handle", "handleFetch", "reroute", "transport"],
+      "correct": [1],
+      "explanation": "**`handleFetch`** intercepts each `event.fetch` call made on the server (in `load`, actions, endpoints and other hooks), so it can change the URL, add headers or replace the response. `handle` sees requests coming into your app, not the requests your code sends out. `reroute` maps incoming URLs to routes, and `transport` carries custom types across the server/client boundary.",
+      "difficulty": "easy",
+      "tags": ["hooks"],
+      "references": [
+        {
+          "title": "Hooks: handleFetch",
+          "url": "https://svelte.dev/docs/kit/hooks#handleFetch"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `export const ssr = false` in `src/routes/+layout.js` do?",
+      "options": [
+        "Prerenders every page of the app to static HTML at build time",
+        "Removes all JavaScript, so pages are served as plain server-rendered HTML",
+        "Sends an empty shell and renders every page in the browser, making the app an SPA",
+        "Stops server load functions from running while keeping server-side rendering"
+      ],
+      "correct": [2],
+      "explanation": "With **`ssr = false`** the server sends an empty HTML shell and the page is rendered entirely in the browser; set in the root layout, it applies to every page, which turns the app into a single-page app. Shipping no JavaScript is `csr = false`, and generating HTML at build time is `prerender = true`. Server `load` functions keep working: the browser fetches their data from the server.",
+      "difficulty": "easy",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Page options: ssr",
+          "url": "https://svelte.dev/docs/kit/page-options#ssr"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`/blog/[slug]` should prerender the most popular posts at build time and server-render every other post on request. Which page option fits?",
+      "options": [
+        "export const prerender = true",
+        "export const ssr = 'auto'",
+        "export const prerender = false, plus an entries function",
+        "export const prerender = 'auto'"
+      ],
+      "correct": [3],
+      "explanation": "**`prerender = 'auto'`** prerenders the pages the build reaches (by crawling links or through an `entries` function) but keeps the route in the server's manifest, so any other slug is rendered on request. With `prerender = true` the route is left out of that manifest, so a slug that wasn't prerendered can't be served. `ssr` only takes `true` or `false`.",
+      "difficulty": "medium",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Page options: prerender",
+          "url": "https://svelte.dev/docs/kit/page-options#prerender"
+        },
+        {
+          "title": "Page options: entries",
+          "url": "https://svelte.dev/docs/kit/page-options#entries"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A blog post page sets `export const csr = false`. What changes? Select all that apply.",
+      "options": [
+        "The script blocks of its Svelte components are left out of the page",
+        "Links on it trigger full-page navigations",
+        "Its forms can't be progressively enhanced with use:enhance",
+        "It's no longer rendered on the server",
+        "Its universal load function stops running"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**`csr = false`** sends no JavaScript to the browser: components' `<script>` blocks are removed, the browser handles links with full page loads, `use:enhance` has nothing to run, and there's no HMR. The page is still rendered on the server, where its `load` functions run, so it has to work with HTML and CSS alone. Setting both `ssr` and `csr` to `false` renders nothing.",
+      "difficulty": "medium",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Page options: csr",
+          "url": "https://svelte.dev/docs/kit/page-options#csr"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You'll deploy an app with server-rendered pages and form actions to your own VPS, running it as a Node process. Which adapter fits?",
+      "options": [
+        "@sveltejs/adapter-node",
+        "@sveltejs/adapter-static",
+        "@sveltejs/adapter-auto, with no further setup",
+        "None, since the vite build output runs on Node as is"
+      ],
+      "correct": [0],
+      "explanation": "**`adapter-node`** builds a standalone Node server that handles SSR, form actions and endpoints. `adapter-static` prerenders the whole site to files, so nothing could run form actions. `adapter-auto` only recognizes supported platforms (such as Vercel, Netlify and Cloudflare), not a plain VPS, and without an adapter the build produces no deployable app.",
+      "difficulty": "easy",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Node servers",
+          "url": "https://svelte.dev/docs/kit/adapter-node"
+        },
+        {
+          "title": "Zero-config deployments",
+          "url": "https://svelte.dev/docs/kit/adapter-auto"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: With the default `trailingSlash` setting, a request for `/about/` is redirected to `/about`.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. **`trailingSlash`** defaults to `'never'`, so SvelteKit redirects a URL with a trailing slash to the one without. `'always'` does the opposite (and prerenders `/about` as `about/index.html`), and `'ignore'` serves both, which the docs advise against: relative links resolve differently, and search engines see two URLs.",
+      "difficulty": "easy",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Page options: trailingSlash",
+          "url": "https://svelte.dev/docs/kit/page-options#trailingSlash"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In SvelteKit 3, this sort control updates the query string. Which call navigates while keeping the scroll position and the focused element?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  import { goto } from \"$app/navigation\";\n  import { page } from \"$app/state\";\n\n  function setSort(sort) {\n    const url = new URL(page.url.href);\n    url.searchParams.set(\"sort\", sort);\n    // navigate here\n  }\n</script>"
+      },
+      "options": [
+        "goto(url, { noScroll: true, keepFocus: true })",
+        "goto(url, { reset: false })",
+        "goto(url, { replace: true })",
+        "goto(url, { shallow: true })"
+      ],
+      "correct": [1],
+      "explanation": "SvelteKit 3 merged `noScroll` and `keepFocus` into one **`reset`** option: `reset: false` leaves the scroll position and focus where they are. `replace: true` (formerly `replaceState`) only swaps the history entry, and `shallow: true` changes the URL and `page.state` without a real navigation, so no `load` would see the new sort. The code copies `page.url` because it's read-only in SvelteKit 3.",
+      "difficulty": "medium",
+      "tags": ["navigation"],
+      "references": [
+        {
+          "title": "$app/navigation: GotoOptions",
+          "url": "https://svelte.dev/docs/kit/$app-navigation#GotoOptions"
+        },
+        {
+          "title": "Migrating to SvelteKit v3: goto options are updated",
+          "url": "https://svelte.dev/docs/kit/migrating-to-sveltekit-3#$app-navigation-goto-options-are-updated"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In SvelteKit 3, how does a component read the current URL's pathname?",
+      "options": [
+        "Import page from $app/stores and read $page.url.pathname",
+        "Import url from $app/navigation and read url.pathname",
+        "Import page from $app/state and read page.url.pathname",
+        "Read window.location.pathname, which SvelteKit fills in during SSR"
+      ],
+      "correct": [2],
+      "explanation": "**`$app/state`** exports `page`, a reactive object with the current `url`, `params`, `route`, `status`, `error`, `data` and `form`. You read it without a `$` prefix, and it updates through runes. The store-based `$app/stores` module (`$page`) is removed in SvelteKit 3, `$app/navigation` has no `url` export, and `window` doesn't exist during server rendering.",
+      "difficulty": "easy",
+      "tags": ["navigation"],
+      "references": [
+        {
+          "title": "$app/state: page",
+          "url": "https://svelte.dev/docs/kit/$app-state#page"
+        },
+        {
+          "title": "Migrating to SvelteKit v3: $app/stores (removed)",
+          "url": "https://svelte.dev/docs/kit/migrating-to-sveltekit-3#$app-stores-(removed)"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The editor has unsaved changes and the user closes the browser tab, so `navigation.type` is `'leave'`. What does `cancel()` do in that case?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  import { beforeNavigate } from \"$app/navigation\";\n\n  let dirty = $state(false);\n\n  beforeNavigate((navigation) => {\n    if (!dirty) return;\n    if (navigation.type === \"leave\") {\n      navigation.cancel();\n    } else if (!confirm(\"Discard your changes?\")) {\n      navigation.cancel();\n    }\n  });\n</script>"
+      },
+      "options": [
+        "It keeps the tab open without asking, since the navigation is cancelled",
+        "Nothing, because beforeNavigate isn't called when the user leaves the app",
+        "It shows the app's own dialog, with a message SvelteKit takes from the page",
+        "It triggers the browser's native leave-page prompt, and the user decides"
+      ],
+      "correct": [3],
+      "explanation": "For a **`'leave'`** navigation (closing the tab, reloading, going to another site), SvelteKit can't simply stop it: `cancel()` triggers the browser's native unload confirmation, and the page unloads only if the user agrees. For in-app navigations such as `'link'`, `'goto'` and `'popstate'`, `cancel()` stops them outright, which is why the code can ask with its own `confirm()` there. Browsers don't allow custom text in the unload prompt.",
+      "difficulty": "hard",
+      "tags": ["navigation"],
+      "references": [
+        {
+          "title": "$app/navigation: beforeNavigate",
+          "url": "https://svelte.dev/docs/kit/$app-navigation#beforeNavigate"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On `/blog/a`, the user types a comment draft, then follows a link to `/blog/b`. The post changes, but the draft stays in the textarea. Why?",
+      "code": {
+        "lang": "svelte",
+        "source": "<!-- src/routes/blog/[slug]/+page.svelte -->\n<script>\n  let { data } = $props();\n  let draft = $state(\"\");\n</script>\n\n<h1>{data.post.title}</h1>\n<textarea bind:value={draft}></textarea>"
+      },
+      "options": [
+        "SvelteKit reuses the page component and passes it new data, so its local state survives",
+        "The browser restores form field values from its own cache after each client navigation",
+        "The load function didn't rerun, because only the slug param changed between the URLs",
+        "Svelte keeps $state values in sessionStorage so they survive navigation between pages"
+      ],
+      "correct": [0],
+      "explanation": "Navigating between two URLs of the **same route** doesn't recreate its components: SvelteKit keeps the `+page.svelte` instance and hands it the new `data`, so `draft` keeps its value. (The `load` did rerun, since it read `params.slug`, which changed.) To reset it, clear `draft` in an `afterNavigate` callback, or move the form into a child component wrapped in `{#key page.url.pathname}`, which recreates that component (and its state) on every new URL. Wrapping only the `<textarea>` in `{#key}` wouldn't help, since `draft` lives in the page component.",
+      "difficulty": "hard",
+      "tags": ["navigation", "load"],
+      "references": [
+        {
+          "title": "State management: Component and page state is preserved",
+          "url": "https://svelte.dev/docs/kit/state-management#Component-and-page-state-is-preserved"
+        },
+        {
+          "title": "$app/navigation: afterNavigate",
+          "url": "https://svelte.dev/docs/kit/$app-navigation#afterNavigate"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In SvelteKit 3, calling `goto('/no-such-page')` when no route matches that path returns a rejected promise.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. In SvelteKit 3, **`goto`** only navigates to routes that belong to the app: a path that no route matches now rejects, as external URLs already did, instead of navigating. To leave the app on purpose, set `window.location.href`.",
+      "difficulty": "medium",
+      "tags": ["navigation"],
+      "references": [
+        {
+          "title": "$app/navigation: goto",
+          "url": "https://svelte.dev/docs/kit/$app-navigation#goto"
+        },
+        {
+          "title": "Migrating to SvelteKit v3: $app/navigation",
+          "url": "https://svelte.dev/docs/kit/migrating-to-sveltekit-3#$app-navigation"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In SvelteKit 3, how do you set the adapter in this config?",
+      "code": {
+        "lang": "js",
+        "source": "// vite.config.js\nimport adapter from \"@sveltejs/adapter-node\";\nimport { sveltekit } from \"@sveltejs/kit/vite\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({\n  plugins: [sveltekit(/* ? */)],\n});"
+      },
+      "options": [
+        "Export { kit: { adapter: adapter() } } from svelte.config.js, which the plugin reads",
+        "Pass { adapter: adapter() } to sveltekit()",
+        "Pass { kit: { adapter: adapter() } } to sveltekit()",
+        "Add adapter() to the plugins array, next to sveltekit()"
+      ],
+      "correct": [1],
+      "explanation": "SvelteKit 3 no longer reads **`svelte.config.js`**: the configuration goes straight to the `sveltekit()` Vite plugin, and what used to sit under `kit` is now top-level, next to options such as `compilerOptions`. So it's `sveltekit({ adapter: adapter() })`. An adapter isn't a Vite plugin itself; SvelteKit runs it at the end of `vite build`.",
+      "difficulty": "easy",
+      "tags": ["config"],
+      "references": [
+        {
+          "title": "Migrating to SvelteKit v3: svelte.config.js is no longer supported",
+          "url": "https://svelte.dev/docs/kit/migrating-to-sveltekit-3#Configuration-svelte.config.js-is-no-longer-supported"
+        },
+        {
+          "title": "@sveltejs/kit/vite: adapter",
+          "url": "https://svelte.dev/docs/kit/@sveltejs-kit-vite#adapter"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A SvelteKit 3 project created with `sv create` has `src/lib/components/Button.svelte`. Which import works from a route component?",
+      "options": [
+        "import Button from '$lib/components/Button.svelte'",
+        "import Button from '@/lib/components/Button.svelte'",
+        "import Button from '#lib/components/Button.svelte'",
+        "import Button from '~/lib/components/Button.svelte'"
+      ],
+      "correct": [2],
+      "explanation": "SvelteKit 3 drops the generated `$lib` alias in favour of **`#lib`**, a Node subpath import declared in `package.json` (`\"#lib/*\": \"./src/lib/*\"` under `imports`), which Vite and TypeScript resolve natively; `sv create` adds it for you. Subpath imports don't guess extensions, so always write the file's extension. `@/` and `~/` only work if you configure such aliases yourself.",
+      "difficulty": "easy",
+      "tags": ["config"],
+      "references": [
+        {
+          "title": "#lib",
+          "url": "https://svelte.dev/docs/kit/$lib"
+        },
+        {
+          "title": "Migrating to SvelteKit v3: $lib is now #lib",
+          "url": "https://svelte.dev/docs/kit/migrating-to-sveltekit-3#$lib-is-now-lib"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With these SvelteKit 3 environment variables, which statement is true?",
+      "code": {
+        "lang": "ts",
+        "source": "// src/env.ts\nimport { defineEnvVars } from \"@sveltejs/kit/env\";\n\nexport const variables = defineEnvVars({\n  STRIPE_SECRET_KEY: {},\n  SITE_NAME: { public: true },\n});"
+      },
+      "options": [
+        "Both stay private, because only names that start with PUBLIC_ can reach browser code",
+        "Both are inlined into the JavaScript bundle at build time unless they're marked dynamic",
+        "STRIPE_SECRET_KEY comes from $env/static/private and SITE_NAME from $env/static/public",
+        "SITE_NAME can be imported from $app/env/public anywhere, STRIPE_SECRET_KEY only on the server"
+      ],
+      "correct": [3],
+      "explanation": "In SvelteKit 3 you declare variables in `src/env.ts` with **`defineEnvVars`**. Each is private unless marked `public: true`, and dynamic (read at runtime) unless marked `static: true`. Private ones come from `$app/env/private`, which browser code can't import, and public ones from `$app/env/public`. The `PUBLIC_` prefix rule and the `$env/*` modules belong to the older system, deprecated in SvelteKit 3.",
+      "difficulty": "medium",
+      "tags": ["config"],
+      "references": [
+        {
+          "title": "Environment variables: Private variables",
+          "url": "https://svelte.dev/docs/kit/environment-variables#Private-variables"
+        },
+        {
+          "title": "Environment variables: Public variables",
+          "url": "https://svelte.dev/docs/kit/environment-variables#Public-variables"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In SvelteKit 3, a payment provider at `https://pay.example.com` posts a form back to one of your form actions, and production rejects it as a cross-site request. What's the fix?",
+      "options": [
+        "Set csrf.trustedOrigins to ['https://pay.example.com'] in sveltekit()",
+        "Set csrf.checkOrigin to false in the options passed to sveltekit()",
+        "Set an access-control-allow-origin header for that origin in the handle hook",
+        "Export const csrf = false from the +page.server.js that holds the action"
+      ],
+      "correct": [0],
+      "explanation": "CSRF protection checks the `origin` of form submissions in production, and in SvelteKit 3 it's always on: instead of disabling it, list the external origins allowed to submit forms in **`csrf.trustedOrigins`**. `checkOrigin: false` was the SvelteKit 2 switch and has been removed. CORS headers control which scripts may read a response, not whether SvelteKit accepts a cross-site form post, and there's no per-page `csrf` option.",
+      "difficulty": "hard",
+      "tags": ["config", "form-actions"],
+      "references": [
+        {
+          "title": "@sveltejs/kit/vite: csrf",
+          "url": "https://svelte.dev/docs/kit/@sveltejs-kit-vite#csrf"
+        },
+        {
+          "title": "Migrating to SvelteKit v3: csrf.checkOrigin replaced by csrf.trustedOrigins",
+          "url": "https://svelte.dev/docs/kit/migrating-to-sveltekit-3#Security-csrf.checkOrigin-replaced-by-csrf.trustedOrigins"
+        }
+      ]
+    }
+  ]
+}

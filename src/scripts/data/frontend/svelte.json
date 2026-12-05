@@ -1,0 +1,1022 @@
+{
+  "version": 1,
+  "category": "svelte",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "In Svelte 5, what happens when this button is clicked?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  let todos = $state([{ text: \"Write tests\", done: false }]);\n</script>\n\n<button onclick={() => todos.push({ text: \"Ship it\", done: false })}>\n  Add\n</button>\n<p>{todos.length} todos</p>"
+      },
+      "options": [
+        "Nothing updates, because push mutates the array and only reassignment triggers an update",
+        "It throws, because state declared with $state is read-only and must be replaced",
+        "The paragraph shows 2 todos, because $state makes arrays deeply reactive proxies",
+        "It updates only if todos is declared with $state.raw, which tracks array methods"
+      ],
+      "correct": [2],
+      "explanation": "`$state` turns arrays and plain objects into **deeply reactive proxies**, so methods like `push`, and assignments to nested properties such as `todos[0].done = true`, trigger fine-grained updates. Svelte 4 needed a reassignment (`todos = [...todos, item]`) because it tracked assignments, not mutations. `$state.raw` is the opposite: it skips the proxy, so only reassigning the variable updates it.",
+      "difficulty": "easy",
+      "tags": ["state"],
+      "references": [
+        {
+          "title": "$state: Deep state",
+          "url": "https://svelte.dev/docs/svelte/$state#Deep-state"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this button show after it has been clicked twice?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  let user = $state.raw({ name: \"Ada\", visits: 0 });\n</script>\n\n<button onclick={() => user.visits++}>\n  {user.name}: {user.visits}\n</button>"
+      },
+      "options": [
+        "Ada: 0, because $state.raw objects aren't proxied, so a property change isn't tracked",
+        "Ada: 2, because $state.raw is still deeply reactive, only cheaper to create",
+        "Ada: 2, because the ++ operator counts as a reassignment of user",
+        "Nothing: mutating a $state.raw object throws a TypeError in development"
+      ],
+      "correct": [0],
+      "explanation": "State declared with **`$state.raw`** isn't made deeply reactive: Svelte tracks only reassignment of the variable itself. `user.visits++` does change the plain object, but nothing is notified, so the button keeps showing 0. To update it, replace the object: `user = { ...user, visits: user.visits + 1 }`. Raw state suits large objects you only ever replace, such as API responses, because it skips the cost of proxying.",
+      "difficulty": "medium",
+      "tags": ["state"],
+      "references": [
+        {
+          "title": "$state: $state.raw",
+          "url": "https://svelte.dev/docs/svelte/$state#$state.raw"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A component holds `let form = $state({ name: \"\", tags: [] })`. Which expression gives a plain, non-proxied copy of its current value to pass to `structuredClone` or a third-party library?",
+      "options": [
+        "untrack(() => form), which reads the value without creating a dependency",
+        "$state.raw(form), which unwraps the proxy back into the original object",
+        "$derived(form), which returns a frozen copy of the state",
+        "$state.snapshot(form), which takes a static copy of the proxy's current value"
+      ],
+      "correct": [3],
+      "explanation": "**`$state.snapshot`** returns a static copy of a state proxy's current value, which is what APIs that don't expect a proxy (such as `structuredClone`, or a charting library) need. `untrack` only stops dependency tracking: it still returns the proxy. `$state.raw` declares new state that isn't deeply reactive; it doesn't unwrap an existing proxy, and `$derived` returns objects as they are.",
+      "difficulty": "easy",
+      "tags": ["state"],
+      "references": [
+        {
+          "title": "$state: $state.snapshot",
+          "url": "https://svelte.dev/docs/svelte/$state#$state.snapshot"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Clicking **reset** doesn't clear the paragraph. Why?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  class Todo {\n    text = $state(\"\");\n\n    constructor(text) {\n      this.text = text;\n    }\n\n    reset() {\n      this.text = \"\";\n    }\n  }\n\n  const todo = new Todo(\"Buy milk\");\n</script>\n\n<p>{todo.text}</p>\n<button onclick={todo.reset}>reset</button>"
+      },
+      "options": [
+        "Class instances aren't proxied, so $state fields only react when the whole todo is reassigned",
+        "The method is passed without its object, so inside reset this is the button, not the todo",
+        "$state fields can only be assigned in the constructor, so the write in reset is ignored",
+        "Event attributes only accept arrow functions, so a method reference is never called"
+      ],
+      "correct": [1],
+      "explanation": "Class instances aren't proxied, but **`$state` class fields** are reactive: the compiler turns them into a getter and setter, so `this.text = \"\"` would update the paragraph. The bug is plain JavaScript: `onclick={todo.reset}` passes the function on its own, and the handler is called with `this` set to the element, so `reset` writes `text` on the button. Use `onclick={() => todo.reset()}`, or declare `reset = () => { ... }` as an arrow-function field.",
+      "difficulty": "medium",
+      "tags": ["state"],
+      "references": [
+        {
+          "title": "$state: Classes",
+          "url": "https://svelte.dev/docs/svelte/$state#Classes"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: After `let { done } = todos[0];`, where `todos` is a `$state` array, the local `done` variable updates whenever `todos[0].done` changes.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. Destructuring reads the property **once**, at that moment, as in any JavaScript, so `done` is an ordinary copy that the proxy can't reach. Read `todos[0].done` where you need it, or use `let { done } = $derived(todos[0])`: destructuring a `$derived` declaration makes each variable reactive.",
+      "difficulty": "easy",
+      "tags": ["state", "derived"],
+      "references": [
+        {
+          "title": "$state: Deep state",
+          "url": "https://svelte.dev/docs/svelte/$state#Deep-state"
+        },
+        {
+          "title": "$derived: Destructuring",
+          "url": "https://svelte.dev/docs/svelte/$derived#Destructuring"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this code in a `todo.svelte.js` module log?",
+      "code": {
+        "lang": "js",
+        "source": "class Todo {\n  text = $state(\"\");\n  done = $state(false);\n\n  constructor(text) {\n    this.text = text;\n  }\n}\n\nconst todo = new Todo(\"Buy milk\");\nconsole.log(todo.text, JSON.stringify(todo));"
+      },
+      "options": [
+        "Buy milk {\"text\":\"Buy milk\",\"done\":false}, because state fields are ordinary own properties",
+        "Buy milk {\"text\":\"Buy milk\"}, because only fields assigned in the constructor are serialized",
+        "Buy milk {}, because $state fields become accessors on the prototype backed by private fields",
+        "A Proxy and {}, because each $state field holds a proxy instead of the plain value"
+      ],
+      "correct": [2],
+      "explanation": "For **`$state` class fields** the compiler generates a `get`/`set` pair on the class prototype that reads and writes a private field. The instance has no own enumerable properties, so `JSON.stringify`, `Object.keys` and spreading (`{ ...todo }`) all see an empty object, while `todo.text` goes through the getter. Add a `toJSON()` method (which `$state.snapshot` also respects) when such a class needs to be serialized. Primitive values are never proxied.",
+      "difficulty": "hard",
+      "tags": ["state"],
+      "references": [
+        {
+          "title": "$state: Classes",
+          "url": "https://svelte.dev/docs/svelte/$state#Classes"
+        },
+        {
+          "title": "$state: $state.snapshot",
+          "url": "https://svelte.dev/docs/svelte/$state#$state.snapshot"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The button increments `count`, but the paragraph keeps showing 0. What fixes it?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  let count = $state(0);\n  let doubled = count * 2;\n</script>\n\n<button onclick={() => count++}>{count}</button>\n<p>{doubled}</p>"
+      },
+      "options": [
+        "Declare it as let doubled = $state(count * 2) so it becomes reactive too",
+        "Write $: doubled = count * 2, the reactive statement syntax",
+        "Assign doubled = count * 2 inside an $effect so it re-runs when count changes",
+        "Declare it as let doubled = $derived(count * 2)"
+      ],
+      "correct": [3],
+      "explanation": "A component's `<script>` runs **once**, when the component is created, so `count * 2` is computed from the initial 0 and never again. **`$derived`** re-evaluates its expression whenever the state it reads changes. `$state(count * 2)` also uses only the initial value, an `$effect` that assigns state works but is exactly what the docs tell you not to do, and `$:` is a compile error in runes mode.",
+      "difficulty": "easy",
+      "tags": ["derived"],
+      "references": [
+        {
+          "title": "$derived",
+          "url": "https://svelte.dev/docs/svelte/$derived"
+        },
+        {
+          "title": "$effect: When not to use $effect",
+          "url": "https://svelte.dev/docs/svelte/$effect#When-not-to-use-$effect"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the paragraph render?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  let items = $state([1, 2, 3]);\n  let total = $derived(() => items.reduce((sum, n) => sum + n, 0));\n</script>\n\n<p>{typeof total}</p>"
+      },
+      "options": [
+        "function, because $derived takes an expression, so total holds the arrow function itself",
+        "number, because $derived calls a function argument and stores its result",
+        "undefined, because the derived is evaluated before items is initialized",
+        "Nothing: passing a function to $derived is a compile error"
+      ],
+      "correct": [0],
+      "explanation": "**`$derived(expression)`** stores the value of its expression, and here the expression is an arrow function, so `total` is that function and it is never called. For logic that needs a function body, use **`$derived.by(() => ...)`**, which calls the function and tracks what it reads: `$derived(expr)` is equivalent to `$derived.by(() => expr)`. Here `$derived(items.reduce(...))` would work too.",
+      "difficulty": "medium",
+      "tags": ["derived"],
+      "references": [
+        {
+          "title": "$derived: $derived.by",
+          "url": "https://svelte.dev/docs/svelte/$derived#$derived.by"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Svelte 5.25 and later, `post` starts as `{ likes: 10 }`. The user clicks this button twice, then the parent replaces `post` with `{ likes: 20 }`. What does the button show?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  let { post } = $props();\n  let likes = $derived(post.likes);\n</script>\n\n<button onclick={() => likes++}>{likes}</button>"
+      },
+      "options": [
+        "12, because assigning to a derived turns it into plain state that no longer tracks post",
+        "10, because deriveds are read-only, so likes++ is ignored",
+        "20, because an override lasts only until a dependency of the derived changes",
+        "22, because the local +2 is kept on top of the new value"
+      ],
+      "correct": [2],
+      "explanation": "Since Svelte 5.25 you can **override a derived** by assigning to it, which is handy for optimistic UI: after two clicks the button shows 12. The override is temporary. When something the expression reads changes (here `post`), the derived recalculates and the local value is discarded, so the button shows 20. Before 5.25, deriveds were read-only.",
+      "difficulty": "hard",
+      "tags": ["derived", "props"],
+      "references": [
+        {
+          "title": "$derived: Overriding derived values",
+          "url": "https://svelte.dev/docs/svelte/$derived#Overriding-derived-values"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about how `$derived` tracks and updates are true in Svelte 5? Select all that apply.",
+      "options": [
+        "Its dependencies come from static analysis of the variable names in the expression, as with $:",
+        "When a dependency changes, the derived is marked dirty and recalculated the next time it is read",
+        "If the expression returns an object, the result becomes a deeply reactive proxy like $state",
+        "If it recalculates to a value identical (===) to the previous one, things that depend on it aren't updated",
+        "Its dependencies are the reactive values read synchronously while it runs, including inside functions it calls"
+      ],
+      "correct": [1, 3, 4],
+      "explanation": "Svelte tracks dependencies **at runtime**: whatever reactive state is read synchronously during evaluation counts, even through helper functions, so moving code into a function doesn't break it the way it broke `$:`. Updates are **push-pull**: a change marks the derived dirty, it is re-evaluated lazily when read, and if the new value is referentially identical, downstream updates are skipped. Unlike `$state`, a derived object is returned as-is, not proxied.",
+      "difficulty": "medium",
+      "tags": ["derived"],
+      "references": [
+        {
+          "title": "$derived: Understanding dependencies",
+          "url": "https://svelte.dev/docs/svelte/$derived#Understanding-dependencies"
+        },
+        {
+          "title": "$derived: Update propagation",
+          "url": "https://svelte.dev/docs/svelte/$derived#Update-propagation"
+        },
+        {
+          "title": "$derived: Deriveds and reactivity",
+          "url": "https://svelte.dev/docs/svelte/$derived#Deriveds-and-reactivity"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A chat window must check whether the user is scrolled to the bottom *before* new messages are added to the DOM. Which rune runs at the right moment?",
+      "options": [
+        "$effect, which runs before the DOM is updated",
+        "$effect.pre, which runs before the DOM updates scheduled after it",
+        "$derived.by, which runs after each render with access to the DOM",
+        "$effect.root, which runs before every render of the component"
+      ],
+      "correct": [1],
+      "explanation": "**`$effect.pre`** works like `$effect` but runs before the DOM updates scheduled after it, so you can measure the old scroll position, then scroll after `await tick()`. A plain `$effect` runs after the DOM has been updated: the two replace Svelte 4's `beforeUpdate` and `afterUpdate`. `$effect.root` creates an untracked scope that you clean up yourself; it isn't about timing.",
+      "difficulty": "easy",
+      "tags": ["effects", "lifecycle"],
+      "references": [
+        {
+          "title": "$effect: $effect.pre",
+          "url": "https://svelte.dev/docs/svelte/$effect#$effect.pre"
+        },
+        {
+          "title": "Lifecycle hooks: Deprecated: beforeUpdate / afterUpdate",
+          "url": "https://svelte.dev/docs/svelte/lifecycle-hooks#Deprecated:-beforeUpdate-afterUpdate"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which state changes make this effect run again?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  let theme = $state(\"dark\");\n  let fontSize = $state(16);\n\n  $effect(() => {\n    console.log(\"theme:\", theme);\n    setTimeout(() => {\n      console.log(\"size:\", fontSize);\n    }, 0);\n  });\n</script>"
+      },
+      "options": [
+        "Both, because the effect's function reads both theme and fontSize",
+        "Only fontSize, because the last value an effect reads becomes its dependency",
+        "Neither, because an effect runs once unless it is given a dependency list",
+        "Only theme, because fontSize is read later, inside the timeout callback"
+      ],
+      "correct": [3],
+      "explanation": "An `$effect` tracks the reactive values it reads **synchronously** while its function runs. The `setTimeout` callback runs after the effect has finished, so its read of `fontSize` isn't recorded: changing `fontSize` alone does nothing, while changing `theme` re-runs the effect (which then logs the latest size too). Reads after an `await` aren't tracked either. Svelte has no dependency arrays.",
+      "difficulty": "medium",
+      "tags": ["effects"],
+      "references": [
+        {
+          "title": "$effect: Understanding dependencies",
+          "url": "https://svelte.dev/docs/svelte/$effect#Understanding-dependencies"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Svelte 5.23 and later, `count` changes from 1 to 2. What is logged, in order, starting from the first run?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  let count = $state(1);\n\n  $effect(() => {\n    console.log(\"effect\", count);\n    return () => console.log(\"teardown\", count);\n  });\n</script>\n\n<button onclick={() => count++}>{count}</button>"
+      },
+      "options": [
+        "effect 1, teardown 1, effect 2",
+        "effect 1, teardown 2, effect 2",
+        "effect 1, effect 2, teardown 1",
+        "effect 1, effect 2, and the teardown runs only on unmount"
+      ],
+      "correct": [0],
+      "explanation": "A teardown function runs **immediately before the effect re-runs**, and when the effect is destroyed. Since Svelte 5.23, the change that caused the re-run is **momentarily reverted** while the teardown runs, so it sees the same `count` as the run it is cleaning up: 1, not 2 (earlier versions logged `teardown 2`). That keeps setup and cleanup consistent, for example when unsubscribing from a channel named by the state; wrap a read in `$state.eager` to see the latest value instead.",
+      "difficulty": "hard",
+      "tags": ["effects"],
+      "references": [
+        {
+          "title": "$effect: Understanding lifecycle",
+          "url": "https://svelte.dev/docs/svelte/$effect#Understanding-lifecycle"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Clicking the button makes Svelte throw `effect_update_depth_exceeded`. Why?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  let count = $state(0);\n  let history = $state([]);\n\n  $effect(() => {\n    history.push(count);\n  });\n</script>\n\n<button onclick={() => count++}>{history.join(\", \")}</button>"
+      },
+      "options": [
+        "Effects can't call array methods on state; only reassignment is allowed inside $effect",
+        "Both the click handler and the effect write count, which creates a cycle",
+        "push reads and writes history, so the effect depends on what it changes and re-runs itself",
+        "The effect runs during rendering, and state can't change while the template renders"
+      ],
+      "correct": [2],
+      "explanation": "`push` reads the array (its `length`) as well as writing it, so the effect **depends on `history`**, and each push schedules another run: an endless loop that Svelte stops with `effect_update_depth_exceeded`. The simplest fix is to push in the click handler. If the write must stay in an effect, read `count` first and do the push inside **`untrack`**, so `history` isn't a dependency; or make `history` a plain array if nothing renders it.",
+      "difficulty": "hard",
+      "tags": ["effects"],
+      "references": [
+        {
+          "title": "Runtime errors: effect_update_depth_exceeded",
+          "url": "https://svelte.dev/docs/svelte/runtime-errors#Client-errors-effect_update_depth_exceeded"
+        },
+        {
+          "title": "svelte: untrack",
+          "url": "https://svelte.dev/docs/svelte/svelte#untrack"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Two range inputs show money spent and money left out of 100, and moving either should move the other. This version uses two effects that write each other's state. What do the Svelte docs recommend instead?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  const total = 100;\n  let spent = $state(0);\n  let left = $state(total);\n\n  $effect(() => {\n    left = total - spent;\n  });\n\n  $effect(() => {\n    spent = total - left;\n  });\n</script>\n\n<input type=\"range\" bind:value={spent} max={total} />\n<input type=\"range\" bind:value={left} max={total} />"
+      },
+      "options": [
+        "Wrap each assignment in untrack so the two effects can't trigger each other",
+        "Make left a $derived, and bind the second input with a getter and setter pair",
+        "Replace both effects with one $effect.pre that updates both values together",
+        "Make both values $derived from each other, since bind:value accepts deriveds"
+      ],
+      "correct": [1],
+      "explanation": "Synchronizing state with other state is the main thing the docs say **not** to use `$effect` for. `left` is fully determined by `spent`, so declare `let left = $derived(total - spent)` and give the second input a **function binding**: `bind:value={() => left, (v) => (spent = total - v)}` reads through the getter and writes `spent` through the setter (function bindings need Svelte 5.9+). `untrack` would hide the loop but keep two sources of truth.",
+      "difficulty": "medium",
+      "tags": ["effects", "events"],
+      "references": [
+        {
+          "title": "$effect: When not to use $effect",
+          "url": "https://svelte.dev/docs/svelte/$effect#When-not-to-use-$effect"
+        },
+        {
+          "title": "bind:: Function bindings",
+          "url": "https://svelte.dev/docs/svelte/bind#Function-bindings"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Given this `Button` component, what `class` does each of the three buttons get?",
+      "code": {
+        "lang": "svelte",
+        "source": "<!-- Button.svelte -->\n<script>\n  let { size = \"md\" } = $props();\n</script>\n\n<button class={size}>OK</button>\n\n<!-- App.svelte -->\n<Button />\n<Button size={undefined} />\n<Button size=\"lg\" />"
+      },
+      "options": [
+        "md, none and lg, because only a missing prop falls back to the default",
+        "md, md and md, because the fallback replaces whatever the parent passes",
+        "md, md and lg, because the fallback applies when the prop is missing or undefined",
+        "none, none and lg, because fallbacks only apply to $bindable props"
+      ],
+      "correct": [2],
+      "explanation": "Destructuring `$props()` gives each prop a **fallback value**, used when the parent doesn't pass the prop *or* passes `undefined`, the same rule as JavaScript default values. Any other value, including `null` and the empty string, is kept as it is. This replaces Svelte 4's `export let size = \"md\"`.",
+      "difficulty": "easy",
+      "tags": ["props"],
+      "references": [
+        {
+          "title": "$props: Fallback values",
+          "url": "https://svelte.dev/docs/svelte/$props#Fallback-values"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The parent renders `<TextInput bind:value={text} />`, but typing in the input never updates `text` in the parent. What must `TextInput` change?",
+      "code": {
+        "lang": "svelte",
+        "source": "<!-- TextInput.svelte -->\n<script>\n  let { value } = $props();\n</script>\n\n<input bind:value />"
+      },
+      "options": [
+        "Declare the prop with export let value, since bind: only works with exported props",
+        "Call an onchange callback prop instead, because bind: on components was removed in Svelte 5",
+        "Copy the prop into $state(value) and bind the input to that local state",
+        "Declare it as let { value = $bindable() } = $props() so the parent can bind to it"
+      ],
+      "correct": [3],
+      "explanation": "Props flow one way unless the child marks them with **`$bindable()`**. Without it, the input's binding only overrides the child's local copy of the prop, and the parent's `text` is never written. Binding is opt-in so data flow stays predictable, and a parent may still pass a bindable prop without `bind:`. Copying the prop into `$state` would cut the link completely, and `export let` isn't allowed in runes mode.",
+      "difficulty": "medium",
+      "tags": ["props", "events"],
+      "references": [
+        {
+          "title": "$bindable",
+          "url": "https://svelte.dev/docs/svelte/$bindable"
+        },
+        {
+          "title": "bind:: bind:property for components",
+          "url": "https://svelte.dev/docs/svelte/bind#bind:property-for-components"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The parent renders `<Counter stats={{ count: 0 }} />`. What happens when the button in `Counter` is clicked?",
+      "code": {
+        "lang": "svelte",
+        "source": "<!-- Counter.svelte -->\n<script>\n  let { stats } = $props();\n</script>\n\n<button onclick={() => stats.count++}>{stats.count}</button>"
+      },
+      "options": [
+        "It keeps showing 0, because the object literal passed in isn't a reactive state proxy",
+        "It counts up, because Svelte makes every object prop deeply reactive inside the child",
+        "It throws, because props are frozen and a child can't mutate them",
+        "It counts up, and Svelte logs an ownership_invalid_mutation warning"
+      ],
+      "correct": [0],
+      "explanation": "Mutating a prop only has a visible effect when the object is a **`$state` proxy**, and even then Svelte warns (`ownership_invalid_mutation`), because the child changes state that the parent owns. Here the parent passes a plain object literal, so `stats.count++` changes it silently and nothing re-renders. Don't mutate props: use a callback prop, or `$bindable` when parent and child should share the object.",
+      "difficulty": "hard",
+      "tags": ["props", "state"],
+      "references": [
+        {
+          "title": "$props: Updating props",
+          "url": "https://svelte.dev/docs/svelte/$props#Updating-props"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does this component build its ids with `$props.id()` instead of `Math.random()`?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  const uid = $props.id();\n</script>\n\n<label for=\"{uid}-email\">Email</label>\n<input id=\"{uid}-email\" type=\"email\" />"
+      },
+      "options": [
+        "It returns the component's name, which makes the ids readable in devtools",
+        "It is unique per component instance and has the same value on the server and after hydration",
+        "It reads an id prop from the parent, falling back to a random value",
+        "It is a compile-time constant, so every instance of the component shares one id"
+      ],
+      "correct": [1],
+      "explanation": "**`$props.id()`** (Svelte 5.20+) returns an id that is unique to the current component instance, and when a server-rendered page hydrates, the browser gets the same value the server used. `Math.random()` would produce one value on the server and another in the browser, and a compile-time constant would clash as soon as the component appears twice on a page.",
+      "difficulty": "easy",
+      "tags": ["props"],
+      "references": [
+        {
+          "title": "$props: $props.id()",
+          "url": "https://svelte.dev/docs/svelte/$props#$props.id()"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these are valid ways to receive props in a Svelte 5 runes-mode component? Select all that apply.",
+      "options": [
+        "let { class: className, ...rest } = $props();",
+        "export let title = \"Untitled\";",
+        "let props = $props();",
+        "let { title } = $props([\"title\"]);",
+        "const { title } = defineProps();"
+      ],
+      "correct": [0, 2],
+      "explanation": "**`$props()`** returns all props as one object: keep it whole (`props.title`) or destructure it with ordinary JavaScript, including renaming (needed for keywords like `class`), defaults and rest properties. `export let` is Svelte 4 syntax and a compile error in runes mode, `$props` can't be called with arguments, and `defineProps` is Vue's API.",
+      "difficulty": "easy",
+      "tags": ["props"],
+      "references": [
+        {
+          "title": "$props: Renaming props",
+          "url": "https://svelte.dev/docs/svelte/$props#Renaming-props"
+        },
+        {
+          "title": "Svelte 5 migration guide: export let → $props",
+          "url": "https://svelte.dev/docs/svelte/v5-migration-guide#Reactivity-syntax-changes-export-let-$props"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `(todo.id)` do in this each block?",
+      "code": {
+        "lang": "svelte",
+        "source": "{#each todos as todo (todo.id)}\n  <TodoItem {todo} />\n{/each}"
+      },
+      "options": [
+        "It sorts the list by id before rendering it",
+        "It passes id to each TodoItem as an extra prop",
+        "It sets the id attribute on each rendered element",
+        "It keys the items, so Svelte can insert, move and remove them by id"
+      ],
+      "correct": [3],
+      "explanation": "The expression in parentheses is the **key** of a keyed each block. With it, Svelte ties each rendered item, including component state, to that identity and updates the list by inserting, moving and deleting items, instead of updating whatever sits at each position. Keys must uniquely identify items; prefer stable strings or numbers, and never the index.",
+      "difficulty": "easy",
+      "tags": ["templates"],
+      "references": [
+        {
+          "title": "{#each ...}: Keyed each blocks",
+          "url": "https://svelte.dev/docs/svelte/each#Keyed-each-blocks"
+        },
+        {
+          "title": "Best practices: Each blocks",
+          "url": "https://svelte.dev/docs/svelte/best-practices#Each-blocks"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`getUser` returns a promise. When this component is rendered on the server, what does the `{#await}` block output?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  import { getUser } from \"./api.js\";\n\n  const promise = getUser();\n</script>\n\n{#await promise}\n  <p>Loading...</p>\n{:then user}\n  <p>Hello {user.name}</p>\n{:catch error}\n  <p>{error.message}</p>\n{/await}"
+      },
+      "options": [
+        "The then branch, because the server waits for the promise before sending HTML",
+        "Nothing, because await blocks are skipped during server-side rendering",
+        "The pending branch, so the HTML contains Loading...",
+        "The catch branch, because promises can't settle during server-side rendering"
+      ],
+      "correct": [2],
+      "explanation": "During **server-side rendering**, an `{#await}` block renders only its pending branch: the server doesn't wait for the promise. (If the expression isn't a promise at all, only the `:then` branch renders, on the server too.) To get data into the server HTML, load it before rendering, for example in a SvelteKit `load` function, and pass the resolved value in.",
+      "difficulty": "medium",
+      "tags": ["templates"],
+      "references": [
+        {
+          "title": "{#await ...}",
+          "url": "https://svelte.dev/docs/svelte/await"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens to `<ChatRoom />` when `roomId` changes?",
+      "code": {
+        "lang": "svelte",
+        "source": "{#key roomId}\n  <ChatRoom />\n{/key}"
+      },
+      "options": [
+        "It is destroyed and a new instance is created, so its script runs again",
+        "It re-renders in place, like after any other state change",
+        "It receives roomId as a key prop and decides itself whether to reset",
+        "Nothing, because ChatRoom doesn't receive roomId as a prop"
+      ],
+      "correct": [0],
+      "explanation": "A **`{#key}`** block destroys and recreates its contents whenever its expression changes, so `ChatRoom` is unmounted and a fresh instance runs its `<script>` again (transitions inside replay too). It's expensive, so use it sparingly: if a child only needs values that follow a prop, `$derived` in the child is usually the better tool.",
+      "difficulty": "easy",
+      "tags": ["templates"],
+      "references": [
+        {
+          "title": "{#key ...}",
+          "url": "https://svelte.dev/docs/svelte/key"
+        },
+        {
+          "title": "Best practices: #key block",
+          "url": "https://svelte.dev/docs/svelte/best-practices#key-block"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Styles in a component's `<style>` block don't apply to elements inserted with `{@html}` unless you target them through `:global`.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. Content rendered with **`{@html}`** is invisible to the compiler, so it doesn't get the scoping class that scoped selectors rely on, and those selectors are reported as unused. Target it through `:global`, for example `article :global { a { color: hotpink } }`. Also remember that `{@html}` doesn't sanitize anything: pass only HTML you control or have escaped, or you open the door to XSS.",
+      "difficulty": "medium",
+      "tags": ["templates"],
+      "references": [
+        {
+          "title": "{@html ...}: Styling",
+          "url": "https://svelte.dev/docs/svelte/@html#Styling"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Svelte 5.16 and later, what `class` attribute does this button get?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  let active = $state(true);\n  let disabled = $state(false);\n  let size = $state(\"lg\");\n</script>\n\n<button class={[\"btn\", { active, disabled }, size === \"lg\" && \"btn-lg\"]}>\n  Save\n</button>"
+      },
+      "options": [
+        "btn [object Object] btn-lg, because each array item is converted to a string",
+        "btn active btn-lg, because arrays and objects are combined the way clsx does",
+        "btn active disabled btn-lg, because every key of the object is added",
+        "None: class only accepts strings, so conditions need the class: directive"
+      ],
+      "correct": [1],
+      "explanation": "Since 5.16 the `class` attribute accepts **objects and arrays** and combines them with clsx: truthy array items are added (falsy ones such as `false` are skipped), and an object adds each key whose value is truthy. `disabled` is false and `size === \"lg\"` is true, so the result is `btn active btn-lg`. This makes the older `class:` directive mostly unnecessary.",
+      "difficulty": "easy",
+      "tags": ["templates"],
+      "references": [
+        {
+          "title": "class: Objects and arrays",
+          "url": "https://svelte.dev/docs/svelte/class#Attributes-Objects-and-arrays"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these can an `{#each}` block iterate over in Svelte 5? Select all that apply.",
+      "options": [
+        "A Set or a Map, since iterables are converted with Array.from",
+        "An object like { length: 3 }, to render something three times",
+        "A number like 3, to render the block three times",
+        "null, which renders the {:else} branch like an empty array",
+        "A plain object, iterating over its keys like Vue's v-for"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "Each blocks accept arrays, **array-likes** (anything with a `length`) and **iterables** such as `Set` and `Map`, all converted with `Array.from`; `null` and `undefined` count as empty lists, which shows `{:else}`. A number isn't array-like, so `Array.from(3)` is empty and nothing renders: for a fixed count, write `{#each { length: 3 }, i}`. Plain objects aren't iterated by key either; use `Object.entries(obj)`.",
+      "difficulty": "medium",
+      "tags": ["templates"],
+      "references": [
+        {
+          "title": "{#each ...}",
+          "url": "https://svelte.dev/docs/svelte/each"
+        },
+        {
+          "title": "{#each ...}: Each blocks without an item",
+          "url": "https://svelte.dev/docs/svelte/each#Each-blocks-without-an-item"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How do you run `save` when a button is clicked in a Svelte 5 runes-mode component?",
+      "options": [
+        "<button on:click={save}>, using the event directive",
+        "<button @click={save}>, using the shorthand event binding",
+        "<button onclick={save}>, using an event attribute like any other property",
+        "<button onClick={save}>, using the camelCase event prop"
+      ],
+      "correct": [2],
+      "explanation": "In Svelte 5, event handlers are **attributes whose names start with `on`**, so `onclick={save}` (or the shorthand `{onclick}`) listens for `click`, and handlers can be spread with other props. They're case sensitive: `onClick` would listen for an event named `Click`. `on:click` is the deprecated Svelte 4 directive, and `@click` is Vue syntax.",
+      "difficulty": "easy",
+      "tags": ["events"],
+      "references": [
+        {
+          "title": "Basic markup: Events",
+          "url": "https://svelte.dev/docs/svelte/basic-markup#Events"
+        },
+        {
+          "title": "Svelte 5 migration guide: Event changes",
+          "url": "https://svelte.dev/docs/svelte/v5-migration-guide#Event-changes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`List` calls `onselect(item)` when an item is clicked. The parent renders `<List {items} onselect={(e) => console.log(e.detail)} />`. What is logged?",
+      "code": {
+        "lang": "svelte",
+        "source": "<!-- List.svelte -->\n<script>\n  let { items, onselect } = $props();\n</script>\n\n{#each items as item (item.id)}\n  <button onclick={() => onselect(item)}>{item.name}</button>\n{/each}"
+      },
+      "options": [
+        "undefined, because the callback receives the item itself, not an event with a detail",
+        "The item, because Svelte wraps callback props in a CustomEvent",
+        "Nothing, because components can only emit events with createEventDispatcher",
+        "The click MouseEvent, because the button's event is forwarded to onselect"
+      ],
+      "correct": [0],
+      "explanation": "Components talk to their parents through **callback props**: `onselect` is just a function, and the argument it's called with arrives unchanged, so `e` is the item and `e.detail` is `undefined`. The `.detail` habit comes from Svelte 4's `createEventDispatcher`, which wrapped payloads in a `CustomEvent` and is deprecated in Svelte 5. Write `onselect={(item) => ...}`.",
+      "difficulty": "medium",
+      "tags": ["events", "props"],
+      "references": [
+        {
+          "title": "Svelte 5 migration guide: Component events",
+          "url": "https://svelte.dev/docs/svelte/v5-migration-guide#Event-changes-Component-events"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Event modifiers like `|preventDefault` and `|capture` don't work on Svelte 5 event attributes such as `onsubmit`. What are the supported replacements? Select all that apply.",
+      "options": [
+        "Call event.preventDefault() inside the handler",
+        "Write onsubmit|preventDefault={handler}, the attribute form of the modifier",
+        "Wrap the handler in your own function that calls preventDefault and then the handler",
+        "Add capture to the attribute name, as in onclickcapture",
+        "Pass an array with options, as in onclick={[handler, { capture: true }]}"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "Modifiers belong to the old `on:` directive, and `onsubmit|preventDefault` isn't even a valid attribute name. With **event attributes** the handler is a plain function, so `preventDefault` or `once` become a call inside the handler, or a wrapper you write. `capture` must be set when the listener is added, so it goes in the name: `onclickcapture`. Changing `passive` needs an attachment or action that adds the listener itself (for example with `on` from `svelte/events`).",
+      "difficulty": "medium",
+      "tags": ["events"],
+      "references": [
+        {
+          "title": "Svelte 5 migration guide: Event modifiers",
+          "url": "https://svelte.dev/docs/svelte/v5-migration-guide#Event-changes-Event-modifiers"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A test triggers this button with `button.dispatchEvent(new MouseEvent(\"click\"))`, but the count stays at 0. Why?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  let clicks = $state(0);\n</script>\n\n<button onclick={() => clicks++}>{clicks}</button>"
+      },
+      "options": [
+        "Event attributes ignore events created with new, which aren't trusted user input",
+        "Svelte delegates click handlers to the app root, and this event doesn't bubble up to it",
+        "The handler runs, but the DOM updates only after the next real user interaction",
+        "Svelte attaches onclick handlers lazily, after the first real pointer event"
+      ],
+      "correct": [1],
+      "explanation": "For common events such as `click`, `input` and `keydown`, Svelte uses **event delegation**: one listener at the application root runs the handlers along the event's path. An event created without `{ bubbles: true }` never reaches the root, so the handler doesn't run. Dispatch `new MouseEvent(\"click\", { bubbles: true })`, or call `button.click()`, which fires a bubbling event.",
+      "difficulty": "hard",
+      "tags": ["events"],
+      "references": [
+        {
+          "title": "Basic markup: Event delegation",
+          "url": "https://svelte.dev/docs/svelte/basic-markup#Events-Event-delegation"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`<Card>Hello</Card>` should render its content inside the `<div>`. What replaces the comment?",
+      "code": {
+        "lang": "svelte",
+        "source": "<!-- Card.svelte -->\n<script>\n  let { children } = $props();\n</script>\n\n<div class=\"card\">\n  <!-- ? -->\n</div>"
+      },
+      "options": [
+        "<slot />, which renders the default content",
+        "{children}, which prints the content as text",
+        "{@html children}, which inserts the content as markup",
+        "{@render children?.()}, which renders the children snippet"
+      ],
+      "correct": [3],
+      "explanation": "Content between a component's tags becomes the implicit **`children` snippet** prop, and snippets are rendered with **`{@render ...}`**; the optional call `children?.()` renders nothing when no content is passed. `<slot />` is the Svelte 4 mechanism, deprecated in Svelte 5. A snippet is a function, so printing it with `{children}` or `{@html}` doesn't render its markup.",
+      "difficulty": "easy",
+      "tags": ["snippets"],
+      "references": [
+        {
+          "title": "{#snippet ...}: Implicit children snippet",
+          "url": "https://svelte.dev/docs/svelte/snippet#Passing-snippets-to-components-Implicit-children-snippet"
+        },
+        {
+          "title": "{@render ...}",
+          "url": "https://svelte.dev/docs/svelte/@render"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How does `Table` receive and render the `row` snippet declared here?",
+      "code": {
+        "lang": "svelte",
+        "source": "<Table data={fruits}>\n  {#snippet row(fruit)}\n    <td>{fruit.name}</td>\n    <td>{fruit.qty}</td>\n  {/snippet}\n</Table>"
+      },
+      "options": [
+        "As a named slot: Table renders it with <slot name=\"row\" fruit={d} />",
+        "Through context: Table calls getContext(\"row\") and renders the result",
+        "As a prop: Table destructures row from $props() and renders {@render row(d)}",
+        "It can't: a snippet must be declared outside the component and passed as row={row}"
+      ],
+      "correct": [2],
+      "explanation": "A snippet declared directly inside a component's tags **implicitly becomes a prop** named after the snippet, exactly as if you had declared it outside and written `row={row}`. `Table` takes it from `$props()` and calls it with an argument, `{@render row(d)}`, so data flows through ordinary parameters. This replaces Svelte 4's named slots and `let:` directives.",
+      "difficulty": "medium",
+      "tags": ["snippets", "props"],
+      "references": [
+        {
+          "title": "{#snippet ...}: Implicit props",
+          "url": "https://svelte.dev/docs/svelte/snippet#Passing-snippets-to-components-Implicit-props"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this component is mounted in the browser?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  let items = $state([\"a\", \"b\"]);\n</script>\n\n<ul>\n  {#snippet row(item)}\n    <li>{item}</li>\n  {/snippet}\n\n  {#each items as item}\n    {@render row(item)}\n  {/each}\n</ul>\n\n{@render row(\"footer\")}"
+      },
+      "options": [
+        "Both renders work, because snippets are hoisted to the top of the component",
+        "Mounting fails with a ReferenceError, because row is only in scope inside the ul",
+        "The list renders, and the last render outputs nothing because row has no parent element",
+        "It fails to compile, because snippets can't be declared inside elements"
+      ],
+      "correct": [1],
+      "explanation": "Snippets follow **lexical scope**, like function declarations inside a block: one declared inside `<ul>` is visible to its siblings and their children there, but not outside. The final `{@render row(\"footer\")}` refers to a name that doesn't exist in that scope. The compiler doesn't flag it, so the component mounts with a `ReferenceError` (`row is not defined`) and nothing renders. Snippets aren't hoisted out of their block: declare one at the top level of the template when both places need it.",
+      "difficulty": "medium",
+      "tags": ["snippets"],
+      "references": [
+        {
+          "title": "{#snippet ...}: Snippet scope",
+          "url": "https://svelte.dev/docs/svelte/snippet#Snippet-scope"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: While migrating, a Svelte 5 parent can pass snippets to a legacy child that still renders `<slot>`, but content marked `slot=\"footer\"` can't be received by a child that uses `{@render}`.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. Slots keep working in Svelte 5 for compatibility, and a legacy component that renders `<slot />` or `<slot name=\"footer\" />` accepts `children` and named snippets from its parent. The **reverse isn't supported**: a component that renders `{@render footer?.()}` receives nothing from an element marked `slot=\"footer\"`. So callers can switch to snippets first, and a component can move to `{@render}` once its callers have.",
+      "difficulty": "hard",
+      "tags": ["snippets"],
+      "references": [
+        {
+          "title": "Svelte 5 migration guide: Snippets instead of slots",
+          "url": "https://svelte.dev/docs/svelte/v5-migration-guide#Snippets-instead-of-slots"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Inside this component, what does `$theme` refer to?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  import { theme } from \"./stores.js\"; // a writable store\n</script>\n\n<button onclick={() => ($theme = $theme === \"dark\" ? \"light\" : \"dark\")}>\n  {$theme}\n</button>"
+      },
+      "options": [
+        "The store's current value: Svelte subscribes for the component and turns assignments into theme.set",
+        "A rune that converts the store into $state, so it has to be imported from svelte",
+        "A local reactive copy of the value that never writes back to the store",
+        "The store object itself; the $ prefix only marks it as reactive for the compiler"
+      ],
+      "correct": [0],
+      "explanation": "Prefixing a store with **`$`** inside a component reads its current value: Svelte subscribes when the component initializes and unsubscribes when it's destroyed, and assigning to `$theme` calls the writable store's `set`. The store must be declared or imported at the component's top level. In Svelte 5, simple shared state is often a `$state` object in a `.svelte.js` module instead.",
+      "difficulty": "easy",
+      "tags": ["shared-state"],
+      "references": [
+        {
+          "title": "Stores",
+          "url": "https://svelte.dev/docs/svelte/stores"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does this `counter.svelte.js` module fail to compile?",
+      "code": {
+        "lang": "js",
+        "source": "export let count = $state(0);\n\nexport function increment() {\n  count += 1;\n}"
+      },
+      "options": [
+        "$state can only be used inside .svelte components, not in JavaScript modules",
+        "Exported functions aren't allowed to modify module-level state",
+        "Exported state has to be declared with const, so let is rejected",
+        "Importing files couldn't see the reassignments, because only this file's reads become signal reads"
+      ],
+      "correct": [3],
+      "explanation": "Each file is compiled on its own. Inside the module, reads and writes of `count` become signal get/set calls, but an importing file would just receive the signal object, so **reassigned state can't be exported** (`state_invalid_export`). Either export an object and mutate a property (`export const counter = $state({ count: 0 })`, then `counter.count += 1`), or keep `count` private and export functions such as `getCount()`.",
+      "difficulty": "hard",
+      "tags": ["shared-state", "state"],
+      "references": [
+        {
+          "title": "$state: Passing state across modules",
+          "url": "https://svelte.dev/docs/svelte/$state#Passing-state-across-modules"
+        },
+        {
+          "title": "Compiler errors: state_invalid_export",
+          "url": "https://svelte.dev/docs/svelte/compiler-errors#state_invalid_export"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`[getCounter, setCounter]` come from `createContext()`, and each `Child` shows `getCounter().count`. After a few clicks on **+1**, the user clicks **reset**. What do the children show?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  import Child from \"./Child.svelte\";\n  import { setCounter } from \"./context.js\";\n\n  let counter = $state({ count: 0 });\n  setCounter(counter);\n</script>\n\n<button onclick={() => counter.count++}>+1</button>\n<button onclick={() => (counter = { count: 0 })}>reset</button>\n<Child />"
+      },
+      "options": [
+        "0, because the context follows the counter variable wherever it points",
+        "An error, because state passed into context becomes read-only",
+        "The count from before the reset, and later clicks on +1 don't reach them either",
+        "0, but only if Child wraps its getCounter() call in $derived"
+      ],
+      "correct": [2],
+      "explanation": "`setCounter(counter)` stores the **current proxy object** in context, once, during initialization. Reassigning `counter` points the parent's variable at a new object, but the children still hold the old one, so they keep the old count and later `counter.count++` calls change an object they never see. Svelte warns about this (`state_referenced_locally`). Mutate instead: `counter.count = 0`.",
+      "difficulty": "medium",
+      "tags": ["shared-state"],
+      "references": [
+        {
+          "title": "Context: Using context with state",
+          "url": "https://svelte.dev/docs/svelte/context#Using-context-with-state"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about sharing state in Svelte 5 are true? Select all that apply.",
+      "options": [
+        "On the server, a $state object exported from a module is shared by all requests, so writing to it can leak data",
+        "The $ prefix auto-subscribes to a store anywhere, including inside functions in a .svelte.js module",
+        "An $effect that reads $user.name from a writable store also re-runs when only user.age changes",
+        "setContext can be called later, from an event handler, to replace the value children receive"
+      ],
+      "correct": [0, 2],
+      "explanation": "Module-level state lives as long as the server process, so it's **shared between requests**; context belongs to one component tree, which is why the docs suggest it for per-user data. Stores notify subscribers about their **whole value**, so reading `$user.name` doesn't narrow the dependency: select it with `$derived($user.name)`. The `$` store syntax only works at a component's top level, and `setContext` must run during component initialization (otherwise it throws `lifecycle_outside_component`).",
+      "difficulty": "hard",
+      "tags": ["shared-state", "effects"],
+      "references": [
+        {
+          "title": "Context: Replacing global state",
+          "url": "https://svelte.dev/docs/svelte/context#Replacing-global-state"
+        },
+        {
+          "title": "Stores: Granularity of stores",
+          "url": "https://svelte.dev/docs/svelte/stores#Granularity-of-stores"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`loadTimezone` is an async helper. What happens to the interval when this component is unmounted?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  import { onMount } from \"svelte\";\n\n  let now = $state(new Date());\n\n  onMount(async () => {\n    await loadTimezone();\n    const id = setInterval(() => (now = new Date()), 1000);\n    return () => clearInterval(id);\n  });\n</script>\n\n<p>{now.toLocaleTimeString()}</p>"
+      },
+      "options": [
+        "It is cleared, because the function returned from onMount runs on unmount",
+        "It keeps running, because an async callback returns a Promise, not the cleanup function",
+        "It is cleared, because Svelte awaits the Promise and calls the function it resolves to",
+        "It never starts, because onMount callbacks can't be async"
+      ],
+      "correct": [1],
+      "explanation": "`onMount` calls the function its callback returns **when the component unmounts**, but only if the callback is synchronous. An `async` function always returns a Promise, so Svelte has no cleanup to call and the interval leaks. Keep the callback synchronous and start the async work inside it (tracking what to clean up in a variable), or use an `$effect` that returns a teardown.",
+      "difficulty": "medium",
+      "tags": ["lifecycle"],
+      "references": [
+        {
+          "title": "Lifecycle hooks: onMount",
+          "url": "https://svelte.dev/docs/svelte/lifecycle-hooks#onMount"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this log when the button is clicked?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  import { tick } from \"svelte\";\n\n  let items = $state([\"a\"]);\n  let list;\n\n  async function add() {\n    items.push(\"b\");\n    console.log(\"before tick:\", list.children.length);\n    await tick();\n    console.log(\"after tick:\", list.children.length);\n  }\n</script>\n\n<ul bind:this={list}>\n  {#each items as item}<li>{item}</li>{/each}\n</ul>\n<button onclick={add}>add</button>"
+      },
+      "options": [
+        "before tick: 2, after tick: 2, because state changes update the DOM synchronously",
+        "before tick: 1, after tick: 1, because the DOM updates only after the handler returns",
+        "before tick: 2, after tick: 3, because tick renders the each block again",
+        "before tick: 1, after tick: 2, because tick resolves once pending changes are applied"
+      ],
+      "correct": [3],
+      "explanation": "Svelte batches state changes and applies them to the DOM in a microtask, so right after `items.push` the list still has one `<li>`. **`tick()`** returns a promise that resolves once pending state changes have been applied, which makes it the tool for code that must measure or scroll the updated DOM. `flushSync()` applies pending changes synchronously instead.",
+      "difficulty": "easy",
+      "tags": ["lifecycle"],
+      "references": [
+        {
+          "title": "Lifecycle hooks: tick",
+          "url": "https://svelte.dev/docs/svelte/lifecycle-hooks#tick"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Svelte 5.29 and later, what is logged when this button is clicked and `label` changes?",
+      "code": {
+        "lang": "svelte",
+        "source": "<script>\n  let label = $state(\"Hello\");\n\n  function tooltip(text) {\n    return (node) => {\n      console.log(\"attach\", text);\n      return () => console.log(\"detach\", text);\n    };\n  }\n</script>\n\n<button {@attach tooltip(label)} onclick={() => (label = \"Bye\")}>\n  Hover\n</button>"
+      },
+      "options": [
+        "detach Hello, then attach Bye: the attachment is torn down and created again",
+        "Nothing: like a use: action, an attachment runs once and ignores later changes",
+        "attach Bye only, since the button itself stays mounted",
+        "attach Bye, then detach Hello, so the new tooltip exists before the old one goes"
+      ],
+      "correct": [0],
+      "explanation": "**Attachments** run inside an effect, and the expression `tooltip(label)` is part of it, so when `label` changes the previous attachment's cleanup runs and the attachment is created again with the new text. Actions (`use:`) differ: the action function is called once, and a changed argument is only passed to its optional `update` method. If setup is expensive, pass a getter and read it in a nested `$effect` inside the attachment.",
+      "difficulty": "hard",
+      "tags": ["lifecycle", "effects"],
+      "references": [
+        {
+          "title": "{@attach ...}: Attachment factories",
+          "url": "https://svelte.dev/docs/svelte/@attach#Attachment-factories"
+        },
+        {
+          "title": "{@attach ...}: Controlling when attachments re-run",
+          "url": "https://svelte.dev/docs/svelte/@attach#Controlling-when-attachments-re-run"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Like `new App(...)` in Svelte 4, `mount(App, { target })` in Svelte 5 runs the component's `onMount` callbacks and effects before it returns.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. `mount` creates the component and its DOM, but **effects, including `onMount` callbacks and actions, don't run during `mount`**: they're scheduled and run shortly after. In a test, call `flushSync()` after `mount` to run pending effects right away. Components are no longer classes in Svelte 5, which is why `new App(...)` became `mount` (or `hydrate`).",
+      "difficulty": "medium",
+      "tags": ["lifecycle"],
+      "references": [
+        {
+          "title": "Imperative component API: mount",
+          "url": "https://svelte.dev/docs/svelte/imperative-component-api#mount"
+        }
+      ]
+    }
+  ]
+}
