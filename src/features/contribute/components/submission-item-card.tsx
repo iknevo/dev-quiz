@@ -21,7 +21,8 @@ type Mode = "closed" | "preview" | "edit";
 
 /**
  * One proposed question in a submission: its status, the admin's note when
- * it was sent back, a preview, and a form to revise it until it's approved.
+ * it was sent back (or their reason when declined), a preview, and a form to
+ * revise it until it's approved or declined.
  */
 export function SubmissionItemCard({
   submissionId,
@@ -45,6 +46,9 @@ export function SubmissionItemCard({
   const [mode, setMode] = useState<Mode>(item.status === "changes_requested" ? "edit" : "closed");
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const approved = item.status === "approved";
+  const declined = item.status === "declined";
+  /** Approved and declined items are final: nothing left to revise. */
+  const final = approved || declined;
   const inProposed = item.fields.categoryId === null;
   const categories =
     item.fields.categoryId && !published.some((c) => c.id === item.fields.categoryId)
@@ -77,7 +81,7 @@ export function SubmissionItemCard({
               <EyeIcon />
               Preview
             </Button>
-            {!approved && (
+            {!final && (
               <Button
                 variant={mode === "edit" ? "default" : "ghost"}
                 size="sm"
@@ -107,11 +111,13 @@ export function SubmissionItemCard({
           </Alert>
         )}
 
-        {item.note && item.status === "changes_requested" && (
+        {item.note && (item.status === "changes_requested" || declined) && (
           <Alert variant="destructive">
             <WarningIcon />
             <AlertDescription>
-              <span className="pixel-label block text-xs">Admin&apos;s note</span>
+              <span className="pixel-label block text-xs">
+                {declined ? "Why it was declined" : "Admin's note"}
+              </span>
               <span className="whitespace-pre-wrap">{item.note}</span>
             </AlertDescription>
           </Alert>
@@ -124,7 +130,7 @@ export function SubmissionItemCard({
           />
         )}
 
-        {mode === "edit" && !approved && (
+        {mode === "edit" && !final && (
           <QuestionEditor
             key={item.version}
             defaultValues={questionEditorDefaults(item.fields)}

@@ -118,6 +118,11 @@ export function MySubmissions() {
                         {s.counts.changes_requested} sent back
                       </span>
                     )}
+                    {s.counts.declined > 0 && (
+                      <span className="text-muted-foreground block">
+                        {s.counts.declined} declined
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden lg:table-cell">
                     {dateFormat.format(s.updatedAt)}

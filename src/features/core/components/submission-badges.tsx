@@ -13,6 +13,7 @@ const STATUS_VARIANT = {
   pending: "secondary",
   changes_requested: "destructive",
   approved: "success",
+  declined: "outline",
 } as const;
 
 export function SubmissionStatusBadge({ status }: { status: SubmissionStatus }) {
