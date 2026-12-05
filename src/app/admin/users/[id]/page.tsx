@@ -12,9 +12,11 @@ import { UserActions } from "@/features/admin/components/user-actions";
 import { protect } from "@/features/auth/utils/session";
 import { CategoryProgressList } from "@/features/core/components/category-progress-list";
 import { HistoryTable } from "@/features/core/components/history-table";
+import { ProfileTabs } from "@/features/core/components/profile-tabs";
 import { RoleBadge } from "@/features/core/components/role-badge";
 import { StatTiles } from "@/features/core/components/stat-tiles";
 import { WeakTopicsList } from "@/features/core/components/weak-topics-list";
+import { toProfileTab } from "@/features/core/utils/profile-tab";
 import { orNotFound } from "@/features/quiz/server/load";
 import { caller } from "@/services/trpc/server";
 
@@ -31,8 +33,9 @@ export default async function UserDetailPage({
 
   if (!/^[a-f\d]{24}$/i.test(id)) notFound();
 
-  const { page: rawPage } = await searchParams;
+  const { page: rawPage, tab: rawTab } = await searchParams;
   const page = Math.max(1, Number.parseInt(typeof rawPage === "string" ? rawPage : "1", 10) || 1);
+  const tab = toProfileTab(rawTab ?? (page > 1 ? "history" : undefined));
   const { user, overview, history, weakTopics } = await orNotFound(async () =>
     (await caller()).admin.users.byId({ id, historyPage: page })
   );
@@ -84,29 +87,25 @@ export default async function UserDetailPage({
         </dl>
       </PixelFrame>
 
-      <StatTiles overview={overview} links={false} />
-      <section aria-labelledby="progress-heading" className="flex flex-col gap-3">
-        <h2 id="progress-heading" className="text-xl">
-          Accuracy per category
-        </h2>
-        <CategoryProgressList categories={overview.categories} links={false} />
-      </section>
-      <section aria-labelledby="weak-heading" className="flex flex-col gap-3">
-        <h2 id="weak-heading" className="text-xl">
-          Weak topics
-        </h2>
-        <WeakTopicsList topics={weakTopics} links={false} />
-      </section>
-      <section aria-labelledby="history-heading" className="flex flex-col gap-3">
-        <h2 id="history-heading" className="text-xl">
-          History
-        </h2>
-        <HistoryTable
-          history={history}
-          linkResults={false}
-          pageHref={(n) => (n <= 1 ? `/admin/users/${id}` : `/admin/users/${id}?page=${n}`)}
-        />
-      </section>
+      <ProfileTabs
+        initialTab={tab}
+        panels={{
+          overview: <StatTiles overview={overview} links={false} />,
+          categories: <CategoryProgressList categories={overview.categories} links={false} />,
+          topics: <WeakTopicsList topics={weakTopics} links={false} />,
+          history: (
+            <HistoryTable
+              history={history}
+              linkResults={false}
+              pageHref={(n) =>
+                n <= 1
+                  ? `/admin/users/${id}?tab=history`
+                  : `/admin/users/${id}?tab=history&page=${n}`
+              }
+            />
+          ),
+        }}
+      />
     </>
   );
 }

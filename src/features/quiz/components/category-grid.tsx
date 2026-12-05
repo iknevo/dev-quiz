@@ -10,14 +10,17 @@ const questions = (n: number) => `${n} question${n === 1 ? "" : "s"}`;
 /**
  * One track's categories on the play screen, led by its mixed quiz when more
  * than one category has questions. Categories with no published questions
- * show but can't be picked.
+ * show but can't be picked. Pass `showMix={false}` when `categories` is only
+ * part of the track (a search result), since the mix always draws from all of it.
  */
 export function CategoryGrid({
   track,
   categories,
+  showMix = true,
 }: {
   track: Track;
   categories: PlayableCategory[];
+  showMix?: boolean;
 }) {
   if (categories.length === 0) {
     return (
@@ -34,7 +37,7 @@ export function CategoryGrid({
 
   return (
     <ul className="grid gap-4 sm:grid-cols-2">
-      {playableCount > 1 && (
+      {showMix && playableCount > 1 && (
         <li>
           <Link
             href={`/play/mix?track=${encodeURIComponent(track.slug)}`}

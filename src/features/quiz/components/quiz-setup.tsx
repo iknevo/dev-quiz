@@ -115,10 +115,11 @@ export function QuizSetup({
           value={level}
           onChange={setLevel}
           options={[
-            { value: "any", label: `Any · ${counts.questionCount}` },
+            { value: "any", label: "Any", hint: `${counts.questionCount}` },
             ...DIFFICULTIES.map((d) => ({
               value: d,
-              label: `${d} · ${counts.byDifficulty[d]}`,
+              label: d,
+              hint: `${counts.byDifficulty[d]}`,
               disabled: counts.byDifficulty[d] === 0,
             })),
           ]}

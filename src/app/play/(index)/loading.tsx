@@ -14,6 +14,7 @@ export default function PlayLoading() {
         <Skeleton className="h-9 w-56" />
         <Skeleton className="h-5 w-80 max-w-full" />
       </div>
+      <Skeleton className="h-11 w-full" />
       <div className="flex flex-col gap-4">
         <Skeleton className="h-7 w-48" />
         <div className="grid gap-4 sm:grid-cols-2">

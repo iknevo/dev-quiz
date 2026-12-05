@@ -36,8 +36,20 @@ test("missed questions go to review, a review clears them, the profile counts it
     .collection("questions")
     .countDocuments({ categoryId: react!._id, status: "published" });
 
-  await expect(profile).toContainText(`seen 5 of ${reactTotal}`);
-  await expect(profile.locator("tbody tr")).toHaveCount(2);
+  // Each section is a tab; the active one is kept in the URL.
+  await profile.getByRole("tab", { name: "Categories" }).click();
+  await expect(profile.getByRole("tabpanel")).toContainText(`seen 5 of ${reactTotal}`);
+  await expect(page).toHaveURL(/\/profile\?tab=categories$/);
+
+  await profile.getByRole("tab", { name: "History" }).click();
+  await expect(profile.getByRole("tabpanel").locator("tbody tr")).toHaveCount(2);
+
+  await page.reload();
+  await expect(profile.getByRole("tab", { name: "History" })).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
+  await expect(profile.getByRole("tabpanel").locator("tbody tr")).toHaveCount(2);
 });
 
 test("a guest's quiz moves to the account after signing in", async ({ browser }) => {
