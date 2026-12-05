@@ -1,0 +1,989 @@
+{
+  "version": 1,
+  "category": "rust-basics",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let x = 5;\n    let x = x + 1;\n    {\n        let x = x * 2;\n        println!(\"inner: {x}\");\n    }\n    println!(\"outer: {x}\");\n}"
+      },
+      "options": [
+        "inner: 12, then outer: 12",
+        "inner: 12, then outer: 6",
+        "inner: 10, then outer: 5",
+        "It fails to compile, because x is declared three times without mut"
+      ],
+      "correct": [1],
+      "explanation": "Each `let x` **shadows** the previous binding: it creates a new variable that reuses the name, so `x` becomes 6, and inside the block a third `x` is 12. When the block ends, that inner `x` goes out of scope and the outer `x` (6) is visible again. Shadowing isn't mutation, which is why no `mut` is needed; it's assigning `x = x + 1` to an immutable binding that the compiler would reject.",
+      "difficulty": "easy",
+      "tags": ["variables"],
+      "references": [
+        {
+          "title": "Variables and Mutability: shadowing",
+          "url": "https://doc.rust-lang.org/book/ch03-01-variables-and-mutability.html#shadowing"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: every use of a `const` item is effectively inlined (copied into the place it's used), while a `static` item is one allocation that every reference to it points at.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. A **const** is a value, not a place: the compiler copies it into each use, so two references to the same const aren't guaranteed to share an address. A **static** is a single allocation that lives for the whole program, and all references to it point at that allocation, which is why global state such as a `static COUNTER: AtomicUsize` is a static, not a const. Coming from C, it's tempting to think a `const` also names a fixed memory location; in Rust it doesn't.",
+      "difficulty": "hard",
+      "tags": ["variables"],
+      "references": [
+        {
+          "title": "Constant items",
+          "url": "https://doc.rust-lang.org/reference/items/constant-items.html"
+        },
+        {
+          "title": "Static items",
+          "url": "https://doc.rust-lang.org/reference/items/static-items.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Does this program compile, and if so, what does it print?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let n = 7;\n    let label;\n    if n % 2 == 0 {\n        label = \"even\";\n    } else {\n        label = \"odd\";\n    }\n    println!(\"{label}\");\n}"
+      },
+      "options": [
+        "No: label is immutable, so assigning to it after the let is error E0384",
+        "No: a let without an initializer needs an explicit type annotation",
+        "Yes, it prints odd",
+        "No: label might be read before it is initialized"
+      ],
+      "correct": [2],
+      "explanation": "A `let` without an initializer declares the variable, and the compiler checks that it's **initialized on every path** before it's read. Both branches assign `label`, so it's initialized when printed, and its type (`&str`) is inferred from those assignments. Immutability forbids assigning a second time (E0384), not a deferred first assignment; `mut` is only needed if some path could assign twice.",
+      "difficulty": "medium",
+      "tags": ["variables"],
+      "references": [
+        {
+          "title": "Variables",
+          "url": "https://doc.rust-lang.org/reference/variables.html"
+        },
+        {
+          "title": "Statements: let statements",
+          "url": "https://doc.rust-lang.org/reference/statements.html#let-statements"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This program is built with `cargo build` (the dev profile) and with `cargo build --release`, using default profile settings. What does each build do when run?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let x: u8 = \"255\".parse().unwrap();\n    let y = x + 1;\n    println!(\"{y}\");\n}"
+      },
+      "options": [
+        "The dev build panics with attempt to add with overflow; the release build prints 0",
+        "Both builds print 0, because u8 arithmetic always wraps around in Rust",
+        "Both builds panic with attempt to add with overflow, since checks are always on",
+        "The dev build prints 256 (promoted to a wider type), and the release build prints 0"
+      ],
+      "correct": [0],
+      "explanation": "In the dev profile, **overflow checks** are on, so `255 + 1` on a `u8` panics. The release profile turns them off, and the addition wraps (two's complement) to 0. Relying on that wrap is still considered a bug: use `wrapping_add`, `checked_add` or `saturating_add` to get the same behavior in every profile. And the result is never 256: a `u8` plus a `u8` is a `u8`, with no promotion to a wider type as in C. (The value is parsed at run time here, because a constant `255u8 + 1` is rejected at compile time.)",
+      "difficulty": "hard",
+      "tags": ["types"],
+      "references": [
+        {
+          "title": "Data Types: integer overflow",
+          "url": "https://doc.rust-lang.org/book/ch03-02-data-types.html#integer-overflow"
+        },
+        {
+          "title": "Profiles: overflow-checks",
+          "url": "https://doc.rust-lang.org/cargo/reference/profiles.html#overflow-checks"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Given `let x: u8 = 250;`, which expressions evaluate to the `u8` value 255? Select all that apply.",
+      "options": [
+        "x.saturating_add(10)",
+        "x.wrapping_add(10)",
+        "x.checked_add(10)",
+        "x.wrapping_add(5)",
+        "x.checked_add(10).unwrap_or(u8::MAX)"
+      ],
+      "correct": [0, 3, 4],
+      "explanation": "`saturating_add` **clamps** at the type's bounds, so 250 + 10 becomes `u8::MAX` (255). `wrapping_add` only wraps when the sum overflows: 250 + 5 fits and is 255, while 250 + 10 wraps to 4. `checked_add` returns an `Option`, `None` on overflow, so on its own it isn't a `u8` at all; `unwrap_or(u8::MAX)` turns that `None` into 255.",
+      "difficulty": "medium",
+      "tags": ["types"],
+      "references": [
+        {
+          "title": "Primitive type u8",
+          "url": "https://doc.rust-lang.org/std/primitive.u8.html"
+        },
+        {
+          "title": "Data Types: integer overflow",
+          "url": "https://doc.rust-lang.org/book/ch03-02-data-types.html#integer-overflow"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let a = 300_i32 as u8;\n    let b = -1_i32 as u8;\n    let c = -3.99_f64 as i32;\n    let d = 300.0_f64 as u8;\n    println!(\"{a} {b} {c} {d}\");\n}"
+      },
+      "options": [
+        "44 255 -4 44",
+        "It panics at the first cast, because 300 doesn't fit in a u8",
+        "44 255 -3 255",
+        "44 0 -3 255"
+      ],
+      "correct": [2],
+      "explanation": "An `as` cast between integers **truncates** to the low bits: 300 is 0x12C, so it becomes 0x2C (44), and -1 (all bits set) becomes 255. Float-to-integer casts follow different rules: they **round toward zero** (-3.99 becomes -3, not -4) and **saturate** at the target's bounds, so 300.0 becomes 255 instead of wrapping to 44. `as` never panics; use `u8::try_from` when an out-of-range value should be an error.",
+      "difficulty": "hard",
+      "tags": ["types"],
+      "references": [
+        {
+          "title": "Operator expressions: numeric cast",
+          "url": "https://doc.rust-lang.org/reference/expressions/operator-expr.html#numeric-cast"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is a Rust `char`?",
+      "options": [
+        "A single byte, like char in C",
+        "A UTF-16 code unit, like char in Java",
+        "A Unicode scalar value, four bytes in size",
+        "A one-character string slice borrowed from a str"
+      ],
+      "correct": [2],
+      "explanation": "A **char** is a Unicode scalar value and is four bytes in size, so `'é'`, `'中'` and `'😻'` are each one `char`. A single byte is a `u8` (byte literals look like `b'a'`), and a Java `char` is a 2-byte UTF-16 unit that can't hold an emoji on its own. Inside a `String`, text is UTF-8, so the same character takes 1 to 4 bytes there.",
+      "difficulty": "easy",
+      "tags": ["types", "strings"],
+      "references": [
+        {
+          "title": "Data Types: the character type",
+          "url": "https://doc.rust-lang.org/book/ch03-02-data-types.html#the-character-type"
+        },
+        {
+          "title": "Primitive type char",
+          "url": "https://doc.rust-lang.org/std/primitive.char.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does this program fail to compile with error E0284 (type annotations needed)?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let guess = \"42\".parse().expect(\"not a number\");\n    println!(\"{guess}\");\n}"
+      },
+      "options": [
+        "parse returns a Result, which has to be handled with match rather than expect",
+        "parse can produce many types, and nothing here tells the compiler which one",
+        "A string literal is a &str, and parse is only defined on String",
+        "Type inference doesn't work across method calls, so every let needs a type"
+      ],
+      "correct": [1],
+      "explanation": "`str::parse` is **generic** over its target type (any type implementing `FromStr`), and the compiler infers that type from how the result is used. Here `guess` is only printed, which fits many types, so it asks for an annotation: `let guess: u32 = ...` or `\"42\".parse::<u32>()` (the turbofish) fixes it. Inference does work across calls; it only gives up when a generic type has nothing constraining it, as here.",
+      "difficulty": "medium",
+      "tags": ["types"],
+      "references": [
+        {
+          "title": "Data Types",
+          "url": "https://doc.rust-lang.org/book/ch03-02-data-types.html"
+        },
+        {
+          "title": "str::parse",
+          "url": "https://doc.rust-lang.org/std/primitive.str.html#method.parse"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does this fail to compile?",
+      "code": {
+        "lang": "rust",
+        "source": "fn plus_one(x: i32) -> i32 {\n    x + 1;\n}\n\nfn main() {\n    println!(\"{}\", plus_one(5));\n}"
+      },
+      "options": [
+        "Rust needs an explicit return keyword to return a value from a function",
+        "x is an immutable parameter, so x + 1 can't be computed",
+        "The semicolon makes x + 1 a statement, so the body evaluates to () instead of i32",
+        "x + 1 might overflow, so the function has to return an Option<i32>"
+      ],
+      "correct": [2],
+      "explanation": "A function returns the value of its body's **final expression**. The semicolon turns `x + 1` into a statement, which produces no value, so the body evaluates to the unit type `()` and rustc reports E0308 (expected `i32`, found `()`). Removing the semicolon fixes it. `return x + 1;` would also work, but `return` is only needed for returning early.",
+      "difficulty": "easy",
+      "tags": ["functions"],
+      "references": [
+        {
+          "title": "Functions: functions with return values",
+          "url": "https://doc.rust-lang.org/book/ch03-03-how-functions-work.html#functions-with-return-values"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these are expressions in Rust, producing a value you could bind with `let`? Select all that apply.",
+      "options": [
+        "A block such as { let a = 3; a + 1 }",
+        "if n > 0 { 1 } else { -1 }",
+        "let y = 6",
+        "A function call such as add(1, 2)",
+        "A function definition such as fn add() {}"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "Most of Rust is **expressions**: a block evaluates to its final expression (4 here), `if`/`else` evaluates to the branch taken, and a call evaluates to the function's return value. `let` is a **statement**, so `let x = (let y = 6);` doesn't compile, unlike C, where an assignment evaluates to the assigned value. A `fn` definition is an item declaration, also a statement.",
+      "difficulty": "medium",
+      "tags": ["functions"],
+      "references": [
+        {
+          "title": "Functions: statements and expressions",
+          "url": "https://doc.rust-lang.org/book/ch03-03-how-functions-work.html#statements-and-expressions"
+        },
+        {
+          "title": "Statements",
+          "url": "https://doc.rust-lang.org/reference/statements.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This program compiles and prints 7. Why can the `Err` arm use `continue` where the `match` must produce a `u32`?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let inputs = [\"3\", \"x\", \"4\"];\n    let mut total: u32 = 0;\n    for s in inputs {\n        let n: u32 = match s.parse() {\n            Ok(num) => num,\n            Err(_) => continue,\n        };\n        total += n;\n    }\n    println!(\"{total}\");\n}"
+      },
+      "options": [
+        "continue evaluates to the type's default value, 0, which the loop then skips",
+        "match only checks that its first arm has the declared type",
+        "The compiler inserts an implicit unwrap_or_default on the parse result",
+        "continue has the never type !, which can be coerced to any type, including u32"
+      ],
+      "correct": [3],
+      "explanation": "`continue` never produces a value: control jumps to the next iteration. Its type is the **never type** `!`, and an expression of type `!` can be coerced to any type, so the `match` as a whole has type `u32`. The same holds for `break`, `return`, `panic!` and a `loop` without `break`. Every arm is type-checked; the `Err` arm passes only because `!` fits anywhere.",
+      "difficulty": "hard",
+      "tags": ["functions", "control-flow"],
+      "references": [
+        {
+          "title": "Advanced Types: the never type",
+          "url": "https://doc.rust-lang.org/book/ch20-03-advanced-types.html#the-never-type-that-never-returns"
+        },
+        {
+          "title": "Never type",
+          "url": "https://doc.rust-lang.org/reference/types/never.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let mut counter = 0;\n    let result = loop {\n        counter += 1;\n        if counter == 10 {\n            break counter * 2;\n        }\n    };\n    println!(\"{result}\");\n}"
+      },
+      "options": [
+        "20",
+        "10",
+        "()",
+        "Nothing: it fails to compile, because loop can't produce a value"
+      ],
+      "correct": [0],
+      "explanation": "`loop` is an expression, and the value after `break` becomes the value of the whole loop. The loop runs until `counter` is 10, then breaks with `counter * 2`, so `result` is 20. Only `loop` can **break with a value**: `while` and `for` always evaluate to `()`, since they might end without reaching a `break`.",
+      "difficulty": "easy",
+      "tags": ["control-flow"],
+      "references": [
+        {
+          "title": "Control Flow: returning values from loops",
+          "url": "https://doc.rust-lang.org/book/ch03-05-control-flow.html#returning-values-from-loops"
+        },
+        {
+          "title": "Loops and other breakable expressions",
+          "url": "https://doc.rust-lang.org/reference/expressions/loop-expr.html#break-and-loop-values"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let mut count = 0;\n    'outer: for i in 0..3 {\n        for j in 0..3 {\n            if j == 2 {\n                continue 'outer;\n            }\n            if i == 2 {\n                break 'outer;\n            }\n            count += 1;\n        }\n    }\n    println!(\"{count}\");\n}"
+      },
+      "options": ["4", "6", "9", "5"],
+      "correct": [0],
+      "explanation": "A **loop label** lets `break` and `continue` target an outer loop. For i = 0 and i = 1, the inner loop counts j = 0 and j = 1, then `continue 'outer` jumps straight to the next i, so j = 2 is never counted: 4 so far. For i = 2, `break 'outer` ends both loops before counting anything. Without labels, `break` and `continue` only affect the innermost loop.",
+      "difficulty": "medium",
+      "tags": ["control-flow"],
+      "references": [
+        {
+          "title": "Control Flow: loop labels",
+          "url": "https://doc.rust-lang.org/book/ch03-05-control-flow.html#loop-labels-to-disambiguate-between-multiple-loops"
+        },
+        {
+          "title": "Loops and other breakable expressions: loop labels",
+          "url": "https://doc.rust-lang.org/reference/expressions/loop-expr.html#loop-labels"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: `for i in 1..5` runs its body with `i` equal to 1, 2, 3, 4 and 5.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. `1..5` is a **half-open range**: it includes the start and excludes the end, so the body runs for 1, 2, 3 and 4. Write `1..=5` for an inclusive range, and call `.rev()` to count down: `(1..5).rev()` yields 4, 3, 2, 1.",
+      "difficulty": "easy",
+      "tags": ["control-flow"],
+      "references": [
+        {
+          "title": "Control Flow: looping through a collection with for",
+          "url": "https://doc.rust-lang.org/book/ch03-05-control-flow.html#looping-through-a-collection-with-for"
+        },
+        {
+          "title": "Range expressions",
+          "url": "https://doc.rust-lang.org/reference/expressions/range-expr.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Given local variables `email` and `name`, what does `User { email, name, active: true }` mean?",
+      "options": [
+        "It destructures an existing User, binding its fields to email and name",
+        "It builds a User with email and name left at their Default values",
+        "It declares a struct type User with the fields email, name and active",
+        "It builds a User, taking email and name from the variables of the same name"
+      ],
+      "correct": [3],
+      "explanation": "This is **field init shorthand**: when a variable has the same name as a field, `email` stands for `email: email`. Every field still has to be given (here `active` explicitly); Rust never fills in missing fields with defaults unless you write `..Default::default()`. The same braces appear in patterns, but used as a value like this, it's an expression that builds a `User`.",
+      "difficulty": "easy",
+      "tags": ["structs"],
+      "references": [
+        {
+          "title": "Defining and Instantiating Structs: field init shorthand",
+          "url": "https://doc.rust-lang.org/book/ch05-01-defining-structs.html#using-the-field-init-shorthand"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "struct Config {\n    width: u32,\n    height: u32,\n    depth: u8,\n}\n\nfn main() {\n    let base = Config {\n        width: 800,\n        height: 600,\n        depth: 24,\n    };\n    let wide = Config {\n        width: 1920,\n        ..base\n    };\n    println!(\"{} {} {}\", wide.width, wide.height, base.width);\n}"
+      },
+      "options": [
+        "800 600 800",
+        "1920 600 1920",
+        "1920 600 800",
+        "Nothing: it fails to compile, because ..base moves base, so base.width can't be read"
+      ],
+      "correct": [2],
+      "explanation": "**Struct update syntax** `..base` fills every field you didn't list from `base`, so `wide` gets width 1920 plus base's height and depth. Listed fields win over `..base`, and `base` itself isn't modified. It's still usable here because every field taken from it is `Copy` (`u32`, `u8`); only if a non-`Copy` field such as a `String` came from `base` would that field be moved out of it.",
+      "difficulty": "medium",
+      "tags": ["structs"],
+      "references": [
+        {
+          "title": "Defining and Instantiating Structs: struct update syntax",
+          "url": "https://doc.rust-lang.org/book/ch05-01-defining-structs.html#creating-instances-with-struct-update-syntax"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Inside `impl Rect`, the function `fn square(size: u32) -> Self` has no `self` parameter. How do you call it?",
+      "options": [
+        "Rect::square(5)",
+        "Rect.square(5)",
+        "square(5), like a free function anywhere in the module",
+        "rect.square(5), on any existing Rect value"
+      ],
+      "correct": [0],
+      "explanation": "A function in an `impl` block without a `self` parameter is an **associated function**, not a method, so it's called on the type with `::`, like `String::from`. Methods take `self`, `&self` or `&mut self` and are called with dot syntax on a value. Associated functions are often constructors, and `Self` in the signature is an alias for the type the `impl` is for (`Rect`).",
+      "difficulty": "easy",
+      "tags": ["structs"],
+      "references": [
+        {
+          "title": "Methods: associated functions",
+          "url": "https://doc.rust-lang.org/book/ch05-03-method-syntax.html#associated-functions"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Given these declarations, which statements are true? Select all that apply.",
+      "code": {
+        "lang": "rust",
+        "source": "struct Meters(f64);\nstruct Feet(f64);\nstruct Marker;"
+      },
+      "options": [
+        "A Feet value can't be passed to a function that takes Meters, even though both wrap an f64",
+        "The number inside a Meters value m is read as m.0",
+        "Marker is a unit-like struct, and its only value is written Marker",
+        "Meters(3.0) == 3.0 compiles, because a tuple struct compares as its inner value",
+        "Tuple structs can't have impl blocks or methods"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "Each tuple struct is its **own type**, so `Meters` and `Feet` aren't interchangeable even with identical fields (mixing them is E0308), which is the point of the newtype pattern. Their fields are unnamed and read by position, as in `m.0`. A **unit-like struct** has no fields, so its name is its only value. A tuple struct gets nothing from the type it wraps: `Meters(3.0) == 3.0` fails (E0369), but you can give it `impl` blocks like any other struct.",
+      "difficulty": "medium",
+      "tags": ["structs"],
+      "references": [
+        {
+          "title": "Defining and Instantiating Structs: tuple structs",
+          "url": "https://doc.rust-lang.org/book/ch05-01-defining-structs.html#creating-different-types-with-tuple-structs"
+        },
+        {
+          "title": "Defining and Instantiating Structs: unit-like structs",
+          "url": "https://doc.rust-lang.org/book/ch05-01-defining-structs.html#defining-unit-like-structs"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why doesn't this compile?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let x: i8 = 5;\n    let y: Option<i8> = Some(5);\n    let sum = x + y;\n}"
+      },
+      "options": [
+        "The + operator needs both sides declared mut when one of them is an enum",
+        "Option<i8> is a different type from i8, so the Some has to be unwrapped first",
+        "Some(5) could still turn out to be null at run time, so Rust refuses to add it",
+        "sum is never used afterward, and an unused variable is a compile error in Rust"
+      ],
+      "correct": [1],
+      "explanation": "Rust has no null. A value that might be absent is an **`Option<T>`**, and `Option<i8>` is a different type from `i8`, so `x + y` fails (E0277: cannot add `Option<i8>` to `i8`). You have to handle the `None` case first, with `match`, `if let`, `unwrap_or(0)` and so on, which is the point: the compiler won't let you use a maybe-missing value as if it were there. An unused variable is only a warning.",
+      "difficulty": "easy",
+      "tags": ["enums"],
+      "references": [
+        {
+          "title": "Defining an Enum: the Option enum",
+          "url": "https://doc.rust-lang.org/book/ch06-01-defining-an-enum.html#the-option-enum-and-its-advantages-over-null-values"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Given this enum, which expressions compile? Select all that apply.",
+      "code": {
+        "lang": "rust",
+        "source": "enum Message {\n    Quit,\n    Move { x: i32, y: i32 },\n    Write(String),\n}"
+      },
+      "options": [
+        "Message::Quit",
+        "Message::Move { x: 1, y: 2 }",
+        "Message::Move(1, 2)",
+        "Message::Write(String::from(\"hi\"))",
+        "Message.Quit"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "Variants live in the enum's namespace, reached with `::`, and each one is built in **its own shape**: a unit variant by its name, a struct-like variant with named fields in braces, a tuple-like variant with parentheses. Mixing shapes fails: `Message::Move(1, 2)` is rejected because `Move` has named fields. `Message.Quit` is Java or C# syntax; in Rust, `.` reaches fields and methods of a value, not variants.",
+      "difficulty": "easy",
+      "tags": ["enums"],
+      "references": [
+        {
+          "title": "Defining an Enum: enum values",
+          "url": "https://doc.rust-lang.org/book/ch06-01-defining-an-enum.html#enum-values"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Compared with an equivalent `match`, what do you give up by writing `if let Some(max) = config { ... }`?",
+      "options": [
+        "Speed: if let is checked at run time, while match is resolved at compile time",
+        "The ability to bind the inner value to a name",
+        "The compiler's check that every possible case is handled",
+        "The ability to add an else branch for the other cases"
+      ],
+      "correct": [2],
+      "explanation": "`if let` runs its block when one pattern matches and ignores everything else, so you lose **exhaustiveness checking**: if a type gains a variant, a `match` stops compiling until you handle it, while an `if let` silently skips it. It still binds values (`max` here), it can have an `else`, and it compiles to the same kind of code as a `match`.",
+      "difficulty": "medium",
+      "tags": ["enums", "patterns"],
+      "references": [
+        {
+          "title": "Concise Control Flow with if let and let...else",
+          "url": "https://doc.rust-lang.org/book/ch06-03-if-let.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why is this `let`-`else` rejected by the compiler?",
+      "code": {
+        "lang": "rust",
+        "source": "fn first_word_len(s: &str) -> usize {\n    let Some(word) = s.split_whitespace().next() else {\n        println!(\"empty input\");\n    };\n    word.len()\n}\n\nfn main() {\n    println!(\"{}\", first_word_len(\"hello world\"));\n}"
+      },
+      "options": [
+        "let-else is a 2024 edition feature, and this crate must be on an older edition",
+        "The else block has to evaluate to a &str, to give word a default value",
+        "word goes out of scope at the end of the let-else, so word.len() can't see it",
+        "The else block has to diverge (return, panic and so on), and this one falls through"
+      ],
+      "correct": [3],
+      "explanation": "In `let PATTERN = EXPR else { ... };`, the else block runs when the pattern doesn't match, and since there's then nothing to bind, it **must diverge**: `return`, `break`, `continue`, `panic!` and so on. A block that only prints falls through, so rustc reports E0308 (`else` clause of `let...else` does not diverge). When the pattern does match, `word` stays bound for the rest of the function, which keeps the happy path unindented. `let`-`else` works in every edition.",
+      "difficulty": "medium",
+      "tags": ["enums", "patterns"],
+      "references": [
+        {
+          "title": "Concise Control Flow with if let and let...else: let...else",
+          "url": "https://doc.rust-lang.org/book/ch06-03-if-let.html#staying-on-the-happy-path-with-letelse"
+        },
+        {
+          "title": "Statements: let statements",
+          "url": "https://doc.rust-lang.org/reference/statements.html#let-statements"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when you compile this?",
+      "code": {
+        "lang": "rust",
+        "source": "enum Coin {\n    Penny,\n    Nickel,\n    Dime,\n}\n\nfn value(coin: Coin) -> u8 {\n    match coin {\n        Coin::Penny => 1,\n        Coin::Nickel => 5,\n    }\n}\n\nfn main() {\n    println!(\"{}\", value(Coin::Dime));\n}"
+      },
+      "options": [
+        "It fails with error E0004, because Coin::Dime is not covered",
+        "It compiles, and value returns 0 for Coin::Dime",
+        "It compiles, but panics at run time when given Coin::Dime",
+        "It compiles with a warning about the unhandled variant"
+      ],
+      "correct": [0],
+      "explanation": "A `match` must be **exhaustive**: its arms have to cover every possible value, and the compiler names the missing pattern (`Coin::Dime` not covered). That's what makes adding a variant safe, since every `match` that forgot it stops compiling. Add an arm for `Coin::Dime`, or a catch-all `_` arm if the remaining cases share one result.",
+      "difficulty": "easy",
+      "tags": ["patterns", "enums"],
+      "references": [
+        {
+          "title": "The match Control Flow Construct: matches are exhaustive",
+          "url": "https://doc.rust-lang.org/book/ch06-02-match.html#matches-are-exhaustive"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let x = 4;\n    let y = false;\n    match x {\n        4 | 5 | 6 if y => println!(\"yes\"),\n        _ => println!(\"no\"),\n    }\n}"
+      },
+      "options": [
+        "yes",
+        "no",
+        "Nothing: it fails to compile, because a match guard can't follow an or-pattern",
+        "Nothing: it panics, because x matched an arm whose guard was false"
+      ],
+      "correct": [1],
+      "explanation": "A **match guard** applies to the whole or-pattern before it: the arm means `(4 | 5 | 6) if y`, not `4 | 5 | (6 if y)`. `x` is 4, so the pattern matches, but the guard is false, so matching moves on to the next arm, and `_` prints no. Reading the guard as attached only to `6` is what predicts yes.",
+      "difficulty": "hard",
+      "tags": ["patterns"],
+      "references": [
+        {
+          "title": "Pattern Syntax: match guards",
+          "url": "https://doc.rust-lang.org/book/ch19-03-pattern-syntax.html#extra-conditionals-with-match-guards"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `id @ 3..=7` do as a `match` pattern?",
+      "options": [
+        "It tests the value against 3..=7 and binds id to the range itself",
+        "It tests that the value is between 3 and 7 inclusive and binds it to id",
+        "It binds id to the value's address, like the & operator in C",
+        "It matches 3 to 6 only, because ranges exclude their end"
+      ],
+      "correct": [1],
+      "explanation": "An **`@` binding** tests a value against a pattern and, when it matches, also binds the value to a name, so the arm can use `id`. Without it, `3..=7 => ...` would match but leave no variable holding the number. The `..=` range pattern is inclusive, so 7 matches too.",
+      "difficulty": "easy",
+      "tags": ["patterns"],
+      "references": [
+        {
+          "title": "Pattern Syntax",
+          "url": "https://doc.rust-lang.org/book/ch19-03-pattern-syntax.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "struct Point {\n    x: i32,\n    y: i32,\n}\n\nfn main() {\n    let p = Point { x: 0, y: 7 };\n    match p {\n        Point { x, y: 0 } => println!(\"on the x axis at {x}\"),\n        Point { x: 0, y } => println!(\"on the y axis at {y}\"),\n        Point { x, y } => println!(\"on neither axis: ({x}, {y})\"),\n    }\n}"
+      },
+      "options": [
+        "on the x axis at 0",
+        "on neither axis: (0, 7)",
+        "on the y axis at 7",
+        "Nothing: it fails to compile, because x is bound in one arm and matched as 0 in another"
+      ],
+      "correct": [2],
+      "explanation": "Struct patterns can mix **literals** and **bindings**: `Point { x, y: 0 }` matches only when `y` is 0, and binds `x`. Arms are tried top to bottom and the first match wins. The first arm fails (y is 7); the second matches because x is 0, and binds `y` to 7. The last arm would match any point, but it's never reached.",
+      "difficulty": "medium",
+      "tags": ["patterns", "structs"],
+      "references": [
+        {
+          "title": "Pattern Syntax: destructuring structs",
+          "url": "https://doc.rust-lang.org/book/ch19-03-pattern-syntax.html#destructuring-structs"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `matches!(c, 'a'..='z' | 'A'..='Z')` evaluate to?",
+      "options": [
+        "Some(c) if c is an ASCII letter, and None otherwise",
+        "c itself if it's an ASCII letter; otherwise it panics, like assert!",
+        "A compile error, since matches! can't take an or-pattern",
+        "true if c is an ASCII letter, and false otherwise"
+      ],
+      "correct": [3],
+      "explanation": "**`matches!`** returns a `bool`: whether the expression matches the pattern. It's shorthand for a `match` whose pattern arm gives `true` and whose `_` arm gives `false`, and it accepts or-patterns, ranges and an `if` guard. It doesn't panic on a mismatch; wrap it in `assert!` if you want that.",
+      "difficulty": "easy",
+      "tags": ["patterns"],
+      "references": [
+        {
+          "title": "Macro matches",
+          "url": "https://doc.rust-lang.org/std/macro.matches.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which statement about this code is true?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let input = Some(\"42\");\n    if let Some(s) = input\n        && let Ok(n) = s.parse::<i32>()\n        && n > 40\n    {\n        println!(\"big {n}\");\n    } else {\n        println!(\"no\");\n    }\n}"
+      },
+      "options": [
+        "It compiles in every edition, because if let has always accepted && conditions",
+        "It never compiles: && can't join let patterns, so the if lets have to be nested",
+        "In the 2024 edition it compiles and prints big 42; the 2021 edition rejects it",
+        "It compiles, but n isn't in scope in n > 40, so the condition is always false"
+      ],
+      "correct": [2],
+      "explanation": "These are **let chains**: `let` patterns joined with `&&`, mixed with ordinary boolean conditions, where each binding (`s`, then `n`) is visible in the conditions after it and in the block. They were stabilized in Rust 1.88 for the **2024 edition** only; the 2021 edition rejects them (let chains are only allowed in Rust 2024 or later), which is why older code nests `if let`s.",
+      "difficulty": "hard",
+      "tags": ["patterns", "control-flow"],
+      "references": [
+        {
+          "title": "If expressions: chains of conditions",
+          "url": "https://doc.rust-lang.org/reference/expressions/if-expr.html#chains-of-conditions"
+        },
+        {
+          "title": "let chains in if and while",
+          "url": "https://doc.rust-lang.org/edition-guide/rust-2024/let-chains.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program do when run?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let v = vec![10, 20, 30];\n    println!(\"{:?}\", v.get(5));\n    println!(\"{}\", v[5]);\n}"
+      },
+      "options": [
+        "It prints None twice",
+        "It prints None, then 0, the default for a missing element",
+        "It panics at v.get(5), before printing anything",
+        "It prints None, then panics with index out of bounds"
+      ],
+      "correct": [3],
+      "explanation": "`get` returns an **`Option<&T>`**: `Some` with a reference for a valid index and `None` otherwise, so the first line prints None. Indexing with `v[5]` assumes the index is valid and **panics** when it isn't (index out of bounds: the len is 3 but the index is 5). Use `get` when an out-of-range index is a normal case, and indexing when it would be a bug.",
+      "difficulty": "easy",
+      "tags": ["collections"],
+      "references": [
+        {
+          "title": "Storing Lists of Values with Vectors: reading elements",
+          "url": "https://doc.rust-lang.org/book/ch08-01-vectors.html#reading-elements-of-vectors"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::collections::HashMap;\n\nfn main() {\n    let text = \"a b a c a\";\n    let mut counts = HashMap::new();\n    for word in text.split_whitespace() {\n        *counts.entry(word).or_insert(0) += 1;\n    }\n    println!(\"{:?}\", counts.get(\"a\"));\n}"
+      },
+      "options": ["Some(3)", "3", "Some(1)", "None"],
+      "correct": [0],
+      "explanation": "`entry(word)` looks the key up once, and `or_insert(0)` inserts 0 only when the key is missing, returning a `&mut` to the value either way. Dereferencing it and adding 1 counts each word, so \"a\" ends at 3. `get` returns an `Option<&V>`, so the output is `Some(3)`, not a bare 3. `or_insert` never resets an existing value, which rules out `Some(1)`.",
+      "difficulty": "medium",
+      "tags": ["collections"],
+      "references": [
+        {
+          "title": "Hash Maps: updating a value based on the old value",
+          "url": "https://doc.rust-lang.org/book/ch08-03-hash-maps.html#updating-a-value-based-on-the-old-value"
+        },
+        {
+          "title": "Entry: or_insert",
+          "url": "https://doc.rust-lang.org/std/collections/hash_map/enum.Entry.html#method.or_insert"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How many times does this program print computing?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::collections::HashMap;\n\nfn default_name() -> String {\n    println!(\"computing\");\n    String::from(\"anon\")\n}\n\nfn main() {\n    let mut names = HashMap::new();\n    names.insert(1, String::from(\"ann\"));\n    names.entry(1).or_insert(default_name());\n    names.entry(1).or_insert_with(default_name);\n    names.entry(2).or_insert_with(default_name);\n}"
+      },
+      "options": [
+        "Once",
+        "Twice",
+        "Three times",
+        "Never, because the map stores the function instead of calling it"
+      ],
+      "correct": [1],
+      "explanation": "Arguments are evaluated **before** a call, so `or_insert(default_name())` runs `default_name()` even though key 1 is present (the result is then dropped). `or_insert_with` takes the function itself and calls it **only if** the entry is vacant: not for key 1, but once for key 2. Prefer `or_insert_with` (or `or_default`) when the default is costly to build or has side effects.",
+      "difficulty": "hard",
+      "tags": ["collections"],
+      "references": [
+        {
+          "title": "Entry: or_insert_with",
+          "url": "https://doc.rust-lang.org/std/collections/hash_map/enum.Entry.html#method.or_insert_with"
+        },
+        {
+          "title": "Hash Maps: adding a key only if it isn't present",
+          "url": "https://doc.rust-lang.org/book/ch08-03-hash-maps.html#adding-a-key-and-value-only-if-a-key-isnt-present"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `std::collections::HashSet` are true? Select all that apply.",
+      "options": [
+        "insert returns true if the value wasn't already in the set",
+        "Inserting a value that's already present leaves the set's len unchanged",
+        "To insert or look up elements, their type must implement Eq and Hash",
+        "Iterating over it yields the elements in insertion order",
+        "set[0] returns the first element that was inserted"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "A **HashSet** stores each distinct value once: `insert` returns `false` and leaves the set unchanged when an equal value is already present, which makes it handy for duplicate checks. Finding equal values needs `Eq` and `Hash`. Iteration order is arbitrary and can differ between runs (unlike a Python dict or a JavaScript Set, it doesn't keep insertion order), and there's no indexing.",
+      "difficulty": "medium",
+      "tags": ["collections"],
+      "references": [
+        {
+          "title": "HashSet",
+          "url": "https://doc.rust-lang.org/std/collections/hash_set/struct.HashSet.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does `s[0]` fail to compile?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let s = String::from(\"hello\");\n    let h = s[0];\n    println!(\"{h}\");\n}"
+      },
+      "options": [
+        "Integer indexing only works on a &str, so s has to be borrowed as &s first",
+        "Strings are UTF-8 and a character can span several bytes, so there's no integer indexing",
+        "s has to be declared mut before any of its characters can be read by index",
+        "Indexing a String would move the character out of it, and String isn't Copy"
+      ],
+      "correct": [1],
+      "explanation": "Strings are stored as **UTF-8** bytes, and a character can take 1 to 4 bytes, so `s[0]` couldn't promise to return a character, and finding the nth character would take a scan rather than constant time. So neither `String` nor `str` supports indexing by an integer (E0277). Use `s.chars().next()` for the first character, `s.as_bytes()[0]` for the first byte, or a byte range like `&s[0..1]`.",
+      "difficulty": "medium",
+      "tags": ["strings"],
+      "references": [
+        {
+          "title": "Storing UTF-8 Encoded Text with Strings: indexing",
+          "url": "https://doc.rust-lang.org/book/ch08-02-strings.html#indexing-into-strings"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let s = \"héllo\";\n    println!(\"{} {}\", s.len(), s.chars().count());\n}"
+      },
+      "options": ["5 5", "10 5", "5 6", "6 5"],
+      "correct": [3],
+      "explanation": "`len` returns the length in **bytes** of the UTF-8 encoding, and é takes 2 bytes, so the string is 6 bytes long. `chars()` iterates over Unicode scalar values, and there are 5. (10 would be counting UTF-16 bytes, which Rust strings don't use.) Neither number is always what a reader sees as characters: an é written as e plus a combining accent is 2 `char`s.",
+      "difficulty": "medium",
+      "tags": ["strings"],
+      "references": [
+        {
+          "title": "str::len",
+          "url": "https://doc.rust-lang.org/std/primitive.str.html#method.len"
+        },
+        {
+          "title": "Storing UTF-8 Encoded Text with Strings: iterating",
+          "url": "https://doc.rust-lang.org/book/ch08-02-strings.html#methods-for-iterating-over-strings"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this program runs?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let s = String::from(\"héllo\");\n    let t = &s[0..2];\n    println!(\"{t}\");\n}"
+      },
+      "options": [
+        "It prints h",
+        "It panics, because byte 2 falls inside the two-byte é",
+        "It prints hé",
+        "Nothing: it fails to compile, because a String can't be sliced with a range"
+      ],
+      "correct": [1],
+      "explanation": "String slices use **byte** offsets, so `0..2` covers h and only the first byte of é. A `&str` must always be valid UTF-8, so a range that doesn't land on a **char boundary** panics at run time (end byte index 2 is not a char boundary). The compiler can't catch it, because the boundaries depend on the contents. Use `s.get(0..2)` to get `None` instead of a panic, or `char_indices` to find valid boundaries.",
+      "difficulty": "hard",
+      "tags": ["strings"],
+      "references": [
+        {
+          "title": "Storing UTF-8 Encoded Text with Strings: slicing",
+          "url": "https://doc.rust-lang.org/book/ch08-02-strings.html#slicing-strings"
+        },
+        {
+          "title": "str::get",
+          "url": "https://doc.rust-lang.org/std/primitive.str.html#method.get"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does this program fail to compile?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::fs::File;\n\nfn main() {\n    let f = File::open(\"hello.txt\")?;\n    println!(\"{f:?}\");\n}"
+      },
+      "options": [
+        "? only works in a function returning Result or Option, and this main returns ()",
+        "? only works on Option values, so it can't be applied to an io::Result",
+        "File::open returns an io::Result, which has to be matched explicitly",
+        "? needs a type annotation, as in let f: File = File::open(...)?"
+      ],
+      "correct": [0],
+      "explanation": "On an `Err`, `?` **returns early** from the function with that error, so the function's return type has to be able to carry it: a `Result` (or an `Option`, for `?` on an `Option`). This `main` returns `()`, hence E0277. Declare `fn main() -> Result<(), Box<dyn Error>>` and end it with `Ok(())`, or handle the error with `match` or `expect`.",
+      "difficulty": "medium",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "Recoverable Errors with Result: where ? can be used",
+          "url": "https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html#where-the--operator-can-be-used"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: on an `Err`, both `unwrap` and `expect` panic, and the difference is that `expect` lets you choose the panic message.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. `unwrap` and `expect` return the `Ok` value or **panic** on `Err` (and work the same way on an `Option`'s `None`). `expect` puts your message, followed by the error, in the panic, which makes failures easier to trace; idiomatic messages say what you expected to be true, like `expect(\"config file should exist\")`. Neither hands the error back to the caller: that's what `?` does.",
+      "difficulty": "easy",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "Recoverable Errors with Result: unwrap and expect",
+          "url": "https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html#shortcuts-for-panic-on-error-unwrap-and-expect"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let a = Some(\"4\").map(|s| s.parse::<i32>().ok());\n    let b = Some(\"4\").and_then(|s| s.parse::<i32>().ok());\n    println!(\"{a:?} {b:?}\");\n}"
+      },
+      "options": [
+        "Some(Some(4)) Some(4)",
+        "Some(4) Some(4)",
+        "Some(4) Some(Some(4))",
+        "Nothing: it fails to compile, because map can't take a closure that returns an Option"
+      ],
+      "correct": [0],
+      "explanation": "`map` wraps whatever the closure returns, and this closure already returns an `Option<i32>`, so `a` is an `Option<Option<i32>>`. **`and_then`** expects a closure that returns an `Option` and doesn't wrap the result again, so `b` is `Some(4)`. Use `and_then` to chain steps that can each fail, and `map` for a step that always succeeds.",
+      "difficulty": "medium",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "Option: and_then",
+          "url": "https://doc.rust-lang.org/std/option/enum.Option.html#method.and_then"
+        },
+        {
+          "title": "Option: map",
+          "url": "https://doc.rust-lang.org/std/option/enum.Option.html#method.map"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Following the Rust Book's guidelines, when is it appropriate to panic (with `panic!`, `unwrap` or `expect`) rather than return a `Result`? Select all that apply.",
+      "options": [
+        "In examples, prototype code and tests, where robust error handling gets in the way",
+        "When a broken invariant means the program has a bug and carrying on would be wrong",
+        "When you know a value is valid but the compiler can't, like a hardcoded IP address",
+        "When a file name that the user typed on the command line doesn't exist on disk",
+        "When a network request times out because the server is briefly unreachable"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "The Book reserves **panicking** for bugs and for code where failure can't happen or doesn't matter: examples and tests, broken contracts or invariants, and cases where you know more than the compiler (a hardcoded valid IP address, with `expect` saying why). Failures that are **expected** in normal operation, such as a missing user-supplied file or a timeout, should be a `Result`, so the caller decides how to recover.",
+      "difficulty": "medium",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "To panic! or Not to panic!",
+          "url": "https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This function uses `?` on an `io::Error` and on a `ParseIntError`. Why does it compile?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::error::Error;\nuse std::fs;\n\nfn read_number(path: &str) -> Result<i32, Box<dyn Error>> {\n    let text = fs::read_to_string(path)?;\n    let n = text.trim().parse::<i32>()?;\n    Ok(n)\n}"
+      },
+      "options": [
+        "Box<dyn Error> is special-cased by the compiler as a catch-all, like Exception in Java",
+        "io::Error and ParseIntError both inherit from a common Error base class",
+        "? turns each error into its message string, and Box<dyn Error> holds a string",
+        "? converts each error with From, and std implements From for Box<dyn Error> from any Error type"
+      ],
+      "correct": [3],
+      "explanation": "`?` passes the error through **`From::from`** to convert it into the function's error type. The standard library implements `From<E>` for `Box<dyn Error>` for every `E` that implements `Error`, so each error is boxed into a trait object automatically. Nothing is special-cased and nothing inherits: `io::Error` and `ParseIntError` are unrelated types that both implement the `Error` trait. The same mechanism lets `?` convert into your own error enum once you implement `From` for it.",
+      "difficulty": "hard",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "Recoverable Errors with Result: the ? operator",
+          "url": "https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html#a-shortcut-for-propagating-errors-the--operator"
+        },
+        {
+          "title": "Boxing errors",
+          "url": "https://doc.rust-lang.org/rust-by-example/error/multiple_error_types/boxing_errors.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: if `main` returns `Err(e)`, the process still exits with status 0, because only a panic makes a Rust program exit with a failure status.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. `main` may return any type that implements **`Termination`**. For a `Result`, `Ok(())` exits with status 0, while `Err(e)` prints the error with its `Debug` format (as `Error: ...`) and exits with a failure status. So `fn main() -> Result<(), Box<dyn Error>>` with `?` is a fine way for a small program to report errors to scripts that check its exit code.",
+      "difficulty": "hard",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "Termination",
+          "url": "https://doc.rust-lang.org/std/process/trait.Termination.html"
+        },
+        {
+          "title": "Recoverable Errors with Result: where ? can be used",
+          "url": "https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html#where-the--operator-can-be-used"
+        }
+      ]
+    }
+  ]
+}

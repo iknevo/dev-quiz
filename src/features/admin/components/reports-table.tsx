@@ -121,7 +121,7 @@ export function ReportsTable() {
                     <Badge variant={report.reason === "wrong_answer" ? "destructive" : "secondary"}>
                       {REPORT_REASON_LABELS[report.reason]}
                     </Badge>
-                    {report.note && <p className="mt-1 text-sm break-words">{report.note}</p>}
+                    {report.note && <p className="mt-1 text-sm wrap-break-word">{report.note}</p>}
                   </TableCell>
                   <TableCell className="hidden whitespace-normal md:table-cell">
                     {report.reporter ? (

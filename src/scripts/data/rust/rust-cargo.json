@@ -1,0 +1,1067 @@
+{
+  "version": 1,
+  "category": "rust-cargo",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "You run `cargo new shop` and then add a `src/lib.rs` next to the generated `src/main.rs`. How many crates does the `shop` package now contain?",
+      "options": [
+        "One crate, with lib.rs loaded as a module of main.rs",
+        "Two: a library crate and a binary crate, both named shop",
+        "None until one file is removed, since a package has one crate root",
+        "One library crate, with main.rs used only by cargo run"
+      ],
+      "correct": [1],
+      "explanation": "A **package** is a bundle of one or more **crates** described by a `Cargo.toml`. By convention `src/main.rs` is the root of a binary crate and `src/lib.rs` the root of a library crate, both named after the package, so this package holds two crates. They are compiled separately: `main.rs` uses the library through its name (`shop::…`), like any other dependency, rather than loading `lib.rs` as a module.",
+      "difficulty": "easy",
+      "tags": ["packages"],
+      "references": [
+        {
+          "title": "Packages and Crates",
+          "url": "https://doc.rust-lang.org/book/ch07-01-packages-and-crates.html"
+        },
+        {
+          "title": "Package Layout",
+          "url": "https://doc.rust-lang.org/cargo/guide/project-layout.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which command runs the program in `src/bin/seed.rs`?",
+      "code": {
+        "lang": "bash",
+        "source": "$ tree src\nsrc\n├── bin\n│   └── seed.rs\n├── lib.rs\n└── main.rs"
+      },
+      "options": [
+        "cargo run -p seed",
+        "cargo run seed",
+        "cargo run --bin seed",
+        "cargo run --example seed"
+      ],
+      "correct": [2],
+      "explanation": "Every file in **`src/bin/`** is compiled as an extra binary crate named after the file, and `--bin <name>` picks which binary `cargo run` builds and runs. With two binaries here (the package's own `main.rs` and `seed`), a plain `cargo run seed` stops with \"could not determine which binary to run\": a bare word after `cargo run` is an argument for the program, not a target selector. `-p` selects a **package** in a workspace, and `--example` looks in `examples/`.",
+      "difficulty": "easy",
+      "tags": ["packages", "tooling"],
+      "references": [
+        {
+          "title": "Cargo Targets: Binaries",
+          "url": "https://doc.rust-lang.org/cargo/reference/cargo-targets.html#binaries"
+        },
+        {
+          "title": "cargo run",
+          "url": "https://doc.rust-lang.org/cargo/commands/cargo-run.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a single Cargo package can contain several library crates, as long as each one lives in its own folder under `src`.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "A package can contain **at most one library crate**, plus any number of binary crates (in `src/main.rs` and `src/bin/`). To split code into several libraries, make several packages, often as members of one **workspace**, and have them depend on each other. Folders under `src` are just modules of the one library, not separate crates.",
+      "difficulty": "medium",
+      "tags": ["packages", "workspaces"],
+      "references": [
+        {
+          "title": "Packages and Crates",
+          "url": "https://doc.rust-lang.org/book/ch07-01-packages-and-crates.html"
+        },
+        {
+          "title": "Cargo Targets: Library",
+          "url": "https://doc.rust-lang.org/cargo/reference/cargo-targets.html#library"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Your library `parser` commits its `Cargo.lock`, which pins `memchr 2.7.1`. An application then adds `parser` as a dependency. Which `memchr` version does the application build?",
+      "options": [
+        "2.7.1, because Cargo honors the lockfile of every dependency",
+        "A merge of both lockfiles, preferring parser's pins when they conflict",
+        "The oldest memchr that parser's Cargo.toml allows, to stay close to its lockfile",
+        "Whatever the application's own resolution picks from the Cargo.toml requirements"
+      ],
+      "correct": [3],
+      "explanation": "**`Cargo.lock` only affects the package where you run Cargo**: the application resolves the whole graph from every crate's `Cargo.toml` requirements and records the result in its own lockfile, ignoring `parser`'s. That's why the Cargo FAQ says a lockfile gives deterministic builds of your own project (CI, `git bisect`, MSRV checks) but no guarantee to consumers. `cargo new` now tracks `Cargo.lock` for libraries too, and whether to commit it depends on those needs, not on the crate being a library.",
+      "difficulty": "hard",
+      "tags": ["packages", "dependencies"],
+      "references": [
+        {
+          "title": "Frequently Asked Questions: Why have Cargo.lock in version control?",
+          "url": "https://doc.rust-lang.org/cargo/faq.html#why-have-cargolock-in-version-control"
+        },
+        {
+          "title": "Cargo.toml vs Cargo.lock",
+          "url": "https://doc.rust-lang.org/cargo/guide/cargo-toml-vs-cargo-lock.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a library crate, which of these locations does the compiler look in for the code of the `vegetables` module?",
+      "code": {
+        "lang": "rust",
+        "source": "// src/lib.rs\npub mod garden;\n\n// src/garden.rs\npub mod vegetables;"
+      },
+      "options": [
+        "src/garden/vegetables.rs",
+        "src/vegetables.rs, since module files are always found from the crate root",
+        "src/lib/garden/vegetables.rs, under a folder named after the crate root",
+        "Any vegetables.rs under src, because Cargo scans the folder for modules"
+      ],
+      "correct": [0],
+      "explanation": "A `mod name;` declaration without a body loads the module from a file whose path follows the **module tree**: `vegetables` is declared inside `garden`, so the compiler looks for `src/garden/vegetables.rs` (or the older style `src/garden/vegetables/mod.rs`). Nothing is discovered by scanning the folder: a `.rs` file that no `mod` declaration names is not compiled at all.",
+      "difficulty": "easy",
+      "tags": ["modules"],
+      "references": [
+        {
+          "title": "Separating Modules into Different Files",
+          "url": "https://doc.rust-lang.org/book/ch07-05-separating-modules-into-different-files.html"
+        },
+        {
+          "title": "Modules: module source filenames",
+          "url": "https://doc.rust-lang.org/reference/items/modules.html#module-source-filenames"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`src/lib.rs` contains `mod network;`, and the project has both of the files shown. What happens on `cargo build`?",
+      "code": {
+        "lang": "bash",
+        "source": "$ tree src\nsrc\n├── lib.rs\n├── network\n│   └── mod.rs\n└── network.rs"
+      },
+      "options": [
+        "network.rs wins, because the newer file style takes precedence over mod.rs",
+        "network/mod.rs wins, because a folder module takes precedence over a file",
+        "The build fails with E0761, since the module's file is found at both paths",
+        "Both files are compiled, and their items are merged into one network module"
+      ],
+      "correct": [2],
+      "explanation": "A module can live in `network.rs` or in `network/mod.rs`, but not both: when both exist the compiler reports **E0761** (\"file for module `network` found at both\") and asks you to delete or rename one. Neither style has priority. Different modules of one crate may use different styles, though the Book warns that mixing them can be confusing.",
+      "difficulty": "medium",
+      "tags": ["modules"],
+      "references": [
+        {
+          "title": "Separating Modules into Different Files: Alternate File Paths",
+          "url": "https://doc.rust-lang.org/book/ch07-05-separating-modules-into-different-files.html#alternate-file-paths"
+        },
+        {
+          "title": "Modules: module source filenames",
+          "url": "https://doc.rust-lang.org/reference/items/modules.html#module-source-filenames"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does this library fail to compile?",
+      "code": {
+        "lang": "rust",
+        "source": "mod front_of_house {\n    pub mod hosting {\n        pub fn add_to_waitlist() {}\n    }\n}\n\nuse crate::front_of_house::hosting;\n\nmod customer {\n    pub fn eat_at_restaurant() {\n        hosting::add_to_waitlist();\n    }\n}"
+      },
+      "options": [
+        "add_to_waitlist is private to front_of_house, so customer can't call it",
+        "A use declaration applies only to the module it's in, and customer is a new scope",
+        "A use must come before every mod item in a file, and this one comes after one",
+        "Paths in use declarations must start with self, not crate, inside a library"
+      ],
+      "correct": [1],
+      "explanation": "**`use` creates a shortcut only in the scope where it appears.** The `use` is in the crate root, but the call is inside `mod customer`, which has its own scope, so `hosting` is unknown there (E0433), and the compiler also warns that the import is unused. Move the `use` into `customer`, or write `super::hosting::add_to_waitlist()`. Privacy isn't the problem: both `hosting` and `add_to_waitlist` are `pub`.",
+      "difficulty": "medium",
+      "tags": ["modules"],
+      "references": [
+        {
+          "title": "Bringing Paths into Scope with the use Keyword",
+          "url": "https://doc.rust-lang.org/book/ch07-04-bringing-paths-into-scope-with-the-use-keyword.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This is `src/lib.rs` of a library named `restaurant`. What does the `pub use` line let code in other crates write?",
+      "code": {
+        "lang": "rust",
+        "source": "mod front_of_house {\n    pub mod hosting {\n        pub fn add_to_waitlist() {}\n    }\n}\n\npub use crate::front_of_house::hosting;"
+      },
+      "options": [
+        "restaurant::front_of_house::hosting::add_to_waitlist(), since front_of_house is now public",
+        "Nothing new: use only brings names into this file, whether or not it is pub",
+        "restaurant::hosting::add_to_waitlist(), but only from binaries in the same package",
+        "restaurant::hosting::add_to_waitlist(), since hosting is re-exported at the crate root"
+      ],
+      "correct": [3],
+      "explanation": "**`pub use` re-exports** a name: besides bringing `hosting` into the root's scope, it makes `restaurant::hosting` part of the crate's public API, for every crate that depends on it. The original path still fails from outside (E0603), because `front_of_house` itself stays private. Re-exports let a library present a flat, convenient API while keeping its internal module layout.",
+      "difficulty": "medium",
+      "tags": ["modules", "visibility"],
+      "references": [
+        {
+          "title": "Bringing Paths into Scope: Re-exporting Names with pub use",
+          "url": "https://doc.rust-lang.org/book/ch07-04-bringing-paths-into-scope-with-the-use-keyword.html#re-exporting-names-with-pub-use"
+        },
+        {
+          "title": "Exporting a Convenient Public API",
+          "url": "https://doc.rust-lang.org/book/ch14-02-publishing-to-crates-io.html#exporting-a-convenient-public-api-with-pub-use"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which calls to the private function `tune` compile when written inside `clarinet`? Select all that apply.",
+      "code": {
+        "lang": "rust",
+        "source": "mod sound {\n    fn tune() {}\n\n    pub mod instrument {\n        pub fn clarinet() {\n            // call tune here\n        }\n    }\n}"
+      },
+      "options": [
+        "super::tune()",
+        "crate::sound::tune()",
+        "self::tune()",
+        "sound::tune()",
+        "tune()"
+      ],
+      "correct": [0, 1],
+      "explanation": "`super` starts a path in the **parent module** (`sound`), and `crate` starts an absolute path at the crate root, so both reach `tune`. Its privacy doesn't block either, because **items are visible to their own module's descendants**. `self::tune()` and a bare `tune()` look in `instrument`, which has no `tune` (E0425), and `sound::tune()` fails because `sound` isn't in scope inside `instrument` (E0433): a relative path starts from the current module, not from the crate root.",
+      "difficulty": "medium",
+      "tags": ["modules", "visibility"],
+      "references": [
+        {
+          "title": "Paths: Starting Relative Paths with super",
+          "url": "https://doc.rust-lang.org/book/ch07-03-paths-for-referring-to-an-item-in-the-module-tree.html#starting-relative-paths-with-super"
+        },
+        {
+          "title": "Paths",
+          "url": "https://doc.rust-lang.org/reference/paths.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does the second `use` need `as IoResult`?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::fmt::Result;\nuse std::io::Result as IoResult;\n\nfn write_report() -> Result {\n    Ok(())\n}\n\nfn read_report() -> IoResult<String> {\n    Ok(String::new())\n}"
+      },
+      "options": [
+        "Both items are named Result, and one scope can't import two items with the same name",
+        "io::Result is generic, and use requires an alias for generic types",
+        "Without as, the second use would quietly shadow fmt::Result for the rest of the file",
+        "as makes IoResult a new type, distinct from std::io::Result"
+      ],
+      "correct": [0],
+      "explanation": "Two `use` declarations can't bring the same name into one scope: without the alias the compiler reports **E0252** (\"the name `Result` is defined multiple times\"), nothing is silently shadowed. `as` only gives a **local name** to the same item: `IoResult<String>` is exactly `std::io::Result<String>`, not a new type. The alternative is to import the parent modules and write `fmt::Result` and `io::Result`.",
+      "difficulty": "easy",
+      "tags": ["modules"],
+      "references": [
+        {
+          "title": "Bringing Paths into Scope: Providing New Names with the as Keyword",
+          "url": "https://doc.rust-lang.org/book/ch07-04-bringing-paths-into-scope-with-the-use-keyword.html#providing-new-names-with-the-as-keyword"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this library is compiled?",
+      "code": {
+        "lang": "rust",
+        "source": "mod back_of_house {\n    #[derive(Default)]\n    pub struct Breakfast {\n        pub toast: String,\n        seasonal_fruit: String,\n    }\n}\n\npub fn eat_at_restaurant() {\n    let mut meal = back_of_house::Breakfast::default();\n    meal.toast = String::from(\"Wheat\");\n    println!(\"{} with {}\", meal.toast, meal.seasonal_fruit);\n}"
+      },
+      "options": [
+        "It compiles, because marking the struct pub makes all of its fields public",
+        "It fails at the assignment to meal.toast, because a pub struct's fields are read-only outside",
+        "It fails where seasonal_fruit is read, because that field is private though the struct is pub",
+        "It fails at Breakfast::default(), because a derived impl inside a private module is private"
+      ],
+      "correct": [2],
+      "explanation": "**`pub` on a struct makes the type public, not its fields**: each field is private unless it has its own `pub`. So `toast` can be read and assigned from `eat_at_restaurant`, but reading `seasonal_fruit` fails with E0616 (\"field is private\"). Because of that private field, code outside `back_of_house` also can't build a `Breakfast` with a struct literal, so it needs a constructor such as `default()`. Trait implementations have no visibility of their own: `Default` is usable wherever both the trait and the type are.",
+      "difficulty": "easy",
+      "tags": ["visibility"],
+      "references": [
+        {
+          "title": "Paths: Making Structs and Enums Public",
+          "url": "https://doc.rust-lang.org/book/ch07-03-paths-for-referring-to-an-item-in-the-module-tree.html#making-structs-and-enums-public"
+        },
+        {
+          "title": "E0616",
+          "url": "https://doc.rust-lang.org/error_codes/E0616.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: when an enum is declared `pub`, all of its variants are public too, without writing `pub` on each variant.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "**A public enum's variants are all public**, and Rust doesn't even allow `pub` on a variant. An enum whose variants you couldn't name or match on would be of little use outside its module. Structs work the other way: fields default to private even on a `pub` struct, because hiding fields is how a type keeps its invariants.",
+      "difficulty": "easy",
+      "tags": ["visibility"],
+      "references": [
+        {
+          "title": "Paths: Making Structs and Enums Public",
+          "url": "https://doc.rust-lang.org/book/ch07-03-paths-for-referring-to-an-item-in-the-module-tree.html#making-structs-and-enums-public"
+        },
+        {
+          "title": "Visibility and Privacy",
+          "url": "https://doc.rust-lang.org/reference/visibility-and-privacy.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Both files are in the package `shop`. What happens on `cargo build`?",
+      "code": {
+        "lang": "rust",
+        "source": "// src/lib.rs\npub(crate) fn tax_rate() -> f64 {\n    0.2\n}\n\npub fn price_with_tax(price: f64) -> f64 {\n    price * (1.0 + tax_rate())\n}\n\n// src/main.rs\nfn main() {\n    println!(\"{}\", shop::price_with_tax(10.0));\n    println!(\"{}\", shop::tax_rate());\n}"
+      },
+      "options": [
+        "It compiles, because pub(crate) items are visible to every target of the same package",
+        "The binary fails with E0603: it is a separate crate, so tax_rate is private to it",
+        "The library fails to build, because a pub function can't call a pub(crate) one",
+        "It compiles with a warning, because pub(crate) is only a lint across targets"
+      ],
+      "correct": [1],
+      "explanation": "**`pub(crate)` means visible within the current crate**, and `src/lib.rs` and `src/main.rs` are two different crates that happen to share a package. The binary uses the library like any external dependency, so it can call the `pub` function `price_with_tax` but gets E0603 (\"function `tax_rate` is private\") for the `pub(crate)` one. A `pub` function calling a less visible helper is fine.",
+      "difficulty": "hard",
+      "tags": ["visibility", "packages"],
+      "references": [
+        {
+          "title": "Visibility and Privacy: pub(crate) and pub(super)",
+          "url": "https://doc.rust-lang.org/reference/visibility-and-privacy.html#pubin-path-pubcrate-pubsuper-and-pubself"
+        },
+        {
+          "title": "Paths: Best Practices for Packages with a Binary and a Library",
+          "url": "https://doc.rust-lang.org/book/ch07-03-paths-for-referring-to-an-item-in-the-module-tree.html#best-practices-for-packages-with-a-binary-and-a-library"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the compiler report for this library?",
+      "code": {
+        "lang": "rust",
+        "source": "mod outer {\n    pub mod inner {\n        pub(super) fn helper() {}\n    }\n\n    pub fn run() {\n        inner::helper();\n    }\n}\n\npub fn start() {\n    outer::run();\n    outer::inner::helper();\n}"
+      },
+      "options": [
+        "Nothing: helper is pub, and the (super) part only documents the intent",
+        "An error in run, because pub(super) exposes helper to inner's child modules only",
+        "An error in both calls, because helper isn't fully public like the modules",
+        "An error only in start, because pub(super) exposes helper in outer, not at the root"
+      ],
+      "correct": [3],
+      "explanation": "**`pub(super)` makes an item visible in the parent module** (and everything inside it). `helper` is declared in `inner`, so it's visible throughout `outer`, and `run` may call it. `start` lives at the crate root, outside `outer`, so `outer::inner::helper()` fails with E0603 even though every module on the path is `pub`. Visibility limits like this are enforced by the compiler, not just documentation.",
+      "difficulty": "medium",
+      "tags": ["visibility"],
+      "references": [
+        {
+          "title": "Visibility and Privacy: pub(crate) and pub(super)",
+          "url": "https://doc.rust-lang.org/reference/visibility-and-privacy.html#pubin-path-pubcrate-pubsuper-and-pubself"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which versions of `serde` can Cargo select for this requirement?",
+      "code": {
+        "lang": "toml",
+        "source": "[dependencies]\nserde = \"1.0.200\""
+      },
+      "options": [
+        "Any version from 1.0.200 up to, but not including, 2.0.0",
+        "Exactly 1.0.200, like a bare version in npm's package.json",
+        "Always the newest release on crates.io, 2.x included",
+        "Any 1.0.x patch release from 1.0.200, but nothing from 1.1.0 on"
+      ],
+      "correct": [0],
+      "explanation": "A bare version in Cargo is a **caret requirement**: `\"1.0.200\"` means `^1.0.200`, that is `>=1.0.200, <2.0.0`, so Cargo may pick any SemVer-compatible release. To pin an exact version you write `\"=1.0.200\"`, and patch-only updates are the tilde form `\"~1.0.200\"`. In npm a bare version is exact, which is why this trips people up.",
+      "difficulty": "easy",
+      "tags": ["dependencies"],
+      "references": [
+        {
+          "title": "Specifying Dependencies: Default requirements",
+          "url": "https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#default-requirements"
+        },
+        {
+          "title": "Specifying Dependencies: Caret requirements",
+          "url": "https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#caret-requirements"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which range of `rand` versions does this requirement allow?",
+      "code": {
+        "lang": "toml",
+        "source": "[dependencies]\nrand = \"0.8.5\""
+      },
+      "options": [
+        ">=0.8.5 and <1.0.0, like any requirement below 1.0",
+        "Exactly 0.8.5, because pre-1.0 versions are never treated as compatible",
+        ">=0.8.5 and <0.9.0, because the leftmost nonzero part must stay the same",
+        ">=0.8.5 and <0.8.6, so only that one patch release"
+      ],
+      "correct": [2],
+      "explanation": "Cargo treats versions as compatible when their **leftmost nonzero component** matches. For `0.8.5` that's the minor version, so the requirement means `>=0.8.5, <0.9.0`: in the 0.x world, a minor bump such as 0.9 is the breaking change. Strict SemVer calls every pre-1.0 release incompatible, but Cargo doesn't. Only `0.0.x` versions are locked to one patch release.",
+      "difficulty": "medium",
+      "tags": ["dependencies"],
+      "references": [
+        {
+          "title": "Specifying Dependencies: Default requirements",
+          "url": "https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#default-requirements"
+        },
+        {
+          "title": "Dependency Resolution: SemVer compatibility",
+          "url": "https://doc.rust-lang.org/cargo/reference/resolver.html#semver-compatibility"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`log` 0.4.35 is now on crates.io. A teammate clones the repository and runs `cargo build`. Which `log` version is compiled?",
+      "code": {
+        "lang": "toml",
+        "source": "# Cargo.toml\n[dependencies]\nlog = \"0.4\"\n\n# Cargo.lock (committed)\n[[package]]\nname = \"log\"\nversion = \"0.4.29\""
+      },
+      "options": [
+        "0.4.35, because 0.4 always resolves to the newest matching release",
+        "0.4.29, the locked version, until someone runs cargo update",
+        "0.4.35, because cargo build refreshes Cargo.lock on a fresh clone",
+        "0.4.0, the lowest version that the requirement allows"
+      ],
+      "correct": [1],
+      "explanation": "When a **`Cargo.lock`** exists, `cargo build` uses the exact versions it records as long as they still satisfy `Cargo.toml`, so everyone builds 0.4.29. The requirement says which versions are acceptable; the lockfile says which one was chosen. `cargo update` (or `cargo update -p log`) re-resolves within the requirements and would move the lock to 0.4.35.",
+      "difficulty": "medium",
+      "tags": ["dependencies"],
+      "references": [
+        {
+          "title": "Cargo.toml vs Cargo.lock",
+          "url": "https://doc.rust-lang.org/cargo/guide/cargo-toml-vs-cargo-lock.html"
+        },
+        {
+          "title": "cargo update",
+          "url": "https://doc.rust-lang.org/cargo/commands/cargo-update.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which statement about a crate listed under `[dev-dependencies]` is true?",
+      "options": [
+        "It is compiled into release builds only, never into debug builds",
+        "It is installed globally, like npm install -g, for every project",
+        "It is available to the package's library code, but not to its tests",
+        "It is used for tests, examples and benchmarks, and not by crates that depend on yours"
+      ],
+      "correct": [3],
+      "explanation": "**Dev-dependencies** are used only when compiling tests, examples and benchmarks, so a test helper or assertion crate goes there. They aren't propagated: packages that depend on yours never build them, and your library code can't use them in a normal build. Cargo never installs crates globally for projects; every dependency is per package.",
+      "difficulty": "easy",
+      "tags": ["dependencies", "testing"],
+      "references": [
+        {
+          "title": "Specifying Dependencies: Development dependencies",
+          "url": "https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#development-dependencies"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Your app depends on `hashbrown = \"0.16\"` and on a library `cache` that requires `hashbrown = \"0.15\"` and exposes `pub fn fill(m: &mut hashbrown::HashMap<u32, u32>)`. What does Cargo do?",
+      "options": [
+        "Builds both versions; passing your 0.16 HashMap to fill fails, since they are distinct types",
+        "Fails to resolve, since a dependency graph holds one version of each crate",
+        "Builds only 0.16 for both crates, since the newer version is backward compatible",
+        "Builds only 0.15 for both crates, the lowest version that fits every requirement"
+      ],
+      "correct": [0],
+      "explanation": "0.15 and 0.16 are **SemVer-incompatible** for Cargo (the leftmost nonzero part differs), so it builds **both versions** side by side and resolution succeeds. But they are different crates to the compiler: your `hashbrown::HashMap` from 0.16 is not the type `fill` expects, and the error says \"there are multiple different versions of crate `hashbrown` in the dependency graph\". `cargo tree -d` shows such duplicates; the fix is to align the versions.",
+      "difficulty": "hard",
+      "tags": ["dependencies"],
+      "references": [
+        {
+          "title": "Dependency Resolution: Version-incompatibility hazards",
+          "url": "https://doc.rust-lang.org/cargo/reference/resolver.html#version-incompatibility-hazards"
+        },
+        {
+          "title": "Dependency Resolution: Unexpected dependency duplication",
+          "url": "https://doc.rust-lang.org/cargo/reference/resolver.html#unexpected-dependency-duplication"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about these two dependencies are true? Select all that apply.",
+      "code": {
+        "lang": "toml",
+        "source": "[dependencies]\nregex = { git = \"https://github.com/rust-lang/regex.git\" }\nutils = { path = \"../utils\", version = \"0.3\" }"
+      },
+      "options": [
+        "cargo build fetches the newest commit of regex every time it runs",
+        "Cargo records the regex commit in Cargo.lock and moves on only with cargo update",
+        "This package can be published to crates.io as written, with regex coming from git",
+        "With no branch, tag or rev, Cargo takes regex from the repository's default branch",
+        "When the package is published, utils comes from crates.io as a 0.3 version"
+      ],
+      "correct": [1, 3, 4],
+      "explanation": "A **git dependency** without `branch`, `tag` or `rev` uses the latest commit of the default branch at the time it's added, and that commit is **locked in `Cargo.lock`**: later builds reuse it until `cargo update`. A dependency can name both a `path` and a `version`: the path is used locally, and the version is what the published crate depends on. crates.io refuses packages whose (non-dev) dependencies come only from git or a path, so this manifest can't be published until regex gets a `version` too.",
+      "difficulty": "hard",
+      "tags": ["dependencies"],
+      "references": [
+        {
+          "title": "Specifying Dependencies: Choice of commit",
+          "url": "https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#choice-of-commit"
+        },
+        {
+          "title": "Specifying Dependencies: Local paths in published crates",
+          "url": "https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#local-paths-in-published-crates"
+        },
+        {
+          "title": "Specifying Dependencies: Multiple locations",
+          "url": "https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#multiple-locations"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You build with Rust 1.98. The crate `fastcsv` 2.6.0 declares `rust-version = \"1.88\"`, and 2.4.3 is the newest release declaring 1.85 or lower. With edition 2024's default resolver, which version does a fresh lock pick?",
+      "code": {
+        "lang": "toml",
+        "source": "[package]\nname = \"my-cli\"\nedition = \"2024\"\nrust-version = \"1.85\"\n\n[dependencies]\nfastcsv = \"2.0\""
+      },
+      "options": [
+        "2.6.0, the newest release matching 2.0, since your toolchain supports it",
+        "None: resolution fails, since the newest match needs a newer Rust than 1.85",
+        "2.4.3, the newest release whose rust-version is at most 1.85",
+        "2.0.0, the lowest release that matches, to stay safe for old compilers"
+      ],
+      "correct": [2],
+      "explanation": "Edition 2024 implies **resolver 3**, which makes the resolver **MSRV-aware**: `incompatible-rust-versions` defaults to `fallback`, so Cargo prefers the newest versions whose `rust-version` is at most your package's (1.85 here), not your toolchain's, and reports \"Locking 1 package to latest Rust 1.85 compatible version\". It doesn't fail when no such version fits: with `fastcsv = \"2.5\"` it would fall back to 2.6.0. Resolvers 1 and 2 ignore `rust-version` and would pick 2.6.0.",
+      "difficulty": "hard",
+      "tags": ["dependencies"],
+      "references": [
+        {
+          "title": "Dependency Resolution: Rust version",
+          "url": "https://doc.rust-lang.org/cargo/reference/resolver.html#rust-version"
+        },
+        {
+          "title": "Dependency Resolution: Resolver versions",
+          "url": "https://doc.rust-lang.org/cargo/reference/resolver.html#resolver-versions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The crate `imgkit` declares `default = [\"png\", \"jpeg\"]`. If nothing else in the build depends on `imgkit`, which of its features does this dependency enable?",
+      "code": {
+        "lang": "toml",
+        "source": "[dependencies]\nimgkit = { version = \"2\", default-features = false, features = [\"webp\"] }"
+      },
+      "options": [
+        "png, jpeg and webp, since listed features are added to the defaults",
+        "Only webp, because default-features = false turns off png and jpeg",
+        "None, because default-features = false also ignores the features list",
+        "png and jpeg only, since features can't be picked once defaults are off"
+      ],
+      "correct": [1],
+      "explanation": "**`default-features = false`** turns off the dependency's `default` feature, and `features` then lists exactly what you want on top, so only `webp` (plus anything `webp` itself enables) is active. Without that key you'd get `png`, `jpeg` and `webp`. The \"if nothing else depends on it\" matters: features are unified across the graph, so another crate asking for the defaults would turn them back on.",
+      "difficulty": "easy",
+      "tags": ["features"],
+      "references": [
+        {
+          "title": "Features: Dependency features",
+          "url": "https://doc.rust-lang.org/cargo/reference/features.html#dependency-features"
+        },
+        {
+          "title": "Features: The default feature",
+          "url": "https://doc.rust-lang.org/cargo/reference/features.html#the-default-feature"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In your app's dependency graph, crate `a` depends on `util` with `default-features = false`, and crate `b` depends on the same `util` version with its defaults, which are `default = [\"std\"]`. How is `util` built?",
+      "options": [
+        "Twice: once without std for a, and once with std for b",
+        "Once without std, because turning a feature off takes priority",
+        "Resolution fails, because the two crates ask for conflicting features",
+        "Once with std, for both a and b, because the features are unified"
+      ],
+      "correct": [3],
+      "explanation": "Cargo builds each version of a package once per build, with the **union of every feature** any dependent asks for (feature unification). `default-features = false` only means \"I don't need the defaults\", not \"turn them off\", so `a` gets `util` with `std` too. That's why features must be **additive**: enabling one must never remove functionality or break a crate that didn't ask for it.",
+      "difficulty": "hard",
+      "tags": ["features"],
+      "references": [
+        {
+          "title": "Features: Feature unification",
+          "url": "https://doc.rust-lang.org/cargo/reference/features.html#feature-unification"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `cargo build --features rayon` do with this manifest?",
+      "code": {
+        "lang": "toml",
+        "source": "[dependencies]\nrayon = { version = \"1\", optional = true }\n\n[features]\nparallel = [\"dep:rayon\"]"
+      },
+      "options": [
+        "Fails: with dep:rayon there is no implicit rayon feature, only parallel",
+        "Builds with rayon, because every optional dependency is also a feature",
+        "Builds with rayon and parallel, because the feature that uses it turns on too",
+        "Builds without rayon, skipping the unknown feature with a warning"
+      ],
+      "correct": [0],
+      "explanation": "An **optional dependency** normally gets an implicit feature with its own name. Writing **`dep:rayon`** in a feature disables that implicit feature, so the only way to enable rayon is `--features parallel`, and `--features rayon` is an error (\"does not have feature `rayon`\"). This keeps the dependency's name out of your public feature list.",
+      "difficulty": "medium",
+      "tags": ["features", "dependencies"],
+      "references": [
+        {
+          "title": "Features: Optional dependencies",
+          "url": "https://doc.rust-lang.org/cargo/reference/features.html#optional-dependencies"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: an edition 2024 package lists `util` under both `[dependencies]` and `[dev-dependencies]`. A feature of `util` that only the dev-dependency entry enables is also enabled when `cargo build` compiles the library.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "Edition 2024 implies **resolver 3**, which keeps the feature rules of resolver 2: **dev-dependencies don't activate features** unless Cargo is building a target that needs them, such as tests or examples. So `cargo build` compiles `util` without that feature, and `cargo test` compiles it with it. Under the old resolver 1, the features would be unified into the normal build too.",
+      "difficulty": "hard",
+      "tags": ["features", "dependencies"],
+      "references": [
+        {
+          "title": "Features: Feature resolver version 2",
+          "url": "https://doc.rust-lang.org/cargo/reference/features.html#feature-resolver-version-2"
+        },
+        {
+          "title": "Dependency Resolution: Resolver versions",
+          "url": "https://doc.rust-lang.org/cargo/reference/resolver.html#resolver-versions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a workspace with the members `api` and `core`, where do `Cargo.lock` and the compiled output end up after `cargo build` at the root?",
+      "options": [
+        "Each member has its own Cargo.lock and its own target folder",
+        "One Cargo.lock at the root, and a target folder inside each member",
+        "One Cargo.lock and one target folder, both at the workspace root",
+        "A Cargo.lock in each member, sharing one target folder at the root"
+      ],
+      "correct": [2],
+      "explanation": "A **workspace** shares **one `Cargo.lock`** and **one output directory** (`target/`) at its root. The single lockfile means every member resolves to the same dependency versions, and the shared `target/` means a dependency used by both members is compiled once.",
+      "difficulty": "easy",
+      "tags": ["workspaces"],
+      "references": [
+        {
+          "title": "Workspaces",
+          "url": "https://doc.rust-lang.org/cargo/reference/workspaces.html"
+        },
+        {
+          "title": "Cargo Workspaces",
+          "url": "https://doc.rust-lang.org/book/ch14-03-cargo-workspaces.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about this workspace are true? Select all that apply.",
+      "code": {
+        "lang": "toml",
+        "source": "# Cargo.toml at the workspace root\n[workspace]\nmembers = [\"api\", \"core\"]\nresolver = \"3\"\n\n[workspace.dependencies]\nserde = \"1.0\"\n\n# api/Cargo.toml\n[dependencies]\nserde = { workspace = true, features = [\"derive\"] }"
+      },
+      "options": [
+        "Every member depends on serde, because it's listed in workspace.dependencies",
+        "api gets serde with the requirement 1.0 plus the derive feature",
+        "api could add a version key next to workspace = true to override 1.0",
+        "core doesn't depend on serde until its own Cargo.toml lists it"
+      ],
+      "correct": [1, 3],
+      "explanation": "**`[workspace.dependencies]`** only defines shared entries: a member uses one by writing `workspace = true`, and members that don't mention it don't get it. An inheriting entry may add `features` (additive to the workspace's) and `optional`, but no other key: Cargo ignores a `version` there with an \"unused manifest key\" warning, so the requirement stays 1.0.",
+      "difficulty": "medium",
+      "tags": ["workspaces", "dependencies"],
+      "references": [
+        {
+          "title": "Specifying Dependencies: Inheriting a dependency from a workspace",
+          "url": "https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#inheriting-a-dependency-from-a-workspace"
+        },
+        {
+          "title": "Workspaces: The dependencies table",
+          "url": "https://doc.rust-lang.org/cargo/reference/workspaces.html#the-dependencies-table"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This is the root `Cargo.toml` of a workspace with no `[package]` section, and both members set `edition = \"2024\"`. Which resolver does Cargo use?",
+      "code": {
+        "lang": "toml",
+        "source": "[workspace]\nmembers = [\"api\", \"core\"]"
+      },
+      "options": [
+        "Resolver 3, inferred from the members' edition 2024",
+        "Resolver 1, with a warning, since a virtual workspace has no edition",
+        "Each member's own resolver, 3 here, since it's set per package",
+        "None: Cargo refuses to build until workspace.resolver is set"
+      ],
+      "correct": [1],
+      "explanation": "The resolver is a **workspace-wide** setting read only from the root manifest. A **virtual workspace** has no package and so no edition to imply one, and it defaults to resolver 1: Cargo warns that the members are on edition 2024 and asks you to set `workspace.resolver`. Add `resolver = \"3\"` under `[workspace]` to get the MSRV-aware resolver and resolver 2's feature rules.",
+      "difficulty": "hard",
+      "tags": ["workspaces", "features"],
+      "references": [
+        {
+          "title": "Dependency Resolution: Resolver versions",
+          "url": "https://doc.rust-lang.org/cargo/reference/resolver.html#resolver-versions"
+        },
+        {
+          "title": "Workspaces: Virtual workspace",
+          "url": "https://doc.rust-lang.org/cargo/reference/workspaces.html#virtual-workspace"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `#[cfg(test)]` do for the `tests` module?",
+      "code": {
+        "lang": "rust",
+        "source": "pub fn add(left: u64, right: u64) -> u64 {\n    left + right\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn it_works() {\n        assert_eq!(add(2, 2), 4);\n    }\n}"
+      },
+      "options": [
+        "It marks the module so that cargo test runs it before other tests",
+        "It runs the module's tests in a separate process from the library",
+        "It lets the tests call private functions, which they couldn't reach otherwise",
+        "It compiles the module only when building tests, so cargo build leaves it out"
+      ],
+      "correct": [3],
+      "explanation": "**`#[cfg(test)]`** is conditional compilation: the module exists only when the crate is compiled for testing (`cargo test`), so test code and test-only imports stay out of normal builds. Access to private items comes from somewhere else: `tests` is a child module, and child modules can see their ancestors' private items, which `use super::*` brings into scope.",
+      "difficulty": "easy",
+      "tags": ["testing"],
+      "references": [
+        {
+          "title": "Test Organization: The Tests Module and #[cfg(test)]",
+          "url": "https://doc.rust-lang.org/book/ch11-03-test-organization.html#the-tests-module-and-cfgtest"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which traits must the two values compared by `assert_eq!` implement?",
+      "options": [
+        "PartialEq to compare them, and Debug to print both values if they differ",
+        "Eq and Display, so they can be compared exactly and shown to users",
+        "Only PartialEq, since a failure prints the source code of each argument",
+        "Clone and PartialEq, since the macro copies both values to compare them"
+      ],
+      "correct": [0],
+      "explanation": "`assert_eq!` compares with `==`, which needs **`PartialEq`**, and on failure prints both values as `left` and `right` with `{:?}`, which needs **`Debug`**. For your own types, `#[derive(PartialEq, Debug)]` covers both. Any extra arguments after the two values are a custom message, passed to `format!` and printed with the failure.",
+      "difficulty": "medium",
+      "tags": ["testing"],
+      "references": [
+        {
+          "title": "How to Write Tests: Testing Equality with assert_eq! and assert_ne!",
+          "url": "https://doc.rust-lang.org/book/ch11-01-writing-tests.html#testing-equality-with-the-assert_eq-and-assert_ne-macros"
+        },
+        {
+          "title": "Macro assert_eq",
+          "url": "https://doc.rust-lang.org/std/macro.assert_eq.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the result of this test?",
+      "code": {
+        "lang": "rust",
+        "source": "pub fn check_guess(value: i32) -> i32 {\n    if value < 1 {\n        panic!(\"Guess must be at least 1, got {value}\");\n    }\n    if value > 100 {\n        panic!(\"Guess must be at most 100, got {value}\");\n    }\n    value\n}\n\n#[test]\n#[should_panic(expected = \"at most 100\")]\nfn rejects_large_guess() {\n    check_guess(0);\n}"
+      },
+      "options": [
+        "It passes, because check_guess(0) panics, which is what should_panic asks for",
+        "It fails to compile, because expected must be the whole panic message",
+        "It fails, because the panic message doesn't contain the expected text",
+        "It passes, but cargo test warns that the panic message didn't match"
+      ],
+      "correct": [2],
+      "explanation": "With **`expected`**, `#[should_panic]` passes only if the test panics **and** the panic message contains that substring. `check_guess(0)` panics with \"Guess must be at least 1, got 0\", so the test fails, and the output shows both the panic message and the expected substring. A plain `#[should_panic]` would accept any panic, including one from the wrong branch, which is why `expected` makes such tests more precise.",
+      "difficulty": "medium",
+      "tags": ["testing"],
+      "references": [
+        {
+          "title": "How to Write Tests: Checking for Panics with should_panic",
+          "url": "https://doc.rust-lang.org/book/ch11-01-writing-tests.html#checking-for-panics-with-should_panic"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `cargo test` report for this test?",
+      "code": {
+        "lang": "rust",
+        "source": "#[test]\nfn parses_count() -> Result<(), std::num::ParseIntError> {\n    let n: i32 = \"4x\".parse()?;\n    assert_eq!(n, 4);\n    Ok(())\n}"
+      },
+      "options": [
+        "It passes, because the function returns before assert_eq! runs",
+        "It fails, and the output shows Error: and the ParseIntError in Debug form",
+        "It doesn't compile, because a #[test] function must return ()",
+        "It is reported as ignored, because it returned Err instead of Ok"
+      ],
+      "correct": [1],
+      "explanation": "A test may **return `Result<(), E>`**: `Ok(())` passes and `Err` fails, which lets the body use `?`. Here `\"4x\".parse()` fails, `?` returns the error, and the test fails with `Error: ParseIntError { kind: InvalidDigit }`. Returning early with `Err` is a failure, not a pass. Such tests can't also use `#[should_panic]`; to assert that something fails, use `assert!(value.is_err())`.",
+      "difficulty": "medium",
+      "tags": ["testing"],
+      "references": [
+        {
+          "title": "How to Write Tests: Using Result<T, E> in Tests",
+          "url": "https://doc.rust-lang.org/book/ch11-01-writing-tests.html#using-resultt-e-in-tests"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A library crate `adder` has a `tests/` folder next to `src/`. Which statements about it are true? Select all that apply.",
+      "options": [
+        "Tests there need a #[cfg(test)] mod tests block, or cargo test skips them",
+        "Each file directly in tests/ is compiled as its own crate",
+        "Tests there can call adder's pub items, but not its private functions",
+        "Tests there can call functions defined in src/main.rs if the package has one",
+        "Helpers in tests/common/mod.rs aren't treated as a test crate of their own"
+      ],
+      "correct": [1, 2, 4],
+      "explanation": "**Integration tests** use your library the way another crate would: each file directly in `tests/` is a separate crate that sees only `adder`'s public API, and Cargo compiles the folder only for `cargo test`, so no `#[cfg(test)]` is needed. A helper file `tests/common.rs` would show up as its own (empty) test crate, while `tests/common/mod.rs` is just a module that test files pull in with `mod common;`. A binary's `src/main.rs` can't be imported, which is why the Book keeps logic in `src/lib.rs`.",
+      "difficulty": "medium",
+      "tags": ["testing"],
+      "references": [
+        {
+          "title": "Test Organization: Integration Tests",
+          "url": "https://doc.rust-lang.org/book/ch11-03-test-organization.html#integration-tests"
+        },
+        {
+          "title": "Test Organization: Submodules in Integration Tests",
+          "url": "https://doc.rust-lang.org/book/ch11-03-test-organization.html#submodules-in-integration-tests"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in a package that has only `src/main.rs` and no library, `cargo test` doesn't run the code examples in its `///` comments.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "**Doc tests** are only collected for the **library** target: Cargo's `doctest` setting \"is only relevant for libraries\". In a binary-only package, an example in a `///` comment is never compiled or run, so even a wrong `assert_eq!` there goes unnoticed. Moving the code into `src/lib.rs` makes its examples run under `cargo test`, after the unit and integration tests.",
+      "difficulty": "medium",
+      "tags": ["testing", "docs"],
+      "references": [
+        {
+          "title": "Cargo Targets: The doctest field",
+          "url": "https://doc.rust-lang.org/cargo/reference/cargo-targets.html#the-doctest-field"
+        },
+        {
+          "title": "Documentation tests",
+          "url": "https://doc.rust-lang.org/rustdoc/write-documentation/documentation-tests.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `cargo test` with its default settings are true? Select all that apply.",
+      "options": [
+        "Tests run in parallel on several threads, so tests sharing a file can interfere",
+        "Output printed by a passing test is captured and not shown",
+        "Each test runs in its own process, so a panic in one can't affect others",
+        "Tests run one at a time, in the order they appear in the file",
+        "cargo test -- --test-threads=1 runs the tests one after another"
+      ],
+      "correct": [0, 1, 4],
+      "explanation": "By default the test harness **runs tests in parallel threads** of one process, so tests that share state such as a file or an environment variable can interfere, and `-- --test-threads=1` serializes them. It also **captures output**: what a passing test prints is hidden, a failing test's output is shown, and `-- --show-output` shows it for passing tests too. Options after `--` go to the test binary rather than to Cargo. A panic is caught per test thread, so it fails only that test, but the tests still share one process.",
+      "difficulty": "medium",
+      "tags": ["testing"],
+      "references": [
+        {
+          "title": "Controlling How Tests Are Run: Running Tests in Parallel or Consecutively",
+          "url": "https://doc.rust-lang.org/book/ch11-02-running-tests.html#running-tests-in-parallel-or-consecutively"
+        },
+        {
+          "title": "Controlling How Tests Are Run: Showing Function Output",
+          "url": "https://doc.rust-lang.org/book/ch11-02-running-tests.html#showing-function-output"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In `src/lib.rs`, what do the `//!` and `///` comments document?",
+      "code": {
+        "lang": "rust",
+        "source": "//! Utilities for parsing config files.\n\n/// Reads `path` and returns its contents as a string.\npub fn read_config(path: &str) -> std::io::Result<String> {\n    std::fs::read_to_string(path)\n}"
+      },
+      "options": [
+        "Both document read_config; //! is just an older spelling of ///",
+        "//! documents the next module, and /// documents the whole crate",
+        "//! is a private note that rustdoc skips, and /// gets published",
+        "//! documents the enclosing item, the crate here, and /// documents read_config"
+      ],
+      "correct": [3],
+      "explanation": "**`///` is an outer doc comment**: it documents the item that follows it. **`//!` is an inner doc comment**: it documents the item that contains it, so at the top of `src/lib.rs` it becomes the crate's front page in rustdoc (in a module file, the module's). Both are published by `cargo doc`; plain `//` comments are the ones rustdoc ignores.",
+      "difficulty": "easy",
+      "tags": ["docs"],
+      "references": [
+        {
+          "title": "Publishing a Crate: Commenting Contained Items",
+          "url": "https://doc.rust-lang.org/book/ch14-02-publishing-to-crates-io.html#commenting-contained-items"
+        },
+        {
+          "title": "Comments: doc comments",
+          "url": "https://doc.rust-lang.org/reference/comments.html#doc-comments"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this command do?",
+      "code": {
+        "lang": "bash",
+        "source": "$ cargo doc --open"
+      },
+      "options": [
+        "Builds HTML docs for your package and its dependencies into target/doc and opens them",
+        "Opens your crate's page on docs.rs, publishing the docs first if needed",
+        "Builds docs for your own crate only, always leaving dependencies out",
+        "Generates a README.md from your doc comments and opens it in an editor"
+      ],
+      "correct": [0],
+      "explanation": "**`cargo doc`** runs rustdoc over your package and all of its dependencies and writes HTML to `target/doc`; `--open` then opens the result in a browser. Everything stays local: docs.rs builds docs only for crates published to crates.io. Add `--no-deps` when you want only your own crate's docs.",
+      "difficulty": "easy",
+      "tags": ["docs", "tooling"],
+      "references": [
+        {
+          "title": "cargo doc",
+          "url": "https://doc.rust-lang.org/cargo/commands/cargo-doc.html"
+        },
+        {
+          "title": "Making Useful Documentation Comments",
+          "url": "https://doc.rust-lang.org/book/ch14-02-publishing-to-crates-io.html#making-useful-documentation-comments"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why run `cargo check` while editing, instead of `cargo build`?",
+      "options": [
+        "It also runs the tests, so it catches more mistakes than a build",
+        "It builds with optimizations, so the result is closer to production",
+        "It type-checks the code without generating machine code, so it's faster",
+        "It checks only the files changed since the last commit"
+      ],
+      "correct": [2],
+      "explanation": "**`cargo check`** runs the compiler up to, but not including, **code generation**: it reports type and borrow errors without producing a binary, which is much faster than `cargo build`. It still checks the whole package and its dependencies, reusing cached metadata between runs. A few errors only appear during code generation, so a real build is still needed before shipping.",
+      "difficulty": "easy",
+      "tags": ["tooling"],
+      "references": [
+        {
+          "title": "cargo check",
+          "url": "https://doc.rust-lang.org/cargo/commands/cargo-check.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A CI job runs this command. How are its arguments split up?",
+      "code": {
+        "lang": "bash",
+        "source": "$ cargo clippy --all-targets -- -D warnings"
+      },
+      "options": [
+        "Both go to Clippy's lint config; the -- only separates flags without values from the rest",
+        "--all-targets tells Cargo what to check, and -D warnings goes to the compiler as a lint level",
+        "--all-targets goes to Cargo, and -D warnings goes to the checked program, as with cargo run",
+        "--all-targets goes to the compiler, and -D warnings tells Cargo to stop at the first warning"
+      ],
+      "correct": [1],
+      "explanation": "With `cargo clippy`, options **before `--`** belong to Cargo (target and package selection such as `--all-targets`, `-p` or `--features`), and everything **after `--`** is passed to the compiler run that Clippy wraps. `-D warnings` is the compiler's lint-level flag: it denies the whole `warnings` group, so Clippy's lints and rustc's own (an unused variable) both become errors and the job fails. Nothing is executed, so unlike `cargo run -- args` there is no program to receive arguments. Put `-D warnings` before the `--` and Cargo rejects it as an unexpected argument.",
+      "difficulty": "medium",
+      "tags": ["tooling"],
+      "references": [
+        {
+          "title": "Clippy: Usage",
+          "url": "https://doc.rust-lang.org/clippy/usage.html"
+        },
+        {
+          "title": "Lint Levels: Via compiler flag",
+          "url": "https://doc.rust-lang.org/rustc/lints/levels.html#via-compiler-flag"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `cargo fmt` do to a crate?",
+      "options": [
+        "Reports likely bugs and unidiomatic code, like a linter",
+        "Applies the compiler's suggested fixes for warnings",
+        "Checks that Cargo.toml is valid and sorts its dependencies",
+        "Reformats the code in the standard Rust style without changing what it does"
+      ],
+      "correct": [3],
+      "explanation": "**`cargo fmt`** runs **rustfmt** over the crate's source files and rewrites them in the community style, so formatting is never up for debate in review. It changes layout only, never behavior. Lints that point out likely bugs come from Clippy (`cargo clippy`), and applying the compiler's suggested fixes is `cargo fix`.",
+      "difficulty": "easy",
+      "tags": ["tooling"],
+      "references": [
+        {
+          "title": "Useful Development Tools",
+          "url": "https://doc.rust-lang.org/book/appendix-04-useful-development-tools.html"
+        },
+        {
+          "title": "The Rust Style Guide",
+          "url": "https://doc.rust-lang.org/style-guide/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about Cargo's built-in dev and release profiles are true? Select all that apply.",
+      "options": [
+        "cargo build uses the dev profile, with opt-level 0 and debug assertions on",
+        "A [profile.release] section in a dependency's Cargo.toml applies when you build your app",
+        "cargo build --release uses opt-level 3 and writes its output to target/release",
+        "debug_assert! checks still run in release builds by default",
+        "Profile settings in the workspace root's Cargo.toml apply to every member"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "The **dev** profile favors compile speed and debugging (`opt-level = 0`, debug info, debug assertions and overflow checks on), and the **release** profile favors speed (`opt-level = 3`, debug assertions off, so `debug_assert!` is skipped), with output in `target/debug` and `target/release`. Cargo reads profiles only from the root of the workspace: profile sections in dependencies are ignored, and the root's settings cover every member.",
+      "difficulty": "hard",
+      "tags": ["tooling", "workspaces"],
+      "references": [
+        {
+          "title": "Profiles: Default profiles",
+          "url": "https://doc.rust-lang.org/cargo/reference/profiles.html#default-profiles"
+        },
+        {
+          "title": "Customizing Builds with Release Profiles",
+          "url": "https://doc.rust-lang.org/book/ch14-01-release-profiles.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This `Cargo.toml` was written by hand, and `src/main.rs` declares an `async fn fetch()`. What happens on `cargo build` with Rust 1.98?",
+      "code": {
+        "lang": "toml",
+        "source": "[package]\nname = \"fetcher\"\nversion = \"0.1.0\"\n\n[dependencies]"
+      },
+      "options": [
+        "It fails with E0670, because with no edition key the crate is built as edition 2015",
+        "It compiles as edition 2024, because a missing edition means the newest one",
+        "It compiles in whatever edition rustup set as the toolchain's default",
+        "Cargo refuses to read the manifest until an edition key is added to it"
+      ],
+      "correct": [0],
+      "explanation": "If the **`edition`** key is missing, Cargo assumes **2015** for backward compatibility and warns about it. `async` only became a keyword in the 2018 edition, so `async fn` fails with E0670 (\"not permitted in Rust 2015\"). `cargo new` always writes the current edition, which is why this only bites hand-written manifests. The edition is set per crate, so crates on different editions still work together in one build.",
+      "difficulty": "hard",
+      "tags": ["tooling"],
+      "references": [
+        {
+          "title": "The Manifest Format: The edition field",
+          "url": "https://doc.rust-lang.org/cargo/reference/manifest.html#the-edition-field"
+        },
+        {
+          "title": "What are editions?",
+          "url": "https://doc.rust-lang.org/edition-guide/editions/index.html"
+        }
+      ]
+    }
+  ]
+}

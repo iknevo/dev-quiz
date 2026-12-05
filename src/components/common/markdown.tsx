@@ -71,7 +71,7 @@ export function Markdown({ children, className }: MarkdownProps) {
   return (
     <div
       data-slot="markdown"
-      className={cn("text-base break-words", className)}
+      className={cn("text-base wrap-break-word", className)}
       style={{ lineHeight: 1.65 }}
     >
       <ReactMarkdown components={components}>{children}</ReactMarkdown>

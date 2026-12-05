@@ -68,7 +68,7 @@ export function OptionRow({
       >
         {letter}
       </span>
-      <span className="flex-1 text-left break-words">
+      <span className="flex-1 text-left wrap-break-word">
         {text || <span className="text-muted-foreground italic">Empty option</span>}
       </span>
       {state === "correct" && (
