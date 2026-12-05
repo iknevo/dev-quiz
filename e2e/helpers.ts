@@ -131,7 +131,8 @@ export async function playThrough(page: Page, right: (index: number) => boolean)
 
     for (const text of picks) await buttons.filter({ hasText: text }).first().click();
     await page.getByRole("button", { name: "Submit" }).click();
-    await expect(page.getByRole("status").first()).toBeVisible();
+    // The verdict under the question, not some other status on the page.
+    await expect(page.getByRole("main").getByRole("status").first()).toBeVisible();
     if (i < total - 1) await page.getByRole("button", { name: "Next" }).click();
   }
   await page.getByRole("button", { name: "See results" }).click();

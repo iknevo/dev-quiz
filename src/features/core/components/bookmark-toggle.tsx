@@ -8,7 +8,12 @@ import { toast } from "@/components/ui/toast";
 
 import { useSfx } from "@/hooks/use-sfx";
 
-/** Save a question for later. Signed-in players only: don't render it for guests. */
+/**
+ * Save a question for later. Signed-in players only: don't render it for guests.
+ * The button's own state (color, label, aria-pressed) confirms a save; only a
+ * failure gets a toast, since a toast in the corner would sit over the quiz's
+ * Next button for its first seconds.
+ */
 export function BookmarkToggle({ questionId }: { questionId: string }) {
   const { play } = useSfx();
   const { data: ids } = useBookmarkIds();
@@ -20,11 +25,6 @@ export function BookmarkToggle({ questionId }: { questionId: string }) {
     toggle.mutate(
       { questionId },
       {
-        onSuccess: ({ bookmarked }) =>
-          toast.add({
-            type: "success",
-            title: bookmarked ? "Saved for later" : "Removed from saved",
-          }),
         onError: (error) =>
           toast.add({ type: "error", title: "Couldn't save", description: error.message }),
       }
