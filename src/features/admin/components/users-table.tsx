@@ -5,6 +5,7 @@ import { toUserListInput, userSearchParams } from "../utils/user-search-params";
 import Link from "next/link";
 import { useQueryStates } from "nuqs";
 
+import { FilterBar } from "@/components/common/filter-bar";
 import { OptionSelect } from "@/components/common/option-select";
 import { PageHeader } from "@/components/common/page-header";
 import { PixelFrame } from "@/components/common/pixel-frame";
@@ -46,21 +47,25 @@ export function UsersTable({ currentUserId }: { currentUserId: string }) {
         description="Find players, manage admins, and ban accounts that break the rules."
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-72">
-          <SearchIcon
-            className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-6 -translate-y-1/2"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            aria-label="Search name or email"
-            placeholder="Search name or email…"
-            className="pl-10"
-            value={params.q}
-            onChange={(event) => setFilter({ q: event.target.value })}
-          />
-        </div>
+      <FilterBar
+        search={
+          <div className="relative">
+            <SearchIcon
+              className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-6 -translate-y-1/2"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              aria-label="Search name or email"
+              placeholder="Search name or email…"
+              className="pl-10"
+              value={params.q}
+              onChange={(event) => setFilter({ q: event.target.value })}
+            />
+          </div>
+        }
+        onClear={filtered ? () => setFilter({ q: "", role: null, status: null }) : undefined}
+      >
         <OptionSelect
           label="Role"
           allLabel="Any role"
@@ -71,7 +76,7 @@ export function UsersTable({ currentUserId }: { currentUserId: string }) {
             { value: "contributor", label: "Contributors" },
             { value: "user", label: "Players" },
           ]}
-          className="w-36"
+          className="w-full"
         />
         <OptionSelect
           label="Status"
@@ -82,18 +87,9 @@ export function UsersTable({ currentUserId }: { currentUserId: string }) {
             { value: "active", label: "Active" },
             { value: "banned", label: "Banned" },
           ]}
-          className="w-36"
+          className="w-full"
         />
-        {filtered && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setFilter({ q: "", role: null, status: null })}
-          >
-            Clear filters
-          </Button>
-        )}
-      </div>
+      </FilterBar>
 
       <PixelFrame
         title={`users.db · ${data?.total ?? "…"}`}

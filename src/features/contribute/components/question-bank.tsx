@@ -5,6 +5,7 @@ import { questionBrowseParams, toQuestionBrowseInput } from "../utils/search-par
 import Link from "next/link";
 import { useQueryStates } from "nuqs";
 
+import { FilterBar } from "@/components/common/filter-bar";
 import { OptionSelect } from "@/components/common/option-select";
 import { PageHeader } from "@/components/common/page-header";
 import { Pager } from "@/components/common/pager";
@@ -42,28 +43,31 @@ export function QuestionBank() {
         description="Every live question. Open one to fix a typo, sharpen the explanation or correct the answer."
       />
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="relative min-w-60 flex-1">
-          <SearchIcon
-            className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-6 -translate-y-1/2"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            aria-label="Search prompts"
-            placeholder="Search prompts…"
-            className="pl-10"
-            value={params.q}
-            onChange={(event) => void setParams({ q: event.target.value, page: 1 })}
-          />
-        </div>
+      <FilterBar
+        search={
+          <div className="relative">
+            <SearchIcon
+              className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-6 -translate-y-1/2"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              aria-label="Search prompts"
+              placeholder="Search prompts…"
+              className="pl-10"
+              value={params.q}
+              onChange={(event) => void setParams({ q: event.target.value, page: 1 })}
+            />
+          </div>
+        }
+      >
         <OptionSelect
           label="Category"
           allLabel="Any category"
           value={params.category}
           onChange={(category) => void setParams({ category, page: 1 })}
           options={categories.map((c) => ({ value: c.id, label: c.name }))}
-          className="w-44"
+          className="w-full"
         />
         <OptionSelect
           label="Difficulty"
@@ -73,9 +77,9 @@ export function QuestionBank() {
             void setParams({ difficulty: difficulty as Difficulty | null, page: 1 })
           }
           options={DIFFICULTIES.map((d) => ({ value: d, label: d }))}
-          className="w-36"
+          className="w-full"
         />
-      </div>
+      </FilterBar>
 
       <PixelFrame
         title={`questions · ${data?.total ?? "…"}`}

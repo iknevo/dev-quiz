@@ -17,6 +17,7 @@ import { useQueryStates } from "nuqs";
 import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { FilterBar } from "@/components/common/filter-bar";
 import { OptionSelect } from "@/components/common/option-select";
 import { PageHeader } from "@/components/common/page-header";
 import { PixelFrame } from "@/components/common/pixel-frame";
@@ -182,28 +183,36 @@ export function QuestionsTable() {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-64">
-          <SearchIcon
-            className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-6 -translate-y-1/2"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            aria-label="Search prompts"
-            placeholder="Search prompts…"
-            className="pl-10"
-            value={params.q}
-            onChange={(event) => setFilter({ q: event.target.value })}
-          />
-        </div>
+      <FilterBar
+        search={
+          <div className="relative">
+            <SearchIcon
+              className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-6 -translate-y-1/2"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              aria-label="Search prompts"
+              placeholder="Search prompts…"
+              className="pl-10"
+              value={params.q}
+              onChange={(event) => setFilter({ q: event.target.value })}
+            />
+          </div>
+        }
+        onClear={
+          filtered
+            ? () => setFilter({ category: null, status: null, difficulty: null, tag: null, q: "" })
+            : undefined
+        }
+      >
         <OptionSelect
           label="Category"
           allLabel="All categories"
           value={params.category}
           onChange={(category) => setFilter({ category })}
           options={categories.map((c) => ({ value: c.id, label: c.name }))}
-          className="w-44"
+          className="w-full"
         />
         <OptionSelect
           label="Status"
@@ -211,7 +220,7 @@ export function QuestionsTable() {
           value={params.status}
           onChange={(status) => setFilter({ status: status as QuestionStatus | null })}
           options={QUESTION_STATUSES.map((s) => ({ value: s, label: titleCase(s) }))}
-          className="w-36"
+          className="w-full"
         />
         <OptionSelect
           label="Difficulty"
@@ -221,7 +230,7 @@ export function QuestionsTable() {
             setFilter({ difficulty: difficulty as (typeof DIFFICULTIES)[number] | null })
           }
           options={DIFFICULTIES.map((d) => ({ value: d, label: titleCase(d) }))}
-          className="w-36"
+          className="w-full"
         />
         {tags.length > 0 && (
           <OptionSelect
@@ -230,21 +239,10 @@ export function QuestionsTable() {
             value={params.tag}
             onChange={(tag) => setFilter({ tag })}
             options={tags.map((t) => ({ value: t, label: `#${t}` }))}
-            className="w-36"
+            className="w-full"
           />
         )}
-        {filtered && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() =>
-              setFilter({ category: null, status: null, difficulty: null, tag: null, q: "" })
-            }
-          >
-            Clear filters
-          </Button>
-        )}
-      </div>
+      </FilterBar>
 
       {selected.size > 0 && (
         <div
