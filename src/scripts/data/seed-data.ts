@@ -12,6 +12,7 @@ import { flutter } from "./flutter";
 import { frontend } from "./frontend";
 import type { SeedPack } from "./pack";
 import { reactNative } from "./react-native";
+import { rust } from "./rust";
 import { webdev } from "./webdev";
 
 export type { SeedCategory, SeedFile, SeedPack } from "./pack";
@@ -27,6 +28,7 @@ export const PACKS: SeedPack[] = [
   backend,
   devops,
   cs,
+  rust,
 ];
 
 export const TRACKS = PACKS.map((p) => p.track);

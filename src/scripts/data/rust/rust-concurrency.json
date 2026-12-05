@@ -1,0 +1,1028 @@
+{
+  "version": 1,
+  "category": "rust-concurrency",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "Run several times, this program usually prints only `hello from main`. Why?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::thread;\n\nfn main() {\n    thread::spawn(|| {\n        println!(\"hello from the spawned thread\");\n    });\n    println!(\"hello from main\");\n}"
+      },
+      "options": [
+        "A spawned thread doesn't start until its JoinHandle is used, and this one is dropped",
+        "println! output from a spawned thread is buffered and discarded unless the thread is joined",
+        "When main returns, the process exits and every spawned thread stops, finished or not",
+        "Rust waits for spawned threads before exiting, so the missing line means the thread panicked"
+      ],
+      "correct": [2],
+      "explanation": "When the main thread returns, the whole process exits, and **every spawned thread is shut down whether or not it has finished**. The spawned thread did start, but it rarely gets far enough to print before `main` ends. Dropping a `JoinHandle` doesn't stop or delay the thread (it detaches it); to wait for it, keep the handle and call `join()` before `main` returns.",
+      "difficulty": "easy",
+      "tags": ["threads"],
+      "references": [
+        {
+          "title": "Using Threads to Run Code Simultaneously",
+          "url": "https://doc.rust-lang.org/book/ch16-01-threads.html"
+        },
+        {
+          "title": "spawn in std::thread",
+          "url": "https://doc.rust-lang.org/std/thread/fn.spawn.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This fails to compile with E0373, even though `main` joins the thread before `v` goes out of scope. Why?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::thread;\n\nfn main() {\n    let v = vec![1, 2, 3];\n    let handle = thread::spawn(|| {\n        println!(\"{v:?}\");\n    });\n    handle.join().unwrap();\n}"
+      },
+      "options": [
+        "Vec<i32> isn't Send, so a vector can never be used from a thread other than its creator",
+        "spawn needs a 'static closure and ignores the later join; move gives the closure ownership of v",
+        "println! takes ownership of v, so the closure has to clone the vector before printing it",
+        "Closures passed to thread::spawn may only capture Copy values, such as integers and bools"
+      ],
+      "correct": [1],
+      "explanation": "`thread::spawn` requires its closure to be **`'static`**, because a spawned thread may outlive the function that created it. The closure only borrows `v` (printing needs just a reference), and the compiler doesn't reason about the later `join()`, so it reports that the closure may outlive `main` while borrowing `v`. Writing `move ||` moves the vector into the closure. `Vec<i32>` is `Send`, so moving it to another thread is fine.",
+      "difficulty": "easy",
+      "tags": ["threads"],
+      "references": [
+        {
+          "title": "Using Threads to Run Code Simultaneously",
+          "url": "https://doc.rust-lang.org/book/ch16-01-threads.html"
+        },
+        {
+          "title": "E0373",
+          "url": "https://doc.rust-lang.org/error_codes/E0373.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this program is compiled and run?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::thread;\n\nfn main() {\n    let mut nums = vec![1, 2, 3];\n    thread::scope(|s| {\n        s.spawn(|| println!(\"len = {}\", nums.len()));\n        s.spawn(|| println!(\"first = {}\", nums[0]));\n    });\n    nums.push(4);\n    println!(\"{nums:?}\");\n}"
+      },
+      "options": [
+        "It fails to compile, because the closures borrow nums without move",
+        "It fails to compile, because two threads can't borrow the same Vec at once",
+        "It compiles, but nums.push may run while the spawned threads are still reading",
+        "It compiles; both threads borrow nums, and the scope joins them before nums.push runs"
+      ],
+      "correct": [3],
+      "explanation": "`thread::scope` creates **scoped threads**: every thread spawned in the scope is joined automatically before `scope` returns, so they may borrow non-`'static` local data without `move`. Two threads reading through shared references is fine. The mutable borrow for `nums.push(4)` only starts after the scope has ended, so it can't overlap with the reads. With plain `thread::spawn`, the same closures would be rejected for borrowing `nums`.",
+      "difficulty": "medium",
+      "tags": ["threads"],
+      "references": [
+        {
+          "title": "scope in std::thread",
+          "url": "https://doc.rust-lang.org/std/thread/fn.scope.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A thread started with `std::thread::spawn` panics. With the default `panic = \"unwind\"`, what does the main thread see when it calls `handle.join()`?",
+      "options": [
+        "join returns Err holding the panic payload, and main can carry on",
+        "Nothing: the whole process aborts at once, as an unrecovered panic in a goroutine does in Go",
+        "join returns Ok(()), because the panic message is printed and then discarded",
+        "join re-raises the same panic in main, which unwinds main as well"
+      ],
+      "correct": [0],
+      "explanation": "A panic unwinds only **the thread it happens in**. The thread ends, and `JoinHandle::join` returns `Err` containing the value passed to `panic!`, so the parent decides what to do (calling `.unwrap()` on it is what would panic in main). Unlike Go, where an unrecovered panic in any goroutine crashes the program, Rust only ends the process when the main thread panics (or when building with `panic = \"abort\"`).",
+      "difficulty": "medium",
+      "tags": ["threads"],
+      "references": [
+        {
+          "title": "JoinHandle in std::thread",
+          "url": "https://doc.rust-lang.org/std/thread/struct.JoinHandle.html"
+        },
+        {
+          "title": "std::thread",
+          "url": "https://doc.rust-lang.org/std/thread/index.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does it mean for a type `T` to be `Sync`?",
+      "options": [
+        "Values of T can be moved to another thread and dropped there",
+        "A shared reference &T can be sent to another thread safely",
+        "Every method of T takes an internal lock before it runs",
+        "Only one thread at a time may hold any reference to a T"
+      ],
+      "correct": [1],
+      "explanation": "The std definition is precise: **`T` is `Sync` if and only if `&T` is `Send`**, meaning several threads can hold shared references to the same value without a data race. Being able to move a value to another thread is `Send`, the neighboring trait. `Sync` says nothing about locks: `i32` is `Sync` with no locking at all, while `Cell<i32>` isn't, because it allows unsynchronized mutation through `&`.",
+      "difficulty": "easy",
+      "tags": ["send-sync"],
+      "references": [
+        {
+          "title": "Sync in std::marker",
+          "url": "https://doc.rust-lang.org/std/marker/trait.Sync.html"
+        },
+        {
+          "title": "Extensible Concurrency with Send and Sync",
+          "url": "https://doc.rust-lang.org/book/ch16-04-extensible-concurrency-sync-and-send.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does the compiler reject this program?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::rc::Rc;\nuse std::thread;\n\nfn main() {\n    let shared = Rc::new(5);\n    let clone = Rc::clone(&shared);\n    let handle = thread::spawn(move || {\n        println!(\"{clone}\");\n    });\n    handle.join().unwrap();\n}"
+      },
+      "options": [
+        "Rc updates its reference count without atomic operations, so Rc<T> isn't Send",
+        "i32 isn't Send, so nothing that wraps an integer can cross threads",
+        "An Rc can be sent, but the clone has to be created inside the new thread",
+        "move closures can capture plain values but not smart pointers"
+      ],
+      "correct": [0],
+      "explanation": "The error is E0277: `Rc<i32>` cannot be sent between threads safely. **`Rc` is not `Send`** because its reference count is a plain, non-atomic counter: if the clone moved to another thread, both threads could update the shared count at the same time and corrupt it. `i32` is `Send`, so the problem is the wrapper. `Arc` does the same job with atomic counts, which is why it's the type for sharing across threads.",
+      "difficulty": "medium",
+      "tags": ["send-sync", "threads"],
+      "references": [
+        {
+          "title": "Extensible Concurrency with Send and Sync",
+          "url": "https://doc.rust-lang.org/book/ch16-04-extensible-concurrency-sync-and-send.html"
+        },
+        {
+          "title": "Send in std::marker",
+          "url": "https://doc.rust-lang.org/std/marker/trait.Send.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these types are `Send`? Select all that apply.",
+      "options": ["Vec<String>", "Arc<Mutex<i32>>", "&i32", "Rc<i32>", "Arc<RefCell<i32>>"],
+      "correct": [0, 1, 2],
+      "explanation": "`Vec<String>` owns its data, so moving it is safe. `Arc<T>` is `Send` only when `T` is **both `Send` and `Sync`**, since every clone hands out shared access: `Mutex<i32>` qualifies, but `RefCell<i32>` isn't `Sync`, so `Arc<RefCell<i32>>` isn't `Send`. `&T` is `Send` exactly when `T` is `Sync`, and `i32` is, so `&i32` is `Send`. `Rc<i32>` isn't, because its count isn't atomic.",
+      "difficulty": "hard",
+      "tags": ["send-sync", "shared-state"],
+      "references": [
+        {
+          "title": "Send in std::marker",
+          "url": "https://doc.rust-lang.org/std/marker/trait.Send.html"
+        },
+        {
+          "title": "Sync in std::marker",
+          "url": "https://doc.rust-lang.org/std/marker/trait.Sync.html"
+        },
+        {
+          "title": "Arc in std::sync",
+          "url": "https://doc.rust-lang.org/std/sync/struct.Arc.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: `Send` and `Sync` are auto traits, so a struct whose fields are all `Send` is itself `Send` without any `impl` block.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "`Send` and `Sync` are **auto traits**: the compiler implements them for a struct, enum or tuple whenever every field has them, and leaves them off as soon as one field doesn't (a struct holding an `Rc` isn't `Send`). Implementing them by hand is only needed for types built on raw pointers, and it requires `unsafe impl`, because the compiler can no longer check the promise.",
+      "difficulty": "easy",
+      "tags": ["send-sync"],
+      "references": [
+        {
+          "title": "Send and Sync",
+          "url": "https://doc.rust-lang.org/nomicon/send-and-sync.html"
+        },
+        {
+          "title": "Extensible Concurrency with Send and Sync",
+          "url": "https://doc.rust-lang.org/book/ch16-04-extensible-concurrency-sync-and-send.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`RefCell<T>` is `Send` (when `T` is) but not `Sync`. Why is moving one to another thread fine, while sharing a `&RefCell<T>` between threads isn't?",
+      "options": [
+        "Its value lives in thread-local storage, so only the creating thread can reach it",
+        "A shared reference can't call borrow_mut, so sharing would make the RefCell useless",
+        "Its borrow counter is updated without synchronization, so two threads borrowing at once could race",
+        "A RefCell's destructor must run on the thread that created it, which sharing could violate"
+      ],
+      "correct": [2],
+      "explanation": "A `RefCell` tracks borrows with a **plain counter** that `borrow` and `borrow_mut` update through `&self`. After a move, only one thread can reach the cell, so the counter is never touched concurrently. If `&RefCell` could be shared, two threads could check and update the counter at the same moment and both get a mutable borrow. `borrow_mut` does take `&self`, which is exactly why sharing would be unsound.",
+      "difficulty": "hard",
+      "tags": ["send-sync"],
+      "references": [
+        {
+          "title": "Sync in std::marker",
+          "url": "https://doc.rust-lang.org/std/marker/trait.Sync.html"
+        },
+        {
+          "title": "RefCell in std::cell",
+          "url": "https://doc.rust-lang.org/std/cell/struct.RefCell.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Wrapping the `Rc` in a `Mutex` doesn't make this compile. Why not?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::rc::Rc;\nuse std::sync::{Arc, Mutex};\nuse std::thread;\n\nfn main() {\n    let data = Arc::new(Mutex::new(Rc::new(0)));\n    let d = Arc::clone(&data);\n    thread::spawn(move || {\n        let _n = d.lock().unwrap();\n    })\n    .join()\n    .unwrap();\n}"
+      },
+      "options": [
+        "Mutex only accepts Copy types such as integers and booleans",
+        "The lock guard has to be dropped explicitly before the thread ends",
+        "Arc and Mutex can't be nested this way; it has to be Mutex<Arc<T>>",
+        "Mutex<T> is only Sync when T is Send, and an Rc is never Send"
+      ],
+      "correct": [3],
+      "explanation": "A `Mutex` makes access to its contents exclusive, but it can't make a **non-`Send` type** safe: `Mutex<T>` is `Sync` only when `T: Send`. An `Rc` inside could be cloned while the lock is held and the clone kept on one thread, and from then on two threads would update the same non-atomic count with no lock involved. The compiler reports E0277 for `Rc<i32>`; the fix is `Arc<Mutex<Arc<i32>>>` or simply `Arc<Mutex<i32>>`.",
+      "difficulty": "hard",
+      "tags": ["send-sync", "shared-state"],
+      "references": [
+        {
+          "title": "Mutex in std::sync",
+          "url": "https://doc.rust-lang.org/std/sync/struct.Mutex.html"
+        },
+        {
+          "title": "Send and Sync",
+          "url": "https://doc.rust-lang.org/nomicon/send-and-sync.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `std::sync::mpsc` channels are true? Select all that apply.",
+      "options": [
+        "The Sender can be cloned so several threads each have their own producer",
+        "The Receiver can be cloned so several threads consume the same channel",
+        "try_recv returns an Err right away instead of blocking when no message is waiting",
+        "send returns an Err if the Receiver has already been dropped",
+        "recv busy-waits, keeping a CPU core at full load until a message arrives"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "**mpsc** means multiple producer, single consumer: `Sender` implements `Clone`, while `Receiver` doesn't. `recv` blocks the thread (it sleeps, it doesn't spin) until a message arrives, while `try_recv` never blocks: with nothing queued it returns `Err(Empty)` (or `Err(Disconnected)` once every sender is gone). `send` fails when the receiving end has been dropped, handing the value back in the error.",
+      "difficulty": "easy",
+      "tags": ["channels"],
+      "references": [
+        {
+          "title": "std::sync::mpsc",
+          "url": "https://doc.rust-lang.org/std/sync/mpsc/index.html"
+        },
+        {
+          "title": "Receiver in std::sync::mpsc",
+          "url": "https://doc.rust-lang.org/std/sync/mpsc/struct.Receiver.html"
+        },
+        {
+          "title": "Transfer Data Between Threads with Message Passing",
+          "url": "https://doc.rust-lang.org/book/ch16-02-message-passing.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This prints three `got` lines and then hangs, never printing `done`. Why?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::sync::mpsc;\nuse std::thread;\n\nfn main() {\n    let (tx, rx) = mpsc::channel();\n    for id in 0..3 {\n        let tx = tx.clone();\n        thread::spawn(move || tx.send(id).unwrap());\n    }\n    for msg in rx {\n        println!(\"got {msg}\");\n    }\n    println!(\"done\");\n}"
+      },
+      "options": [
+        "main still owns the original tx, so the channel never sees every sender dropped",
+        "The threads aren't joined, so rx waits for them to be joined before it can stop",
+        "Iterating a Receiver never ends by design; only rx.try_iter() stops on its own",
+        "Each cloned sender has to be closed explicitly with a close method when it's done"
+      ],
+      "correct": [0],
+      "explanation": "Iterating a `Receiver` calls `recv` until it returns `Err`, which happens only when **every `Sender` has been dropped**. Each thread drops its clone when it finishes, but the original `tx` lives in `main` until the end of the function, so the loop keeps waiting for a fourth message. Calling `drop(tx)` before the loop (or moving the original into the last thread) lets it end. Senders have no `close` method; dropping is how a channel closes.",
+      "difficulty": "medium",
+      "tags": ["channels"],
+      "references": [
+        {
+          "title": "Transfer Data Between Threads with Message Passing",
+          "url": "https://doc.rust-lang.org/book/ch16-02-message-passing.html"
+        },
+        {
+          "title": "Receiver in std::sync::mpsc",
+          "url": "https://doc.rust-lang.org/std/sync/mpsc/struct.Receiver.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why doesn't this compile?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::sync::mpsc;\nuse std::thread;\n\nfn main() {\n    let (tx, rx) = mpsc::channel();\n    thread::spawn(move || {\n        let msg = String::from(\"hi\");\n        tx.send(msg).unwrap();\n        println!(\"sent {msg}\");\n    });\n    println!(\"{}\", rx.recv().unwrap());\n}"
+      },
+      "options": [
+        "A String can't go through a channel; only &str and Copy types can",
+        "send takes msg by value, so the String has moved into the channel",
+        "println! can't be called from inside a spawned thread's closure",
+        "send only borrows msg until the receiver reads it, so it can't be printed yet"
+      ],
+      "correct": [1],
+      "explanation": "`Sender::send` takes its argument **by value**, so ownership of the `String` moves into the channel and on to the receiving thread. Using `msg` afterward is E0382 (borrow of moved value). It isn't a borrow that ends once the message is read: the value is gone for good, since the other thread may already be modifying or dropping it. Any `Send` type can be sent, owned `String`s included.",
+      "difficulty": "easy",
+      "tags": ["channels"],
+      "references": [
+        {
+          "title": "Transfer Data Between Threads with Message Passing",
+          "url": "https://doc.rust-lang.org/book/ch16-02-message-passing.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the capacity `0` mean for this channel?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::sync::mpsc;\nuse std::thread;\nuse std::time::Duration;\n\nfn main() {\n    let (tx, rx) = mpsc::sync_channel(0);\n    let handle = thread::spawn(move || {\n        tx.send(\"ping\").unwrap();\n        println!(\"send returned\");\n    });\n    thread::sleep(Duration::from_millis(500));\n    println!(\"main calls recv\");\n    println!(\"{}\", rx.recv().unwrap());\n    handle.join().unwrap();\n}"
+      },
+      "options": [
+        "Nothing special: like mpsc::channel, the channel is unbounded",
+        "Every send fails immediately with an error, since nothing fits in the buffer",
+        "send never blocks, but messages sent while nobody is in recv are dropped",
+        "Each send blocks until a recv is ready to take that message"
+      ],
+      "correct": [3],
+      "explanation": "`sync_channel(n)` creates a **bounded** channel whose `send` blocks while the buffer of `n` messages is full. With `0`, it becomes a **rendezvous channel**: each `send` waits until a `recv` is paired with it. So the spawned thread sits in `send` for the half second main sleeps, and `send returned` always comes after `main calls recv`. By contrast, `mpsc::channel` has an unbounded buffer, and its `send` never blocks.",
+      "difficulty": "hard",
+      "tags": ["channels"],
+      "references": [
+        {
+          "title": "sync_channel in std::sync::mpsc",
+          "url": "https://doc.rust-lang.org/std/sync/mpsc/fn.sync_channel.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A thread holds `guard`, the `MutexGuard` returned by `m.lock().unwrap()`. Which of these release the lock? Select all that apply.",
+      "options": [
+        "Calling drop(guard)",
+        "Letting guard go out of scope at the end of its block",
+        "Calling guard.unlock()",
+        "Passing guard to std::mem::forget",
+        "Its last use, since non-lexical lifetimes end the guard there"
+      ],
+      "correct": [0, 1],
+      "explanation": "The lock is released when the **`MutexGuard` is dropped**: at the end of its scope, or earlier with `drop(guard)`. std's guard has no `unlock` method; unlocking is tied to the guard's lifetime so it can't be forgotten. `mem::forget` skips the destructor, so the mutex stays locked for good. Non-lexical lifetimes only shorten borrows: a value with a destructor is still dropped at the end of its scope, not after its last use.",
+      "difficulty": "easy",
+      "tags": ["shared-state"],
+      "references": [
+        {
+          "title": "MutexGuard in std::sync",
+          "url": "https://doc.rust-lang.org/std/sync/struct.MutexGuard.html"
+        },
+        {
+          "title": "Shared-State Concurrency",
+          "url": "https://doc.rust-lang.org/book/ch16-03-shared-state.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this runs?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::sync::Mutex;\n\nfn main() {\n    let m = Mutex::new(0);\n    let first = m.lock().unwrap();\n    let second = m.lock().unwrap();\n    println!(\"{first} {second}\");\n}"
+      },
+      "options": [
+        "It prints 0 0, since a thread may lock a mutex it already holds",
+        "It fails to compile, because the borrow checker sees the second lock",
+        "The second lock returns Err(PoisonError), since the mutex is already held",
+        "The second lock never returns a guard: it deadlocks or panics"
+      ],
+      "correct": [3],
+      "explanation": "std's `Mutex` is **not reentrant**. The docs leave the exact behavior of locking a mutex the current thread already holds unspecified, but guarantee the second `lock` won't return (it may deadlock or panic); in practice this program hangs. It compiles, because `lock` takes `&self`, and the borrow checker knows nothing about locks. Poisoning only happens when a thread panics while holding the guard.",
+      "difficulty": "medium",
+      "tags": ["shared-state"],
+      "references": [
+        {
+          "title": "Mutex in std::sync",
+          "url": "https://doc.rust-lang.org/std/sync/struct.Mutex.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A thread panics while it holds the lock of a `std::sync::Mutex`. Which statements are true afterwards? Select all that apply.",
+      "options": [
+        "Later calls to lock return Err(PoisonError)",
+        "PoisonError::into_inner still gives access to the guard and the data",
+        "The mutex stays locked forever, since the panicking thread never unlocked it",
+        "The data is reset to its Default value when the guard is dropped"
+      ],
+      "correct": [0, 1],
+      "explanation": "Unwinding drops the guard, so the lock is released, but the mutex is marked **poisoned** to warn that the data may be half updated. From then on `lock` returns `Err(PoisonError)`, which is why `.lock().unwrap()` propagates the panic. If the data is still usable, `into_inner` on the error returns the guard anyway (and `clear_poison` resets the flag). Nothing resets the data.",
+      "difficulty": "medium",
+      "tags": ["shared-state"],
+      "references": [
+        {
+          "title": "Mutex in std::sync",
+          "url": "https://doc.rust-lang.org/std/sync/struct.Mutex.html"
+        },
+        {
+          "title": "PoisonError in std::sync",
+          "url": "https://doc.rust-lang.org/std/sync/struct.PoisonError.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a `std::sync::RwLock` lets any number of readers hold it at the same time, but a writer gets exclusive access.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "An **`RwLock`** allows a number of readers or at most one writer at any moment: `read()` returns a guard that can coexist with other read guards, while `write()` waits until nobody else holds the lock. A `Mutex` makes no such distinction, so even readers wait for each other. That makes `RwLock` a fit for data that's read far more often than it's written (the data must be `Sync` to be shared by readers).",
+      "difficulty": "easy",
+      "tags": ["shared-state"],
+      "references": [
+        {
+          "title": "RwLock in std::sync",
+          "url": "https://doc.rust-lang.org/std/sync/struct.RwLock.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Where does this program first block forever?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::sync::Mutex;\n\nfn main() {\n    let data = Mutex::new(vec![1, 2, 3]);\n    let len = data.lock().unwrap().len(); // A\n    data.lock().unwrap().push(len); // B\n    let guard = data.lock().unwrap(); // C\n    println!(\"{:?}\", data.lock().unwrap()); // D\n    drop(guard);\n}"
+      },
+      "options": [
+        "At B, because A's guard is created in a let statement, so it lives until the end of main",
+        "At C, because B's temporary guard lives until the end of the enclosing block",
+        "Nowhere: it prints [1, 2, 3, 3], since D only reads and the same thread may lock again",
+        "At D, because the guard bound by let in C is still alive and std's Mutex isn't reentrant"
+      ],
+      "correct": [3],
+      "explanation": "A guard that isn't bound to a name is a **temporary**, and a temporary's scope is the enclosing statement: A locks, reads the length and unlocks at its `;`, and B does the same around `push`. A's `let` doesn't extend the guard, because temporary lifetime extension only applies to operands of extending expressions such as `let r = &temp;`, not to the receiver of a method call like `.len()`. Binding the guard with `let guard` in C keeps the mutex locked until `guard` is dropped, so the `lock()` in D waits for a lock its own thread already holds and never returns. Moving `drop(guard)` above D fixes it.",
+      "difficulty": "hard",
+      "tags": ["shared-state"],
+      "references": [
+        {
+          "title": "Destructors: temporary scopes",
+          "url": "https://doc.rust-lang.org/reference/destructors.html#temporary-scopes"
+        },
+        {
+          "title": "Destructors: temporary lifetime extension",
+          "url": "https://doc.rust-lang.org/reference/destructors.html#temporary-lifetime-extension"
+        },
+        {
+          "title": "Mutex in std::sync",
+          "url": "https://doc.rust-lang.org/std/sync/struct.Mutex.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Since Rust 1.80, how many times does this program print `loading config`?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::sync::LazyLock;\nuse std::thread;\n\nstatic CONFIG: LazyLock<String> = LazyLock::new(|| {\n    println!(\"loading config\");\n    String::from(\"debug=true\")\n});\n\nfn main() {\n    let handles: Vec<_> = (0..4).map(|_| thread::spawn(|| CONFIG.len())).collect();\n    for h in handles {\n        h.join().unwrap();\n    }\n}"
+      },
+      "options": [
+        "Once, by whichever thread gets there first; the others wait for that value",
+        "Four times, because each thread gets its own copy of a static",
+        "Never, because statics are evaluated at compile time",
+        "It doesn't compile; a static's initializer must be const, so lazy_static is needed"
+      ],
+      "correct": [0],
+      "explanation": "**`LazyLock`** (stable since 1.80) runs its closure on the first access and caches the result. It's thread-safe, so it can live in a `static`: a thread that touches it while another is initializing blocks until the value is ready, and the closure runs exactly once. `LazyLock::new` is a `const fn`, which is why the initializer is allowed in a static. It replaces the `lazy_static` and `once_cell` crates for this pattern.",
+      "difficulty": "medium",
+      "tags": ["shared-state"],
+      "references": [
+        {
+          "title": "LazyLock in std::sync",
+          "url": "https://doc.rust-lang.org/std/sync/struct.LazyLock.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::sync::{Arc, Mutex};\nuse std::thread;\n\nfn main() {\n    let counter = Arc::new(Mutex::new(0));\n    let mut handles = vec![];\n    for _ in 0..10 {\n        let counter = Arc::clone(&counter);\n        handles.push(thread::spawn(move || {\n            *counter.lock().unwrap() += 1;\n        }));\n    }\n    for handle in handles {\n        handle.join().unwrap();\n    }\n    println!(\"{}\", *counter.lock().unwrap());\n}"
+      },
+      "options": [
+        "A number between 1 and 10, depending on how the threads interleave",
+        "0, because each thread increments its own clone of the counter",
+        "10, every time it runs",
+        "Nothing; it doesn't compile, because a Mutex must be shared through Rc"
+      ],
+      "correct": [2],
+      "explanation": "`Arc::clone` copies the pointer, not the data: all ten threads share **one** `Mutex<i32>`. Each increment happens while holding the lock, so no update is lost, and joining every handle guarantees all ten have run before the final read. The result is always 10. `Rc` would be rejected here because it isn't `Send`; `Arc` is its thread-safe counterpart.",
+      "difficulty": "easy",
+      "tags": ["shared-state"],
+      "references": [
+        {
+          "title": "Shared-State Concurrency",
+          "url": "https://doc.rust-lang.org/book/ch16-03-shared-state.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::sync::atomic::{AtomicUsize, Ordering};\n\nfn main() {\n    let hits = AtomicUsize::new(10);\n    let before = hits.fetch_add(5, Ordering::Relaxed);\n    println!(\"{before} {}\", hits.load(Ordering::Relaxed));\n}"
+      },
+      "options": [
+        "15 15",
+        "10 15",
+        "10 10, because a Relaxed write isn't visible yet to the same thread",
+        "Nothing; it doesn't compile, because hits isn't declared mut"
+      ],
+      "correct": [1],
+      "explanation": "**`fetch_add`** adds to the value atomically and returns the **previous** value, so `before` is 10 and the load then sees 15. Atomic operations take `&self`, not `&mut self`: atomics are a form of interior mutability, which is how they can be shared between threads without a lock, so `hits` doesn't need `mut`. Memory ordering never hides a thread's own writes from itself.",
+      "difficulty": "easy",
+      "tags": ["atomics"],
+      "references": [
+        {
+          "title": "AtomicUsize in std::sync::atomic",
+          "url": "https://doc.rust-lang.org/std/sync/atomic/type.AtomicUsize.html"
+        },
+        {
+          "title": "std::sync::atomic",
+          "url": "https://doc.rust-lang.org/std/sync/atomic/index.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Several threads call `counter.fetch_add(1, Ordering::Relaxed)` on a shared `AtomicU64`. After all of them are joined, what's guaranteed?",
+      "options": [
+        "Some increments can be lost under contention; SeqCst is needed to count them all",
+        "Every increment is counted; Relaxed only gives up ordering with other memory operations",
+        "The total is right on x86, which orders memory strongly, but not on ARM",
+        "Each thread increments its own cached copy, merged into the total when it exits"
+      ],
+      "correct": [1],
+      "explanation": "Even with **`Relaxed`**, each `fetch_add` is a single atomic read-modify-write, so no increment is lost. What `Relaxed` gives up is ordering: it creates no happens-before relationship with other reads and writes, so it can't be used to publish other data (that needs `Release`/`Acquire` or `SeqCst`). For a plain counter that's only read after `join`, `Relaxed` is enough, and `join` makes the final value visible.",
+      "difficulty": "medium",
+      "tags": ["atomics"],
+      "references": [
+        {
+          "title": "Atomics",
+          "url": "https://doc.rust-lang.org/nomicon/atomics.html"
+        },
+        {
+          "title": "Ordering in std::sync::atomic",
+          "url": "https://doc.rust-lang.org/std/sync/atomic/enum.Ordering.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A struct tracks `min` and `max` in two separate `AtomicI64` fields, each updated with its own atomic operation. Why would one `Mutex` around both be the safer design?",
+      "options": [
+        "Another thread can read the pair between the two updates and see min greater than max",
+        "AtomicI64 only makes arithmetic like fetch_add atomic, so a plain store can tear",
+        "AtomicI64 isn't Sync, so the struct couldn't be shared without a Mutex",
+        "Using SeqCst on both updates would merge them into one step, but it's slower than a lock"
+      ],
+      "correct": [0],
+      "explanation": "Each atomic operation is indivisible on its own, but **two atomics can't be updated together**: another thread can observe the moment after `min` changed and before `max` did, breaking an invariant that ties them. A `Mutex` makes the whole update one critical section. `SeqCst` only puts operations in a single global order; it never fuses two of them. Every operation on an atomic, a plain `store` or `load` included, is atomic and can't tear, and atomics are `Sync`, so a single value is where they shine.",
+      "difficulty": "hard",
+      "tags": ["atomics", "shared-state"],
+      "references": [
+        {
+          "title": "std::sync::atomic",
+          "url": "https://doc.rust-lang.org/std/sync/atomic/index.html"
+        },
+        {
+          "title": "Mutex in std::sync",
+          "url": "https://doc.rust-lang.org/std/sync/struct.Mutex.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "To a caller, what type does `async fn count(s: &str) -> usize` return?",
+      "options": [
+        "usize, because the compiler inserts .await at every call site",
+        "Pin<Box<dyn Future<Output = usize>>>, a boxed future allocated on each call",
+        "Poll<usize>, which is Ready or Pending depending on timing",
+        "impl Future<Output = usize>, an anonymous future that yields a usize when awaited"
+      ],
+      "correct": [3],
+      "explanation": "An `async fn` is sugar for a plain function that returns **`impl Future<Output = T>`**, with the body wrapped in an `async move` block. The future is an anonymous, compiler-generated type that captures the input lifetimes (here, the borrow of `s`), and it isn't boxed or heap-allocated. Boxing to `Pin<Box<dyn Future>>` is what crates like `async-trait` do by hand. `Poll` is what the future's `poll` method returns, not the function.",
+      "difficulty": "easy",
+      "tags": ["async", "futures"],
+      "references": [
+        {
+          "title": "Functions: async functions",
+          "url": "https://doc.rust-lang.org/reference/items/functions.html#async-functions"
+        },
+        {
+          "title": "Futures and the Async Syntax",
+          "url": "https://doc.rust-lang.org/book/ch17-01-futures-and-syntax.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Tokio 1.x, what does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "async fn greet() {\n    println!(\"hello\");\n}\n\n#[tokio::main]\nasync fn main() {\n    let fut = greet();\n    println!(\"before\");\n    fut.await;\n    println!(\"after\");\n}"
+      },
+      "options": [
+        "hello, before, after, because an async fn runs until its first await, as in JavaScript",
+        "before, hello, after",
+        "before, after, and hello only if the runtime has a spare worker thread",
+        "hello, before, after, because the runtime starts the future on another thread at once"
+      ],
+      "correct": [1],
+      "explanation": "Rust futures are **lazy**: `greet()` only builds the future, so nothing prints until `fut.await` polls it. Hence `before`, then `hello`, then `after`, in that order every time. In JavaScript, calling an async function runs it synchronously up to its first `await`, which would print `hello` first. The runtime never starts a future on its own; it polls only what it's handed, such as the body of `main` or a task passed to `tokio::spawn`.",
+      "difficulty": "medium",
+      "tags": ["async"],
+      "references": [
+        {
+          "title": "Futures and the Async Syntax",
+          "url": "https://doc.rust-lang.org/book/ch17-01-futures-and-syntax.html"
+        },
+        {
+          "title": "Async in depth",
+          "url": "https://tokio.rs/tokio/tutorial/async"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Rust's standard library includes an async runtime, so `async fn main()` works without any external crate.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "The standard library defines the **`Future` trait** and the language provides `async`/`.await`, but there's no executor to drive futures. Writing `async fn main()` without one is error E0752 (`main` function is not allowed to be `async`). Crates such as Tokio supply the runtime; `#[tokio::main]` rewrites `async fn main` into a normal `main` that starts one.",
+      "difficulty": "easy",
+      "tags": ["async", "tokio"],
+      "references": [
+        {
+          "title": "Futures and the Async Syntax",
+          "url": "https://doc.rust-lang.org/book/ch17-01-futures-and-syntax.html"
+        },
+        {
+          "title": "E0752",
+          "url": "https://doc.rust-lang.org/error_codes/E0752.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What's the difference between an `async { … }` block and an `async move { … }` block?",
+      "options": [
+        "async move moves every variable it uses into the future; a plain async block infers each capture as a closure does",
+        "async move runs the block on a new thread, while a plain async block runs on the thread that created it",
+        "async move starts running as soon as it's created, while a plain async block waits until it's awaited",
+        "async move lets the resulting future be awaited more than once, while a plain async block allows one await"
+      ],
+      "correct": [0],
+      "explanation": "Async blocks capture **the way closures do**. A plain `async` block infers each variable's capture mode from its body: by shared reference, by mutable reference, or by value when the body needs ownership (passing a `String` to a function that takes it, for example). **`async move`** moves every variable it uses into the future, which matters when the future must outlive the current scope, as with `tokio::spawn` and its `'static` bound. Both kinds are equally lazy and run on whatever executor polls them; `move` only changes how variables are captured.",
+      "difficulty": "medium",
+      "tags": ["async"],
+      "references": [
+        {
+          "title": "Block expressions: async blocks, capture modes",
+          "url": "https://doc.rust-lang.org/reference/expressions/block-expr.html#r-expr.block.async.capture"
+        },
+        {
+          "title": "async keyword",
+          "url": "https://doc.rust-lang.org/std/keyword.async.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Since Rust 1.85 this compiles and prints `[\"a\", \"b\"]`. Why does the older form, `|line: String| async { log.push(line); }`, fail with \"captured variable cannot escape FnMut closure body\"?",
+      "code": {
+        "lang": "rust",
+        "source": "#[tokio::main]\nasync fn main() {\n    let mut log = Vec::new();\n    let mut add = async |line: String| {\n        log.push(line);\n    };\n    add(\"a\".to_string()).await;\n    add(\"b\".to_string()).await;\n    println!(\"{log:?}\");\n}"
+      },
+      "options": [
+        "Plain async blocks can't capture variables from their environment at all; only async closures can",
+        "A plain closure can't return a future, so add(...).await is a type error with that form",
+        "Its future borrows log from the closure itself, which an FnMut can't return; AsyncFnMut allows it",
+        "Async closures run on their own executor thread, which owns log until the closure is dropped"
+      ],
+      "correct": [2],
+      "explanation": "In the older form, the closure captures `log` by mutable reference, and the `async` block it returns uses `log` through that capture, so the future **borrows from the closure itself**. `FnMut::call_mut` takes `&mut self`, but its output type can't depend on that borrow, so a returned value may not borrow the closure's captures. **Async closures** (stable since 1.85) implement `AsyncFnMut`, whose `async_call_mut(&mut self)` returns a future that may borrow from the called closure, so each `add(...)` future can push to `log`. Plain closures can return futures, just not ones that borrow their captures.",
+      "difficulty": "hard",
+      "tags": ["async"],
+      "references": [
+        {
+          "title": "AsyncFnMut: async_call_mut",
+          "url": "https://doc.rust-lang.org/std/ops/trait.AsyncFnMut.html#tymethod.async_call_mut"
+        },
+        {
+          "title": "Closure expressions: async closures",
+          "url": "https://doc.rust-lang.org/reference/expressions/closure-expr.html#async-closures"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Since Rust 1.75, a trait can declare `async fn fetch(&self) -> String;`. What's the main limitation of such a trait?",
+      "options": [
+        "Implementations still need the async-trait crate's macro to compile",
+        "It isn't dyn compatible, so it can't be used directly as dyn Trait",
+        "Its methods can only be called from inside a Tokio runtime",
+        "The async method can't borrow self; it must take self by value"
+      ],
+      "correct": [1],
+      "explanation": "**`async fn` in traits** is stable, and implementations write `async fn` directly with no macro. Each implementation returns its own anonymous future type, though, so the trait isn't dyn compatible: `Box<dyn Fetch>` is error E0038. Code that needs dynamic dispatch still boxes the futures by hand or uses a crate such as `async-trait`. The methods may take `&self`, and they work with any executor, not just Tokio.",
+      "difficulty": "medium",
+      "tags": ["async"],
+      "references": [
+        {
+          "title": "Traits: dyn compatibility",
+          "url": "https://doc.rust-lang.org/reference/items/traits.html#dyn-compatibility"
+        },
+        {
+          "title": "E0038",
+          "url": "https://doc.rust-lang.org/error_codes/E0038.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Inside a Tokio task, what does `.await` do when the future it awaits isn't ready yet?",
+      "options": [
+        "It blocks the OS thread until the value is ready, like JoinHandle::join",
+        "It spawns a new OS thread that waits for the value, then joins it back",
+        "It suspends the task, so the executor can run other tasks on that thread meanwhile",
+        "It evaluates to Poll::Pending, which the calling code then has to check and retry later"
+      ],
+      "correct": [2],
+      "explanation": "`.await` polls the future, and if it returns `Pending`, the whole task **yields** back to the executor, which is free to run other tasks on the same thread. When the awaited resource is ready, its waker reschedules the task, and execution resumes right after the `.await`. Nothing blocks and no thread is created, which is how a few threads can serve thousands of tasks. `Poll` is only visible to hand-written `poll` implementations.",
+      "difficulty": "easy",
+      "tags": ["async", "futures"],
+      "references": [
+        {
+          "title": "Await expressions",
+          "url": "https://doc.rust-lang.org/reference/expressions/await-expr.html"
+        },
+        {
+          "title": "Futures, Tasks, and Threads",
+          "url": "https://doc.rust-lang.org/book/ch17-06-futures-tasks-threads.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A hand-written future's `poll` returns `Poll::Pending`. What is it responsible for?",
+      "options": [
+        "Making sure the waker from cx is woken when it can progress, so the executor polls it again",
+        "Nothing more: the executor keeps polling every pending future in a loop until it's ready",
+        "Starting a thread that calls poll again after a fixed delay",
+        "Returning Poll::Ready on the next call, since a future may be pending only once"
+      ],
+      "correct": [0],
+      "explanation": "Executors don't busy-poll. A future that returns **`Poll::Pending`** must arrange for the `Waker` from the `Context` (a clone of `cx.waker()`) to be woken once progress is possible, for example when a socket becomes readable. Waking tells the executor to poll the task again. If nothing ever wakes it, the task simply stays asleep forever, which is a classic bug in hand-written futures.",
+      "difficulty": "medium",
+      "tags": ["futures"],
+      "references": [
+        {
+          "title": "Future in std::future",
+          "url": "https://doc.rust-lang.org/std/future/trait.Future.html"
+        },
+        {
+          "title": "Async in depth",
+          "url": "https://tokio.rs/tokio/tutorial/async"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does `Future::poll` take `self: Pin<&mut Self>` instead of `&mut Self`?",
+      "options": [
+        "Pin keeps the future on the thread that first polled it, so it never migrates",
+        "Pin stops the future from being dropped before it has run to completion",
+        "Pin freezes the future's memory so it can be shared safely between threads",
+        "Async block futures may point into their own state, so they mustn't move once polled"
+      ],
+      "correct": [3],
+      "explanation": "An `async` block that borrows a local across an `.await` compiles to a **self-referential** state machine: the stored reference points into the future's own fields. Moving the future after it has started would leave that reference dangling. `Pin` guarantees the value won't move again (unless the type is `Unpin`). It says nothing about threads, and a pinned future can still be dropped, which is how cancellation works.",
+      "difficulty": "hard",
+      "tags": ["futures"],
+      "references": [
+        {
+          "title": "std::pin",
+          "url": "https://doc.rust-lang.org/std/pin/index.html"
+        },
+        {
+          "title": "A Closer Look at the Traits for Async",
+          "url": "https://doc.rust-lang.org/book/ch17-05-traits-for-async.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Tokio 1.x, roughly what does this print?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::time::{Duration, Instant};\nuse tokio::time::sleep;\n\n#[tokio::main]\nasync fn main() {\n    let start = Instant::now();\n    sleep(Duration::from_secs(1)).await;\n    sleep(Duration::from_secs(1)).await;\n    let mid = start.elapsed();\n    tokio::join!(sleep(Duration::from_secs(1)), sleep(Duration::from_secs(1)));\n    println!(\"{mid:?} {:?}\", start.elapsed() - mid);\n}"
+      },
+      "options": [
+        "About 2 s, then about 2 s: join! awaits its futures one after the other",
+        "About 1 s, then about 2 s",
+        "About 2 s, then about 1 s",
+        "About 2 s, then 1 s only on a multi-thread runtime, since join! needs two worker threads"
+      ],
+      "correct": [2],
+      "explanation": "Consecutive `.await`s run **one after the other**: the second sleep isn't even created until the first finishes, so the first part takes about 2 s. **`tokio::join!`** polls both futures concurrently on the current task, so the two sleeps overlap and take about 1 s. That concurrency doesn't need parallelism: `join!` runs everything on one task, and gives the same timing on a single-threaded runtime.",
+      "difficulty": "medium",
+      "tags": ["futures", "tokio"],
+      "references": [
+        {
+          "title": "join in tokio",
+          "url": "https://docs.rs/tokio/latest/tokio/macro.join.html"
+        },
+        {
+          "title": "Applying Concurrency with Async",
+          "url": "https://doc.rust-lang.org/book/ch17-02-concurrency-with-async.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Tokio 1.x, what does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::time::Duration;\nuse tokio::time::sleep;\n\nasync fn slow() {\n    sleep(Duration::from_secs(2)).await;\n    println!(\"slow finished\");\n}\n\n#[tokio::main]\nasync fn main() {\n    tokio::select! {\n        _ = slow() => println!(\"slow won\"),\n        _ = sleep(Duration::from_millis(100)) => println!(\"timeout\"),\n    }\n    sleep(Duration::from_secs(3)).await;\n}"
+      },
+      "options": [
+        "timeout, then slow finished about 2 s later, since the losing branch keeps running",
+        "timeout, then slow won once slow completes",
+        "slow finished, then slow won, since select! waits for the first branch in source order",
+        "timeout only, because select! drops the other future when one branch completes"
+      ],
+      "correct": [3],
+      "explanation": "`tokio::select!` polls its branches concurrently and, when the **first** one completes, runs its handler and **drops** the rest. Dropping a future cancels it: `slow()` was suspended in its sleep and never resumes, so `slow finished` never prints, even though main sleeps for 3 s afterwards. This differs from JavaScript's `Promise.race`, where the losing promises keep running. Work that must survive belongs in a `tokio::spawn`ed task.",
+      "difficulty": "hard",
+      "tags": ["futures", "tokio"],
+      "references": [
+        {
+          "title": "Select",
+          "url": "https://tokio.rs/tokio/tutorial/select"
+        },
+        {
+          "title": "select in tokio",
+          "url": "https://docs.rs/tokio/latest/tokio/macro.select.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `#[tokio::main]` on `async fn main` do?",
+      "options": [
+        "It rewrites main into a plain fn that starts a Tokio runtime and blocks on the body",
+        "It enables a built-in std executor that is turned off by default for binaries",
+        "It runs a separate copy of main on every worker thread at the same time",
+        "It marks main as the only function in the program allowed to use .await"
+      ],
+      "correct": [0],
+      "explanation": "`#[tokio::main]` is a **procedural macro**: it rewrites `async fn main` into a plain `fn main` that builds a Tokio `Runtime` (multi-threaded by default) and calls `block_on` with the original body. That's needed because Rust has no built-in executor, and `main` itself can't be `async`. `.await` works in any `async` function or block, not just main.",
+      "difficulty": "easy",
+      "tags": ["tokio"],
+      "references": [
+        {
+          "title": "Hello Tokio",
+          "url": "https://tokio.rs/tokio/tutorial/hello-tokio"
+        },
+        {
+          "title": "main in tokio",
+          "url": "https://docs.rs/tokio/latest/tokio/attr.main.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Tokio 1.x, this fails with \"future cannot be sent between threads safely\". Why, if the `Rc` never leaves the task?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::rc::Rc;\nuse tokio::task::yield_now;\n\n#[tokio::main]\nasync fn main() {\n    tokio::spawn(async {\n        let rc = Rc::new(\"hello\");\n        yield_now().await;\n        println!(\"{rc}\");\n    })\n    .await\n    .unwrap();\n}"
+      },
+      "options": [
+        "An Rc can't be created inside an async block, only in ordinary synchronous code",
+        "rc lives across an .await, so it's part of the future, and spawn needs a Send future",
+        "yield_now requires that the task hold no heap allocations while it's suspended",
+        "Spawned futures must be 'static, and a string literal stored inside an Rc isn't"
+      ],
+      "correct": [1],
+      "explanation": "`tokio::spawn` requires a **`Send` future**, because the multi-threaded scheduler may move a task to another worker at any `.await`. Every local that's still alive across an `.await` becomes part of the future's state, so the `Rc` makes the whole future non-`Send`. Dropping it before the `.await` (in its own block) compiles fine. String literals are `'static`, so that bound isn't the problem.",
+      "difficulty": "hard",
+      "tags": ["tokio", "send-sync"],
+      "references": [
+        {
+          "title": "Spawning",
+          "url": "https://tokio.rs/tokio/tutorial/spawning"
+        },
+        {
+          "title": "spawn in tokio::task",
+          "url": "https://docs.rs/tokio/latest/tokio/task/fn.spawn.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Inside a task on Tokio's multi-thread runtime, which of these block the worker thread, so other tasks queued on it can't run meanwhile? Select all that apply.",
+      "options": [
+        "std::thread::sleep(Duration::from_secs(1))",
+        "A loop that hashes passwords for several seconds",
+        "std::fs::read_to_string on a large file",
+        "tokio::time::sleep(Duration::from_secs(1)).await",
+        "Awaiting the JoinHandle from tokio::task::spawn_blocking"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "Tokio switches tasks only at `.await` points, so anything that runs a long time between them **blocks the worker thread**: `std::thread::sleep`, heavy CPU work, and synchronous I/O such as `std::fs`. `tokio::time::sleep` instead returns a future that yields while waiting. `spawn_blocking` moves blocking work to a separate thread pool, and awaiting its handle yields like any other future.",
+      "difficulty": "medium",
+      "tags": ["tokio"],
+      "references": [
+        {
+          "title": "spawn_blocking in tokio::task",
+          "url": "https://docs.rs/tokio/latest/tokio/task/fn.spawn_blocking.html"
+        },
+        {
+          "title": "tokio::task",
+          "url": "https://docs.rs/tokio/latest/tokio/task/index.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about mutexes in Tokio 1.x code are accurate? Select all that apply.",
+      "options": [
+        "A std::sync::Mutex is fine in async code if the guard is dropped before the next .await",
+        "tokio::sync::Mutex::lock is async, and its guard may be held across an .await",
+        "tokio::sync::Mutex is always faster than std's Mutex, so it should be the default choice",
+        "Holding a std MutexGuard across .await inside tokio::spawn compiles, since the guard is Send"
+      ],
+      "correct": [0, 1],
+      "explanation": "Tokio's docs recommend std's **blocking `Mutex`** for plain data: locking it briefly between `.await`s is cheap and safe. What **`tokio::sync::Mutex`** adds is a guard that can be held across `.await` (its `lock` waits asynchronously), which costs more, so it's for cases like a shared connection. A std `MutexGuard` isn't `Send`, so holding one across `.await` in a spawned task fails to compile.",
+      "difficulty": "hard",
+      "tags": ["tokio", "shared-state"],
+      "references": [
+        {
+          "title": "Mutex in tokio::sync",
+          "url": "https://docs.rs/tokio/latest/tokio/sync/struct.Mutex.html"
+        },
+        {
+          "title": "Shared state",
+          "url": "https://tokio.rs/tokio/tutorial/shared-state"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Tokio 1.x, what happens when this runs?",
+      "code": {
+        "lang": "rust",
+        "source": "#[tokio::main]\nasync fn main() {\n    let handle = tokio::spawn(async {\n        panic!(\"boom\");\n    });\n    let result = handle.await;\n    println!(\"is_err = {}\", result.is_err());\n}"
+      },
+      "options": [
+        "The process aborts at the panic, before handle.await returns",
+        "handle.await panics in main too, re-raising boom",
+        "The panic message prints, then is_err = true, and the runtime keeps running",
+        "is_err = false, because a task that panicked still counts as finished"
+      ],
+      "correct": [2],
+      "explanation": "Tokio catches a panic inside a spawned task: the panic message is printed by the default hook, the task ends, and awaiting its **`JoinHandle`** yields `Err(JoinError)`, whose `is_panic()` is true. Other tasks and the runtime keep going. That mirrors `std::thread`, where `join` returns `Err` for a panicked thread; neither re-raises the panic unless you call `unwrap` on the result.",
+      "difficulty": "medium",
+      "tags": ["tokio"],
+      "references": [
+        {
+          "title": "JoinHandle in tokio::task",
+          "url": "https://docs.rs/tokio/latest/tokio/task/struct.JoinHandle.html"
+        },
+        {
+          "title": "JoinError in tokio::task",
+          "url": "https://docs.rs/tokio/latest/tokio/task/struct.JoinError.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in Tokio 1.x, dropping the `JoinHandle` returned by `tokio::spawn` cancels the task.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "Dropping a Tokio `JoinHandle` **detaches** the task: it keeps running in the background, and only its output can no longer be retrieved. To cancel a task, call `abort()` on the handle (awaiting it then returns a cancelled `JoinError`). This is the opposite of a plain future, which stops for good when dropped; a spawned task belongs to the runtime, not to the handle.",
+      "difficulty": "medium",
+      "tags": ["tokio"],
+      "references": [
+        {
+          "title": "JoinHandle in tokio::task",
+          "url": "https://docs.rs/tokio/latest/tokio/task/struct.JoinHandle.html"
+        },
+        {
+          "title": "spawn in tokio::task",
+          "url": "https://docs.rs/tokio/latest/tokio/task/fn.spawn.html"
+        }
+      ]
+    }
+  ]
+}

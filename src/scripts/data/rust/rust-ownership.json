@@ -1,0 +1,1032 @@
+{
+  "version": 1,
+  "category": "rust-ownership",
+  "questions": [
+    {
+      "type": "multiple",
+      "prompt": "Which of these are Rust's ownership rules, as the Book states them? Select all that apply.",
+      "options": [
+        "Each value in Rust has an owner",
+        "There can only be one owner at a time",
+        "When the owner goes out of scope, the value is dropped",
+        "A value is freed once the last reference to it goes away",
+        "Only the function that created a value may drop it"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "The Book's three **ownership rules**: each value has an owner, there is one owner at a time, and the value is dropped when its owner goes out of scope. Freeing a value when the last reference to it disappears describes reference counting or a garbage collector. In Rust a reference never keeps a value alive; instead, the borrow checker rejects any reference that would outlive its value. Ownership can also move into another function, which then drops the value itself.",
+      "difficulty": "easy",
+      "tags": ["ownership"],
+      "references": [
+        {
+          "title": "What Is Ownership?: Ownership Rules",
+          "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html#ownership-rules"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when you compile this program?",
+      "code": {
+        "lang": "rust",
+        "source": "fn takes_ownership(text: String) {\n    println!(\"{text}\");\n}\n\nfn main() {\n    let s = String::from(\"hello\");\n    takes_ownership(s);\n    println!(\"{s}\");\n}"
+      },
+      "options": [
+        "It prints hello twice, because println! only borrows s",
+        "It fails with E0382: s was moved into takes_ownership, so it can't be used afterward",
+        "It compiles, but reading s after the call is a use-after-free at run time",
+        "It fails with E0499: the function call borrows s mutably"
+      ],
+      "correct": [1],
+      "explanation": "Passing a `String` by value **moves** it into the parameter `text`, exactly like an assignment. From then on `takes_ownership` owns the string and drops it when it returns, so the compiler rejects any later use of `s` with E0382 (*borrow of moved value*). The check happens at compile time, so there's never a use-after-free at run time. To keep using `s`, make the parameter a `&str` and pass `&s`, or pass `s.clone()`.",
+      "difficulty": "easy",
+      "tags": ["ownership", "move-copy"],
+      "references": [
+        {
+          "title": "What Is Ownership?: Ownership and Functions",
+          "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html#ownership-and-functions"
+        },
+        {
+          "title": "Error code E0382",
+          "url": "https://doc.rust-lang.org/error_codes/E0382.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "At which point is the string's heap buffer freed?",
+      "code": {
+        "lang": "rust",
+        "source": "fn make() -> String {\n    let s = String::from(\"hi\");\n    s\n}\n\nfn main() {\n    let a = make();\n    {\n        let b = a;\n        println!(\"{b}\");\n    }\n    println!(\"done\");\n}"
+      },
+      "options": [
+        "At the end of make, when its local s goes out of scope",
+        "At the end of main, when a goes out of scope",
+        "At the closing brace of the inner block, when b goes out of scope",
+        "When a garbage collection pass finds no references to it"
+      ],
+      "correct": [2],
+      "explanation": "Returning `s` from `make` **moves** ownership out to the caller, so nothing is freed when `make` ends. `let b = a;` moves it again, and a value is dropped when its *current* owner goes out of scope: here, the inner block's closing brace. Since `a` was moved out of, nothing is dropped for it at the end of `main`. Rust has no garbage collector; drop points are decided at compile time.",
+      "difficulty": "medium",
+      "tags": ["ownership", "drop"],
+      "references": [
+        {
+          "title": "What Is Ownership?: Return Values and Scope",
+          "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html#return-values-and-scope"
+        },
+        {
+          "title": "What Is Ownership?: Variables and Data Interacting with Move",
+          "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html#variables-and-data-interacting-with-move"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does this program fail to compile?",
+      "code": {
+        "lang": "rust",
+        "source": "fn consume(s: String) {\n    println!(\"{s}\");\n}\n\nfn main() {\n    let s = String::from(\"ping\");\n    for _ in 0..2 {\n        consume(s);\n    }\n}"
+      },
+      "options": [
+        "The first iteration moves s into consume, so the second iteration would use a moved value (E0382)",
+        "The range 0..2 borrows s for the whole loop, so s can't be moved inside it (E0505)",
+        "Nothing fails: each call to consume receives its own copy of s",
+        "Nothing fails at compile time, but the second call panics because s is now empty"
+      ],
+      "correct": [0],
+      "explanation": "Moves are tracked across loop iterations. After the first call, `consume` owns the string and drops it, so the second iteration would pass a value that's already gone, and the compiler reports E0382 with the note *value moved here, in previous iteration of loop*. Rust never inserts an implicit copy of a `String`, and unlike a moved-from C++ object, a moved-from Rust variable isn't left empty: it just can't be used. Pass `&s` (with a `&str` parameter) or `s.clone()`.",
+      "difficulty": "medium",
+      "tags": ["ownership", "move-copy"],
+      "references": [
+        {
+          "title": "What Is Ownership?: Ownership and Functions",
+          "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html#ownership-and-functions"
+        },
+        {
+          "title": "Error code E0382",
+          "url": "https://doc.rust-lang.org/error_codes/E0382.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`s1` is a `String`. After `let s2 = s1;`, what has actually been copied?",
+      "options": [
+        "The whole string, heap bytes included, so s1 and s2 are independent copies",
+        "Nothing: s2 becomes a reference to s1, and both remain usable",
+        "The pointer, length and capacity, and then s1 is reset to an empty string",
+        "Only the pointer, length and capacity; the text on the heap stays put, now owned by s2"
+      ],
+      "correct": [3],
+      "explanation": "A `String` is three words on the stack (a pointer, a length and a capacity) that point at a buffer on the heap. Assignment copies those three words and **moves** ownership: `s1` is no longer valid, so only `s2` will free the buffer and there's no double free. The heap data isn't duplicated; that's what `clone` is for. And unlike a C++ move, `s1` isn't reset to an empty value: the compiler simply rejects any later use of it.",
+      "difficulty": "easy",
+      "tags": ["ownership", "move-copy"],
+      "references": [
+        {
+          "title": "What Is Ownership?: Variables and Data Interacting with Move",
+          "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html#variables-and-data-interacting-with-move"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these types implement `Copy`? Select all that apply.",
+      "options": ["i32", "(char, bool)", "&str", "String", "[String; 2]"],
+      "correct": [0, 1, 2],
+      "explanation": "A `Copy` value is duplicated bit for bit on assignment, and the original stays usable. Integers are `Copy`, and so are tuples and arrays whose elements are all `Copy`. **Shared references are `Copy`** too, so `&str` is, even though it points to text it doesn't own. `String` owns a heap buffer and isn't `Copy`, and `[String; 2]` isn't either, because an array is only `Copy` when its element type is. Mutable references (`&mut T`) are never `Copy`.",
+      "difficulty": "medium",
+      "tags": ["move-copy"],
+      "references": [
+        {
+          "title": "Copy in std::marker",
+          "url": "https://doc.rust-lang.org/std/marker/trait.Copy.html"
+        },
+        {
+          "title": "What Is Ownership?: Stack-Only Data: Copy",
+          "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html#stack-only-data-copy"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a type that implements `Drop` can't also implement `Copy`.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. A `Drop` impl means the type manages a resource beyond its own bytes, and a bitwise copy would produce two values that each run the destructor: two frees of one buffer, two closes of one file. So the compiler rejects `Copy` on a type that implements `Drop` (E0184), just as it rejects `Copy` on a type with a non-`Copy` field (E0204). That's why `Vec` can't be `Copy`, and so neither can `String`, whose field is a `Vec<u8>`; `clone` is the explicit way to duplicate such values.",
+      "difficulty": "medium",
+      "tags": ["move-copy", "drop"],
+      "references": [
+        {
+          "title": "Copy in std::marker",
+          "url": "https://doc.rust-lang.org/std/marker/trait.Copy.html"
+        },
+        {
+          "title": "Error code E0184",
+          "url": "https://doc.rust-lang.org/error_codes/E0184.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when you compile and run this?",
+      "code": {
+        "lang": "rust",
+        "source": "struct Person {\n    name: String,\n    age: u8,\n}\n\nfn main() {\n    let p = Person {\n        name: String::from(\"Ada\"),\n        age: 36,\n    };\n    let name = p.name;\n    println!(\"{name} is {}\", p.age);\n}"
+      },
+      "options": [
+        "It fails with E0382: let name = p.name moves the whole of p",
+        "It fails with E0507: a field can't be moved out of a struct",
+        "It prints Ada is 36, and p.name is left holding an empty String",
+        "It prints Ada is 36: p.age is still usable after p.name moves out"
+      ],
+      "correct": [3],
+      "explanation": "Moving one field out of a struct is a **partial move**: `name` now owns the `String` and `p.name` can't be used, but the other fields are untouched, so reading `p.age` (a `Copy` `u8`) is fine. What you can no longer do is use `p` as a whole, for example pass it to a function, because part of it is gone. E0507 is for moving out of something you only borrow, such as a `&Person` or a `Vec` element; here `p` is owned.",
+      "difficulty": "medium",
+      "tags": ["move-copy"],
+      "references": [
+        {
+          "title": "Partial moves - Rust By Example",
+          "url": "https://doc.rust-lang.org/rust-by-example/scope/move/partial_move.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the compiler say about this code?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let names = vec![String::from(\"Ada\"), String::from(\"Linus\")];\n    let first = names[0];\n    println!(\"{first}\");\n}"
+      },
+      "options": [
+        "E0507: it can't move a String out of the vector through indexing",
+        "E0382: names was moved into first, so it can't be used again",
+        "Nothing: first gets a copy of the string, and names is unchanged",
+        "Nothing: the String moves into first, and names[0] becomes empty"
+      ],
+      "correct": [0],
+      "explanation": "Indexing names a place inside the vector, and moving a `String` out of it would leave a hole that the `Vec` would still try to drop later. So the compiler rejects it with E0507 (*cannot move out of index of `Vec<String>`*). Borrow instead (`&names[0]`), copy explicitly (`names[0].clone()`), or take the element out with a method that removes it, such as `remove`, `swap_remove` or `into_iter`. A `Copy` element like an `i32` can be read out by index, because it's copied rather than moved.",
+      "difficulty": "medium",
+      "tags": ["move-copy"],
+      "references": [
+        {
+          "title": "Error code E0507",
+          "url": "https://doc.rust-lang.org/error_codes/E0507.html"
+        },
+        {
+          "title": "Vec in std::vec",
+          "url": "https://doc.rust-lang.org/std/vec/struct.Vec.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This function fails with E0507. Which body compiles, hands the caller's original string back, and leaves an empty `String` in its place?",
+      "code": {
+        "lang": "rust",
+        "source": "fn take_name(name: &mut String) -> String {\n    *name\n}"
+      },
+      "options": [
+        "name.clone()",
+        "let s = *name; s",
+        "std::mem::take(name)",
+        "std::ptr::read(name)"
+      ],
+      "correct": [2],
+      "explanation": "You can't move out of `*name`: the caller still owns that `String` and will use or drop it later, so a `&mut` lets you change the value but never leave the place empty. **`std::mem::take`** swaps in `String::default()` (an empty string) and returns the old value, so the original moves out while the borrowed place stays valid. `name.clone()` compiles but copies the text and leaves the original untouched, and binding `*name` to a variable first is the same move, so it fails the same way. `std::ptr::read` is `unsafe`, and would leave two owners of one buffer.",
+      "difficulty": "hard",
+      "tags": ["move-copy", "borrowing"],
+      "references": [
+        {
+          "title": "take in std::mem",
+          "url": "https://doc.rust-lang.org/std/mem/fn.take.html"
+        },
+        {
+          "title": "Error code E0507",
+          "url": "https://doc.rust-lang.org/error_codes/E0507.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Rust allows one `&mut` reference and several `&` references to the same value to be in use at the same time, as long as you only write through the `&mut` one.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. The rule is **either** any number of shared references **or** exactly one mutable reference, never both while they're in use. Readers rely on the data not changing under them, so a live `&` alongside a live `&mut` to the same value is rejected with E0502 whether or not anything is written. What \"in use\" means is decided by non-lexical lifetimes: a borrow ends at its last use, not at the end of its scope.",
+      "difficulty": "easy",
+      "tags": ["borrowing"],
+      "references": [
+        {
+          "title": "References and Borrowing: Mutable References",
+          "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html#mutable-references"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the compiler say about this code?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let mut s = String::from(\"hi\");\n    let r1 = &mut s;\n    let r2 = &mut s;\n    println!(\"{r1}, {r2}\");\n}"
+      },
+      "options": [
+        "E0499: s can't be borrowed as mutable more than once at a time",
+        "Nothing: it compiles, because neither reference writes to s",
+        "E0502: s is borrowed as both mutable and immutable",
+        "E0382: r1 was moved into r2, so it can't be printed"
+      ],
+      "correct": [0],
+      "explanation": "Only one **mutable reference** to a value may be in use at a time, and `r1` is still in use when `r2` is created, because `println!` reads it afterward. The compiler rejects this with E0499, which is how Rust rules out data races at compile time. It doesn't matter that nothing is written: taking a `&mut` is itself the exclusive claim. If `r1`'s last use came before `let r2`, the code would compile.",
+      "difficulty": "easy",
+      "tags": ["borrowing"],
+      "references": [
+        {
+          "title": "References and Borrowing: Mutable References",
+          "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html#mutable-references"
+        },
+        {
+          "title": "Error code E0499",
+          "url": "https://doc.rust-lang.org/error_codes/E0499.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Does this program compile?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let mut s = String::from(\"hi\");\n    let r1 = &s;\n    let r2 = &s;\n    println!(\"{r1} and {r2}\");\n\n    let r3 = &mut s;\n    r3.push('!');\n    println!(\"{r3}\");\n}"
+      },
+      "options": [
+        "No: E0502, because r1 and r2 stay in scope until the end of main",
+        "Yes: the shared borrows end at their last use, before r3 is created",
+        "No: E0499, because s is borrowed three times",
+        "Yes, because a mutable borrow may overlap shared ones if it's created last"
+      ],
+      "correct": [1],
+      "explanation": "Under **non-lexical lifetimes**, a borrow lasts until the reference's last use, not until the end of its lexical scope. `r1` and `r2` are last used by the first `println!`, so when `r3` takes a mutable borrow no shared borrow is live, and the rule (many readers or one writer) holds. Use `r1` again after `r3.push('!')` and it fails with E0502: the order of creation doesn't make an overlap legal.",
+      "difficulty": "medium",
+      "tags": ["borrowing"],
+      "references": [
+        {
+          "title": "References and Borrowing: Mutable References",
+          "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html#mutable-references"
+        },
+        {
+          "title": "Error code E0502",
+          "url": "https://doc.rust-lang.org/error_codes/E0502.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when you compile this?",
+      "code": {
+        "lang": "rust",
+        "source": "fn dangle() -> &String {\n    let s = String::from(\"hello\");\n    &s\n}\n\nfn main() {\n    let r = dangle();\n    println!(\"{r}\");\n}"
+      },
+      "options": [
+        "It compiles: s is moved to the heap, so the reference stays valid",
+        "It compiles, but r dangles, so printing it is undefined behavior",
+        "It fails with E0106: the returned reference has nothing it could borrow from",
+        "It compiles, because the compiler extends the life of s to match r"
+      ],
+      "correct": [2],
+      "explanation": "`s` is dropped when `dangle` returns, so a reference to it would **dangle**, and Rust never lets that compile. Here it stops at the signature with E0106 (*missing lifetime specifier*): a returned reference must borrow from a parameter (or be `'static`), and `dangle` has no parameters. The compiler never stretches a local's life to fit a reference. The fix is to return the `String` itself, moving ownership out to the caller.",
+      "difficulty": "easy",
+      "tags": ["borrowing", "lifetimes"],
+      "references": [
+        {
+          "title": "References and Borrowing: Dangling References",
+          "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html#dangling-references"
+        },
+        {
+          "title": "Error code E0106",
+          "url": "https://doc.rust-lang.org/error_codes/E0106.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens with this loop?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let mut v = vec![1, 2, 3];\n    for x in &v {\n        if *x == 2 {\n            v.push(4);\n        }\n    }\n    println!(\"{v:?}\");\n}"
+      },
+      "options": [
+        "It runs, pushes 4, and the loop then visits the new 4 as well",
+        "It runs, pushes 4, and the loop stops after the original three",
+        "It compiles, then panics because the vector changed during iteration",
+        "It fails with E0502: v can't be pushed to while the loop borrows it"
+      ],
+      "correct": [3],
+      "explanation": "`for x in &v` holds a shared borrow of `v` for the whole loop, and `push` needs `&mut v`, so the compiler rejects it with E0502. This isn't pedantry: `push` may reallocate the buffer and leave the iterator and `x` pointing at freed memory. Java catches the same mistake at run time (`ConcurrentModificationException`) and C++ leaves it undefined behavior; Rust catches it at compile time. Collect the changes and apply them after the loop, or iterate over indices.",
+      "difficulty": "medium",
+      "tags": ["borrowing"],
+      "references": [
+        {
+          "title": "Storing Lists of Values with Vectors: Iterating",
+          "url": "https://doc.rust-lang.org/book/ch08-01-vectors.html#iterating-over-the-values-in-a-vector"
+        },
+        {
+          "title": "Error code E0502",
+          "url": "https://doc.rust-lang.org/error_codes/E0502.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`&mut` references aren't `Copy`. What happens when you compile and run this?",
+      "code": {
+        "lang": "rust",
+        "source": "fn push_one(v: &mut Vec<i32>) {\n    v.push(1);\n}\n\nfn main() {\n    let mut v = Vec::new();\n    let r = &mut v;\n    push_one(r);\n    push_one(r);\n    println!(\"{}\", r.len());\n}"
+      },
+      "options": [
+        "It fails with E0382: the first call moves r, so the second uses a moved value",
+        "It prints 2: each call implicitly reborrows r as &mut *r, so r is never moved",
+        "It fails with E0499: the two calls borrow v mutably at the same time",
+        "It prints 2, because the compiler copies the &mut reference for each call"
+      ],
+      "correct": [1],
+      "explanation": "When a `&mut T` is passed where a `&mut T` is expected, the compiler inserts an **implicit reborrow**, `&mut *r`, instead of moving `r`. The reborrow lasts only for the call, so `r` is usable again afterward and the two calls never overlap. That's why `&mut` not being `Copy` rarely hurts. A real move does happen when the parameter is generic (`fn take<T>(t: T)`): the compiler doesn't know a reference is expected there, and the second call is E0382.",
+      "difficulty": "hard",
+      "tags": ["borrowing"],
+      "references": [
+        {
+          "title": "reference - Rust primitive type",
+          "url": "https://doc.rust-lang.org/std/primitive.reference.html"
+        },
+        {
+          "title": "References and Borrowing: Mutable References",
+          "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html#mutable-references"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the compiler say about this code?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let s = String::from(\"hi\");\n    let r = &s;\n    let t = s;\n    println!(\"{r} {t}\");\n}"
+      },
+      "options": [
+        "E0505: s can't be moved while r still borrows it",
+        "Nothing: r keeps pointing at the same text, which t now owns",
+        "E0382: s is used after being moved into t",
+        "E0597: s doesn't live long enough for r"
+      ],
+      "correct": [0],
+      "explanation": "`let t = s;` moves the `String`, and a move is not allowed while a borrow of the old owner is still in use: the value now belongs to `t`, which could drop or change it. Since `r` is used afterward, the compiler reports E0505 (*cannot move out of `s` because it is borrowed*). E0382 would be for using `s` itself after the move; here the problem is the move happening while a borrow is alive. Finishing with `r` before the move fixes it.",
+      "difficulty": "medium",
+      "tags": ["borrowing", "move-copy"],
+      "references": [
+        {
+          "title": "Error code E0505",
+          "url": "https://doc.rust-lang.org/error_codes/E0505.html"
+        },
+        {
+          "title": "References and Borrowing",
+          "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is a `&str` value made of?",
+      "options": [
+        "A pointer to a null-terminated UTF-8 buffer, as in C",
+        "A pointer, a length and a capacity, like a String",
+        "A pointer to UTF-8 bytes, plus a length",
+        "A reference to a String, so it always points into one"
+      ],
+      "correct": [2],
+      "explanation": "`&str` is a **string slice**: a fat pointer holding the address of the first byte and the number of bytes. It can point into a `String`, into a string literal stored in the binary, or into any other UTF-8 data, and it owns nothing. There's no terminator (the length says where it ends) and no capacity, because a slice can't grow; capacity belongs to the owning `String`.",
+      "difficulty": "easy",
+      "tags": ["slices"],
+      "references": [
+        {
+          "title": "The Slice Type: String Slices",
+          "url": "https://doc.rust-lang.org/book/ch04-03-slices.html#string-slices"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The second call fails with E0308 (mismatched types). What's the idiomatic fix?",
+      "code": {
+        "lang": "rust",
+        "source": "fn first_word(s: &String) -> &str {\n    s.split(' ').next().unwrap_or(\"\")\n}\n\nfn main() {\n    let owned = String::from(\"hello world\");\n    println!(\"{}\", first_word(&owned));\n    println!(\"{}\", first_word(\"hi there\"));\n}"
+      },
+      "options": [
+        "Change the parameter to s: String, so it accepts both a String and a literal",
+        "Add a lifetime: fn first_word<'a>(s: &'a String) -> &'a str",
+        "Call it as first_word(&\"hi there\") so the literal is borrowed as a &String",
+        "Change the parameter to s: &str, which also accepts a &String through deref coercion"
+      ],
+      "correct": [3],
+      "explanation": "A string literal is a `&str`, and a `&str` can't become a `&String`: there's no `String` for it to point to. The reverse works: through **deref coercion**, a `&String` turns into a `&str` automatically, so a `&str` parameter accepts both, along with slices like `&owned[6..]`. That's why `&str` parameters are preferred. Lifetime annotations change nothing here, because the types themselves don't match.",
+      "difficulty": "easy",
+      "tags": ["slices", "smart-pointers"],
+      "references": [
+        {
+          "title": "The Slice Type: String Slices as Parameters",
+          "url": "https://doc.rust-lang.org/book/ch04-03-slices.html#string-slices-as-parameters"
+        },
+        {
+          "title": "Treating Smart Pointers Like Regular References: Deref Coercion",
+          "url": "https://doc.rust-lang.org/book/ch15-02-deref.html#using-deref-coercion-in-functions-and-methods"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which arguments can be passed to `total`? Select all that apply.",
+      "code": {
+        "lang": "rust",
+        "source": "fn total(xs: &[i32]) -> i32 {\n    xs.iter().sum()\n}"
+      },
+      "options": [
+        "&array, where array is a [i32; 3]",
+        "&v, where v is a Vec<i32>",
+        "&v[1..], where v is a Vec<i32>",
+        "v, a Vec<i32> passed by value",
+        "&w, where w is a Vec<i64>"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "`&[i32]` is a **slice**: a view of any contiguous run of `i32`s. A `&[i32; 3]` coerces to it (an unsizing coercion), a `&Vec<i32>` derefs to it, and a range like `[1..]` slices part of a vector. A `Vec` passed by value is an owned value, not a reference, so it's a type mismatch (E0308). A `Vec<i64>` holds a different element type, and no coercion converts `i64`s to `i32`s.",
+      "difficulty": "medium",
+      "tags": ["slices"],
+      "references": [
+        {
+          "title": "The Slice Type: Other Slices",
+          "url": "https://doc.rust-lang.org/book/ch04-03-slices.html#other-slices"
+        },
+        {
+          "title": "slice - Rust primitive type",
+          "url": "https://doc.rust-lang.org/std/primitive.slice.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the lifetime annotation in `fn longest<'a>(x: &'a str, y: &'a str) -> &'a str` tell the compiler?",
+      "options": [
+        "The returned reference may be used only while both x and y are still valid",
+        "x and y must stay alive until the program ends",
+        "The returned reference lives as long as the longer-lived of x and y",
+        "The compiler should extend the lives of x and y to cover the result"
+      ],
+      "correct": [0],
+      "explanation": "Lifetime annotations **describe** how references relate; they never change how long any value lives. Here `'a` is the part of the program where both inputs are valid, so the result may be used only within it: in effect, as long as the *shorter*-lived argument. The compiler then checks every call against that contract. Keeping values alive is ownership's job, not the annotation's.",
+      "difficulty": "easy",
+      "tags": ["lifetimes"],
+      "references": [
+        {
+          "title": "Validating References with Lifetimes: In Function Signatures",
+          "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html#in-function-signatures"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Does this program compile?",
+      "code": {
+        "lang": "rust",
+        "source": "fn longest<'a>(x: &'a str, y: &'a str) -> &'a str {\n    if x.len() > y.len() { x } else { y }\n}\n\nfn main() {\n    let string1 = String::from(\"long string is long\");\n    let result;\n    {\n        let string2 = String::from(\"xyz\");\n        result = longest(string1.as_str(), string2.as_str());\n    }\n    println!(\"{result}\");\n}"
+      },
+      "options": [
+        "Yes: result refers to string1, which is still alive at the println!",
+        "No: E0597, because string2 doesn't live long enough for result",
+        "Yes: longest copies the longer string into result",
+        "No: E0106, because longest's return type needs its own lifetime"
+      ],
+      "correct": [1],
+      "explanation": "The signature says the result is valid only while **both** arguments are, and the borrow checker works from the signature, not from which branch would run. `string2` is dropped at the end of the inner block while `result` is still used afterward, so it reports E0597 (*`string2` does not live long enough*). We can see that `string1` is longer and would be returned, but the compiler doesn't run the code. Move the `println!` into the block, or declare `string2` in the outer scope.",
+      "difficulty": "hard",
+      "tags": ["lifetimes"],
+      "references": [
+        {
+          "title": "Validating References with Lifetimes: In Function Signatures",
+          "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html#in-function-signatures"
+        },
+        {
+          "title": "Error code E0597",
+          "url": "https://doc.rust-lang.org/error_codes/E0597.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does `pick` fail to compile with *lifetime may not live long enough*?",
+      "code": {
+        "lang": "rust",
+        "source": "struct Config {\n    name: String,\n}\n\nimpl Config {\n    fn pick(&self, other: &str) -> &str {\n        if other.is_empty() { &self.name } else { other }\n    }\n}"
+      },
+      "options": [
+        "Elision gives the result the lifetime of other, the last reference parameter, so &self.name can't be returned",
+        "With two reference parameters nothing is elided, so any returned reference needs explicit lifetimes",
+        "Elision gives the result the lifetime of &self, so returning other, which may die sooner, isn't allowed",
+        "A method can't return a reference to its own field without declaring an explicit 'self lifetime"
+      ],
+      "correct": [2],
+      "explanation": "By the **third elision rule**, when a method takes `&self` or `&mut self`, every elided output lifetime is the lifetime of `self`. So `pick` promises to return something borrowed from `self`, and returning `other`, whose lifetime is separate and possibly shorter, breaks that promise. The \"two inputs, nothing elided\" case applies only to functions without `self`. One fix is a shared lifetime: `fn pick<'a>(&'a self, other: &'a str) -> &'a str`.",
+      "difficulty": "hard",
+      "tags": ["lifetimes"],
+      "references": [
+        {
+          "title": "Lifetime elision - The Rust Reference",
+          "url": "https://doc.rust-lang.org/reference/lifetime-elision.html#lifetime-elision-in-functions"
+        },
+        {
+          "title": "Validating References with Lifetimes: Lifetime Elision",
+          "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html#lifetime-elision"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A generic function has the bound `T: 'static`. Which of these types satisfy it? Select all that apply.",
+      "options": [
+        "String",
+        "i32",
+        "&'static str",
+        "&'a String, borrowing a local String",
+        "Vec<&'a str>, holding slices of a local String"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**`T: 'static`** means the type contains no references shorter than `'static`, so a value of it could be kept as long as you like. It does *not* mean the value lives forever: an owned `String` or `i32` satisfies the bound and is still dropped normally. `&'static str` qualifies because string literals are stored in the binary for the whole run. Anything that borrows a local, directly or inside a `Vec`, fails with E0597, because the local will be dropped.",
+      "difficulty": "hard",
+      "tags": ["lifetimes"],
+      "references": [
+        {
+          "title": "Static - Rust By Example",
+          "url": "https://doc.rust-lang.org/rust-by-example/scope/lifetime/static_lifetime.html"
+        },
+        {
+          "title": "Validating References with Lifetimes: The Static Lifetime",
+          "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html#the-static-lifetime"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does this program fail with E0597?",
+      "code": {
+        "lang": "rust",
+        "source": "struct Excerpt<'a> {\n    part: &'a str,\n}\n\nfn main() {\n    let excerpt;\n    {\n        let novel = String::from(\"Call me Ishmael. Some years ago...\");\n        excerpt = Excerpt {\n            part: novel.split('.').next().unwrap(),\n        };\n    }\n    println!(\"{}\", excerpt.part);\n}"
+      },
+      "options": [
+        "Structs can't hold references, so part has to be a String",
+        "excerpt borrows from novel, and an Excerpt<'a> can't outlive the data it borrows",
+        "novel is moved into excerpt and then dropped at the end of the block",
+        "split returns a temporary that's dropped at the end of its statement"
+      ],
+      "correct": [1],
+      "explanation": "The `'a` in `struct Excerpt<'a>` says an `Excerpt` **can't outlive** the string slice it holds. `part` points into `novel`, which is dropped at the end of the inner block, but `excerpt` is used after that, so the compiler reports E0597 (*`novel` does not live long enough*). Structs can hold references; they just need the lifetime parameter. And `split` yields slices of `novel` itself, not of a temporary, which is why the error names `novel`.",
+      "difficulty": "medium",
+      "tags": ["lifetimes"],
+      "references": [
+        {
+          "title": "Validating References with Lifetimes: In Struct Definitions",
+          "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html#in-struct-definitions"
+        },
+        {
+          "title": "Error code E0597",
+          "url": "https://doc.rust-lang.org/error_codes/E0597.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the compiler say about this code?",
+      "code": {
+        "lang": "rust",
+        "source": "fn longest<'a>(x: &str, y: &str) -> &'a str {\n    let result = String::from(\"really long string\");\n    result.as_str()\n}\n\nfn main() {\n    println!(\"{}\", longest(\"a\", \"b\"));\n}"
+      },
+      "options": [
+        "E0515: longest returns a reference to result, a local dropped when the function returns",
+        "Nothing: the 'a on the return type keeps result alive for the caller",
+        "E0106: the return lifetime 'a isn't tied to x or y, so it's missing",
+        "Nothing: result.as_str() is a &'static str, since it was built from a literal"
+      ],
+      "correct": [0],
+      "explanation": "Writing `'a` on the return type doesn't make anything live longer: `result` is dropped at the end of `longest`, so a reference to it would dangle, and the compiler reports E0515 (*cannot return value referencing local variable `result`*). The signature itself is accepted (it isn't E0106), but no body can satisfy it except with `'static` data. The literal was copied into a new heap `String`, so its `'static` lifetime doesn't carry over. Return the owned `String` instead.",
+      "difficulty": "hard",
+      "tags": ["lifetimes", "borrowing"],
+      "references": [
+        {
+          "title": "Validating References with Lifetimes: Relationships",
+          "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html#relationships"
+        },
+        {
+          "title": "Error code E0515",
+          "url": "https://doc.rust-lang.org/error_codes/E0515.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: `struct Ref<'a, T>(&'a T);` compiles without a `T: 'a` bound, because the compiler infers it.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. A `&'a T` is only well-formed if `T` outlives `'a`, so the compiler **infers** that bound (an *implied bound*) for type definitions, impl blocks and function signatures. Early Rust required writing `struct Ref<'a, T: 'a>`, which is why older code still has such bounds. Only lifetime bounds are implied: a trait bound such as `T: Debug` must still be written out.",
+      "difficulty": "hard",
+      "tags": ["lifetimes"],
+      "references": [
+        {
+          "title": "Trait and lifetime bounds: Implied bounds",
+          "url": "https://doc.rust-lang.org/reference/trait-bounds.html#implied-bounds"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`boxed` fails with *lifetime may not live long enough*. Which signature makes the program compile, with the same body?",
+      "code": {
+        "lang": "rust",
+        "source": "trait Greet {\n    fn hi(&self) -> String;\n}\n\nstruct Named<'a>(&'a str);\n\nimpl Greet for Named<'_> {\n    fn hi(&self) -> String {\n        format!(\"hi {}\", self.0)\n    }\n}\n\nfn boxed(name: &str) -> Box<dyn Greet> {\n    Box::new(Named(name))\n}\n\nfn main() {\n    let name = String::from(\"Ada\");\n    println!(\"{}\", boxed(&name).hi());\n}"
+      },
+      "options": [
+        "fn boxed<'a>(name: &'a str) -> Box<dyn Greet>",
+        "fn boxed(name: &'_ str) -> Box<dyn Greet>",
+        "fn boxed(name: &str) -> Box<dyn Greet + 'static>",
+        "fn boxed(name: &str) -> Box<dyn Greet + '_>"
+      ],
+      "correct": [3],
+      "explanation": "Every trait object has a lifetime bound, and when you leave it out a **default object lifetime bound** applies: in `Box<dyn Greet>` it's `'static`. So the return type promises a value that borrows nothing short-lived, and a `Named` holding `name` breaks that promise. `+ '_` lets the trait object borrow from the argument (with a named lifetime, write `<'a>` and `+ 'a`). Naming the parameter's lifetime alone changes nothing, because the return type still means `Box<dyn Greet + 'static>`.",
+      "difficulty": "hard",
+      "tags": ["lifetimes"],
+      "references": [
+        {
+          "title": "Lifetime elision: Default trait object lifetimes - The Rust Reference",
+          "url": "https://doc.rust-lang.org/reference/lifetime-elision.html#default-trait-object-lifetimes"
+        },
+        {
+          "title": "Trait object types: Trait object lifetime bounds - The Rust Reference",
+          "url": "https://doc.rust-lang.org/reference/types/trait-object.html#trait-object-lifetime-bounds"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which are good reasons to put a value in a `Box<T>`? Select all that apply.",
+      "options": [
+        "A recursive type, such as a list node that contains another node",
+        "A trait object whose concrete type is known only at run time",
+        "Moving a large value around without copying all of its bytes",
+        "Letting several parts of the program own the same value",
+        "Mutating a value through a shared reference"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "`Box<T>` is heap allocation with a single owner. The Book lists three main uses: types whose size can't be known at compile time (without a box, `enum List { Cons(i32, List), Nil }` is infinitely large, E0072), trait objects such as `Box<dyn Error>`, and large data whose ownership you transfer by moving a pointer instead of the data. Shared ownership is `Rc` (or `Arc`), and mutation through a shared reference is interior mutability with `Cell` or `RefCell`; a `Box` gives neither.",
+      "difficulty": "easy",
+      "tags": ["smart-pointers"],
+      "references": [
+        {
+          "title": "Using Box<T> to Point to Data on the Heap",
+          "url": "https://doc.rust-lang.org/book/ch15-01-box.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::rc::Rc;\n\nfn main() {\n    let a = Rc::new(String::from(\"shared\"));\n    let _b = Rc::clone(&a);\n    {\n        let _c = Rc::clone(&a);\n        println!(\"{}\", Rc::strong_count(&a));\n    }\n    println!(\"{}\", Rc::strong_count(&a));\n}"
+      },
+      "options": ["2, then 1", "3, then 2", "3, then 3", "1, then 1"],
+      "correct": [1],
+      "explanation": "`Rc::clone` doesn't copy the string: it **increments the strong count** and returns another pointer to the same allocation. `a`, `_b` and `_c` make 3 (a leading underscore still binds a variable); when `_c` goes out of scope at the inner brace, its drop decrements the count to 2. The `String` itself is freed only when the count reaches 0, at the end of `main`. Writing `Rc::clone(&a)` rather than `a.clone()` is a convention that makes the cheap clone stand out.",
+      "difficulty": "easy",
+      "tags": ["smart-pointers"],
+      "references": [
+        {
+          "title": "Rc<T>, the Reference Counted Smart Pointer",
+          "url": "https://doc.rust-lang.org/book/ch15-04-rc.html"
+        },
+        {
+          "title": "Rc in std::rc",
+          "url": "https://doc.rust-lang.org/std/rc/struct.Rc.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::rc::Rc;\n\nfn main() {\n    let strong = Rc::new(String::from(\"hi\"));\n    let weak = Rc::downgrade(&strong);\n    println!(\"{:?}\", weak.upgrade());\n    drop(strong);\n    println!(\"{:?}\", weak.upgrade());\n}"
+      },
+      "options": [
+        "Some(\"hi\") twice, because weak keeps the string alive",
+        "Nothing: it fails with E0505, since strong is moved while weak borrows it",
+        "Some(\"hi\"), then None",
+        "Some(\"hi\"), then it panics, because upgrade is called on a dropped value"
+      ],
+      "correct": [2],
+      "explanation": "`Rc::downgrade` creates a **`Weak`** pointer, which raises the weak count but not the strong count, so it doesn't keep the value alive. When `strong`, the only strong pointer, is dropped, the `String` is dropped with it. `upgrade` returns an `Option<Rc<T>>`: `Some` while the value exists and `None` afterward, which is why it can neither panic nor dangle. A `Weak` isn't a borrow, so moving `strong` into `drop` is fine.",
+      "difficulty": "medium",
+      "tags": ["smart-pointers"],
+      "references": [
+        {
+          "title": "Weak in std::rc: upgrade",
+          "url": "https://doc.rust-lang.org/std/rc/struct.Weak.html#method.upgrade"
+        },
+        {
+          "title": "Reference Cycles Can Leak Memory",
+          "url": "https://doc.rust-lang.org/book/ch15-06-reference-cycles.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Rust's ownership rules guarantee that safe code never leaks memory.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. Rust's memory safety rules out dangling pointers, double frees and data races, but it doesn't promise that destructors run. Two `Rc`s that point at each other (through a `RefCell`, say) keep each other's strong count above zero, so neither is ever dropped: a **reference cycle**. Leaking is even available as safe API: `std::mem::forget` and `Box::leak` aren't `unsafe`. Use `Weak` for back-pointers, such as a child's link to its parent, to avoid cycles.",
+      "difficulty": "hard",
+      "tags": ["smart-pointers"],
+      "references": [
+        {
+          "title": "Reference Cycles Can Leak Memory",
+          "url": "https://doc.rust-lang.org/book/ch15-06-reference-cycles.html"
+        },
+        {
+          "title": "forget in std::mem",
+          "url": "https://doc.rust-lang.org/std/mem/fn.forget.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`hello` takes a `&str`, but it's passed a `&Box<String>`. What happens?",
+      "code": {
+        "lang": "rust",
+        "source": "fn hello(name: &str) {\n    println!(\"Hello, {name}!\");\n}\n\nfn main() {\n    let m = Box::new(String::from(\"Rust\"));\n    hello(&m);\n}"
+      },
+      "options": [
+        "It compiles: deref coercion turns &Box<String> into &String, then into &str",
+        "It fails with E0308, because the Box must be unboxed with *m first",
+        "It compiles, because the Box<String> is converted into a new owned String",
+        "It fails, because deref coercion applies only one Deref step per argument"
+      ],
+      "correct": [0],
+      "explanation": "**Deref coercion** applies `Deref::deref` as many times as needed to match the parameter type: `Box<String>` derefs to `String`, and `String` derefs to `str`, so `&m` becomes a `&str` at compile time, with no copy and no run-time cost. Without it you'd write `hello(&(*m)[..])`. It converts a reference to a type that implements `Deref`, which is why the call passes `&m` and not `m`.",
+      "difficulty": "medium",
+      "tags": ["smart-pointers"],
+      "references": [
+        {
+          "title": "Treating Smart Pointers Like Regular References: Deref Coercion",
+          "url": "https://doc.rust-lang.org/book/ch15-02-deref.html#using-deref-coercion-in-functions-and-methods"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::rc::Rc;\n\nfn main() {\n    let a = Rc::new(String::from(\"hi\"));\n    let b = Rc::new(String::from(\"hi\"));\n    let c = Rc::clone(&a);\n    println!(\"{} {} {}\", a == b, Rc::ptr_eq(&a, &b), Rc::ptr_eq(&a, &c));\n}"
+      },
+      "options": ["false false true", "true true true", "false false false", "true false true"],
+      "correct": [3],
+      "explanation": "`==` on two `Rc`s compares the **values** they point to: `Rc<T>` implements `PartialEq` by delegating to `T`, so two separate allocations holding `\"hi\"` are equal. To ask whether two `Rc`s share one allocation, use **`Rc::ptr_eq`**: `a` and `b` were created separately, while `c` is a clone of `a` and points at the same `String`. Unlike Java's `==` on objects, Rust's `==` never compares identity unless a type defines it that way.",
+      "difficulty": "medium",
+      "tags": ["smart-pointers"],
+      "references": [
+        {
+          "title": "Rc in std::rc: ptr_eq",
+          "url": "https://doc.rust-lang.org/std/rc/struct.Rc.html#method.ptr_eq"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this runs?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::cell::RefCell;\n\nfn main() {\n    let cell = RefCell::new(vec![1]);\n    let mut a = cell.borrow_mut();\n    let mut b = cell.borrow_mut();\n    a.push(2);\n    b.push(3);\n}"
+      },
+      "options": [
+        "It fails to compile with E0499, because cell is borrowed mutably twice",
+        "It runs and leaves the vector holding [1, 2, 3]",
+        "It compiles, then panics at the second borrow_mut, because the first guard is still alive",
+        "The second borrow_mut blocks forever, waiting for the first guard to drop"
+      ],
+      "correct": [2],
+      "explanation": "`RefCell` moves the borrowing rules from compile time to **run time**: `borrow_mut` takes `&self`, so the compiler sees nothing wrong, and the cell counts its active borrows instead. The `RefMut` guard `a` is still alive when the second `borrow_mut` runs, so that call panics. A `RefCell` never blocks the way a `Mutex` does: it's single-threaded, and a conflicting borrow is a bug, not something to wait for.",
+      "difficulty": "medium",
+      "tags": ["interior-mutability"],
+      "references": [
+        {
+          "title": "RefCell in std::cell: borrow_mut",
+          "url": "https://doc.rust-lang.org/std/cell/struct.RefCell.html#method.borrow_mut"
+        },
+        {
+          "title": "RefCell<T> and the Interior Mutability Pattern",
+          "url": "https://doc.rust-lang.org/book/ch15-05-interior-mutability.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `Cell<T>` are true? Select all that apply.",
+      "options": [
+        "get returns a copy of the value, so it requires T: Copy",
+        "set takes &self, so it works through a shared reference",
+        "Through a shared &Cell<T>, it never hands out a reference to the value inside",
+        "borrow_mut returns a guard and panics if the value is already borrowed",
+        "set checks at run time that no reader is active before writing"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**`Cell<T>`** provides interior mutability by moving values in and out: `get` copies the value out (hence `T: Copy`), while `set`, `replace` and `take` swap a value in, all through `&self`. Since no reference to the inside escapes a shared `&Cell`, nothing can observe it changing mid-read, so there's no borrow tracking and nothing to panic about. Guards and run-time borrow checks belong to `RefCell`, which you use when you need references into the value, as with a `Vec`.",
+      "difficulty": "medium",
+      "tags": ["interior-mutability"],
+      "references": [
+        {
+          "title": "Cell in std::cell",
+          "url": "https://doc.rust-lang.org/std/cell/struct.Cell.html"
+        },
+        {
+          "title": "std::cell",
+          "url": "https://doc.rust-lang.org/std/cell/index.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the compiler say about this code?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::rc::Rc;\n\nfn main() {\n    let list = Rc::new(vec![1, 2]);\n    let other = Rc::clone(&list);\n    other.push(3);\n    println!(\"{list:?}\");\n}"
+      },
+      "options": [
+        "Nothing: other is its own copy of the vector, so pushing to it is fine",
+        "E0596: data inside an Rc can't be borrowed as mutable, since Rc only gives shared access",
+        "E0499: list and other are two mutable borrows of the same vector",
+        "Nothing, but list still prints [1, 2], because other is a separate clone"
+      ],
+      "correct": [1],
+      "explanation": "`Rc<T>` gives **shared ownership**, so it derefs only to `&T`, and `push` needs `&mut Vec`. The compiler reports E0596 (*cannot borrow data in an `Rc` as mutable*): if every owner could mutate freely, the others would see the data change under them. `Rc::clone` copies the pointer, not the vector, so `other` and `list` share one `Vec`. To mutate shared data, wrap it as `Rc<RefCell<Vec<i32>>>` and call `other.borrow_mut().push(3)`.",
+      "difficulty": "medium",
+      "tags": ["interior-mutability", "smart-pointers"],
+      "references": [
+        {
+          "title": "RefCell<T>: Allowing Multiple Owners of Mutable Data",
+          "url": "https://doc.rust-lang.org/book/ch15-05-interior-mutability.html#allowing-multiple-owners-of-mutable-data"
+        },
+        {
+          "title": "Error code E0596",
+          "url": "https://doc.rust-lang.org/error_codes/E0596.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::cell::RefCell;\n\nfn main() {\n    let cell = RefCell::new(1);\n    let reader = cell.borrow();\n    match cell.try_borrow_mut() {\n        Ok(_) => println!(\"ok\"),\n        Err(_) => println!(\"busy\"),\n    }\n    println!(\"{reader}\");\n}"
+      },
+      "options": [
+        "ok, then 1",
+        "Nothing: it panics at try_borrow_mut, because reader is still alive",
+        "Nothing: it fails to compile with E0502, because reader borrows cell",
+        "busy, then 1"
+      ],
+      "correct": [3],
+      "explanation": "`try_borrow_mut` is the non-panicking form of `borrow_mut`: it returns a `Result`, which is `Err(BorrowMutError)` while any other borrow is active. The `Ref` guard `reader` lives until the end of `main`, so the match prints busy, and then the value is printed through `reader`. Nothing is rejected at compile time, because both methods take `&self`; the check is the cell's run-time borrow counter.",
+      "difficulty": "easy",
+      "tags": ["interior-mutability"],
+      "references": [
+        {
+          "title": "RefCell in std::cell: try_borrow_mut",
+          "url": "https://doc.rust-lang.org/std/cell/struct.RefCell.html#method.try_borrow_mut"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This function compiles in the 2024 edition but fails with E0597 in 2021. What changed?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::cell::RefCell;\n\nfn len() -> usize {\n    let c = RefCell::new(String::from(\"hello\"));\n    c.borrow().len()\n}\n\nfn main() {\n    println!(\"{}\", len());\n}"
+      },
+      "options": [
+        "The Ref temporary in the tail expression is now dropped before the local c, not after it",
+        "RefCell::borrow now returns a copy of the value instead of a guard",
+        "The borrow checker now ends every borrow at its last use (non-lexical lifetimes)",
+        "Locals are now dropped in declaration order instead of reverse order"
+      ],
+      "correct": [0],
+      "explanation": "`c.borrow()` creates a temporary `Ref` guard whose destructor touches `c`. In 2021, temporaries in a block's **tail expression** lived until the end of the enclosing statement, after the block's locals were dropped, so the guard outlived `c` (E0597). The 2024 edition drops tail-expression temporaries right after the expression is evaluated, before the locals. Non-lexical lifetimes are older (2018) and don't help here, because dropping the guard is itself a use of the borrow.",
+      "difficulty": "hard",
+      "tags": ["drop", "lifetimes", "interior-mutability"],
+      "references": [
+        {
+          "title": "Tail expression temporary scope - The Edition Guide",
+          "url": "https://doc.rust-lang.org/edition-guide/rust-2024/temporary-tail-expr-scope.html"
+        },
+        {
+          "title": "Destructors: Temporary scopes",
+          "url": "https://doc.rust-lang.org/reference/destructors.html#temporary-scopes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the compiler say about this code?",
+      "code": {
+        "lang": "rust",
+        "source": "struct Guard;\n\nimpl Drop for Guard {\n    fn drop(&mut self) {\n        println!(\"released\");\n    }\n}\n\nfn main() {\n    let g = Guard;\n    g.drop();\n    println!(\"after\");\n}"
+      },
+      "options": [
+        "Nothing: it prints released, then after",
+        "E0040: drop can't be called directly; use std::mem::drop(g) instead",
+        "Nothing: it prints released, then after, then released again",
+        "E0382: g is used after it was moved into drop"
+      ],
+      "correct": [1],
+      "explanation": "Calling the destructor method yourself is forbidden (E0040), because Rust would still drop `g` at the end of `main` and run the destructor twice. **`std::mem::drop`** (in the prelude as `drop`) takes the value by ownership, so it's moved in and dropped right there, and the compiler knows not to drop it again. It's an ordinary function with an empty body: the move does all the work.",
+      "difficulty": "easy",
+      "tags": ["drop"],
+      "references": [
+        {
+          "title": "Running Code on Cleanup: Dropping a Value Early",
+          "url": "https://doc.rust-lang.org/book/ch15-03-drop.html#dropping-a-value-early-with-std-mem-drop"
+        },
+        {
+          "title": "Error code E0040",
+          "url": "https://doc.rust-lang.org/error_codes/E0040.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "struct Noisy(&'static str);\n\nimpl Drop for Noisy {\n    fn drop(&mut self) {\n        println!(\"drop {}\", self.0);\n    }\n}\n\nfn main() {\n    let _a = Noisy(\"a\");\n    let _ = Noisy(\"b\");\n    let _c = Noisy(\"c\");\n    println!(\"end\");\n}"
+      },
+      "options": [
+        "end, drop c, drop b, drop a",
+        "end, drop a, drop b, drop c",
+        "drop b, end, drop c, drop a",
+        "drop b, end, drop a, drop c"
+      ],
+      "correct": [2],
+      "explanation": "`_` is a wildcard pattern, not a variable: `let _ = Noisy(\"b\");` binds nothing, so the new value is a temporary dropped at the end of that statement, before end is printed. (`_a` and `_c`, with a leading underscore, *are* bindings and live to the end of the scope.) Local variables are then dropped in **reverse order of declaration**, `_c` before `_a`, so values created later, which may depend on earlier ones, go first.",
+      "difficulty": "hard",
+      "tags": ["drop"],
+      "references": [
+        {
+          "title": "Destructors - The Rust Reference",
+          "url": "https://doc.rust-lang.org/reference/destructors.html"
+        },
+        {
+          "title": "Pattern Syntax: Ignoring Values in a Pattern",
+          "url": "https://doc.rust-lang.org/book/ch19-03-pattern-syntax.html#ignoring-values-in-a-pattern"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1055 @@
+{
+  "version": 1,
+  "category": "rust-traits",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "`Post` implements only `author`. What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "trait Summary {\n    fn author(&self) -> String;\n\n    fn summarize(&self) -> String {\n        format!(\"(Read more from {}...)\", self.author())\n    }\n}\n\nstruct Post(String);\n\nimpl Summary for Post {\n    fn author(&self) -> String {\n        format!(\"@{}\", self.0)\n    }\n}\n\nfn main() {\n    println!(\"{}\", Post(String::from(\"ferris\")).summarize());\n}"
+      },
+      "options": [
+        "(Read more from @ferris...)",
+        "(Read more from ferris...)",
+        "It fails to compile, because Post doesn't implement summarize",
+        "It fails to compile, because a default method can't call a required one"
+      ],
+      "correct": [0],
+      "explanation": "A trait can give a method a **default implementation**, and an implementing type that doesn't override it gets that body for free. A default method may call other methods of the same trait, even required ones with no default, so `summarize` calls `Post`'s own `author` and the output includes the `@`. An impl only has to supply the required methods: it may override `summarize`, but leaving it out is not an error.",
+      "difficulty": "easy",
+      "tags": ["traits"],
+      "references": [
+        {
+          "title": "Defining Shared Behavior with Traits: default implementations",
+          "url": "https://doc.rust-lang.org/book/ch10-02-traits.html#using-default-implementations"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Your crate defines `struct Point;`. Which of these implementations does the orphan rule allow in your crate? Select all that apply.",
+      "options": [
+        "impl fmt::Display for Point",
+        "impl From<Point> for String",
+        "impl fmt::Display for Vec<Point>",
+        "impl PartialEq<Point> for i32",
+        "impl Iterator for Vec<Point>"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "The **orphan rule** lets you implement a trait only if the trait or at least one of the types in the impl is local to your crate. `Display for Point` qualifies through `Point`, and so do `From<Point> for String` and `PartialEq<Point> for i32`, because `Point` appears as the trait's type parameter. `Vec<Point>` is not a local type: wrapping your type in a foreign generic type doesn't make it yours, so both `Vec<Point>` impls fail with E0117. Wrap the `Vec` in a local newtype instead.",
+      "difficulty": "hard",
+      "tags": ["traits"],
+      "references": [
+        {
+          "title": "Implementations: orphan rules",
+          "url": "https://doc.rust-lang.org/reference/items/implementations.html#orphan-rules"
+        },
+        {
+          "title": "Advanced Traits: the newtype pattern",
+          "url": "https://doc.rust-lang.org/book/ch20-02-advanced-traits.html#implementing-external-traits-with-the-newtype-pattern"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does this program fail to compile?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::fmt;\n\ntrait OutlinePrint: fmt::Display {\n    fn outline_print(&self) {\n        println!(\"* {self} *\");\n    }\n}\n\nstruct Point {\n    x: i32,\n    y: i32,\n}\n\nimpl OutlinePrint for Point {}\n\nfn main() {\n    Point { x: 1, y: 2 }.outline_print();\n}"
+      },
+      "options": [
+        "OutlinePrint has a default method, so implementing it with an empty impl block isn't allowed",
+        "OutlinePrint requires Display as a supertrait, and Point doesn't implement Display",
+        "A supertrait bound only works on generic functions, not on concrete impls",
+        "The {self} placeholder needs Debug, which Point doesn't derive"
+      ],
+      "correct": [1],
+      "explanation": "`trait OutlinePrint: fmt::Display` declares a **supertrait**: any type implementing `OutlinePrint` must also implement `Display`. That's what lets the default method format `self` with `{}`. `Point` has no `Display` impl, so the compiler reports E0277; adding `impl fmt::Display for Point` fixes it. This is not inheritance: the supertrait adds no methods to the type, it only states a requirement. An empty `impl` block is fine, since the default method covers everything.",
+      "difficulty": "medium",
+      "tags": ["traits", "std-traits"],
+      "references": [
+        {
+          "title": "Advanced Traits: using supertraits",
+          "url": "https://doc.rust-lang.org/book/ch20-02-advanced-traits.html#using-supertraits"
+        },
+        {
+          "title": "Traits: supertraits",
+          "url": "https://doc.rust-lang.org/reference/items/traits.html#supertraits"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why is the `impl ToString for Celsius` block rejected?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::fmt;\n\nstruct Celsius(f64);\n\nimpl fmt::Display for Celsius {\n    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {\n        write!(f, \"{} °C\", self.0)\n    }\n}\n\nimpl ToString for Celsius {\n    fn to_string(&self) -> String {\n        format!(\"{}C\", self.0)\n    }\n}\n\nfn main() {}"
+      },
+      "options": [
+        "ToString is a foreign trait, so the orphan rule forbids implementing it for any type",
+        "to_string must return a borrowed str tied to self, not a newly allocated String",
+        "std's blanket impl already gives every Display type ToString, so this impl overlaps it",
+        "A type may implement Display or ToString, and the compiler makes you pick one"
+      ],
+      "correct": [2],
+      "explanation": "std has a **blanket implementation**, `impl<T: Display + ?Sized> ToString for T`. Since `Celsius` implements `Display`, it already gets `ToString` from that impl, and a second impl for the same type overlaps it: error E0119, conflicting implementations. The orphan rule isn't the problem, because `Celsius` is a local type. To change what `to_string` returns, change the `Display` impl.",
+      "difficulty": "hard",
+      "tags": ["traits", "std-traits"],
+      "references": [
+        {
+          "title": "ToString in std::string",
+          "url": "https://doc.rust-lang.org/std/string/trait.ToString.html"
+        },
+        {
+          "title": "Defining Shared Behavior with Traits: conditional impls",
+          "url": "https://doc.rust-lang.org/book/ch10-02-traits.html#using-trait-bounds-to-conditionally-implement-methods"
+        },
+        {
+          "title": "Implementations: trait implementation coherence",
+          "url": "https://doc.rust-lang.org/reference/items/implementations.html#trait-implementation-coherence"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Human` gets a `fly` method from two traits. What happens with `person.fly()`?",
+      "code": {
+        "lang": "rust",
+        "source": "trait Pilot {\n    fn fly(&self) -> &str {\n        \"captain\"\n    }\n}\ntrait Wizard {\n    fn fly(&self) -> &str {\n        \"up\"\n    }\n}\nstruct Human;\nimpl Pilot for Human {}\nimpl Wizard for Human {}\n\nfn main() {\n    let person = Human;\n    println!(\"{}\", person.fly());\n}"
+      },
+      "options": [
+        "It prints captain, because Pilot is implemented first and wins the lookup",
+        "It prints up, because the later impl overrides the earlier one",
+        "It prints both, calling Pilot::fly and then Wizard::fly",
+        "It fails to compile, because the call is ambiguous between the two traits"
+      ],
+      "correct": [3],
+      "explanation": "When two traits in scope give a type methods with the same name, a plain method call is **ambiguous** and fails with E0034. Name the trait to pick one: `Pilot::fly(&person)` or `Wizard::fly(&person)`, or the fully qualified `<Human as Pilot>::fly(&person)`. Impl order never matters, and nothing is overridden: both methods exist side by side. If `Human` also had an inherent `fly` method, `person.fly()` would call that one, since inherent methods take priority over trait methods.",
+      "difficulty": "medium",
+      "tags": ["traits"],
+      "references": [
+        {
+          "title": "Advanced Traits: disambiguating identically named methods",
+          "url": "https://doc.rust-lang.org/book/ch20-02-advanced-traits.html#disambiguating-between-identically-named-methods"
+        },
+        {
+          "title": "E0034",
+          "url": "https://doc.rust-lang.org/error_codes/E0034.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: like an abstract base class in Java or C++, a Rust trait can declare data fields that every implementing type inherits.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "A trait describes **behavior only**: methods, associated types and associated constants. It can't declare fields, and there is no inheritance of data. If a default method needs data, the trait declares a method such as `fn name(&self) -> &str`, and each type implements it by returning its own field. Rust favors composition: a struct holds the data, and traits describe what it can do.",
+      "difficulty": "easy",
+      "tags": ["traits"],
+      "references": [
+        {
+          "title": "Defining Shared Behavior with Traits",
+          "url": "https://doc.rust-lang.org/book/ch10-02-traits.html"
+        },
+        {
+          "title": "Characteristics of Object-Oriented Languages",
+          "url": "https://doc.rust-lang.org/book/ch18-01-what-is-oo.html#inheritance-as-a-type-system-and-as-code-sharing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does `largest` fail to compile?",
+      "code": {
+        "lang": "rust",
+        "source": "fn largest<T>(list: &[T]) -> &T {\n    let mut largest = &list[0];\n    for item in list {\n        if item > largest {\n            largest = item;\n        }\n    }\n    largest\n}\n\nfn main() {\n    println!(\"{}\", largest(&[34, 50, 25, 100, 65]));\n}"
+      },
+      "options": [
+        "T has no bound that allows comparing with >, so it needs T: PartialOrd",
+        "A generic function can't return a reference, so it must return T",
+        "The compiler can't infer T from an array of integer literals",
+        "Comparing references with > is never allowed, so it must compare *item"
+      ],
+      "correct": [0],
+      "explanation": "Rust checks a generic function's body against its **trait bounds**, not against each type it's later called with. With no bound, `T` could be any type, including ones that can't be ordered, so `item > largest` fails with E0369. Declaring `fn largest<T: PartialOrd>(list: &[T]) -> &T` fixes it. Comparing references is fine: `&T` implements `PartialOrd` whenever `T` does.",
+      "difficulty": "easy",
+      "tags": ["generics"],
+      "references": [
+        {
+          "title": "Generic Data Types: in function definitions",
+          "url": "https://doc.rust-lang.org/book/ch10-01-syntax.html#in-function-definitions"
+        },
+        {
+          "title": "Defining Shared Behavior with Traits: trait bound syntax",
+          "url": "https://doc.rust-lang.org/book/ch10-02-traits.html#trait-bound-syntax"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about how Rust compiles generic functions are true? Select all that apply.",
+      "options": [
+        "The compiler generates a separate, non-generic copy of the function for each concrete type it's used with",
+        "Like Java generics, type parameters are erased and values are boxed behind a pointer at run time",
+        "Calling a generic function costs nothing extra at run time compared with a hand-written version for that type",
+        "Like C++ templates, the body is only type-checked once the function is used with a concrete type",
+        "The function is compiled once and finds the right method through a vtable lookup at run time"
+      ],
+      "correct": [0, 2],
+      "explanation": "Rust uses **monomorphization**: it fills in the concrete types at compile time and generates specialized code for each one, so generic code runs as fast as code written for one type, and calls are statically dispatched. Nothing is erased or boxed, and vtables only appear with `dyn Trait`. Unlike C++ templates, a generic body is type-checked once, against its trait bounds, which is why a missing bound is an error even if every caller would have worked.",
+      "difficulty": "hard",
+      "tags": ["generics"],
+      "references": [
+        {
+          "title": "Generic Data Types: performance of code using generics",
+          "url": "https://doc.rust-lang.org/book/ch10-01-syntax.html#performance-of-code-using-generics"
+        },
+        {
+          "title": "Using Trait Objects: performing dynamic dispatch",
+          "url": "https://doc.rust-lang.org/book/ch18-02-trait-objects.html#performing-dynamic-dispatch"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this program is compiled?",
+      "code": {
+        "lang": "rust",
+        "source": "struct Point<T> {\n    x: T,\n    y: T,\n}\n\nimpl Point<f64> {\n    fn distance_from_origin(&self) -> f64 {\n        (self.x.powi(2) + self.y.powi(2)).sqrt()\n    }\n}\n\nfn main() {\n    let p = Point { x: 3, y: 4 };\n    println!(\"{}\", p.distance_from_origin());\n}"
+      },
+      "options": [
+        "It prints 5, because integers are converted to f64 for the call",
+        "It fails to compile, because distance_from_origin exists only on Point<f64>",
+        "It prints 5, because the literals 3 and 4 are inferred as f64 to match the impl",
+        "It fails to compile, because impl blocks must be generic over the same T as the struct"
+      ],
+      "correct": [1],
+      "explanation": "`impl Point<f64>` adds a method to **one concrete instantiation** only. `p`'s fields are integer literals, so `p` is a `Point<{integer}>` (defaulting to `i32`), and the method isn't found: E0599. Method lookup doesn't steer literal inference toward `f64`, and Rust never converts integers to floats implicitly. Writing `Point { x: 3.0, y: 4.0 }` makes it compile and print 5.",
+      "difficulty": "medium",
+      "tags": ["generics"],
+      "references": [
+        {
+          "title": "Generic Data Types: in method definitions",
+          "url": "https://doc.rust-lang.org/book/ch10-01-syntax.html#in-method-definitions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "fn count<T, const N: usize>(_items: [T; N]) -> usize {\n    N\n}\n\nfn main() {\n    let a = count([1, 2, 3]);\n    let b = count([\"x\"; 5]);\n    println!(\"{a} {b}\");\n}"
+      },
+      "options": [
+        "It fails to compile, because N can't be inferred and must be written, as in count::<_, 3>",
+        "It fails to compile, because a const generic parameter can't be used as a value",
+        "3 5",
+        "It fails to compile, because an array parameter needs a fixed length such as [T; 3]"
+      ],
+      "correct": [2],
+      "explanation": "`const N: usize` is a **const generic** parameter: a compile-time value that's part of the type, so `[i32; 3]` and `[&str; 5]` give two instantiations of `count`. Like type parameters, const parameters are inferred from the arguments, here from the array lengths, and inside the function `N` can be used as an ordinary `usize` value. That's how std implements traits for arrays of every length.",
+      "difficulty": "medium",
+      "tags": ["generics"],
+      "references": [
+        {
+          "title": "Generic parameters: const generics",
+          "url": "https://doc.rust-lang.org/reference/items/generics.html#const-generics"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a `where` clause can put a bound on a type that isn't one of the function's type parameters, such as `where Vec<T>: Debug`.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "`where` clauses do more than move bounds out of the angle brackets. The Reference describes them as a way to bound type parameters **and types that aren't type parameters**, so `fn dump<T>(v: Vec<T>) where Vec<T>: Debug` compiles. The inline form `<T: Debug>` can only bound a parameter itself. For simple bounds the two forms are equivalent, and `where` is mostly chosen for readability.",
+      "difficulty": "medium",
+      "tags": ["generics"],
+      "references": [
+        {
+          "title": "Generic parameters: where clauses",
+          "url": "https://doc.rust-lang.org/reference/items/generics.html#where-clauses"
+        },
+        {
+          "title": "Defining Shared Behavior with Traits: where clauses",
+          "url": "https://doc.rust-lang.org/book/ch10-02-traits.html#clearer-trait-bounds-with-where-clauses"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Circle` and `Square` both implement `Shape`. You want one `Vec` holding both kinds of shapes. Which element type works?",
+      "options": [
+        "Vec<impl Shape>, which lets each element pick its own type that implements Shape",
+        "Vec<T> with a bound T: Shape, since one type parameter can stand for several types",
+        "Vec<Shape>, using the trait name as a type the way Java uses an interface",
+        "Vec<Box<dyn Shape>>, which stores each value behind a pointer to a trait object"
+      ],
+      "correct": [3],
+      "explanation": "A **trait object** such as `Box<dyn Shape>` erases the concrete type, so values of different types can share one collection, and calls go through dynamic dispatch. A generic `T` (or `impl Shape`) stands for **one** concrete type at a time, so `vec![Circle(1.0), Square(2.0)]` is a type mismatch. A bare trait name isn't a type in the 2021 and 2024 editions; trait objects need `dyn` and must sit behind a pointer such as `Box` or `&`.",
+      "difficulty": "easy",
+      "tags": ["trait-objects"],
+      "references": [
+        {
+          "title": "Using Trait Objects to Abstract over Shared Behavior",
+          "url": "https://doc.rust-lang.org/book/ch18-02-trait-objects.html#defining-a-trait-for-common-behavior"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a method call on a `&dyn Trait` is resolved at compile time, the same way as a call on a value of a generic type `T: Trait`.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "A call through a trait object uses **dynamic dispatch**: a `&dyn Trait` is a pointer to the data plus a pointer to a vtable, and the method is looked up there at run time. A generic `T: Trait` is monomorphized, so its calls are statically dispatched and can be inlined. The run-time lookup has a small cost, which is a trade-off, not a reason to avoid `dyn`: it buys heterogeneous collections and code that works with types it has never seen.",
+      "difficulty": "easy",
+      "tags": ["trait-objects", "generics"],
+      "references": [
+        {
+          "title": "Using Trait Objects: performing dynamic dispatch",
+          "url": "https://doc.rust-lang.org/book/ch18-02-trait-objects.html#performing-dynamic-dispatch"
+        },
+        {
+          "title": "Trait object types",
+          "url": "https://doc.rust-lang.org/reference/types/trait-object.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Each option is the only item in `trait Shape`. With which of them can you still use `&dyn Shape`? Select all that apply.",
+      "options": [
+        "fn area(&self) -> f64;",
+        "fn new() -> Self;",
+        "fn scale<T: Into<f64>>(&self, factor: T);",
+        "fn duplicate(&self) -> Self where Self: Sized;",
+        "const SIDES: u32;"
+      ],
+      "correct": [0, 3],
+      "explanation": "A trait is **dyn compatible** (formerly \"object safe\") when every method can be called through a vtable. `area` qualifies. `new` has no `self` receiver, so a trait object has nothing to dispatch it on; a generic method like `scale` would need one vtable entry per `T`; and associated constants aren't allowed at all. Each of those gives E0038. Adding `where Self: Sized` marks a method as not callable on trait objects, so `duplicate` leaves the trait dyn compatible.",
+      "difficulty": "hard",
+      "tags": ["trait-objects"],
+      "references": [
+        {
+          "title": "Traits: dyn compatibility",
+          "url": "https://doc.rust-lang.org/reference/items/traits.html#dyn-compatibility"
+        },
+        {
+          "title": "E0038",
+          "url": "https://doc.rust-lang.org/error_codes/E0038.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: `fn show(x: impl Display)` works like `fn show<T: Display>(x: T)`, except that callers can't name the type with a turbofish such as `show::<i32>(5)`.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "**`impl Trait` in argument position** is sugar for an anonymous generic parameter: each call is still monomorphized for the argument's type, and no trait object is involved. Because the parameter has no name, it isn't in the generic parameter list, so `show::<i32>(5)` is rejected. That's also why switching between the two forms can break callers who used a turbofish.",
+      "difficulty": "medium",
+      "tags": ["trait-objects", "generics"],
+      "references": [
+        {
+          "title": "Impl trait type: anonymous type parameters",
+          "url": "https://doc.rust-lang.org/reference/types/impl-trait.html#anonymous-type-parameters"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In the 2024 edition, why does this fail to compile, when `label`'s result doesn't borrow from `name` at all?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::fmt::Display;\n\nfn label(name: &str) -> impl Display {\n    format!(\"<{}>\", name.len())\n}\n\nfn main() {\n    let name = String::from(\"ferris\");\n    let l = label(&name);\n    drop(name);\n    println!(\"{l}\");\n}"
+      },
+      "options": [
+        "Return-position impl Display captures all in-scope lifetimes, so l counts as borrowing name",
+        "format! returns a String that keeps borrowing its arguments until the String is dropped",
+        "drop can't take a String after a reference to it was passed into another function",
+        "A function that returns impl Display has to take all of its parameters by value"
+      ],
+      "correct": [0],
+      "explanation": "In the 2024 edition, a **return-position `impl Trait`** automatically captures all generic parameters in scope, lifetimes included, so `label`'s return type may borrow from `name`. The borrow checker must assume it does, and `drop(name)` while `l` is alive fails with E0505. Writing `-> impl Display + use<>` captures nothing and fixes it. In the 2021 edition, return-position `impl Trait` in a free function didn't capture lifetime parameters unless they appeared in its bounds, so this compiled. The `String` from `format!` owns its data.",
+      "difficulty": "hard",
+      "tags": ["trait-objects"],
+      "references": [
+        {
+          "title": "RPIT lifetime capture rules",
+          "url": "https://doc.rust-lang.org/edition-guide/rust-2024/rpit-lifetime-capture.html"
+        },
+        {
+          "title": "Impl trait type: capturing",
+          "url": "https://doc.rust-lang.org/reference/types/impl-trait.html#capturing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A type can implement both `From<u8>` and `From<u16>`, but it can't implement `Iterator` twice, once with `Item = u32` and once with `Item = String`. Why?",
+      "options": [
+        "Iterator is a built-in lang item, and the compiler forbids implementing lang items more than once",
+        "From<X> is a separate trait for each X; Item is an associated type, so one impl fixes it",
+        "Two Iterator impls are allowed, but every next call must then pick one with a turbofish, as in next::<u32>()",
+        "Associated types are resolved at run time, so two Item types would make the vtable ambiguous"
+      ],
+      "correct": [1],
+      "explanation": "A **generic parameter** on a trait, as in `From<T>`, makes each instantiation a separate trait, so one type can implement many of them. An **associated type** like `Iterator::Item` is an output of the impl: there's exactly one `impl Iterator for Counter`, so `Item` is fixed and callers never annotate it. That's the design reason `Iterator` uses an associated type. Associated types are resolved at compile time, like everything else about trait impls.",
+      "difficulty": "hard",
+      "tags": ["associated-types", "iterators"],
+      "references": [
+        {
+          "title": "Advanced Traits: traits with associated types",
+          "url": "https://doc.rust-lang.org/book/ch20-02-advanced-traits.html#defining-traits-with-associated-types"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "trait Shape {\n    const SIDES: u32;\n    fn describe() -> String {\n        format!(\"{} sides\", Self::SIDES)\n    }\n}\n\nstruct Triangle;\nstruct Square;\nimpl Shape for Triangle {\n    const SIDES: u32 = 3;\n}\nimpl Shape for Square {\n    const SIDES: u32 = 4;\n}\n\nfn main() {\n    println!(\"{} / {}\", Triangle::describe(), Square::SIDES);\n}"
+      },
+      "options": [
+        "It fails to compile, because a trait can only declare methods",
+        "It fails to compile, because SIDES needs a default value in the trait",
+        "3 sides / 4",
+        "0 sides / 4"
+      ],
+      "correct": [2],
+      "explanation": "`const SIDES: u32;` declares an **associated constant**: each implementation supplies its own value, and code can read it as `Self::SIDES` (in a default method) or `Square::SIDES`. A default in the trait is optional; without one, every impl must provide the value. So `Triangle::describe()` reads 3. Like associated types, associated constants are resolved at compile time per implementing type.",
+      "difficulty": "easy",
+      "tags": ["associated-types"],
+      "references": [
+        {
+          "title": "Associated items: associated constants",
+          "url": "https://doc.rust-lang.org/reference/items/associated-items.html#associated-constants"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does `total(v.iter())` fail to compile?",
+      "code": {
+        "lang": "rust",
+        "source": "fn total<I>(items: I) -> i32\nwhere\n    I: Iterator<Item = i32>,\n{\n    items.sum()\n}\n\nfn main() {\n    let v = vec![1, 2, 3];\n    println!(\"{}\", total(v.iter()));\n}"
+      },
+      "options": [
+        "A where clause can't constrain an associated type such as Item",
+        "sum can only be called on a Vec, not on an iterator",
+        "total takes ownership of the iterator, so v can't be borrowed by iter",
+        "v.iter() yields &i32, but the bound asks for an Item of i32"
+      ],
+      "correct": [3],
+      "explanation": "`I: Iterator<Item = i32>` constrains the **associated type**: the iterator must yield `i32` values. `v.iter()` borrows, so its `Item` is `&i32`, and the compiler reports E0271. Pass `v.iter().copied()` or `v.into_iter()` instead. Constraining `Item` this way is common and legal, in a `where` clause or inline, and `sum` is a method on every iterator.",
+      "difficulty": "medium",
+      "tags": ["associated-types", "iterators"],
+      "references": [
+        {
+          "title": "Associated items: associated types",
+          "url": "https://doc.rust-lang.org/reference/items/associated-items.html#associated-types"
+        },
+        {
+          "title": "Iterator in std::iter",
+          "url": "https://doc.rust-lang.org/std/iter/trait.Iterator.html#method.copied"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "#[derive(Debug)]\nstruct Point {\n    x: i32,\n    y: i32,\n}\n\nfn main() {\n    let p = Point { x: 1, y: -2 };\n    println!(\"{p:?}\");\n}"
+      },
+      "options": [
+        "Point { x: 1, y: -2 }",
+        "(1, -2)",
+        "{ x: 1, y: -2 }",
+        "It fails to compile, because {:?} needs a Display implementation"
+      ],
+      "correct": [0],
+      "explanation": "`#[derive(Debug)]` generates a **`Debug`** implementation that prints the struct name followed by each field and its value, which is what `{:?}` uses. `{}` is the placeholder that needs `Display`, and `Display` can't be derived, because there's no single right user-facing format. `{:#?}` prints the same data across several lines.",
+      "difficulty": "easy",
+      "tags": ["std-traits"],
+      "references": [
+        {
+          "title": "Appendix C: Derivable Traits: Debug",
+          "url": "https://doc.rust-lang.org/book/appendix-03-derivable-traits.html#debug-for-programmer-output"
+        },
+        {
+          "title": "Derive - Rust By Example",
+          "url": "https://doc.rust-lang.org/rust-by-example/trait/derive.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which traits must a struct implement, for example through `derive`, before it can be used as a key in a `HashMap`? Select all that apply.",
+      "options": ["Hash", "Ord", "PartialEq", "Eq", "Clone"],
+      "correct": [0, 2, 3],
+      "explanation": "`HashMap` requires keys that implement **`Eq` and `Hash`**: `Hash` picks the bucket and `Eq` confirms a match. `Eq` is a marker trait whose supertrait is `PartialEq`, so `#[derive(PartialEq, Eq, Hash)]` is the usual line. `Ord` is what `BTreeMap` needs for its keys, and `Clone` isn't required, because the map takes ownership of each key.",
+      "difficulty": "medium",
+      "tags": ["std-traits", "traits"],
+      "references": [
+        {
+          "title": "HashMap in std::collections",
+          "url": "https://doc.rust-lang.org/std/collections/struct.HashMap.html"
+        },
+        {
+          "title": "Appendix C: Derivable Traits: Hash",
+          "url": "https://doc.rust-lang.org/book/appendix-03-derivable-traits.html#hash-for-mapping-a-value-to-a-value-of-fixed-size"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which trait do you implement so that `println!(\"{}\", value)` can format your own type?",
+      "options": [
+        "Debug, by adding derive(Debug) to the type",
+        "Display, by writing its fmt method",
+        "ToString, by writing its to_string method",
+        "fmt::Write, by writing its write_str method"
+      ],
+      "correct": [1],
+      "explanation": "The `{}` placeholder uses **`Display`**, the user-facing format, and you implement it by hand with `fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result`. Implementing `Display` also gives you `to_string()` through std's blanket impl, so you don't implement `ToString` directly, and doing so wouldn't make `{}` work. Derived `Debug` is used by `{:?}`, not `{}`.",
+      "difficulty": "easy",
+      "tags": ["std-traits"],
+      "references": [
+        {
+          "title": "Display in std::fmt",
+          "url": "https://doc.rust-lang.org/std/fmt/trait.Display.html"
+        },
+        {
+          "title": "ToString in std::string",
+          "url": "https://doc.rust-lang.org/std/string/trait.ToString.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "struct Meters(f64);\n\nimpl From<f64> for Meters {\n    fn from(value: f64) -> Self {\n        Meters(value)\n    }\n}\n\nfn main() {\n    let a = Meters::from(1.5);\n    let b: Meters = 2.5.into();\n    println!(\"{}\", a.0 + b.0);\n}"
+      },
+      "options": [
+        "It fails to compile, because into needs its own impl Into<Meters> for f64",
+        "It fails to compile, because into can't infer which type to convert to",
+        "4",
+        "1.5"
+      ],
+      "correct": [2],
+      "explanation": "Implementing **`From<f64> for Meters`** is enough: std's blanket impl `impl<T, U: From<T>> Into<U> for T` gives every `f64` an `into()` that produces `Meters`. The type annotation `let b: Meters` tells `into` which target to use, so both values are built and their sum, 4, is printed. That's why the docs say to prefer implementing `From` over `Into`.",
+      "difficulty": "easy",
+      "tags": ["std-traits"],
+      "references": [
+        {
+          "title": "From in std::convert",
+          "url": "https://doc.rust-lang.org/std/convert/trait.From.html"
+        },
+        {
+          "title": "From and Into - Rust By Example",
+          "url": "https://doc.rust-lang.org/rust-by-example/conversion/from_into.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this program is compiled?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let mut v = vec![2.5, -1.0, 0.5];\n    v.sort();\n    println!(\"{v:?}\");\n}"
+      },
+      "options": [
+        "It prints [-1.0, 0.5, 2.5]",
+        "It compiles, but sort panics at run time because floats can't be compared",
+        "It compiles, but the resulting order is unspecified for partially ordered floats",
+        "It fails to compile, because f64 implements PartialOrd but not Ord"
+      ],
+      "correct": [3],
+      "explanation": "`sort` requires `T: Ord`, a **total order**. `f64` only implements `PartialOrd`, because `NaN` compares as neither less than, equal to, nor greater than anything, so the code fails with E0277. Use `v.sort_by(f64::total_cmp)`, which orders every float including `NaN`, or `sort_by(|a, b| a.partial_cmp(b).unwrap())` if `NaN` can't occur. The bound is checked at compile time, so the program never runs: there's no run-time panic and no partially sorted result.",
+      "difficulty": "hard",
+      "tags": ["std-traits"],
+      "references": [
+        {
+          "title": "Ord in std::cmp",
+          "url": "https://doc.rust-lang.org/std/cmp/trait.Ord.html"
+        },
+        {
+          "title": "f64: total_cmp",
+          "url": "https://doc.rust-lang.org/std/primitive.f64.html#method.total_cmp"
+        },
+        {
+          "title": "slice: sort",
+          "url": "https://doc.rust-lang.org/std/primitive.slice.html#method.sort"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "#[derive(PartialEq, PartialOrd)]\nstruct Version {\n    major: u32,\n    minor: u32,\n}\n\nfn main() {\n    let a = Version { major: 1, minor: 9 };\n    let b = Version { major: 2, minor: 0 };\n    println!(\"{}\", a < b);\n}"
+      },
+      "options": [
+        "true",
+        "false",
+        "It fails to compile, because PartialOrd can only be derived together with Ord",
+        "It fails to compile, because a struct with several fields can't derive PartialOrd"
+      ],
+      "correct": [0],
+      "explanation": "A derived **`PartialOrd`** on a struct compares **lexicographically, in field declaration order**: `major` first, and `minor` only when the majors are equal. Here 1 < 2 settles it, so `a < b` is true even though 9 > 0. `PartialOrd` needs `PartialEq` (derived here) but not `Ord`. Reordering the fields in the struct would change the result.",
+      "difficulty": "medium",
+      "tags": ["std-traits"],
+      "references": [
+        {
+          "title": "PartialOrd in std::cmp: derivable",
+          "url": "https://doc.rust-lang.org/std/cmp/trait.PartialOrd.html#derivable"
+        },
+        {
+          "title": "Appendix C: Derivable Traits: PartialOrd and Ord",
+          "url": "https://doc.rust-lang.org/book/appendix-03-derivable-traits.html#partialord-and-ord-for-ordering-comparisons"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why can `exists` be called with a `&str`, a `String` and a `PathBuf`?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::path::{Path, PathBuf};\n\nfn exists<P: AsRef<Path>>(path: P) -> bool {\n    path.as_ref().exists()\n}\n\nfn main() {\n    let a = exists(\"Cargo.toml\");\n    let b = exists(String::from(\"src\"));\n    let c = exists(PathBuf::from(\"target\"));\n    println!(\"{a} {b} {c}\");\n}"
+      },
+      "options": [
+        "Each of them is first converted into a new PathBuf, which is then borrowed",
+        "Each of them implements AsRef<Path>, so as_ref gives a cheap borrowed &Path",
+        "The compiler applies deref coercion from any string type to Path",
+        "The compiler converts each argument to a Path with From, as the ? operator does"
+      ],
+      "correct": [1],
+      "explanation": "**`AsRef<Path>`** is implemented by `str`, `String`, `OsStr`, `PathBuf` and others, and `as_ref()` returns a `&Path` view of the same data without allocating. A generic `P: AsRef<Path>` parameter therefore accepts all of them, which is why std's file APIs use it. Rust never calls `From` implicitly on an argument (only `?` does, on the error value), and deref coercion only follows `Deref` impls: `String` derefs to `str`, not `Path`. Converting to an owned value is what `Into<PathBuf>` would do.",
+      "difficulty": "medium",
+      "tags": ["std-traits", "generics"],
+      "references": [
+        {
+          "title": "AsRef in std::convert",
+          "url": "https://doc.rust-lang.org/std/convert/trait.AsRef.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Given only this impl, which expression compiles?",
+      "code": {
+        "lang": "rust",
+        "source": "use std::ops::Add;\n\nstruct Millimeters(u32);\nstruct Meters(u32);\n\nimpl Add<Meters> for Millimeters {\n    type Output = Millimeters;\n\n    fn add(self, other: Meters) -> Millimeters {\n        Millimeters(self.0 + other.0 * 1000)\n    }\n}"
+      },
+      "options": [
+        "Meters(2) + Millimeters(500)",
+        "Millimeters(500) + Millimeters(1)",
+        "Millimeters(500) + Meters(2)",
+        "Meters(2) + Meters(1)"
+      ],
+      "correct": [2],
+      "explanation": "`Add` is declared as `trait Add<Rhs = Self>`, with a **default type parameter**. Writing `Add<Meters>` overrides it, so this impl covers exactly `Millimeters + Meters` and returns `Output = Millimeters`. Operators aren't commutative by magic: `Meters + Millimeters` would need its own `impl Add<Millimeters> for Meters`, and `Millimeters + Millimeters` would need `impl Add for Millimeters`.",
+      "difficulty": "medium",
+      "tags": ["operators", "generics"],
+      "references": [
+        {
+          "title": "Advanced Traits: default generic parameters and operator overloading",
+          "url": "https://doc.rust-lang.org/book/ch20-02-advanced-traits.html#using-default-generic-parameters-and-operator-overloading"
+        },
+        {
+          "title": "Add in std::ops",
+          "url": "https://doc.rust-lang.org/std/ops/trait.Add.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which `std::ops` trait do you implement so that the unary minus in `-balance` works for your own `Money` type?",
+      "options": ["Sub", "Not", "SubAssign", "Neg"],
+      "correct": [3],
+      "explanation": "Unary `-x` desugars to **`Neg::neg(x)`**. `Sub` is binary subtraction (`a - b`), `SubAssign` is `a -= b`, and `Not` is the unary `!` operator, which means logical not for `bool` and bitwise not for integers. Each operator maps to its own trait in `std::ops`, so implementing one never gives you another.",
+      "difficulty": "easy",
+      "tags": ["operators"],
+      "references": [
+        {
+          "title": "Neg in std::ops",
+          "url": "https://doc.rust-lang.org/std/ops/trait.Neg.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this program runs?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let list = vec![1, 2, 3];\n    let only_borrows = || println!(\"closure: {list:?}\");\n\n    println!(\"before: {list:?}\");\n    only_borrows();\n    println!(\"after: {list:?}\");\n}"
+      },
+      "options": [
+        "It prints the before, closure and after lines, all showing [1, 2, 3]",
+        "It fails to compile, because the closure takes ownership of list",
+        "It fails to compile, because list can't be printed while the closure borrows it",
+        "It prints before and closure, then panics when list is used again"
+      ],
+      "correct": [0],
+      "explanation": "A closure captures each variable in the **least demanding way** its body allows. This body only reads `list`, so the closure holds a shared reference, and any number of shared borrows can coexist, so printing `list` before and after the call is fine. A closure only takes ownership when its body needs to (for example, it moves the value out) or when it's written with `move`.",
+      "difficulty": "easy",
+      "tags": ["closures"],
+      "references": [
+        {
+          "title": "Closures: capturing references or moving ownership",
+          "url": "https://doc.rust-lang.org/book/ch13-01-closures.html#capturing-references-or-moving-ownership"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does the second call to `to_bytes` fail to compile?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let name = String::from(\"ferris\");\n    let to_bytes = || name.into_bytes();\n\n    let first = to_bytes();\n    let second = to_bytes();\n    println!(\"{} {}\", first.len(), second.len());\n}"
+      },
+      "options": [
+        "The closure must be declared with let mut before it can be called twice",
+        "into_bytes moves name out of the closure, so the closure is only FnOnce",
+        "The closure needs the move keyword to capture name by value",
+        "A closure that returns a Vec can only be called once per scope"
+      ],
+      "correct": [1],
+      "explanation": "`name.into_bytes()` consumes `name`, so the closure has to give away a value it captured. A closure that moves captured values out of its body implements only **`FnOnce`**, and calling it a second time is E0382 (use of moved value). `move` only decides how values get captured, not which `Fn` traits the closure implements, and `let mut` is for `FnMut` closures that mutate their captures. Cloning inside the body, as in `name.clone().into_bytes()`, makes it callable again.",
+      "difficulty": "medium",
+      "tags": ["closures"],
+      "references": [
+        {
+          "title": "Closures: moving captured values out of closures",
+          "url": "https://doc.rust-lang.org/book/ch13-01-closures.html#moving-captured-values-out-of-closures"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about the closure `add` are true? Select all that apply.",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let offset = 10;\n    let add = |x: i32| x + offset;\n    println!(\"{}\", add(1));\n}"
+      },
+      "options": [
+        "It implements Fn",
+        "It implements FnMut",
+        "It can be passed where a function pointer fn(i32) -> i32 is expected",
+        "It implements FnOnce",
+        "It captures offset by value, because i32 is Copy"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "The closure only reads `offset`, so it implements **`Fn`**, and every `Fn` closure is also `FnMut` and `FnOnce`, since the traits form a hierarchy. Without `move`, a closure captures by shared reference even when the value is `Copy`. Only closures that capture nothing coerce to a function pointer; this one captures `offset`, so assigning it to `fn(i32) -> i32` fails with E0308.",
+      "difficulty": "medium",
+      "tags": ["closures"],
+      "references": [
+        {
+          "title": "Closure types: call traits and coercions",
+          "url": "https://doc.rust-lang.org/reference/types/closure.html#call-traits-and-coercions"
+        },
+        {
+          "title": "Closure types: capture modes",
+          "url": "https://doc.rust-lang.org/reference/types/closure.html#capture-modes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let mut count = 0;\n    let mut inc = move || {\n        count += 1;\n        println!(\"inside: {count}\");\n    };\n    inc();\n    inc();\n    println!(\"outside: {count}\");\n}"
+      },
+      "options": [
+        "inside: 1, inside: 2, outside: 2",
+        "inside: 1, inside: 1, outside: 0",
+        "inside: 1, inside: 2, outside: 0",
+        "It fails to compile, because count is used after being moved into the closure"
+      ],
+      "correct": [2],
+      "explanation": "`move` makes the closure capture `count` **by value**. Since `i32` is `Copy`, that's a copy, so the outer `count` stays usable and stays 0. The closure's own copy lives as long as the closure and is mutated in place, so it reaches 1, then 2. Without `move`, the closure would borrow `count` mutably, and the final line would print 2.",
+      "difficulty": "hard",
+      "tags": ["closures"],
+      "references": [
+        {
+          "title": "Closures: capturing references or moving ownership",
+          "url": "https://doc.rust-lang.org/book/ch13-01-closures.html#capturing-references-or-moving-ownership"
+        },
+        {
+          "title": "Capturing - Rust By Example",
+          "url": "https://doc.rust-lang.org/rust-by-example/fn/closures/capture.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why doesn't `make_adder` compile, and what fixes it?",
+      "code": {
+        "lang": "rust",
+        "source": "fn make_adder(n: i32) -> impl Fn(i32) -> i32 {\n    |x| x + n\n}\n\nfn main() {\n    let add_five = make_adder(5);\n    println!(\"{}\", add_five(1));\n}"
+      },
+      "options": [
+        "Closures can't be returned as impl Fn, so it must return Box<dyn Fn(i32) -> i32>",
+        "The closure must implement FnOnce to be returned, so the return type should be impl FnOnce(i32) -> i32",
+        "n must be a const, because only constants can be captured by a returned closure",
+        "The closure borrows n, which is dropped when the function returns, so it needs the move keyword"
+      ],
+      "correct": [3],
+      "explanation": "A non-`move` closure that only reads `n` captures it **by reference**, but `n` is a local that's gone once `make_adder` returns, so the compiler rejects the dangling borrow with E0373. Writing `move |x| x + n` copies `n` into the closure. Returning a closure as `impl Fn` is fine; `Box<dyn Fn>` is only needed when one function can return closures of different types.",
+      "difficulty": "medium",
+      "tags": ["closures"],
+      "references": [
+        {
+          "title": "Advanced Functions and Closures: returning closures",
+          "url": "https://doc.rust-lang.org/book/ch20-04-advanced-functions-and-closures.html#returning-closures"
+        },
+        {
+          "title": "E0373",
+          "url": "https://doc.rust-lang.org/error_codes/E0373.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does `make_op` fail to compile?",
+      "code": {
+        "lang": "rust",
+        "source": "fn make_op(n: i32, double: bool) -> impl Fn(i32) -> i32 {\n    if double {\n        move |x| x * n\n    } else {\n        move |x| x + n\n    }\n}\n\nfn main() {\n    println!(\"{}\", make_op(3, true)(5));\n}"
+      },
+      "options": [
+        "Each closure has its own type, but impl Fn must name a single concrete type",
+        "Closures returned from the branches of an if expression can't use move",
+        "The compiler infers different parameter types for x in the two closures",
+        "A function returning impl Fn can't take more than one parameter"
+      ],
+      "correct": [0],
+      "explanation": "Every closure has its **own anonymous type**, even two with identical signatures (the compiler notes \"no two closures, even if identical, have the same type\"). A return-position `impl Fn` stands for one concrete type chosen by the function, so the `if` and `else` branches mismatch (E0308). Returning `Box<dyn Fn(i32) -> i32>` and boxing each closure fixes it. Without the captures, both closures would coerce to the function pointer `fn(i32) -> i32` and this would compile.",
+      "difficulty": "hard",
+      "tags": ["closures", "trait-objects"],
+      "references": [
+        {
+          "title": "Advanced Functions and Closures: returning closures",
+          "url": "https://doc.rust-lang.org/book/ch20-04-advanced-functions-and-closures.html#returning-closures"
+        },
+        {
+          "title": "Impl trait type: abstract return types",
+          "url": "https://doc.rust-lang.org/reference/types/impl-trait.html#abstract-return-types"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let v = vec![1, 2, 3];\n    v.iter().map(|x| {\n        println!(\"doubling {x}\");\n        x * 2\n    });\n    println!(\"done\");\n}"
+      },
+      "options": [
+        "doubling 1, doubling 2, doubling 3, then done",
+        "Only done",
+        "done, then doubling 1, doubling 2, doubling 3",
+        "Nothing, because the program fails to compile with an unused value error"
+      ],
+      "correct": [1],
+      "explanation": "Iterator adapters are **lazy**: `map` only builds a new iterator, and the closure runs when something consumes it, such as `collect`, `sum` or a `for` loop. Nothing does here, so only done is printed. The compiler warns (`unused Map that must be used`, since iterators are `#[must_use]`), but a warning doesn't stop the build.",
+      "difficulty": "easy",
+      "tags": ["iterators", "closures"],
+      "references": [
+        {
+          "title": "Processing a Series of Items with Iterators: adapters",
+          "url": "https://doc.rust-lang.org/book/ch13-02-iterators.html#methods-that-produce-other-iterators"
+        },
+        {
+          "title": "std::iter: laziness",
+          "url": "https://doc.rust-lang.org/std/iter/index.html#laziness"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`names` is a `Vec<String>`. After `for name in names { … }`, using `names` again is a compile error. Why?",
+      "options": [
+        "The for loop calls names.iter(), and that borrow lasts until the end of the function",
+        "The loop pops each element off names, and the compiler marks the emptied Vec as unusable",
+        "The for loop calls into_iter on names, which takes the Vec by value and yields each String",
+        "Looping over a Vec requires it to be declared mut, and names isn't"
+      ],
+      "correct": [2],
+      "explanation": "A `for` loop calls **`IntoIterator::into_iter`** on whatever follows `in`. For a `Vec<T>` by value, that consumes the vector and yields owned `T`s, so `names` is moved. To keep it, loop over `&names` (which calls `iter()` and yields `&String`) or `&mut names` (`iter_mut()`, yielding `&mut String`). Borrowing iteration doesn't need the `Vec` to be `mut`; only `iter_mut` does.",
+      "difficulty": "easy",
+      "tags": ["iterators"],
+      "references": [
+        {
+          "title": "std::iter: for loops and IntoIterator",
+          "url": "https://doc.rust-lang.org/std/iter/index.html#for-loops-and-intoiterator"
+        },
+        {
+          "title": "std::iter: iterating by reference",
+          "url": "https://doc.rust-lang.org/std/iter/index.html#iterating-by-reference"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why does this fail to compile?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let words = [\"a\", \"bb\", \"ccc\"];\n    let lengths = words.iter().map(|w| w.len()).collect();\n    println!(\"{lengths:?}\");\n}"
+      },
+      "options": [
+        "map returns references, so the lengths must be cloned before collecting",
+        "collect only works on iterators made with into_iter",
+        "println! can't print the result of collect without a Display impl",
+        "collect can build many collection types, and none is specified"
+      ],
+      "correct": [3],
+      "explanation": "**`collect`** is generic over its result: it can build a `Vec`, `HashSet`, `String`, `HashMap` and more, anything that implements `FromIterator`. With no annotation, the compiler can't choose and reports E0283, type annotations needed. Write `let lengths: Vec<usize> = …` or use the turbofish, `collect::<Vec<_>>()`. `w.len()` already returns a plain `usize`, so no cloning is involved.",
+      "difficulty": "medium",
+      "tags": ["iterators"],
+      "references": [
+        {
+          "title": "Iterator: collect",
+          "url": "https://doc.rust-lang.org/std/iter/trait.Iterator.html#method.collect"
+        },
+        {
+          "title": "Processing a Series of Items with Iterators: adapters",
+          "url": "https://doc.rust-lang.org/book/ch13-02-iterators.html#methods-that-produce-other-iterators"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Countdown` defines only `next`. What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "struct Countdown(u32);\n\nimpl Iterator for Countdown {\n    type Item = u32;\n\n    fn next(&mut self) -> Option<u32> {\n        if self.0 == 0 {\n            return None;\n        }\n        self.0 -= 1;\n        Some(self.0 + 1)\n    }\n}\n\nfn main() {\n    let odd: Vec<u32> = Countdown(3).filter(|n| n % 2 == 1).collect();\n    println!(\"{odd:?}\");\n}"
+      },
+      "options": [
+        "[3, 1]",
+        "It fails to compile, because Countdown must also implement filter and collect",
+        "It fails to compile, because Countdown must also implement IntoIterator",
+        "[2, 0]"
+      ],
+      "correct": [0],
+      "explanation": "To **implement `Iterator`**, you provide `type Item` and `next`; every other method, including `filter`, `map` and `collect`, is a default method built on `next`. `next` yields 3, 2, 1 and then `None`, and `filter` keeps the odd values, giving `[3, 1]`. `IntoIterator` comes for free too: std implements it for every `Iterator`, which is why an iterator can go straight into a `for` loop.",
+      "difficulty": "medium",
+      "tags": ["iterators", "associated-types"],
+      "references": [
+        {
+          "title": "std::iter: implementing Iterator",
+          "url": "https://doc.rust-lang.org/std/iter/index.html#implementing-iterator"
+        },
+        {
+          "title": "Processing a Series of Items with Iterators: the next method",
+          "url": "https://doc.rust-lang.org/book/ch13-02-iterators.html#the-iterator-trait-and-the-next-method"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let v: Vec<i32> = [1, 2, 3]\n        .iter()\n        .map(|x| {\n            print!(\"m{x} \");\n            x * 10\n        })\n        .filter(|x| {\n            print!(\"f{x} \");\n            *x > 10\n        })\n        .collect();\n    println!(\"-> {v:?}\");\n}"
+      },
+      "options": [
+        "m1 m2 m3 f10 f20 f30 -> [20, 30]",
+        "m1 f10 m2 f20 m3 f30 -> [20, 30]",
+        "-> [20, 30] m1 f10 m2 f20 m3 f30",
+        "It fails to compile, because closures passed to map or filter can't have side effects"
+      ],
+      "correct": [1],
+      "explanation": "Rust iterator chains are **pulled one element at a time**: `collect` asks `filter` for an item, `filter` asks `map`, and `map` asks the array iterator. So each element goes through `map` and then `filter` before the next one starts. Unlike JavaScript's array methods, no intermediate collection is built per stage. All the printing happens during `collect`, before the final line, and closures with side effects are allowed.",
+      "difficulty": "hard",
+      "tags": ["iterators", "closures"],
+      "references": [
+        {
+          "title": "std::iter: laziness",
+          "url": "https://doc.rust-lang.org/std/iter/index.html#laziness"
+        },
+        {
+          "title": "Processing a Series of Items with Iterators",
+          "url": "https://doc.rust-lang.org/book/ch13-02-iterators.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this program print?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let mut it = [1, 2, 3].into_iter().peekable();\n    let a = it.peek().copied();\n    let b = it.next();\n    let c = it.next();\n    println!(\"{a:?} {b:?} {c:?}\");\n}"
+      },
+      "options": [
+        "Some(1) Some(2) Some(3)",
+        "None Some(1) Some(2)",
+        "Some(1) Some(1) Some(2)",
+        "Some(2) Some(1) Some(2)"
+      ],
+      "correct": [2],
+      "explanation": "**`peek`** returns a reference to the item that the next call to `next` will return, without advancing the iterator. So `a` is `Some(1)`, and the following `next` calls still return 1 and then 2. `peek` looks at the upcoming item, not the one after it, and it works before the first `next` too: it pulls one item from the underlying iterator and stores it.",
+      "difficulty": "medium",
+      "tags": ["iterators"],
+      "references": [
+        {
+          "title": "Peekable: peek",
+          "url": "https://doc.rust-lang.org/std/iter/struct.Peekable.html#method.peek"
+        },
+        {
+          "title": "Iterator: peekable",
+          "url": "https://doc.rust-lang.org/std/iter/trait.Iterator.html#method.peekable"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In the 2024 edition, what type does `items` have?",
+      "code": {
+        "lang": "rust",
+        "source": "fn main() {\n    let nums: Box<[u32]> = vec![1, 2, 3].into_boxed_slice();\n    let items: Vec<_> = nums.into_iter().collect();\n    println!(\"{items:?}\");\n}"
+      },
+      "options": [
+        "Vec<&u32>, because into_iter on a boxed slice auto-borrows it",
+        "Box<[u32]>, because collect keeps the source collection type",
+        "It fails to compile, because Box<[u32]> doesn't implement IntoIterator",
+        "Vec<u32>, because into_iter takes the boxed slice by value"
+      ],
+      "correct": [3],
+      "explanation": "Since Rust 1.80, `Box<[T]>` implements **`IntoIterator`** by value. In the 2024 edition, the method call `nums.into_iter()` resolves to that impl and yields `u32`s, so `items` is a `Vec<u32>`. In earlier editions the same call still auto-borrows to `<&[u32]>::into_iter` for compatibility and yields `&u32`. A plain `for x in nums` loop yields values in every edition. `collect` builds whatever the annotation asks for, here a `Vec`.",
+      "difficulty": "hard",
+      "tags": ["iterators"],
+      "references": [
+        {
+          "title": "Add IntoIterator for Box<[T]>",
+          "url": "https://doc.rust-lang.org/edition-guide/rust-2024/intoiterator-box-slice.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these iterator methods are consuming adapters, which drive the iterator to the end and return a final value? Select all that apply.",
+      "options": ["sum", "map", "fold", "rev", "count"],
+      "correct": [0, 2, 4],
+      "explanation": "**Consuming adapters** call `next` until the iterator is used up and return a result: `sum` adds the items, `fold` combines them with an accumulator, and `count` returns how many there were. They take the iterator by value, so it can't be used afterwards. `map` and `rev` are iterator adapters: they return a new lazy iterator, and nothing runs until a consumer pulls from it.",
+      "difficulty": "easy",
+      "tags": ["iterators"],
+      "references": [
+        {
+          "title": "Processing a Series of Items with Iterators: consuming adapters",
+          "url": "https://doc.rust-lang.org/book/ch13-02-iterators.html#methods-that-consume-the-iterator"
+        },
+        {
+          "title": "Iterator: fold",
+          "url": "https://doc.rust-lang.org/std/iter/trait.Iterator.html#method.fold"
+        }
+      ]
+    }
+  ]
+}
