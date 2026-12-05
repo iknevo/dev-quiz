@@ -1,0 +1,661 @@
+{
+  "version": 1,
+  "category": "html",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "According to the HTML Living Standard, how many `<main>` elements may a document contain?",
+      "options": [
+        "One per sectioning element, such as one in each article or section",
+        "Any number, as long as each of them starts with its own heading",
+        "Any number, as long as no more than one lacks the hidden attribute",
+        "Exactly one, and it has to be a direct child of the body element"
+      ],
+      "correct": [2],
+      "explanation": "The rule is that a document must not have more than one `<main>` **without the `hidden` attribute**, so a single-page app may keep several views as `<main hidden>` and reveal one at a time. `<main>` holds the dominant content of the whole page, so it doesn't repeat per article or section. It doesn't have to be a direct child of `<body>` either: its ancestors may be wrapper `<div>`s, but never `<article>`, `<aside>`, `<header>`, `<footer>`, `<nav>` or `<section>`.",
+      "difficulty": "easy",
+      "tags": ["semantics"],
+      "references": [
+        {
+          "title": "<main> HTML main element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/main"
+        },
+        {
+          "title": "HTML Standard: The main element",
+          "url": "https://html.spec.whatwg.org/multipage/grouping-content.html#the-main-element"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The `plan-grid` wrapper exists only so that CSS can lay the three plans out as a grid. Which element should replace `???`?",
+      "code": {
+        "lang": "html",
+        "source": "<main>\n  <h1>Our plans</h1>\n  <??? class=\"plan-grid\">\n    <article class=\"plan\">…</article>\n    <article class=\"plan\">…</article>\n    <article class=\"plan\">…</article>\n  </???>\n</main>"
+      },
+      "options": ["div", "section", "span", "aside"],
+      "correct": [0],
+      "explanation": "**`<div>`** has no meaning of its own, which is exactly what a wrapper that exists only for styling or scripting needs. The standard says `<section>` is **not a generic container**: it marks a thematic part of the document that would normally get its own heading, and MDN says to use a `<div>` when an element is only a styling wrapper. `<aside>` would claim the plans are tangential to the page, and `<span>` holds phrasing content, so it can't contain `<article>` elements.",
+      "difficulty": "medium",
+      "tags": ["semantics"],
+      "references": [
+        {
+          "title": "<section> HTML generic section element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/section#usage_notes"
+        },
+        {
+          "title": "HTML Standard: The section element",
+          "url": "https://html.spec.whatwg.org/multipage/sections.html#the-section-element"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A news site's front page lists stories. Each story block would still make sense if it were syndicated on its own in a feed reader. Which element should wrap each block?",
+      "options": ["section", "article", "aside", "figure"],
+      "correct": [1],
+      "explanation": "**`<article>`** is for a self-contained composition that could be distributed or reused independently: a story, a blog post, a comment, a product card. `<section>` is a thematic grouping inside a document, usually with a heading, and MDN suggests `<article>` instead whenever the content stands alone. `<aside>` is for content tangential to what surrounds it, and `<figure>` wraps an illustration with its caption.",
+      "difficulty": "easy",
+      "tags": ["semantics"],
+      "references": [
+        {
+          "title": "<article> HTML article contents element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/article"
+        },
+        {
+          "title": "<section> HTML generic section element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/section"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about the built-in behavior of `<button>` and `<a>` are true? Select all that apply.",
+      "options": [
+        "A button with no type attribute inside a form submits that form when clicked",
+        "A focused button can be activated with either the Enter key or the Space key",
+        "Adding the disabled attribute to an a element stops the link from being followed",
+        "Pressing Space on a focused link follows it, just like pressing Enter does",
+        "Ctrl-clicking (Cmd-clicking on a Mac) an a element with an href opens it in a new tab"
+      ],
+      "correct": [0, 1, 4],
+      "explanation": "A `<button>` defaults to **`type=\"submit\"`**, so a button inside a form submits it unless you write `type=\"button\"`, a classic source of surprise reloads. Buttons activate with Enter and Space, while links follow on Enter only (Space scrolls the page). A real link also gets the browser's link features for free, such as opening in a new tab with Ctrl-click or a middle click, which a button never does. `disabled` isn't an attribute of `<a>`, so the link still works. Hence the rule of thumb: `<a href>` to navigate, `<button>` to perform an action.",
+      "difficulty": "medium",
+      "tags": ["semantics", "forms"],
+      "references": [
+        {
+          "title": "<button> HTML button element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button"
+        },
+        {
+          "title": "<a> HTML anchor element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/a"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in today's browsers, an `<h1>` nested two `<section>` elements deep is exposed to assistive technology as a level-3 heading, so every section can safely start with its own `<h1>`.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. The **document outline algorithm**, which would have derived heading levels from sectioning elements, was never implemented by browsers and has been removed from the HTML standard. An `<h1>` is a level-1 heading wherever it sits, so nested `<h1>`s flatten the structure for screen reader users. The standard has also dropped the old default styles that shrank nested `<h1>`s, so use `<h1>` to `<h6>` to match the real hierarchy.",
+      "difficulty": "medium",
+      "tags": ["semantics"],
+      "references": [
+        {
+          "title": "<h1>–<h6> HTML section heading elements",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/Heading_Elements"
+        },
+        {
+          "title": "HTML Standard: Headings and outlines",
+          "url": "https://html.spec.whatwg.org/multipage/sections.html#headings-and-outlines"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "When is the `<address>` element the right choice?",
+      "options": [
+        "For any postal address in the text, such as a shop's location in a review",
+        "For the URL of the current page, so crawlers know its canonical location",
+        "For any mailto: link on the page, so the browser opens the mail client",
+        "For contact details of whoever is behind the nearest article or the page"
+      ],
+      "correct": [3],
+      "explanation": "**`<address>`** holds contact information for its nearest `<article>` or `<body>` ancestor: the author of a post, or the organization behind the site. The standard says it must not be used for arbitrary postal addresses unless they are that contact information, so the shop in a review is just a paragraph. Contact details may be an email, a phone number or a URL as well as a street address, and a canonical URL belongs in `<link rel=\"canonical\">`.",
+      "difficulty": "medium",
+      "tags": ["semantics"],
+      "references": [
+        {
+          "title": "<address> HTML contact address element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/address"
+        },
+        {
+          "title": "HTML Standard: The address element",
+          "url": "https://html.spec.whatwg.org/multipage/sections.html#the-address-element"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A user picks 5 December 2026 in this field. Their browser displays dates in the local format, for example 05.12.2026 in Germany. What does the form send?",
+      "code": {
+        "lang": "html",
+        "source": "<form action=\"/book\">\n  <input type=\"date\" name=\"day\" />\n  <button>Book</button>\n</form>"
+      },
+      "options": [
+        "day=05.12.2026, in the format the user sees",
+        "day=1796428800000, a timestamp in milliseconds",
+        "day=2026-12-05, whatever format the user sees",
+        "day=12/05/2026, the US format HTML always uses"
+      ],
+      "correct": [2],
+      "explanation": "The picker's display follows the user's locale, but the **value of a date input is always `yyyy-mm-dd`**, so the server receives one format from every visitor. Script reads the same string from `value`, or a number of milliseconds from `valueAsNumber` and a `Date` from `valueAsDate`, but only `value` is submitted. Assigning a string in another format, such as `\"05.12.2026\"`, isn't a valid date and leaves the field empty.",
+      "difficulty": "easy",
+      "tags": ["forms"],
+      "references": [
+        {
+          "title": "<input type=\"date\"> HTML attribute value",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/date#value"
+        },
+        {
+          "title": "HTML Standard: Date state (type=date)",
+          "url": "https://html.spec.whatwg.org/multipage/input.html#date-state-(type=date)"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "The input has no `required` attribute. Which values make it match `:invalid`? Select all that apply.",
+      "code": {
+        "lang": "html",
+        "source": "<input name=\"code\" pattern=\"[0-9]{3}\" />"
+      },
+      "options": ["An empty value", "123", "1234", "12a", "a123"],
+      "correct": [2, 3, 4],
+      "explanation": "A **`pattern`** must match the entire value, as if it were wrapped in `^(?:` and `)$`, so `1234` and `a123` fail even though they contain three digits, and `12a` fails outright. The pattern isn't checked against an empty value, and without `required` an empty field is valid. `:invalid` applies as soon as the value breaks a constraint, even before the user touches the field; `:user-invalid` waits for user interaction.",
+      "difficulty": "hard",
+      "tags": ["forms"],
+      "references": [
+        {
+          "title": "pattern HTML attribute",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/pattern"
+        },
+        {
+          "title": "HTML Standard: The pattern attribute",
+          "url": "https://html.spec.whatwg.org/multipage/input.html#the-pattern-attribute"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Save draft should submit this form even while the required fields are empty, but Publish should still validate. What is the built-in way to do that?",
+      "code": {
+        "lang": "html",
+        "source": "<form action=\"/posts\" method=\"post\">\n  <input name=\"title\" required />\n  <textarea name=\"body\" required></textarea>\n  <button>Publish</button>\n  <button name=\"draft\" value=\"1\">Save draft</button>\n</form>"
+      },
+      "options": [
+        "Add the formnovalidate attribute to the Save draft button",
+        "Add the novalidate attribute to the form element itself",
+        "Give the Save draft button the attribute type=\"reset\"",
+        "Give the Save draft button the attribute type=\"button\""
+      ],
+      "correct": [0],
+      "explanation": "**`formnovalidate`** on a submit button skips constraint validation only when that button submits the form, and the button's `name` and `value` (`draft=1`) are sent so the server can tell the two apart. `novalidate` on the `<form>` would switch validation off for Publish too. `type=\"reset\"` restores the fields' initial values, and `type=\"button\"` doesn't submit at all.",
+      "difficulty": "medium",
+      "tags": ["forms"],
+      "references": [
+        {
+          "title": "<input type=\"submit\"> HTML attribute value",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/submit#formnovalidate"
+        },
+        {
+          "title": "HTML Standard: Form submission attributes",
+          "url": "https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fs-formnovalidate"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "When this form is submitted as is, which fields are included in the data it sends? Select all that apply.",
+      "code": {
+        "lang": "html",
+        "source": "<form action=\"/search\">\n  <input name=\"q\" value=\"shoes\" />\n  <input name=\"size\" value=\"42\" readonly />\n  <input name=\"color\" value=\"red\" disabled />\n  <input value=\"promo\" />\n  <input type=\"checkbox\" name=\"gift\" />\n</form>"
+      },
+      "options": [
+        "q, with the value shoes",
+        "size, with the value 42",
+        "color, with the value red",
+        "The promo input, under an empty name",
+        "gift, with an empty value"
+      ],
+      "correct": [0, 1],
+      "explanation": "A `readonly` field can't be edited but **is submitted**, while a **`disabled`** field is left out of the form data entirely. A control with no `name` isn't submitted, since there's no key to send its value under. An unchecked checkbox sends nothing at all; when checked it sends its `value`, which defaults to `on`.",
+      "difficulty": "medium",
+      "tags": ["forms"],
+      "references": [
+        {
+          "title": "HTML Standard: Constructing the entry list",
+          "url": "https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#constructing-the-form-data-set"
+        },
+        {
+          "title": "<input type=\"checkbox\"> HTML attribute value",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/checkbox"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `type=\"email\"` add to an `<input>` on its own, without `required` or `pattern`?",
+      "options": [
+        "It checks that the domain has a mail server before the form submits",
+        "It sends a confirmation link to the address once the form submits",
+        "It only changes the on-screen keyboard and never validates anything",
+        "It blocks submission while the field holds a malformed address"
+      ],
+      "correct": [3],
+      "explanation": "An email input is valid when it's **empty or holds a well-formed address**, and the browser refuses to submit otherwise. The check is purely syntactic: `a@b` passes, nothing is looked up, and no mail is sent, so the server must still validate and confirm the address. Mobile browsers also show an email keyboard, but that's on top of the validation, not instead of it. Add `required` to reject an empty field.",
+      "difficulty": "easy",
+      "tags": ["forms"],
+      "references": [
+        {
+          "title": "<input type=\"email\"> HTML attribute value",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/email"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On a sign-up form, which `autocomplete` value on the password field tells password managers to offer a new, strong password instead of filling a saved one?",
+      "options": ["current-password", "off", "password", "new-password"],
+      "correct": [3],
+      "explanation": "**`new-password`** marks a field for a password being created, so browsers and password managers can generate one; `current-password` marks a login field, where the saved password is filled in. `password` isn't a valid autofill token. `off` is a poor tool here: MDN notes that most browsers keep offering to save and fill credentials anyway.",
+      "difficulty": "easy",
+      "tags": ["forms"],
+      "references": [
+        {
+          "title": "autocomplete HTML attribute",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/autocomplete"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which controls in this fieldset can the user still interact with?",
+      "code": {
+        "lang": "html",
+        "source": "<fieldset disabled>\n  <legend>\n    <label>\n      <input type=\"checkbox\" name=\"other\" />\n      Ship to another address\n    </label>\n  </legend>\n  <input name=\"street\" />\n  <input name=\"city\" />\n</fieldset>"
+      },
+      "options": [
+        "None of them, since disabled on a fieldset disables everything inside",
+        "Only the checkbox, since it sits inside the fieldset's first legend",
+        "All three, since disabled only works on individual form controls",
+        "All three, but the street and city inputs become read-only"
+      ],
+      "correct": [1],
+      "explanation": "A **disabled `<fieldset>`** disables every form control inside it except those in its **first `<legend>`** child, which is what makes this pattern work: the checkbox in the legend stays usable, and a script can clear `disabled` when it's checked. The street and city inputs match `:disabled` and aren't submitted, even though their own `disabled` property is still `false`. Read-only is a different state: a read-only field can be focused and is submitted.",
+      "difficulty": "hard",
+      "tags": ["forms"],
+      "references": [
+        {
+          "title": "<fieldset> HTML field set element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/fieldset"
+        },
+        {
+          "title": "HTML Standard: The fieldset element",
+          "url": "https://html.spec.whatwg.org/multipage/form-elements.html#the-fieldset-element"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On a visitor's first page load, before they have interacted with the site, which of these videos do browsers' default autoplay policies let start playing on its own?",
+      "options": [
+        "<video src=\"intro.webm\" autoplay muted></video>",
+        "<video src=\"intro.webm\" autoplay></video>",
+        "<video src=\"intro.webm\" autoplay controls></video>",
+        "<video src=\"intro.webm\" preload=\"auto\"></video>"
+      ],
+      "correct": [0],
+      "explanation": "Browsers block **audible autoplay** until the user has interacted with the site (or the browser has learned they engage with its media), but they let **muted** media autoplay. So `autoplay muted` starts, while plain `autoplay` stays paused, and adding `controls` doesn't change that; it only gives the user a play button. `preload=\"auto\"` merely hints that the browser may buffer the file and never starts playback. Users can tighten these defaults, so when playing matters, check the promise that `play()` returns: it rejects with `NotAllowedError` when playback is blocked.",
+      "difficulty": "medium",
+      "tags": ["media"],
+      "references": [
+        {
+          "title": "Autoplay guide for media and Web Audio APIs",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Autoplay#autoplay_availability"
+        },
+        {
+          "title": "<video> HTML video embed element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/video"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: an image with `loading=\"lazy\"` that sits far below the fold doesn't hold up the window's `load` event.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. A **lazy-loaded** image isn't fetched until it gets near the viewport, and the window's `load` event only waits for eagerly loaded images, so it fires without it. MDN notes this holds even for lazy images inside the viewport, which may not be visible yet when `load` fires. Code that waits for `load` to measure or show images should listen to each image's own `load` event instead. Browsers only lazy-load when scripting is enabled.",
+      "difficulty": "hard",
+      "tags": ["media"],
+      "references": [
+        {
+          "title": "<img> HTML image embed element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/img#loading"
+        },
+        {
+          "title": "HTML Standard: Lazy loading attributes",
+          "url": "https://html.spec.whatwg.org/multipage/urls-and-fetching.html#lazy-loading-attributes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On phones the hero should show a tight portrait crop, and on desktops a wide landscape shot. Why do the guides use `<picture>` with `media` for this, rather than listing both crops in one `<img srcset>`?",
+      "options": [
+        "img srcset only takes x descriptors, so it can react to pixel density but never to the viewport's width",
+        "A picture element downloads all of its sources up front, so switching between the crops on resize is free",
+        "srcset candidates are only hints the browser can override, while the first source whose media matches must be used",
+        "Phones ignore srcset once their device pixel ratio is above 1, so only a media condition reaches them reliably"
+      ],
+      "correct": [2],
+      "explanation": "`srcset` assumes its candidates are **the same image at different resolutions**, so the browser is free to choose: it weighs viewport, pixel density and zoom, and may keep a larger file it already has (Chromium doesn't swap to a smaller candidate when the window shrinks). A crop picked that way isn't guaranteed. For **art direction**, the browser must use the first `<source>` whose `media` matches, so the portrait crop shows whenever the condition is true. `w` descriptors do follow the viewport, through `sizes`, and a `<picture>` fetches only the source it uses.",
+      "difficulty": "hard",
+      "tags": ["media"],
+      "references": [
+        {
+          "title": "Using responsive images in HTML",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Guides/Responsive_images#art_direction"
+        },
+        {
+          "title": "HTML Standard: Adaptive images",
+          "url": "https://html.spec.whatwg.org/multipage/images.html#adaptive-images"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which caption file format does a `<track>` element inside `<video>` load natively in browsers?",
+      "options": ["SubRip (.srt)", "WebVTT (.vtt)", "JSON with cue times", "TTML (.ttml)"],
+      "correct": [1],
+      "explanation": "`<track>` loads **WebVTT** (Web Video Text Tracks) files, which start with a `WEBVTT` line followed by timed cues. SubRip looks similar, but browsers don't read `.srt` files natively, so convert them to WebVTT first. Set `kind=\"captions\"` or `\"subtitles\"`, `srclang` and `label` on each track, and `default` on the one to show first.",
+      "difficulty": "easy",
+      "tags": ["media"],
+      "references": [
+        {
+          "title": "<track> HTML embed text track element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/track"
+        },
+        {
+          "title": "Web Video Text Tracks Format (WebVTT)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebVTT_API/Web_Video_Text_Tracks_Format"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Where should `<meta charset=\"utf-8\">` go?",
+      "options": [
+        "Early in head, so that it lies entirely within the document's first 1024 bytes",
+        "Anywhere in head, since the parser reads the whole head before decoding it",
+        "Right after the title, so that the title can be decoded with the default",
+        "At the end of head, after the stylesheets, so that it doesn't delay rendering"
+      ],
+      "correct": [0],
+      "explanation": "The standard requires the **character encoding declaration** to be serialized completely within the **first 1024 bytes**, because browsers only prescan that much to guess the encoding before parsing. Putting it first in `<head>`, before `<title>` and anything else with text, is the safe habit. A charset in the HTTP `Content-Type` header takes precedence over the meta tag.",
+      "difficulty": "easy",
+      "tags": ["metadata"],
+      "references": [
+        {
+          "title": "<meta> HTML metadata element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta#charset"
+        },
+        {
+          "title": "HTML Standard: Specifying the document's character encoding",
+          "url": "https://html.spec.whatwg.org/multipage/semantics.html#charset"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What are tags such as `<meta property=\"og:title\">` and `<meta property=\"og:image\">` for?",
+      "options": [
+        "The title and icon shown in the browser tab and in bookmarks",
+        "The name and icon used when the site is installed as an app",
+        "The title and image in link previews on social and chat apps",
+        "The headline and image that search engines must show in results"
+      ],
+      "correct": [2],
+      "explanation": "They're **Open Graph** metadata, a protocol Facebook created that many social networks and chat apps read to build link previews: title, description, image and URL. Note they use the `property` attribute, not `name`. The tab title comes from `<title>` and the icon from `<link rel=\"icon\">`, and an installed app's name and icons come from the web app manifest.",
+      "difficulty": "easy",
+      "tags": ["metadata"],
+      "references": [
+        {
+          "title": "What's in the head? Web page metadata",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/Webpage_metadata#other_types_of_metadata"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This page is served at `https://example.com/blog/post`. What happens when the user clicks Jump to comments?",
+      "code": {
+        "lang": "html",
+        "source": "<head>\n  <base href=\"/assets/\" />\n</head>\n<body>\n  <img src=\"logo.png\" alt=\"Acme\" />\n  <a href=\"#comments\">Jump to comments</a>\n  …\n  <h2 id=\"comments\">Comments</h2>\n</body>"
+      },
+      "options": [
+        "The page scrolls to the heading, since fragment links ignore base",
+        "Nothing happens, since base only applies to images and stylesheets",
+        "The browser navigates to https://example.com/blog/assets/#comments",
+        "The browser navigates to https://example.com/assets/#comments"
+      ],
+      "correct": [3],
+      "explanation": "**`<base href>`** changes the base URL for every relative URL in the document, fragment-only links included. The root-relative `/assets/` resolves against the page URL to `https://example.com/assets/`, so `#comments` becomes `https://example.com/assets/#comments`, a different document, and the click navigates there instead of scrolling. That's why `<base>` is rarely worth it: it also changes images, scripts, form actions and every other link. Only the first `<base>` with an `href` counts.",
+      "difficulty": "hard",
+      "tags": ["metadata"],
+      "references": [
+        {
+          "title": "<base> HTML document base URL element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/base#in-page_anchors"
+        },
+        {
+          "title": "HTML Standard: The base element",
+          "url": "https://html.spec.whatwg.org/multipage/semantics.html#the-base-element"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The page has no CSS of its own. What does this tag change for a visitor whose system is set to dark mode?",
+      "code": {
+        "lang": "html",
+        "source": "<head>\n  <meta name=\"color-scheme\" content=\"light dark\" />\n</head>"
+      },
+      "options": [
+        "Nothing, until a prefers-color-scheme media query supplies dark colors",
+        "The browser draws its default background, text and form controls dark",
+        "The browser inverts every color on the page, images included",
+        "Only the color of the browser's toolbar, just as theme-color does"
+      ],
+      "correct": [1],
+      "explanation": "**`color-scheme`** tells the browser which schemes the page supports, so for a dark-mode user it switches its **own defaults** to dark: the page background, text, form controls, scrollbars and system colors such as `Canvas`. Because it's in the HTML, it can take effect before any stylesheet has loaded. It doesn't invert anything, and your own colors still need `prefers-color-scheme`. `theme-color` is a separate tag for the browser's UI.",
+      "difficulty": "medium",
+      "tags": ["metadata"],
+      "references": [
+        {
+          "title": "<meta name=\"color-scheme\"> HTML attribute value",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/color-scheme"
+        },
+        {
+          "title": "color-scheme CSS property",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/color-scheme"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "The dialog was opened with `showModal()`, and the user clicks Delete. Which of these happen? Select all that apply.",
+      "code": {
+        "lang": "html",
+        "source": "<dialog id=\"confirm\">\n  <p>Delete this file?</p>\n  <form method=\"dialog\">\n    <button value=\"cancel\">Cancel</button>\n    <button value=\"delete\">Delete</button>\n  </form>\n</dialog>"
+      },
+      "options": [
+        "The dialog closes, and its open attribute is removed",
+        "The dialog's returnValue property becomes delete",
+        "The browser sends the form data as a GET request to the page's URL",
+        "A close event is dispatched to the dialog element",
+        "The dialog is removed from the DOM and must be recreated to reopen"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "A **`<form method=\"dialog\">`** doesn't navigate or send anything: submitting it closes the dialog it's in, which removes `open`, and sets the dialog's **`returnValue`** to the `value` of the button that submitted it. Closing then fires a `close` event, the usual place to read `returnValue` and act on the choice. The element stays in the DOM, so `showModal()` can open it again. The same works for a dialog opened with `show()`.",
+      "difficulty": "medium",
+      "tags": ["dom"],
+      "references": [
+        {
+          "title": "<dialog> HTML dialog element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog"
+        },
+        {
+          "title": "HTMLDialogElement: close event",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/close_event"
+        },
+        {
+          "title": "HTMLDialogElement: returnValue property",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/returnValue"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This script is meant to add two rows, but the list ends up with only one `<li>`. Why?",
+      "code": {
+        "lang": "html",
+        "source": "<template id=\"row\">\n  <li class=\"item\">New item</li>\n</template>\n<ul id=\"list\"></ul>\n\n<script>\n  const tpl = document.getElementById(\"row\");\n  const list = document.getElementById(\"list\");\n  list.append(tpl.content);\n  list.append(tpl.content);\n</script>"
+      },
+      "options": [
+        "Appending a fragment moves its children, leaving tpl.content empty",
+        "A template's content can only be stamped out once per page load",
+        "append skips any node that is already a child of the list element",
+        "The browser merges identical sibling li elements into a single one"
+      ],
+      "correct": [0],
+      "explanation": "`template.content` is a **`DocumentFragment`**, and appending a fragment moves its children into the target, leaving the fragment empty. The second `append` therefore adds nothing. Clone it each time with `tpl.content.cloneNode(true)` or `document.importNode(tpl.content, true)`, and a template can be stamped out as often as you like. The content is inert until then: its images aren't fetched and its scripts don't run.",
+      "difficulty": "hard",
+      "tags": ["dom"],
+      "references": [
+        {
+          "title": "<template> HTML content template element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/template"
+        },
+        {
+          "title": "DocumentFragment",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/DocumentFragment"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "There's no JavaScript on the page. What happens when the user clicks Shipping options?",
+      "code": {
+        "lang": "html",
+        "source": "<details>\n  <summary>Shipping options</summary>\n  <p>Standard delivery takes 3 to 5 days.</p>\n</details>"
+      },
+      "options": [
+        "Nothing, until a click handler toggles a class on the paragraph",
+        "The paragraph opens in a popup layer above the rest of the page",
+        "The browser adds the open attribute and shows the paragraph",
+        "The browser scrolls to the paragraph, which was visible all along"
+      ],
+      "correct": [2],
+      "explanation": "**`<details>`** is a native disclosure widget: activating its `<summary>` toggles the `open` attribute and shows or hides the rest of the content, with no script. The summary is keyboard-focusable, a `toggle` event fires when the state changes, and `details[open]` is a handy styling hook. The content stays in normal flow; it isn't put in a top layer like a popover.",
+      "difficulty": "easy",
+      "tags": ["dom"],
+      "references": [
+        {
+          "title": "<details> HTML details disclosure element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/details"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "There's no JavaScript on the page. The menu is open, and the user clicks somewhere else on the page. What happens?",
+      "code": {
+        "lang": "html",
+        "source": "<button popovertarget=\"menu\">Menu</button>\n<div id=\"menu\" popover>\n  <a href=\"/settings\">Settings</a>\n  <a href=\"/logout\">Log out</a>\n</div>"
+      },
+      "options": [
+        "The menu stays open until the Menu button is clicked again",
+        "The menu closes, since a bare popover attribute means auto",
+        "The click is blocked, since an open popover makes the page inert",
+        "The menu closes only if a script listens for clicks on the document"
+      ],
+      "correct": [1],
+      "explanation": "An empty `popover` attribute means **`popover=\"auto\"`**, which is **light-dismissed**: a click outside, the Escape key, or opening another auto popover closes it. Staying open until it's toggled again is how `popover=\"manual\"` behaves. A popover sits in the top layer but isn't modal, so the rest of the page stays interactive. The attribute has been in every major engine since 2024, but MDN lists the Popover API as Baseline 2025, newly available, because Safari on iOS couldn't light-dismiss a popover by touch until then.",
+      "difficulty": "medium",
+      "tags": ["dom"],
+      "references": [
+        {
+          "title": "popover HTML global attribute",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/popover"
+        },
+        {
+          "title": "Popover API",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Popover_API"
+        },
+        {
+          "title": "HTML Standard: The popover attribute",
+          "url": "https://html.spec.whatwg.org/multipage/popover.html#the-popover-attribute"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: adding the `inert` attribute to a section also hides it visually, the way the `hidden` attribute does.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. **`inert`** content stays on screen, but it can't be focused or clicked, its text can't be selected, and it's removed from the accessibility tree. Browsers add no visual cue by default, so style inert regions yourself (for example by dimming them) or users will try to click them. `hidden` is the attribute that stops an element from rendering.",
+      "difficulty": "medium",
+      "tags": ["dom"],
+      "references": [
+        {
+          "title": "inert HTML global attribute",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/inert"
+        },
+        {
+          "title": "HTML Standard: The inert attribute",
+          "url": "https://html.spec.whatwg.org/multipage/interaction.html#the-inert-attribute"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The same `dialog` can be opened in two ways. What does `showModal()` do that `show()` doesn't?",
+      "code": {
+        "lang": "html",
+        "source": "<button id=\"buy\">Buy</button>\n<dialog id=\"confirm\">\n  <p>Place the order?</p>\n  <button id=\"ok\">OK</button>\n</dialog>\n\n<script>\n  // Either of these:\n  confirm.show();\n  confirm.showModal();\n</script>"
+      },
+      "options": [
+        "It pauses the page's scripts until the dialog closes, the way alert() does",
+        "It closes the dialog automatically when the user clicks anywhere outside of its box",
+        "It focuses the OK button, while show() leaves focus on the element that opened it",
+        "It makes the rest of the page inert, and lets the Esc key close the dialog"
+      ],
+      "correct": [3],
+      "explanation": "`showModal()` puts the dialog in the **top layer**, centered over a `::backdrop`, and makes everything else in the document **inert**: the Buy button can't be clicked or reached with Tab until the dialog closes. Pressing **Esc** closes a modal dialog (it fires `cancel`, then `close`). `show()` opens a non-modal dialog in the normal page flow: the page stays interactive and Esc does nothing. Unlike `alert()`, neither method blocks scripts; both move focus into the dialog, and neither closes it on an outside click by default (the newer `closedby` attribute adds that).",
+      "difficulty": "medium",
+      "tags": ["dom"],
+      "references": [
+        {
+          "title": "HTMLDialogElement: showModal() method",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/showModal"
+        },
+        {
+          "title": "<dialog>: The Dialog element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog#creating_a_modal_dialog"
+        }
+      ]
+    }
+  ]
+}

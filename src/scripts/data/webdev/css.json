@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "category": "css",
+  "questions": [
+    {
+      "type": "true_false",
+      "prompt": "True or false: `:has()` can only test an element's descendants, so a selector such as `h2:has(+ p)` never matches anything.",
+      "code": {
+        "lang": "css",
+        "source": "h2:has(+ p) {\n  margin-block-end: 0.25rem;\n}"
+      },
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. **`:has()`** takes relative selectors, which may start with a combinator: `>` for children, `+` for the next sibling and `~` for any later sibling, with descendants as the default. So `h2:has(+ p)` matches every `h2` immediately followed by a `p`, styling an element by what comes after it, something earlier selectors couldn't do. `:has()` became Baseline widely available in 2026, so older browsers still in use may lack it.",
+      "difficulty": "easy",
+      "tags": ["modern"],
+      "references": [
+        {
+          "title": ":has() CSS pseudo-class",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/:has#with_the_sibling_combinator"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With this stylesheet, what color is `<button id=\"save\" class=\"btn\">`?",
+      "code": {
+        "lang": "css",
+        "source": "@layer base, components;\n\n@layer components {\n  .btn {\n    color: green;\n  }\n}\n\n@layer base {\n  #save.btn {\n    color: red;\n  }\n}"
+      },
+      "options": [
+        "Red: #save.btn has the higher specificity, which decides across layers",
+        "Red: the base block comes last in the file, so it wins on source order",
+        "Green: components is listed later in the @layer statement, so it wins",
+        "Green: the components block is written first, and the first block wins"
+      ],
+      "correct": [2],
+      "explanation": "A layer's place in the order is fixed the **first time its name appears**, here in the `@layer base, components;` statement, whatever order the blocks come in later. For normal declarations a later layer beats an earlier one **before specificity is compared**, so `.btn` in `components` beats `#save.btn` in `base`. Without that first line, the blocks would set the order themselves (`components` first, then `base`) and the button would be red. `!important` declarations reverse the layer order.",
+      "difficulty": "medium",
+      "tags": ["modern"],
+      "references": [
+        {
+          "title": "@layer CSS at-rule",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@layer"
+        },
+        {
+          "title": "Cascade layers",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Cascade_layers#the_layer_statement_at-rule_for_named_layers"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "After `container-type` is added, this inline-block card shrinks to just its border, and it still does when the `@container` rule is deleted. Why?",
+      "code": {
+        "lang": "css",
+        "source": ".card {\n  display: inline-block;\n  container-type: inline-size;\n  border: 1px solid;\n}\n\n@container (width > 300px) {\n  .title {\n    font-size: 2rem;\n  }\n}"
+      },
+      "options": [
+        "Inline-size containment stops its width coming from its content, so a shrink-to-fit box gets 0",
+        "Inline-block boxes can't be query containers, so the browser drops every declaration in the rule",
+        "An unnamed container has no size to measure, so the card needs a container-name to get a width",
+        "Every query container must sit inside a block-level parent, so the inline-block card is skipped"
+      ],
+      "correct": [0],
+      "explanation": "`container-type: inline-size` applies **inline-size containment**: the box is sized as if it had no content along the inline axis, which stops a query from changing the content and, through it, the container's own width. A block box takes its width from its parent, so it doesn't notice, but a **shrink-to-fit** box (inline-block, float, absolute position, a content-sized flex item) collapses to its padding and border. Give it an explicit width, or make a wrapper sized by its parent the container. Naming doesn't matter, and container size queries are Baseline widely available.",
+      "difficulty": "hard",
+      "tags": ["modern"],
+      "references": [
+        {
+          "title": "container-type CSS property",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/container-type#description"
+        },
+        {
+          "title": "contain CSS property",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/contain"
+        }
+      ]
+    }
+  ]
+}

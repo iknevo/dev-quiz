@@ -76,7 +76,7 @@ describe("seed data", () => {
  * Published categories still short of a full quiz (35+ questions across all
  * three difficulties). The top-up phases remove them from this list.
  */
-const PENDING_TOP_UP = new Set(["html", "network", "performance", "testing", "web"]);
+const PENDING_TOP_UP = new Set<string>();
 
 describe("every category", () => {
   const rowsByCategory = (slug: string) =>

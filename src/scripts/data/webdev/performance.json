@@ -1,0 +1,753 @@
+{
+  "version": 1,
+  "category": "performance",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "Which values are the **good** thresholds for the three Core Web Vitals, measured at the 75th percentile of page loads?",
+      "options": [
+        "LCP 4 s or less, INP 500 ms or less, CLS 0.25 or less",
+        "LCP 1.8 s or less, INP 100 ms or less, CLS 0.1 or less",
+        "LCP 2.5 s or less, INP 200 ms or less, CLS 0.1 or less",
+        "LCP 2.5 s or less, INP 100 ms or less, CLS 0.25 or less"
+      ],
+      "correct": [2],
+      "explanation": "A page is **good** with an LCP of 2.5 s or less, an INP of 200 ms or less and a CLS of 0.1 or less. The 4 s, 500 ms and 0.25 values are the other boundary: above them a metric is rated **poor**, and in between it needs improvement. 1.8 s is the good threshold for First Contentful Paint and 100 ms was the one for First Input Delay, which INP replaced as the responsiveness metric.",
+      "difficulty": "easy",
+      "tags": ["web-vitals"],
+      "references": [
+        {
+          "title": "How the Core Web Vitals metrics thresholds were defined",
+          "url": "https://web.dev/articles/defining-core-web-vitals-thresholds"
+        },
+        {
+          "title": "Interaction to Next Paint (INP)",
+          "url": "https://web.dev/articles/inp"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a page meets the good LCP threshold when the **average** LCP across all of its visits is 2.5 s or less.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. Core Web Vitals are judged at the **75th percentile** of page loads, segmented by mobile and desktop, so at least 3 visits in 4 must have an LCP of 2.5 s or less. An average can look fine while a large share of visits, say everyone on slow phones, is well above the threshold. web.dev chose the 75th percentile so that most visits get the target experience without the score being driven by a few extreme outliers.",
+      "difficulty": "easy",
+      "tags": ["web-vitals"],
+      "references": [
+        {
+          "title": "How the Core Web Vitals metrics thresholds were defined",
+          "url": "https://web.dev/articles/defining-core-web-vitals-thresholds"
+        },
+        {
+          "title": "Web Vitals",
+          "url": "https://web.dev/articles/vitals"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In Chromium, which of these can be reported as a page's **Largest Contentful Paint** element? Select all that apply.",
+      "options": [
+        "A video element's poster image",
+        "A large heading styled with opacity: 0",
+        "A div whose background-image is loaded with url()",
+        "A canvas element that a script fills with a chart",
+        "An image element inside an inline SVG"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "LCP only considers certain element types: `<img>`, `<image>` inside `<svg>`, `<video>` (its poster image or first frame), elements with a **`url()` background image**, and block-level elements containing text. A `<canvas>` isn't on that list, so drawing a chart into one never produces an LCP entry. Chromium also skips elements with **`opacity: 0`**, since users can't see them, as well as elements covering the whole viewport (treated as background) and low-entropy placeholder images.",
+      "difficulty": "medium",
+      "tags": ["web-vitals"],
+      "references": [
+        {
+          "title": "Largest Contentful Paint (LCP)",
+          "url": "https://web.dev/articles/lcp"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A field trace of a hero image's LCP shows: first byte of HTML at 0.6 s, image request starts at 1.9 s, image finishes at 2.3 s, image painted at 2.4 s. Which LCP subpart is the main problem?",
+      "options": [
+        "Time to first byte, because the server took 0.6 s before sending any HTML",
+        "Resource load delay, because the image request started 1.3 s after the first byte",
+        "Resource load duration, because downloading the image took most of the time",
+        "Element render delay, because the image was painted only after it had fully loaded"
+      ],
+      "correct": [1],
+      "explanation": "LCP splits into **time to first byte** (0.6 s here), **resource load delay** (first byte to the start of the image request: 1.3 s), **resource load duration** (0.4 s) and **element render delay** (0.1 s). web.dev suggests the two delays should each stay under about 10% of LCP, yet here the load delay is over half of it. That usually means the image is discovered late: a CSS background, an `<img>` added by JavaScript, a `data-src` lazy-loading library or `loading=\"lazy\"`. Putting it in the HTML (or preloading it) with `fetchpriority=\"high\"` removes most of that delay; the 0.4 s download and 0.1 s render are reasonable.",
+      "difficulty": "hard",
+      "tags": ["web-vitals", "loading"],
+      "references": [
+        {
+          "title": "Optimize Largest Contentful Paint",
+          "url": "https://web.dev/articles/optimize-lcp"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these add to a page's **CLS** score? Select all that apply.",
+      "options": [
+        "An image without width and height loads and pushes the text below it down",
+        "A cookie banner inserted at the top after load pushes the content down",
+        "An accordion opens within 500 ms of the user clicking it, moving content below",
+        "A box slides across the page with an animated transform: translateX()",
+        "A web font with different metrics arrives and re-wraps the text, moving content below"
+      ],
+      "correct": [0, 1, 4],
+      "explanation": "A **layout shift** is a visible element changing its start position from one frame to the next. Images without dimensions, injected banners and web fonts that swap in with different metrics all move content unexpectedly, so they count. Shifts within **500 ms of a discrete input** such as a click or key press are flagged with `hadRecentInput` and left out, because the user expects the page to react. A `transform` animation doesn't change layout positions, so it produces no layout-shift entries at all.",
+      "difficulty": "hard",
+      "tags": ["web-vitals"],
+      "references": [
+        {
+          "title": "Cumulative Layout Shift (CLS)",
+          "url": "https://web.dev/articles/cls"
+        },
+        {
+          "title": "Optimize Cumulative Layout Shift",
+          "url": "https://web.dev/articles/optimize-cls"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A page has four layout shifts with no user input: at 1.0 s (score 0.05), 1.4 s (0.04), 3.0 s (0.08) and 3.5 s (0.03). What is its CLS?",
+      "options": ["0.20", "0.08", "0.09", "0.11"],
+      "correct": [3],
+      "explanation": "CLS groups shifts into **session windows**: a window continues while each shift comes less than 1 s after the previous one, up to 5 s in total, and CLS is the score of the **largest window**. The 1.6 s gap between 1.4 s and 3.0 s closes the first window (0.05 + 0.04 = 0.09) and starts a second one (0.08 + 0.03 = 0.11), so CLS is 0.11, just over the 0.1 good threshold. Adding up every shift (0.20) was the original definition, which kept growing on pages left open for a long time; 0.08 is only the largest single shift.",
+      "difficulty": "hard",
+      "tags": ["web-vitals"],
+      "references": [
+        {
+          "title": "Cumulative Layout Shift (CLS)",
+          "url": "https://web.dev/articles/cls"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A Lighthouse **navigation** report shows Total Blocking Time but no Interaction to Next Paint. Why?",
+      "options": [
+        "INP needs real user interactions, and a page-load test performs none at all",
+        "INP is only calculated once a page has 50 interactions, more than one test makes",
+        "INP depends on the Event Timing API, which headless Chromium doesn't support",
+        "INP is only collected from mobile visits, so a lab report leaves it out entirely"
+      ],
+      "correct": [0],
+      "explanation": "INP observes the clicks, taps and key presses a user makes during a visit. A navigation test only loads the page without interacting, so there's nothing to measure, and **TBT** (main-thread blocking during load) serves as a lab proxy. It's only a proxy: a page can have a good TBT and still a poor INP when the slow interaction happens later. The \"one per 50 interactions\" rule only decides which interaction is reported on busy pages, and INP is collected on desktop as well as mobile, with the same thresholds.",
+      "difficulty": "easy",
+      "tags": ["web-vitals"],
+      "references": [
+        {
+          "title": "Interaction to Next Paint (INP)",
+          "url": "https://web.dev/articles/inp"
+        },
+        {
+          "title": "Total Blocking Time (TBT)",
+          "url": "https://web.dev/articles/tbt"
+        },
+        {
+          "title": "How the Core Web Vitals metrics thresholds were defined",
+          "url": "https://web.dev/articles/defining-core-web-vitals-thresholds"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A click handler takes 10 ms and the next frame paints right after it, yet the interaction's latency is 280 ms. The user clicked while a 250 ms analytics task was running. Which part of the interaction is long?",
+      "options": [
+        "Input delay, since the handler couldn't start until the running task finished",
+        "Processing duration, since a handler's time is counted from the moment of the click",
+        "Presentation delay, since the browser waits for an idle period before it paints",
+        "None of them, because work that started before the click isn't counted in INP"
+      ],
+      "correct": [0],
+      "explanation": "An interaction's latency has three parts: **input delay** (from the user's action until event callbacks start), processing duration (the callbacks themselves) and presentation delay (until the next frame is shown). Here the handler and the paint are fast, but the click waited for the 250 ms task to end, so almost all of the latency is input delay. That's why long tasks hurt INP even when they have nothing to do with the click: break them up, or move them off the main thread.",
+      "difficulty": "medium",
+      "tags": ["web-vitals", "runtime"],
+      "references": [
+        {
+          "title": "Optimize Interaction to Next Paint",
+          "url": "https://web.dev/articles/optimize-inp"
+        },
+        {
+          "title": "Interaction to Next Paint (INP)",
+          "url": "https://web.dev/articles/inp"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In what order does this page log the letters?",
+      "code": {
+        "lang": "html",
+        "source": "<head>\n  <script type=\"module\">\n    console.log(\"A\");\n  </script>\n  <script defer>\n    console.log(\"B\");\n  </script>\n  <script>\n    console.log(\"C\");\n    document.addEventListener(\"DOMContentLoaded\", () => console.log(\"D\"));\n  </script>\n</head>"
+      },
+      "options": ["A, B, C, D", "C, A, B, D", "B, C, A, D", "C, B, D, A"],
+      "correct": [2],
+      "explanation": "**Module scripts are deferred** by default, inline ones included: A runs after the document is parsed, just before `DOMContentLoaded`. The `defer` attribute only applies to classic scripts with a `src`; on an inline script it has no effect, so B runs immediately, followed by C. \"C, A, B, D\" assumes `defer` works inline, and A can't come after D because deferred and module scripts finish before `DOMContentLoaded` fires.",
+      "difficulty": "hard",
+      "tags": ["loading"],
+      "references": [
+        {
+          "title": "HTML Standard: the script element, async and defer",
+          "url": "https://html.spec.whatwg.org/multipage/scripting.html#attr-script-async"
+        },
+        {
+          "title": "<script>: The Script element - HTML | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`/a.js` takes 600 ms to download and `/b.js` takes 50 ms. Each one only logs its name. What is logged?",
+      "code": {
+        "lang": "js",
+        "source": "for (const src of [\"/a.js\", \"/b.js\"]) {\n  const script = document.createElement(\"script\");\n  script.src = src;\n  document.head.append(script);\n}"
+      },
+      "options": [
+        "a, then b, because scripts run in the order they were inserted",
+        "Nothing, because scripts added with createElement never execute",
+        "a, then b, but only after DOMContentLoaded, as with defer",
+        "b, then a, because inserted scripts are async by default"
+      ],
+      "correct": [3],
+      "explanation": "A script element created by script starts with its **force async** flag set, so it behaves like `async`: it downloads without blocking the parser and runs as soon as it arrives, here b first. To keep insertion order, set `script.async = false` before appending; the scripts still load in parallel but run in order. Scripts inserted through `innerHTML` don't execute, which is where the \"never runs\" belief comes from, but `createElement` plus `append` does run them.",
+      "difficulty": "medium",
+      "tags": ["loading"],
+      "references": [
+        {
+          "title": "HTML Standard: the script element, force async",
+          "url": "https://html.spec.whatwg.org/multipage/scripting.html#script-force-async"
+        },
+        {
+          "title": "<script>: The Script element - HTML | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Each of these stylesheets in a page's `<head>` is slow to download. Which one does **not** delay the first paint when the page is viewed on a screen?",
+      "code": {
+        "lang": "html",
+        "source": "<link rel=\"stylesheet\" href=\"/a.css\" fetchpriority=\"low\" />\n<link rel=\"stylesheet\" href=\"/b.css\" media=\"print\" />\n<link rel=\"stylesheet\" href=\"/c.css\" media=\"screen\" />\n<link rel=\"stylesheet\" href=\"/d.css\" type=\"text/css\" />"
+      },
+      "options": ["a.css", "b.css", "c.css", "d.css"],
+      "correct": [1],
+      "explanation": "A stylesheet is **render-blocking** only when its `media` matches the current environment. `media=\"print\"` doesn't match a screen, so the browser paints without it and still downloads it at a lower priority for later. `fetchpriority=\"low\"` only changes the request's priority: the stylesheet still blocks rendering until it arrives. `media=\"screen\"` matches, and `type=\"text/css\"` is just the default type.",
+      "difficulty": "medium",
+      "tags": ["loading"],
+      "references": [
+        {
+          "title": "Render-blocking CSS",
+          "url": "https://web.dev/articles/critical-rendering-path/render-blocking-css"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This hero image is the page's LCP element and is already in the HTML. What does `fetchpriority=\"high\"` change in Chromium?",
+      "code": {
+        "lang": "html",
+        "source": "<img\n  src=\"/hero.avif\"\n  fetchpriority=\"high\"\n  width=\"1200\"\n  height=\"600\"\n  alt=\"Hikers on a ridge at sunrise\"\n/>"
+      },
+      "options": [
+        "The image becomes render-blocking, so the first paint waits until it arrives",
+        "The image is decoded on the main thread before any of the text is painted",
+        "It starts the request at high priority instead of after layout raises it",
+        "The request bypasses the HTTP cache, so the newest version is always shown"
+      ],
+      "correct": [2],
+      "explanation": "Chromium starts images at a **low** priority (the first few large ones at medium) and raises those in the viewport to high only once layout shows where they are. `fetchpriority=\"high\"` is a hint that lets the request start at high priority right away, which shortens LCP. It doesn't block rendering or touch caching, and marking more than one or two images high defeats the purpose. Fetch Priority is newer than Baseline widely available; browsers without it ignore the attribute.",
+      "difficulty": "easy",
+      "tags": ["loading", "images-fonts"],
+      "references": [
+        {
+          "title": "Optimize resource loading with the Fetch Priority API",
+          "url": "https://web.dev/articles/fetch-priority"
+        },
+        {
+          "title": "Optimize Largest Contentful Paint",
+          "url": "https://web.dev/articles/optimize-lcp"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A parser-blocking script in `<head>` is still downloading. Which of these image references can the browser's **preload scanner** find and start fetching meanwhile? Select all that apply.",
+      "options": [
+        "An img element with a src attribute further down the HTML",
+        "A background-image set by a rule in a style element",
+        "An img whose real URL sits in data-src for a lazy-loading library",
+        "A link rel=preload as=image tag after the script in the head",
+        "An img element that an inline script creates and appends"
+      ],
+      "correct": [0, 3],
+      "explanation": "The **preload scanner** is a secondary parser that reads the raw HTML ahead of the blocked main parser and fetches what the markup names, such as `<img src>`/`srcset` and `<link rel=preload>`. It doesn't apply CSS or run JavaScript, so a background image waits until styles are computed, a `data-src` URL waits for the library to copy it into `src`, and a script-created image waits for that script to run. For an LCP image, that waiting shows up as resource load delay.",
+      "difficulty": "medium",
+      "tags": ["loading", "images-fonts"],
+      "references": [
+        {
+          "title": "Don't fight the browser preload scanner",
+          "url": "https://web.dev/articles/preload-scanner"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A 300 KB charting library is only needed after the user clicks **Show chart**. Which code keeps it out of the JavaScript the page loads up front?",
+      "options": [
+        "import { renderChart } from \"./chart.js\" at the top of the module, used in the click handler",
+        "const { renderChart } = await import(\"./chart.js\") inside the async click handler",
+        "import { renderChart } from \"./chart.js\" written inside the click handler function",
+        "Loading the main module with script type=module async instead of the default defer"
+      ],
+      "correct": [1],
+      "explanation": "A **dynamic `import()`** requests the module only when that line runs, and bundlers split it into its own chunk, so the library downloads on the first click. A static `import` is fetched and evaluated before the importing module runs, wherever the binding is used, and it is only allowed at the top level of a module: inside a function it's a syntax error. `async` changes when the entry module runs, not what it downloads.",
+      "difficulty": "easy",
+      "tags": ["loading"],
+      "references": [
+        {
+          "title": "Code-split JavaScript",
+          "url": "https://web.dev/learn/performance/code-split-javascript"
+        },
+        {
+          "title": "import() - JavaScript | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/import"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`/theme.css` takes 1.5 s to arrive. When does the inline script run?",
+      "code": {
+        "lang": "html",
+        "source": "<head>\n  <link rel=\"stylesheet\" href=\"/theme.css\" />\n  <script>\n    document.documentElement.dataset.ready = \"true\";\n  </script>\n</head>"
+      },
+      "options": [
+        "Immediately, since an inline script has nothing to download first",
+        "After the whole document is parsed, since inline scripts in head are deferred",
+        "After the load event, once theme.css and every image have finished",
+        "After theme.css has loaded, since the script might read styles it sets"
+      ],
+      "correct": [3],
+      "explanation": "A parser-inserted classic script waits for stylesheets before it that are still loading, because the script could ask for computed styles or layout that depend on that CSS. So **CSS blocks script execution**, and since the script blocks the parser, the slow stylesheet now delays building the rest of the DOM too. Inline scripts aren't deferred (that needs `type=\"module\"`), and nothing here waits for images or the `load` event.",
+      "difficulty": "hard",
+      "tags": ["loading"],
+      "references": [
+        {
+          "title": "Adding interactivity with JavaScript",
+          "url": "https://web.dev/articles/critical-rendering-path/adding-interactivity-with-javascript"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which image on a typical article page should **not** get `loading=\"lazy\"`?",
+      "options": [
+        "The hero image at the top, likely the LCP element",
+        "Thumbnails in the hidden slides of a carousel",
+        "Photos in the comments section, far down the page",
+        "Logos in the footer, below several screens of text"
+      ],
+      "correct": [0],
+      "explanation": "A **lazy** image isn't requested until layout shows it is near the viewport, so on an above-the-fold hero it only adds resource load delay to LCP. web.dev puts it bluntly: never lazy-load your LCP image. Images out of view at load, such as hidden slides, comments and footers, are exactly what `loading=\"lazy\"` is for. Give lazy images `width` and `height` too, so they don't shift the layout when they arrive.",
+      "difficulty": "easy",
+      "tags": ["images-fonts", "web-vitals"],
+      "references": [
+        {
+          "title": "Optimize Largest Contentful Paint",
+          "url": "https://web.dev/articles/optimize-lcp"
+        },
+        {
+          "title": "The performance effects of too much lazy loading",
+          "url": "https://web.dev/articles/lcp-lazy-loading"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A Chromium browser that supports both AVIF and WebP renders this `<picture>`. Which file does it download?",
+      "code": {
+        "lang": "html",
+        "source": "<picture>\n  <source srcset=\"/photo.webp\" type=\"image/webp\" />\n  <source srcset=\"/photo.avif\" type=\"image/avif\" />\n  <img src=\"/photo.jpg\" alt=\"A lighthouse at dusk\" width=\"800\" height=\"600\" />\n</picture>"
+      },
+      "options": [
+        "/photo.avif",
+        "/photo.webp",
+        "/photo.jpg",
+        "All three, then it shows the first to arrive"
+      ],
+      "correct": [1],
+      "explanation": "The browser walks the `<source>` elements **in order** and uses the first one whose `type` it supports (and whose `media` matches, if set). WebP is supported, so it wins, even though the AVIF file listed after it might be smaller: the browser doesn't compare formats. List the most efficient format first. The `<img>` is the fallback when no source matches, and it also carries `alt` and the dimensions; only one file is downloaded.",
+      "difficulty": "medium",
+      "tags": ["images-fonts"],
+      "references": [
+        {
+          "title": "HTML Standard: update the source set",
+          "url": "https://html.spec.whatwg.org/multipage/images.html#update-the-source-set"
+        },
+        {
+          "title": "Prescriptive syntaxes",
+          "url": "https://web.dev/learn/images/prescriptive"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in a 400px-wide column, this CSS lets the browser reserve a 300px-tall box for the image while it is still downloading.",
+      "code": {
+        "lang": "html",
+        "source": "<style>\n  img {\n    width: 100%;\n    height: auto;\n  }\n</style>\n<img src=\"/harbor.jpg\" width=\"800\" height=\"600\" alt=\"Boats in a harbor at noon\" />"
+      },
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. Browsers turn the `width` and `height` attributes into a default **aspect ratio** (800 / 600 here), which still applies when CSS makes the image fluid. With `width: 100%` the image is 400px wide, and `height: auto` resolves to 300px before a single byte arrives. Without the attributes the image is 0px tall until it loads, then pushes everything below it down, which counts toward CLS.",
+      "difficulty": "medium",
+      "tags": ["images-fonts", "web-vitals"],
+      "references": [
+        {
+          "title": "<img>: The Image Embed element - HTML | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/img"
+        },
+        {
+          "title": "Optimize Cumulative Layout Shift",
+          "url": "https://web.dev/articles/optimize-cls"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A page contains only English text. Which font files does the browser download?",
+      "code": {
+        "lang": "css",
+        "source": "@font-face {\n  font-family: \"Brand\";\n  src: url(\"/brand-latin.woff2\") format(\"woff2\");\n  unicode-range: U+0000-00FF;\n}\n@font-face {\n  font-family: \"Brand\";\n  src: url(\"/brand-cyrillic.woff2\") format(\"woff2\");\n  unicode-range: U+0400-04FF;\n}\nbody {\n  font-family: \"Brand\", sans-serif;\n}"
+      },
+      "options": [
+        "Only brand-latin.woff2",
+        "Both files, because they belong to the same font family",
+        "Only brand-cyrillic.woff2, because the later rule wins",
+        "Both, with brand-cyrillic.woff2 fetched at idle priority"
+      ],
+      "correct": [0],
+      "explanation": "**`unicode-range`** tells the browser which characters a font file covers. It downloads a file only if the page uses at least one character in its range, so English text fetches only the Latin file. Splitting a family into per-script files this way keeps pages from downloading glyphs they never show. The two rules don't override each other: together they define one family, made of two segments.",
+      "difficulty": "easy",
+      "tags": ["images-fonts"],
+      "references": [
+        {
+          "title": "unicode-range CSS at-rule descriptor - CSS | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@font-face/unicode-range"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`Brand` is a web font loaded with `font-display: swap`. What does the second `@font-face` rule do for this page?",
+      "code": {
+        "lang": "css",
+        "source": "@font-face {\n  font-family: \"Brand\";\n  src: url(\"/brand.woff2\") format(\"woff2\");\n  font-display: swap;\n}\n@font-face {\n  font-family: \"Brand Fallback\";\n  src: local(\"Arial\");\n  size-adjust: 105%;\n}\nbody {\n  font-family: \"Brand\", \"Brand Fallback\", sans-serif;\n}"
+      },
+      "options": [
+        "It downloads Arial from the server so every visitor gets the same fallback",
+        "It makes the browser wait 5% longer for Brand before showing fallback text",
+        "It scales Arial's glyphs so the fallback takes about as much space as Brand",
+        "It raises the font-size of all body text by 5%, whichever font ends up used"
+      ],
+      "correct": [2],
+      "explanation": "`local()` uses a font already installed on the device, so nothing is downloaded. **`size-adjust`** multiplies the glyph outlines and metrics of that one face, so `Brand Fallback` is Arial scaled to 105%, a value picked to match Brand's proportions. Text first renders in it, and when Brand swaps in, the lines wrap at about the same places, so less content moves and CLS drops. The computed `font-size` and the `font-display` timing stay the same. `size-adjust` is Baseline widely available.",
+      "difficulty": "hard",
+      "tags": ["images-fonts", "web-vitals"],
+      "references": [
+        {
+          "title": "size-adjust CSS at-rule descriptor - CSS | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@font-face/size-adjust"
+        },
+        {
+          "title": "CSS size-adjust for @font-face",
+          "url": "https://web.dev/articles/css-size-adjust"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Each iteration of a loop first sets `el.style.width`. Which reads, made right after that write, force the browser to run layout synchronously? Select all that apply.",
+      "options": [
+        "el.offsetHeight",
+        "el.style.width",
+        "el.getBoundingClientRect()",
+        "el.classList.contains(\"open\")",
+        "document.documentElement.scrollTop"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "Geometry reads such as `offsetHeight`, `getBoundingClientRect()` and `scrollTop` must return up-to-date values, so after a style change the browser has to run **forced synchronous layout** first. Reading `el.style.width` only returns the inline declaration, and `classList` reads the attribute, so neither needs layout. Doing the geometry reads before any writes lets the browser reuse the previous frame's layout.",
+      "difficulty": "medium",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Avoid large, complex layouts and layout thrashing",
+          "url": "https://web.dev/articles/avoid-large-complex-layouts-and-layout-thrashing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why do JavaScript animations use `requestAnimationFrame(step)` rather than `setTimeout(step, 16)`?",
+      "options": [
+        "Its callback runs on the compositor thread, so it never competes with other scripts",
+        "It guarantees exactly 60 callbacks per second, whatever the display's refresh rate",
+        "It skips style and layout for the frame, so changes made inside it are free",
+        "Its callback runs just before the browser's next repaint, in step with the display"
+      ],
+      "correct": [3],
+      "explanation": "**`requestAnimationFrame`** calls you once, right before the next repaint, and its rate generally follows the display's refresh rate (60, 120 Hz and so on). A 16 ms timer isn't tied to frames, so it drifts: some frames get two updates and others none, which shows as jank. rAF callbacks still run on the main thread, so a long task delays them, and style and layout still run after them as usual.",
+      "difficulty": "easy",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Window: requestAnimationFrame() method - Web APIs | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What do these logs show?",
+      "code": {
+        "lang": "js",
+        "source": "requestAnimationFrame((t1) => {\n  console.log(\"A\", t1);\n  requestAnimationFrame((t2) => console.log(\"C\", t2));\n});\nrequestAnimationFrame((t) => console.log(\"B\", t));"
+      },
+      "options": [
+        "A and B in one frame with the same timestamp, then C in the next frame",
+        "A, C and B in the same frame, since C is queued before B gets to run",
+        "A, then B with a slightly later timestamp, then C in the same frame as B",
+        "A and B in separate frames, because each frame runs a single callback"
+      ],
+      "correct": [0],
+      "explanation": "Callbacks queued before a frame all run in that frame and receive the **same timestamp**, even though time passes while each one runs. A callback requested during that run goes into the next frame's list, so C runs one frame later. That's what makes a recursive rAF loop advance one step per frame instead of spinning forever inside a single frame.",
+      "difficulty": "medium",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Window: requestAnimationFrame() method - Web APIs | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame"
+        },
+        {
+          "title": "HTML Standard: run the animation frame callbacks",
+          "url": "https://html.spec.whatwg.org/multipage/imagebitmap-and-animations.html#run-the-animation-frame-callbacks"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A long article applies this rule to each of its 100 sections. What changes for a section that is far from the viewport?",
+      "code": {
+        "lang": "css",
+        "source": "section {\n  content-visibility: auto;\n  contain-intrinsic-size: auto 500px;\n}"
+      },
+      "options": [
+        "Its contents are removed from the DOM and re-created when they scroll back in",
+        "Its contents skip layout and paint, but find-in-page and Tab still reach them",
+        "It's hidden like display: none, so find-in-page skips it until it is rendered",
+        "Its contents are laid out but painted at a low resolution until scrolling stops"
+      ],
+      "correct": [1],
+      "explanation": "**`content-visibility: auto`** lets the browser skip the rendering work (including layout and paint) for a section's contents until it nears the viewport, which can cut initial rendering time sharply on long pages. The contents stay in the DOM and the accessibility tree, so find-in-page, links and Tab still reach them; hiding them for real is `content-visibility: hidden`. `contain-intrinsic-size` gives skipped sections a placeholder size, and `auto` makes them remember their last rendered size. The property is Baseline newly available, not yet widely available.",
+      "difficulty": "medium",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "content-visibility: the new CSS property that boosts your rendering performance",
+          "url": "https://web.dev/articles/content-visibility"
+        },
+        {
+          "title": "content-visibility CSS property - CSS | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/content-visibility"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A developer adds this rule to make every future animation smooth. What does MDN say is wrong with it?",
+      "code": {
+        "lang": "css",
+        "source": "* {\n  will-change: transform, opacity;\n}"
+      },
+      "options": [
+        "will-change accepts only one property, so the declaration is ignored as invalid",
+        "Hinting every element can cost a lot of memory for changes that never happen",
+        "will-change applies only to elements that already have a CSS animation running",
+        "Nothing: hinting every element lets the browser optimize all later animations"
+      ],
+      "correct": [1],
+      "explanation": "**`will-change`** tells the browser a property is about to change so it can prepare, for example by giving the element its own layer. Those optimizations cost memory and work, so applying them to everything can make the page slower, and declaring it in a stylesheet keeps them around far longer than needed. MDN calls it a last resort: switch it on from script just before a change and off afterwards. It also accepts a comma-separated list, and values like `opacity` create a stacking context up front.",
+      "difficulty": "easy",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "will-change CSS property - CSS | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/will-change"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: this loop makes the browser run layout 100 times, once for each style change.",
+      "code": {
+        "lang": "js",
+        "source": "for (let i = 0; i < 100; i++) {\n  box.style.width = `${100 + i}px`;\n}\nconsole.log(box.offsetWidth);"
+      },
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. A style write only marks layout as out of date; the browser runs layout later, when something needs it. Here that's once, when `offsetWidth` is read after the loop (otherwise it would happen before the next frame). Layout would run 100 times only if the loop also **read** a geometry property after each write, the read-write interleaving known as layout thrashing.",
+      "difficulty": "medium",
+      "tags": ["rendering"],
+      "references": [
+        {
+          "title": "Avoid large, complex layouts and layout thrashing",
+          "url": "https://web.dev/articles/avoid-large-complex-layouts-and-layout-thrashing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which main-thread tasks does the browser count as **long tasks**, the ones reported as `longtask` entries?",
+      "options": [
+        "Tasks longer than 16.7 ms, one frame at 60 Hz",
+        "Tasks longer than 100 ms, the old FID limit",
+        "Tasks longer than 200 ms, INP's good limit",
+        "Tasks of 50 ms or more without a break"
+      ],
+      "correct": [3],
+      "explanation": "A **long task** keeps the main thread busy for 50 ms or more without a break. While it runs, the browser can't respond to input or render, so a click arriving mid-task waits, which raises INP. One 60 Hz frame (16.7 ms) is a rendering budget, not the long-task threshold. The `longtask` entry type isn't supported in every browser, but the 50 ms definition is what Lighthouse's Total Blocking Time builds on too.",
+      "difficulty": "easy",
+      "tags": ["runtime"],
+      "references": [
+        {
+          "title": "Optimize long tasks",
+          "url": "https://web.dev/articles/optimize-long-tasks"
+        },
+        {
+          "title": "PerformanceLongTaskTiming - Web APIs | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/PerformanceLongTaskTiming"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A page hands a 32 MB buffer to a Web Worker. What does the last line log?",
+      "code": {
+        "lang": "js",
+        "source": "const worker = new Worker(\"/resize-worker.js\");\nconst buffer = new ArrayBuffer(32 * 1024 * 1024);\n\nworker.postMessage(buffer, [buffer]);\nconsole.log(buffer.byteLength);"
+      },
+      "options": [
+        "33554432, since postMessage gave the worker its own structured clone",
+        "33554432, since both threads now share the memory like a SharedArrayBuffer",
+        "0, since the buffer moved to the worker and is detached on this side",
+        "undefined, since postMessage moved the variable into the worker's scope"
+      ],
+      "correct": [2],
+      "explanation": "Listing the buffer in the **transfer list** moves its memory to the worker instead of copying it: a fast, zero-copy hand-off. The original `ArrayBuffer` is then **detached**, with a `byteLength` of 0, and can't be used on the main thread any more. Without the second argument, `postMessage` would structured-clone the 32 MB, costing copy time and a second 32 MB of memory. Memory that both threads can use at once needs a `SharedArrayBuffer`, which requires a cross-origin isolated page.",
+      "difficulty": "hard",
+      "tags": ["runtime"],
+      "references": [
+        {
+          "title": "Transferable objects - Web APIs | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Transferable_objects"
+        },
+        {
+          "title": "Worker: postMessage() method - Web APIs | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Worker/postMessage"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these can code inside a dedicated **Web Worker** use? Select all that apply.",
+      "options": [
+        "fetch()",
+        "localStorage",
+        "IndexedDB",
+        "document.querySelector()",
+        "setTimeout()"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "Workers run on their own thread with a `WorkerGlobalScope` instead of `window`. They get networking (`fetch`), timers and **IndexedDB**, and talk to the page through `postMessage`. They have no DOM: anything that touches the document has to happen on the main thread from a message. `localStorage` and `sessionStorage` aren't exposed to workers either, so IndexedDB is the storage to use there.",
+      "difficulty": "medium",
+      "tags": ["runtime"],
+      "references": [
+        {
+          "title": "Functions and classes available to Web Workers - Web APIs | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Functions_and_classes_available_to_workers"
+        },
+        {
+          "title": "An overview of web workers",
+          "url": "https://web.dev/learn/performance/web-worker-overview"
+        },
+        {
+          "title": "Using Web Workers - Web APIs | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Scroll events fire every 100 ms from 0 ms to 900 ms, then stop. How many times does `updateProgress` run?",
+      "code": {
+        "lang": "js",
+        "source": "function throttle(fn, wait) {\n  let last = 0;\n  return (...args) => {\n    const now = Date.now();\n    if (now - last >= wait) {\n      last = now;\n      fn(...args);\n    }\n  };\n}\n\nwindow.addEventListener(\"scroll\", throttle(updateProgress, 250));"
+      },
+      "options": [
+        "Once, about 250 ms after the last scroll event",
+        "Ten times, once for each scroll event",
+        "Four times, at 0, 300, 600 and 900 ms",
+        "Five times, at 0, 250, 500, 750 and 1000 ms"
+      ],
+      "correct": [2],
+      "explanation": "This **throttle** runs `fn` right away, then ignores calls until at least 250 ms have passed since the last run. Events only arrive every 100 ms, so after 0 ms the next accepted ones are at 300, 600 and 900 ms: four runs. It doesn't fire on a fixed 250 ms clock, and this version has no trailing call, so nothing runs after scrolling stops. Running once after the events stop is **debouncing**, which suits search-as-you-type; throttling suits updates that should keep flowing during a scroll, such as a progress bar.",
+      "difficulty": "medium",
+      "tags": ["runtime"],
+      "references": [
+        {
+          "title": "Throttle - Glossary | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Throttle"
+        },
+        {
+          "title": "Debounce - Glossary | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Glossary/Debounce"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A single-page app mounts this chart on every visit to the dashboard and unmounts it on leaving. Memory grows with each visit. Why?",
+      "code": {
+        "lang": "js",
+        "source": "function mountChart(container, data) {\n  const chart = drawChart(container, data);\n  window.addEventListener(\"resize\", () => chart.resize());\n}\n\nfunction unmountChart(container) {\n  container.replaceChildren();\n}"
+      },
+      "options": [
+        "replaceChildren only hides the old nodes, so every chart stays in the document",
+        "Arrow functions passed as listeners are never garbage-collected while a page is open",
+        "Removed DOM nodes are only freed when the page reloads, so any removal leaks memory",
+        "The resize listener on window keeps each chart, its data and its removed nodes alive"
+      ],
+      "correct": [3],
+      "explanation": "The garbage collector frees only what can't be reached from the roots, and `window` lives as long as the page. Its resize listener closes over `chart`, which holds the data and the **detached DOM nodes**, so every visit adds one more chart that can never be collected. Remove the listener on unmount, with `removeEventListener` and the same function, or pass `{ signal }` from an `AbortController` and call `abort()`. Removed nodes and arrow functions are collected normally once nothing references them.",
+      "difficulty": "hard",
+      "tags": ["runtime"],
+      "references": [
+        {
+          "title": "Memory management - JavaScript | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Memory_management"
+        },
+        {
+          "title": "EventTarget: addEventListener() method - Web APIs | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener"
+        }
+      ]
+    }
+  ]
+}
