@@ -1,0 +1,897 @@
+{
+  "version": 1,
+  "category": "nodejs",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "This file runs as CommonJS (`main.cjs`). In what order does Node.js 24 print the four lines?",
+      "code": {
+        "lang": "js",
+        "source": "Promise.resolve().then(() => console.log(\"promise\"));\nprocess.nextTick(() => console.log(\"nextTick\"));\nsetTimeout(() => console.log(\"timeout\"), 0);\nconsole.log(\"sync\");"
+      },
+      "options": [
+        "sync, nextTick, promise, timeout",
+        "sync, promise, nextTick, timeout",
+        "sync, timeout, nextTick, promise",
+        "nextTick, sync, promise, timeout"
+      ],
+      "correct": [0],
+      "explanation": "Synchronous code finishes first. Before the event loop moves on, Node.js drains the **`process.nextTick` queue** and then the promise microtask queue, so `nextTick` beats `promise` even though the promise callback was scheduled first. The timer waits for the loop to reach its timers phase. `nextTick` callbacks aren't part of any event loop phase: they run as soon as the current operation completes.",
+      "difficulty": "medium",
+      "tags": ["event-loop"],
+      "references": [
+        {
+          "title": "Understanding setImmediate()",
+          "url": "https://nodejs.org/en/learn/asynchronous-work/understanding-setimmediate"
+        },
+        {
+          "title": "Understanding process.nextTick()",
+          "url": "https://nodejs.org/en/learn/asynchronous-work/understanding-processnexttick"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This file is an ES module (`app.mjs`). In what order does Node.js 24 print the four lines?",
+      "code": {
+        "lang": "js",
+        "source": "setImmediate(() => console.log(\"immediate\"));\nprocess.nextTick(() => console.log(\"nextTick\"));\nPromise.resolve().then(() => console.log(\"promise\"));\nconsole.log(\"sync\");"
+      },
+      "options": [
+        "sync, nextTick, promise, immediate",
+        "sync, promise, nextTick, immediate",
+        "sync, immediate, nextTick, promise",
+        "sync, nextTick, immediate, promise"
+      ],
+      "correct": [1],
+      "explanation": "An ES module is evaluated as an asynchronous job, so when its top-level code ends, Node.js is **already draining the promise microtask queue**: the resolved promise's callback runs before control gets back to the `process.nextTick` queue. The same code in a CommonJS file prints `nextTick` before `promise`, because there the tick queue is drained first. `setImmediate` comes last either way, in the check phase.",
+      "difficulty": "hard",
+      "tags": ["event-loop", "modules"],
+      "references": [
+        {
+          "title": "Understanding setImmediate()",
+          "url": "https://nodejs.org/en/learn/asynchronous-work/understanding-setimmediate"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this script print when it runs?",
+      "code": {
+        "lang": "js",
+        "source": "const fs = require(\"node:fs\");\n\nfs.readFile(__filename, () => {\n  setTimeout(() => console.log(\"timeout\"), 0);\n  setImmediate(() => console.log(\"immediate\"));\n  process.nextTick(() => console.log(\"nextTick\"));\n});"
+      },
+      "options": [
+        "nextTick, timeout, immediate",
+        "timeout, immediate, nextTick",
+        "nextTick, immediate, timeout",
+        "nextTick, then timeout and immediate in an order that changes from run to run"
+      ],
+      "correct": [2],
+      "explanation": "The `readFile` callback runs in the **poll phase**. When it returns, the `nextTick` queue is drained at once. The loop then moves on to the **check phase**, where `setImmediate` callbacks run, before it gets back to timers, so `immediate` always comes before `timeout` inside an I/O callback. By contrast, the order of the two is unpredictable when both are scheduled from the main module, where it depends on how fast the process starts.",
+      "difficulty": "hard",
+      "tags": ["event-loop"],
+      "references": [
+        {
+          "title": "The Node.js Event Loop",
+          "url": "https://nodejs.org/en/learn/asynchronous-work/event-loop-timers-and-nexttick"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In which phase of the Node.js event loop do `setImmediate()` callbacks run?",
+      "options": ["Timers", "Poll", "Close callbacks", "Check"],
+      "correct": [3],
+      "explanation": "The **check phase** exists for `setImmediate()`: it comes right after the poll phase, so an immediate scheduled from an I/O callback runs as soon as that round of I/O has been handled. The timers phase runs `setTimeout` and `setInterval` callbacks, and the poll phase waits for new I/O events and runs their callbacks. Despite its name, `setImmediate` isn't immediate; `process.nextTick` is the one that runs before the loop continues.",
+      "difficulty": "easy",
+      "tags": ["event-loop"],
+      "references": [
+        {
+          "title": "The Node.js Event Loop",
+          "url": "https://nodejs.org/en/learn/asynchronous-work/event-loop-timers-and-nexttick"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this script runs?",
+      "code": {
+        "lang": "js",
+        "source": "const heartbeat = setInterval(() => console.log(\"tick\"), 1000);\nheartbeat.unref();\n\nconsole.log(\"started\");"
+      },
+      "options": [
+        "It prints started, then tick every second until it is stopped",
+        "It prints started and exits at once, without ever printing tick",
+        "It prints started, prints tick once after a second, then exits",
+        "It throws, because unref() exists only on servers and sockets"
+      ],
+      "correct": [1],
+      "explanation": "A Node.js process exits when nothing keeps the event loop alive. An active timer normally does, but **`unref()`** tells the loop not to wait for it, so with no other work pending the process exits right after the synchronous code, before the first tick. `ref()` undoes it. It's the usual way to run a heartbeat or metrics timer that shouldn't keep a CLI, or a server that is shutting down, alive.",
+      "difficulty": "medium",
+      "tags": ["event-loop", "runtime"],
+      "references": [
+        {
+          "title": "Timers: timeout.unref()",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/timers.html#timeoutunref"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Each of these runs inside a request handler of a busy HTTP server. Which ones block the event loop, so no other request is handled until they finish? Select all that apply.",
+      "options": [
+        "JSON.parse on a 50 MB request body",
+        "fs.readFileSync on a large log file",
+        "crypto.pbkdf2Sync with a high iteration count",
+        "await fs.promises.readFile on a large log file",
+        "crypto.pbkdf2 with a callback and the same iteration count"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "Synchronous work runs on the one JavaScript thread: **`JSON.parse`** of a huge string, any `*Sync` file API and `pbkdf2Sync` all hold the event loop until they return. The promise-based `readFile` and the callback form of `pbkdf2` hand the work to libuv's thread pool and return at once, so other requests keep being served meanwhile. `JSON.parse` has no asynchronous version: cap the body size, or parse very large inputs in a worker thread.",
+      "difficulty": "medium",
+      "tags": ["event-loop", "concurrency"],
+      "references": [
+        {
+          "title": "Don't Block the Event Loop (or the Worker Pool)",
+          "url": "https://nodejs.org/en/learn/asynchronous-work/dont-block-the-event-loop"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "js",
+        "source": "let count = 0;\n\nfunction tick() {\n  count++;\n  if (count < 100_000) process.nextTick(tick);\n}\n\nsetTimeout(() => console.log(\"timeout\", count), 0);\ntick();"
+      },
+      "options": [
+        "timeout 1",
+        "A number between 1 and 100000 that changes from run to run",
+        "timeout 100000",
+        "Nothing, because it throws a RangeError for exceeding the call stack"
+      ],
+      "correct": [2],
+      "explanation": "Node.js drains the **`process.nextTick` queue completely**, including callbacks added while it is draining, before the event loop goes on to timers or I/O. So all 100,000 ticks run before the timer fires. The stack doesn't overflow, because each tick runs after the previous one has returned, not inside it. The same rule means recursive `nextTick` calls can starve I/O; use `setImmediate` to yield to the event loop between steps.",
+      "difficulty": "hard",
+      "tags": ["event-loop"],
+      "references": [
+        {
+          "title": "The Node.js Event Loop",
+          "url": "https://nodejs.org/en/learn/asynchronous-work/event-loop-timers-and-nexttick"
+        },
+        {
+          "title": "Understanding process.nextTick()",
+          "url": "https://nodejs.org/en/learn/asynchronous-work/understanding-processnexttick"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The file doesn't exist. What does this print?",
+      "code": {
+        "lang": "js",
+        "source": "const fs = require(\"node:fs\");\n\ntry {\n  fs.readFile(\"/no/such/file.txt\", \"utf8\", (err, data) => {\n    if (err) {\n      console.log(\"callback:\", err.code);\n      return;\n    }\n    console.log(data);\n  });\n} catch (err) {\n  console.log(\"catch:\", err.code);\n}\nconsole.log(\"done\");"
+      },
+      "options": [
+        "catch: ENOENT, then done",
+        "done, then catch: ENOENT",
+        "callback: ENOENT, then done",
+        "done, then callback: ENOENT"
+      ],
+      "correct": [3],
+      "explanation": "`fs.readFile` only starts the read and returns, so nothing is thrown inside the `try` block and `done` prints first. When the read fails, Node.js reports it the **error-first callback** way: the callback's first argument is an `Error` (here with `code` `ENOENT`). A `try`/`catch` can't catch errors from a callback API, because the callback runs later, after the `try` block has already exited.",
+      "difficulty": "easy",
+      "tags": ["async", "errors"],
+      "references": [
+        {
+          "title": "Errors: Error propagation and interception",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/errors.html#error-propagation-and-interception"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Your code awaits `Promise.all([a(), b(), c()])`. After 50 ms `a()` rejects, while `b()` and `c()` are still running. Which statements are true? Select all that apply.",
+      "options": [
+        "The awaited promise rejects right away, with the reason a() rejected with",
+        "b() and c() keep running until they finish on their own",
+        "The values b() and c() fulfill with later can't be read from Promise.all",
+        "Promise.all waits for b() and c() to settle, and only then rejects",
+        "Node.js cancels the work behind b() and c() as soon as a() rejects"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**`Promise.all`** rejects as soon as any input rejects, with that reason, and the other results are lost to it. A promise isn't a handle on the work behind it, so nothing gets cancelled: the other requests or timers run to completion and their results are ignored. To stop them, pass an `AbortSignal` to the operations yourself; to collect every outcome, use `Promise.allSettled`.",
+      "difficulty": "medium",
+      "tags": ["async"],
+      "references": [
+        {
+          "title": "Promise.all()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/all"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this runs in Node.js 24?",
+      "code": {
+        "lang": "js",
+        "source": "const p = Promise.reject(new Error(\"boom\"));\n\nsetTimeout(() => {\n  p.catch((err) => console.log(\"caught:\", err.message));\n}, 0);"
+      },
+      "options": [
+        "The process exits with code 1, reporting Error: boom, before the catch is attached",
+        "It prints caught: boom, since the catch is attached before the process exits",
+        "It prints an unhandled rejection warning, then caught: boom a moment later",
+        "It prints nothing and exits with code 0, since rejections without handlers are dropped"
+      ],
+      "correct": [0],
+      "explanation": "Since Node.js 15 the default `--unhandled-rejections` mode is **`throw`**: if a rejected promise still has no handler once the current microtasks have run, Node.js raises the rejection as an uncaught exception, which ends the process with exit code 1. That check happens long before a timer can fire, so the `catch` attached in `setTimeout` is too late. Before Node.js 15 it only printed a warning. Attach the handler right away, or `await` the promise.",
+      "difficulty": "hard",
+      "tags": ["async", "errors"],
+      "references": [
+        {
+          "title": "Command-line API: --unhandled-rejections=mode",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/cli.html#--unhandled-rejectionsmode"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What shape must a function have for `util.promisify(fn)` to turn it into a function that returns a promise?",
+      "options": [
+        "It must already return a promise, which promisify then unwraps for you",
+        "It must take a callback as its first argument, before any data arguments",
+        "It must take an error-first callback, (err, value), as its last argument",
+        "It must take its callback last, called with (value, err) in that order"
+      ],
+      "correct": [2],
+      "explanation": "**`util.promisify`** wraps functions written in Node's classic callback style: the callback comes last, and it's called with an error (or `null`) first and the result second. The returned function resolves with the result or rejects with the error. Promisifying a function that already returns a promise is deprecated, and most core APIs ship promise versions anyway, such as `fs/promises` and `timers/promises`.",
+      "difficulty": "easy",
+      "tags": ["async"],
+      "references": [
+        {
+          "title": "Util: util.promisify(original)",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/util.html#utilpromisifyoriginal"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this log?",
+      "code": {
+        "lang": "js",
+        "source": "const results = await Promise.allSettled([\n  Promise.resolve(1),\n  Promise.reject(new Error(\"down\")),\n  Promise.resolve(3),\n]);\n\nconsole.log(results.map((r) => r.status));"
+      },
+      "options": [
+        "Nothing: Error: down is thrown at the await",
+        "[ 'fulfilled', 'rejected', 'fulfilled' ]",
+        "[ 'fulfilled', 'fulfilled' ]",
+        "[ 'resolved', 'rejected', 'resolved' ]"
+      ],
+      "correct": [1],
+      "explanation": "**`Promise.allSettled`** never rejects: it waits for every input and resolves with one object per promise, in input order, each with `status` `\"fulfilled\"` and a `value`, or `\"rejected\"` and a `reason`. That makes it the right tool when one failure shouldn't throw away the other results, such as sending several independent notifications. `Promise.all` would have rejected with `Error: down` instead.",
+      "difficulty": "easy",
+      "tags": ["async"],
+      "references": [
+        {
+          "title": "Promise.allSettled()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/allSettled"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A project's `package.json` contains the fields below. How does Node.js 24 load the project's `server.js` and `legacy.cjs`?",
+      "code": {
+        "lang": "json",
+        "source": "{\n  \"name\": \"api\",\n  \"type\": \"module\"\n}"
+      },
+      "options": [
+        "Both as ES modules, since the type field applies to every file",
+        "Both as CommonJS, until the files are renamed to use .mjs",
+        "server.js as CommonJS, and legacy.cjs as an ES module",
+        "server.js as an ES module, and legacy.cjs as CommonJS"
+      ],
+      "correct": [3],
+      "explanation": "The **`\"type\"`** field decides how `.js` files under that `package.json` are parsed: `\"module\"` makes them ES modules and `\"commonjs\"` makes them CommonJS (without the field, they're CommonJS unless they contain ES module syntax). The explicit extensions always win: `.mjs` is always an ES module and `.cjs` always CommonJS, so an ESM package can keep a few CommonJS files, and the other way round.",
+      "difficulty": "easy",
+      "tags": ["modules"],
+      "references": [
+        {
+          "title": "Modules: Packages: Determining module system",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/packages.html#determining-module-system"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This ES module throws `ReferenceError: __dirname is not defined in ES module scope`. In Node.js 24, which replacement for line 3 builds the same path?",
+      "code": {
+        "lang": "js",
+        "source": "import path from \"node:path\";\n\nconst publicDir = path.join(__dirname, \"public\");\nconsole.log(publicDir);"
+      },
+      "options": [
+        "path.join(import.meta.dirname, \"public\")",
+        "path.join(process.cwd(), \"public\")",
+        "path.join(module.path, \"public\")",
+        "path.join(import.meta.url, \"public\")"
+      ],
+      "correct": [0],
+      "explanation": "ES modules don't get the CommonJS wrapper variables `__dirname`, `__filename`, `require` and `module`. **`import.meta.dirname`** is the directory of the current module file, the value `__dirname` would give; it's no longer experimental as of Node.js 24. `process.cwd()` is the folder the process was started from, which matches only when you run the script from its own folder, and `import.meta.url` is a `file:` URL, not a path.",
+      "difficulty": "medium",
+      "tags": ["modules"],
+      "references": [
+        {
+          "title": "Modules: ECMAScript modules: import.meta.dirname",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/esm.html#importmetadirname"
+        },
+        {
+          "title": "Modules: ECMAScript modules: No __filename or __dirname",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/esm.html#no-__filename-or-__dirname"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In Node.js 24, a CommonJS file can `require()` any ES module, including one that uses top-level `await`.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. Node.js 24 can load ES modules with `require()` (enabled by default since 22.12), but only **synchronous** ones: `require()` has to return the module right away, so if the module or anything it imports uses top-level `await`, it throws `ERR_REQUIRE_ASYNC_MODULE`. Load such a module with `import()`, which returns a promise.",
+      "difficulty": "hard",
+      "tags": ["modules"],
+      "references": [
+        {
+          "title": "Modules: CommonJS: Loading ECMAScript modules using require()",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/modules.html#loading-ecmascript-modules-using-require"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "An ES module needs `port` from this CommonJS file. Which of these give it `3000`? Select all that apply.",
+      "code": {
+        "lang": "js",
+        "source": "function loadConfig() {\n  return { port: 3000, debug: false };\n}\n\nmodule.exports = loadConfig();"
+      },
+      "options": [
+        "import config from \"./config.cjs\", then read config.port",
+        "import { port } from \"./config.cjs\"",
+        "const { port } = (await import(\"./config.cjs\")).default",
+        "import * as config from \"./config.cjs\", then read config.port",
+        "createRequire(import.meta.url) from node:module, then require(\"./config.cjs\").port"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "When an ES module imports CommonJS, **the default export is always `module.exports`**, so the default import, the `.default` of a dynamic `import()` and a real `require()` made with `createRequire` all reach `port`. Named exports are guessed by a static scan of the source before the file runs, and the scan can't see through `module.exports = loadConfig()`. So `import { port }` fails with a SyntaxError, and the namespace from `import * as` has no `port` property.",
+      "difficulty": "hard",
+      "tags": ["modules"],
+      "references": [
+        {
+          "title": "Modules: ECMAScript modules: CommonJS Namespaces",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/esm.html#commonjs-namespaces"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In an ES module, `import { slugify } from \"./utils\";` fails with `ERR_MODULE_NOT_FOUND`, although `utils.js` is in the same folder. Why?",
+      "options": [
+        "ES modules can import packages from node_modules, but not local files",
+        "A named import from a local file also needs a default export there",
+        "Relative import specifiers in ES modules must include the file extension",
+        "The file must be renamed utils.mjs, since .js files can't be imported"
+      ],
+      "correct": [2],
+      "explanation": "Node.js resolves ES module specifiers the way a browser resolves URLs: **relative and absolute specifiers must be complete**, extension included, and a folder's index file must be named too (`./lib/index.js`). CommonJS `require` tries extensions such as `.js` and `.json` and a folder's `index.js` for you, which is why the short form works there. A `.js` file can be imported fine, as an ES module or as CommonJS.",
+      "difficulty": "easy",
+      "tags": ["modules"],
+      "references": [
+        {
+          "title": "Modules: ECMAScript modules: Mandatory file extensions",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/esm.html#mandatory-file-extensions"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these are readable streams? Select all that apply.",
+      "options": [
+        "The stream returned by fs.createReadStream()",
+        "The stream returned by fs.createWriteStream()",
+        "The req object an http.createServer() handler receives",
+        "The res object an http.createServer() handler receives",
+        "process.stdin"
+      ],
+      "correct": [0, 2, 4],
+      "explanation": "`fs.createReadStream()`, the incoming request (**`http.IncomingMessage`**, whose body you read) and `process.stdin` are all `Readable`. `fs.createWriteStream()` returns a `Writable`, and the response is the side you write to: `res.write()` and `res.end()` send the body to the client.",
+      "difficulty": "easy",
+      "tags": ["streams"],
+      "references": [
+        {
+          "title": "Stream: Types of streams",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/stream.html#types-of-streams"
+        },
+        {
+          "title": "HTTP: Class: http.IncomingMessage",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/http.html#class-httpincomingmessage"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This script writes ten million lines to a file. What is wrong with it?",
+      "code": {
+        "lang": "js",
+        "source": "import fs from \"node:fs\";\n\nconst out = fs.createWriteStream(\"big.log\");\n\nfor (let i = 0; i < 10_000_000; i++) {\n  out.write(`line ${i}\\n`);\n}\nout.end();"
+      },
+      "options": [
+        "write() throws once the internal buffer passes highWaterMark, so the loop crashes partway through",
+        "write() returns false when the buffer is full, but the loop ignores it and memory keeps growing",
+        "The lines can reach the file out of order, since each write() runs on its own thread-pool thread",
+        "write() blocks until each line is flushed to disk, so the loop is as slow as appendFileSync"
+      ],
+      "correct": [1],
+      "explanation": "`write()` neither blocks nor throws when the buffer is full: it queues the chunk and returns **`false`** once the buffered data reaches `highWaterMark`, which is the signal to stop and wait for the `'drain'` event. This loop never stops, so millions of chunks pile up in memory while the disk catches up. Respecting that signal is **backpressure**; `pipeline()`, or `await once(out, \"drain\")` whenever `write()` returns `false`, handles it.",
+      "difficulty": "medium",
+      "tags": ["streams"],
+      "references": [
+        {
+          "title": "Stream: writable.write()",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/stream.html#writablewritechunk-encoding-callback"
+        },
+        {
+          "title": "Backpressuring in Streams",
+          "url": "https://nodejs.org/en/learn/modules/backpressuring-in-streams"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a long-running server, `access.log` doesn't exist, so the read stream emits an error, which its listener logs. Compared with `stream.pipeline()`, what goes wrong with the rest of this `.pipe()` chain?",
+      "code": {
+        "lang": "js",
+        "source": "import fs from \"node:fs\";\nimport zlib from \"node:zlib\";\n\nconst source = fs.createReadStream(\"access.log\");\nsource.on(\"error\", (err) => console.error(\"read failed:\", err.code));\n\nsource.pipe(zlib.createGzip()).pipe(fs.createWriteStream(\"access.log.gz\"));"
+      },
+      "options": [
+        "The error is passed down the chain, so the write stream emits it a second time",
+        "Nothing, because pipe() destroys every stream in the chain when one fails",
+        "pipe() keeps retrying the read until the file exists, so the process hangs",
+        "The error isn't passed along, so the gzip and file streams are left open"
+      ],
+      "correct": [3],
+      "explanation": "`.pipe()` moves data and handles backpressure, but it **doesn't propagate errors**: when the source fails, the gzip stream and the file stream are neither ended nor destroyed, so they stay open (with the file descriptor) until you close them yourself, and each stream needs its own `'error'` listener; without the one on the read stream, its error would crash the process. **`stream.pipeline()`**, or `pipeline` from `node:stream/promises`, wires up the same chain, destroys every stream when any of them fails, and reports the error once.",
+      "difficulty": "medium",
+      "tags": ["streams", "errors"],
+      "references": [
+        {
+          "title": "Stream: readable.pipe()",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/stream.html#readablepipedestination-options"
+        },
+        {
+          "title": "Stream: stream.pipeline()",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/stream.html#streampipelinesource-transforms-destination-callback"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "js",
+        "source": "import { Writable } from \"node:stream\";\n\nconst sink = new Writable({\n  write(chunk, encoding, callback) {\n    console.log(\"got\", chunk);\n    callback();\n  },\n});\n\ntry {\n  sink.write({ id: 1 });\n} catch (err) {\n  console.log(err.code);\n}"
+      },
+      "options": [
+        "ERR_INVALID_ARG_TYPE",
+        "got { id: 1 }",
+        "got [object Object]",
+        "got <Buffer 7b 22 69 64 22 3a 31 7d>"
+      ],
+      "correct": [0],
+      "explanation": "A stream created without **`objectMode`** accepts only strings, `Buffer`s, typed arrays and `DataView`s, so writing a plain object throws a `TypeError` with code `ERR_INVALID_ARG_TYPE`, and `write` is never called. Nothing converts the object for you, neither `String()` nor JSON. With `objectMode: true` in the constructor, the same call logs `got { id: 1 }`, and `highWaterMark` then counts objects instead of bytes.",
+      "difficulty": "medium",
+      "tags": ["streams"],
+      "references": [
+        {
+          "title": "Stream: Object mode",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/stream.html#object-mode"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "js",
+        "source": "import { Writable } from \"node:stream\";\n\nconst sink = new Writable({\n  write(chunk, encoding, callback) {\n    console.log(Buffer.isBuffer(chunk), encoding);\n    callback();\n  },\n});\n\nsink.write(\"héllo\");"
+      },
+      "options": ["false utf8", "true utf8", "true buffer", "false undefined"],
+      "correct": [2],
+      "explanation": "A `Writable` has **`decodeStrings: true`** by default: strings passed to `write()` are encoded into a `Buffer` (with the given encoding, `utf8` unless you pass another) before your `write` implementation sees them, and `encoding` is then `\"buffer\"`. So an implementation can always treat `chunk` as bytes. Pass `decodeStrings: false` to receive the original string, with `encoding` saying how it's encoded.",
+      "difficulty": "hard",
+      "tags": ["streams", "buffers"],
+      "references": [
+        {
+          "title": "Stream: new stream.Writable([options])",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/stream.html#new-streamwritableoptions"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: A readable stream starts in paused mode and switches to flowing mode as soon as you attach a `'data'` event listener.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. Every `Readable` starts **paused** and produces no data until something consumes it. Adding a `'data'` listener, calling `resume()` or piping it into a writable switches it to flowing mode, where chunks are pushed to you as they arrive. Removing the listener doesn't pause it again; call `pause()` for that.",
+      "difficulty": "easy",
+      "tags": ["streams"],
+      "references": [
+        {
+          "title": "Stream: Two reading modes",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/stream.html#two-reading-modes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "js",
+        "source": "const name = \"café\";\n\nconsole.log(name.length, Buffer.from(name).length);"
+      },
+      "options": ["4 4", "4 5", "5 5", "4 8"],
+      "correct": [1],
+      "explanation": "`string.length` counts UTF-16 code units, while a **`Buffer`** holds bytes. `Buffer.from(string)` encodes as UTF-8 by default, and `é` takes two bytes in UTF-8, so the buffer is 5 bytes long. This matters for `Content-Length` headers and byte limits: measure with `Buffer.byteLength(str)`, not `str.length`.",
+      "difficulty": "easy",
+      "tags": ["buffers"],
+      "references": [
+        {
+          "title": "Buffer: Buffers and character encodings",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/buffer.html#buffers-and-character-encodings"
+        },
+        {
+          "title": "Buffer: Buffer.byteLength()",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/buffer.html#static-method-bufferbytelengthstring-encoding"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The euro sign takes three bytes in UTF-8, and this split cuts through it, as can happen between two chunks of a stream. What does this print?",
+      "code": {
+        "lang": "js",
+        "source": "const data = Buffer.from(\"price: 5€\");\nconst chunks = [data.subarray(0, 9), data.subarray(9)];\n\nlet text = \"\";\nfor (const chunk of chunks) {\n  text += chunk.toString(\"utf8\");\n}\nconsole.log(text);"
+      },
+      "options": [
+        "price: 5€, since toString() holds back incomplete bytes until the next call",
+        "price: 5, since toString() drops the incomplete bytes at the end of a chunk",
+        "Nothing: it throws a TypeError about an incomplete UTF-8 sequence",
+        "price: 5 followed by replacement characters instead of the euro sign"
+      ],
+      "correct": [3],
+      "explanation": "Each `toString()` call decodes its buffer on its own, so the two pieces of `€` are invalid UTF-8, and each invalid part turns into the **replacement character** U+FFFD; decoding never throws. Join the bytes first with `Buffer.concat(chunks)`, or decode chunk by chunk with a **`StringDecoder`**, which holds back an incomplete character until the rest arrives. Calling `setEncoding(\"utf8\")` on a readable stream gives you that behavior.",
+      "difficulty": "medium",
+      "tags": ["buffers", "streams"],
+      "references": [
+        {
+          "title": "String decoder",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/string_decoder.html"
+        },
+        {
+          "title": "Buffer: Buffer.concat()",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/buffer.html#static-method-bufferconcatlist-totallength"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "js",
+        "source": "const buf = Buffer.from(\"hello\");\nconst part = buf.subarray(0, 2);\n\npart[0] = 0x4a; // \"J\"\nconsole.log(buf.toString(), part.toString());"
+      },
+      "options": ["Jello Je", "hello Je", "hello he", "Jello He"],
+      "correct": [0],
+      "explanation": "**`subarray()`** returns a view on the same memory, not a copy: an offset and a length over the original bytes, so writing through `part` changes `buf` too. That makes slicing large buffers cheap, but it also means a small slice keeps the whole buffer alive. `Buffer`'s deprecated `slice()` shares memory the same way, unlike `Array.prototype.slice`; use `Buffer.from(part)` when you need an independent copy.",
+      "difficulty": "medium",
+      "tags": ["buffers"],
+      "references": [
+        {
+          "title": "Buffer: buf.subarray()",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/buffer.html#bufsubarraystart-end"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An Express API resizes uploaded images with a pure-JavaScript library, and other requests must not slow down meanwhile. Which built-in module fits best?",
+      "options": [
+        "cluster, so that each resize gets its own copy of the server",
+        "child_process.exec, to run the resize as a shell command",
+        "worker_threads, to run the resize on a separate thread",
+        "process.nextTick, to defer the resize until after the response"
+      ],
+      "correct": [2],
+      "explanation": "**Worker threads** run JavaScript in parallel inside the same process, each with its own event loop, so a CPU-heavy job doesn't block the main thread, and memory can be transferred or shared with them, which separate processes can't do. `cluster` forks whole server processes: it spreads connections over cores, but a resize still blocks whichever worker handles it. `nextTick` only delays the work, which still runs on the main thread.",
+      "difficulty": "easy",
+      "tags": ["concurrency"],
+      "references": [
+        {
+          "title": "Worker threads",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/worker_threads.html#worker-threads"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these run their work on the libuv thread pool? Select all that apply.",
+      "options": [
+        "fs.promises.readFile",
+        "crypto.scrypt with a callback",
+        "dns.lookup, which http.get uses for host names",
+        "Reading data from a TCP socket created with net",
+        "dns.resolve4, which queries a DNS server directly"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "The thread pool takes work the operating system can't do asynchronously, or that is CPU-heavy: the **asynchronous `fs` APIs**, `dns.lookup()` (which calls the system's `getaddrinfo`), crypto such as `scrypt` and `pbkdf2`, and `zlib`. Network sockets don't use it, because the OS offers non-blocking I/O for them. `dns.resolve*()` also stays off the pool, since it sends its own DNS queries over the network.",
+      "difficulty": "hard",
+      "tags": ["concurrency", "event-loop"],
+      "references": [
+        {
+          "title": "Command-line API: UV_THREADPOOL_SIZE",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/cli.html#uv_threadpool_sizesize"
+        },
+        {
+          "title": "DNS: Implementation considerations",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/dns.html#implementation-considerations"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On a 12-core machine with default settings, one of these hashes takes about 0.6 s on its own. Roughly when do the six callbacks fire?",
+      "code": {
+        "lang": "js",
+        "source": "const crypto = require(\"node:crypto\");\n\nconst start = Date.now();\nfor (let i = 1; i <= 6; i++) {\n  crypto.pbkdf2(\"secret\", \"salt\", 1_000_000, 64, \"sha512\", () => {\n    console.log(`hash ${i}: ${Date.now() - start} ms`);\n  });\n}"
+      },
+      "options": [
+        "All six at about 0.6 s, since the machine has more cores than hashes",
+        "Four at about 0.6 s, then the remaining two at about 1.2 s",
+        "One every 0.6 s, the last at 3.6 s, since JavaScript is single-threaded",
+        "All six together at about 3.6 s, once the whole batch is done"
+      ],
+      "correct": [1],
+      "explanation": "The asynchronous `crypto.pbkdf2` runs on **libuv's thread pool**, which has **4 threads by default** however many cores there are. Four hashes run in parallel and the other two wait for a free thread, so they finish in a second wave. Starting the process with `UV_THREADPOOL_SIZE=6` lets all six run at once; setting it from inside the script isn't guaranteed to work, because the pool may already exist.",
+      "difficulty": "hard",
+      "tags": ["concurrency"],
+      "references": [
+        {
+          "title": "Command-line API: UV_THREADPOOL_SIZE",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/cli.html#uv_threadpool_sizesize"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "js",
+        "source": "import { Worker } from \"node:worker_threads\";\n\nconst worker = new Worker(\n  `const { parentPort } = require(\"node:worker_threads\");\n  parentPort.on(\"message\", (job) => {\n    job.done = true;\n    parentPort.postMessage(job);\n  });`,\n  { eval: true }\n);\n\nconst job = { id: 7, done: false };\nworker.postMessage(job);\n\nworker.on(\"message\", (reply) => {\n  console.log(job.done, reply.done);\n  worker.terminate();\n});"
+      },
+      "options": ["true true", "false false", "true false", "false true"],
+      "correct": [3],
+      "explanation": "**`postMessage()`** doesn't share the object: it copies it with the structured clone algorithm, so the worker changes its own copy and sends back yet another copy. The main thread's `job` still has `done: false`. Worker threads never share ordinary objects; memory is shared only through a `SharedArrayBuffer`, and an `ArrayBuffer` can be moved rather than copied by listing it in the transfer list.",
+      "difficulty": "medium",
+      "tags": ["concurrency"],
+      "references": [
+        {
+          "title": "Worker threads: port.postMessage()",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/worker_threads.html#portpostmessagevalue-transferlist"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A script runs a command that prints several gigabytes to stdout, and it processes the output as it arrives. Which `child_process` function fits?",
+      "options": [
+        "spawn, which streams the child's stdout as it is produced",
+        "exec, which collects stdout and passes it to one callback",
+        "execSync, which returns the whole stdout as one Buffer",
+        "fork, which runs any command with an IPC channel attached"
+      ],
+      "correct": [0],
+      "explanation": "**`spawn`** exposes the child's `stdout` and `stderr` as streams, so you can process gigabytes in chunks with steady memory use. `exec` runs the command in a shell and **buffers** the output for its callback, up to `maxBuffer` (1 MiB by default); beyond that the child is killed and the output truncated. `fork` is a special case of `spawn` that starts another Node.js script with an IPC channel, not an arbitrary command.",
+      "difficulty": "easy",
+      "tags": ["concurrency"],
+      "references": [
+        {
+          "title": "Child process: child_process.spawn()",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/child_process.html#child_processspawncommand-args-options"
+        },
+        {
+          "title": "Child process: child_process.exec()",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/child_process.html#child_processexeccommand-options-callback"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which built-in module can only be loaded with the `node:` prefix, so that `require(\"test\")` looks for an npm package instead?",
+      "options": ["node:fs", "node:test", "node:path", "node:events"],
+      "correct": [1],
+      "explanation": "Most built-ins load with or without the prefix, but a few newer ones, such as **`node:test`** (the built-in test runner), exist only under their `node:` name, so they can't clash with npm packages that already took the bare name. `fs`, `path` and `events` work either way. Writing `node:` everywhere is still a good habit, because it makes clear at a glance that an import is a core module.",
+      "difficulty": "easy",
+      "tags": ["runtime", "modules"],
+      "references": [
+        {
+          "title": "Modules: Built-in modules with mandatory node: prefix",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/modules.html#built-in-modules-with-mandatory-node-prefix"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A CLI prints a long report to stdout, which is piped into another program, and then must signal failure. Why do the Node.js docs recommend `process.exitCode = 1` over `process.exit(1)` here?",
+      "options": [
+        "process.exit(1) runs the exit listeners twice, so the report prints twice",
+        "process.exitCode = 1 is the only way to set a failing code in an ES module",
+        "process.exit(1) exits at once, so stdout writes that are still pending can be lost",
+        "process.exit(1) is deprecated in Node.js 24 in favor of setting process.exitCode"
+      ],
+      "correct": [2],
+      "explanation": "**`process.exit()`** terminates as quickly as possible, even with asynchronous work pending, and on POSIX systems writes to `stdout` are asynchronous when it's a pipe, so the end of the report may never arrive. Setting **`process.exitCode`** only chooses the code: the process then exits on its own once the event loop is empty, after the output is flushed. `process.exit()` isn't deprecated; it's for when you really must stop immediately.",
+      "difficulty": "medium",
+      "tags": ["runtime"],
+      "references": [
+        {
+          "title": "Process: process.exit([code])",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/process.html#processexitcode"
+        },
+        {
+          "title": "Process: A note on process I/O",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/process.html#a-note-on-process-io"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On `SIGTERM`, a server calls `server.close()`. In Node.js 24, what does that call do to an HTTP server?",
+      "options": [
+        "It destroys every open socket at once, including requests still in progress",
+        "It stops accepting connections, but keeps idle keep-alive ones open until they time out",
+        "It makes the process exit as soon as the current event loop iteration has ended",
+        "It stops accepting new connections and closes idle ones; in-flight requests can finish"
+      ],
+      "correct": [3],
+      "explanation": "**`server.close()`** stops listening, so new connections are refused, and since Node.js 19 it also closes connections that are idle, such as keep-alive sockets waiting for their next request. Requests already in progress can finish, and the callback runs once every connection has ended. Before Node.js 19, idle keep-alive connections stayed open and could delay shutdown; `server.closeAllConnections()` is the forceful option that also cuts active requests.",
+      "difficulty": "medium",
+      "tags": ["runtime"],
+      "references": [
+        {
+          "title": "HTTP: server.close([callback])",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/http.html#serverclosecallback"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Run with no file arguments in Node.js 24, `node --test` also runs test files named like `src/math.spec.js`.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. Without arguments, the test runner only picks up files that match its **default patterns**: names such as `*.test.js`, `*-test.js`, `*_test.js`, `test-*.js` and `test.js`, and any file inside a `test` folder (plus their `.cjs`, `.mjs` and TypeScript variants). `.spec.js` isn't among them, so pass a glob, such as `node --test \"**/*.spec.js\"`, to include those files.",
+      "difficulty": "medium",
+      "tags": ["runtime"],
+      "references": [
+        {
+          "title": "Test runner: Running tests from the command line",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/test.html#running-tests-from-the-command-line"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "js",
+        "source": "// Started with: PORT=8080 DEBUG=false node server.js\nconst port = process.env.PORT + 1;\nconst debug = process.env.DEBUG ? \"on\" : \"off\";\n\nconsole.log(port, debug);"
+      },
+      "options": ["80801 on", "8081 off", "8081 on", "80801 off"],
+      "correct": [0],
+      "explanation": "Environment variables reach Node.js as **strings**, and `process.env` keeps them that way: `PORT` is `\"8080\"`, so `+ 1` concatenates, and `DEBUG` is the non-empty string `\"false\"`, which is truthy. Convert explicitly, such as `Number(process.env.PORT)` and `process.env.DEBUG === \"true\"`, ideally by validating the environment once at startup.",
+      "difficulty": "easy",
+      "tags": ["runtime"],
+      "references": [
+        {
+          "title": "Process: process.env",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/process.html#processenv"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Operational errors are failures a correct program must expect at run time; programmer errors are bugs. Which of these are operational errors? Select all that apply.",
+      "options": [
+        "ECONNREFUSED because the database is restarting",
+        "ENOENT for a file path that the user typed",
+        "A request to a payment API that times out",
+        "TypeError: Cannot read properties of undefined",
+        "ERR_INVALID_ARG_TYPE from passing an object to path.join"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**Operational errors** come from the environment, so even bug-free code meets them: a refused connection, a missing file, a timeout. Handle them where they happen, by retrying, reporting them or returning an error response. A `TypeError` from reading a property of `undefined`, or passing the wrong argument type to a core API, is a **programmer error**: the code itself is wrong, so the fix belongs in the code, not in a retry.",
+      "difficulty": "easy",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "Errors: Class: SystemError",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/errors.html#class-systemerror"
+        },
+        {
+          "title": "Errors: Common system errors",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/errors.html#common-system-errors"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this print?",
+      "code": {
+        "lang": "js",
+        "source": "import { EventEmitter } from \"node:events\";\n\nconst jobs = new EventEmitter();\n\njobs.on(\"done\", (id) => console.log(\"done\", id));\n\ntry {\n  jobs.emit(\"error\", new Error(\"disk full\"));\n} catch (err) {\n  console.log(\"caught\", err.message);\n}\nconsole.log(\"after\");"
+      },
+      "options": [
+        "after, since an error event with no error listener is ignored",
+        "done undefined, then after",
+        "caught disk full, then after",
+        "Nothing: the process crashes, and try/catch can't prevent it"
+      ],
+      "correct": [2],
+      "explanation": "When an `EventEmitter` emits **`'error'`** with no listener for it, `emit()` **throws** the error synchronously, from inside the `emit` call. Here that happens within the `try` block, so `catch` runs and the script goes on. Usually nothing is there to catch it, because emitters report errors later from asynchronous callbacks, and the throw becomes an uncaught exception that crashes the process. That's why streams, sockets and other emitters need an `'error'` listener.",
+      "difficulty": "medium",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "Events: Error events",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/events.html#error-events"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Once a `process.on(\"uncaughtException\")` handler has run, it isn't safe to keep serving requests; the handler should do synchronous cleanup and let the process exit.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. An uncaught exception leaves the application in an **undefined state**: a request may be half processed, a lock still held or a connection broken. The docs call `'uncaughtException'` a last resort, meant for synchronous cleanup before shutting down, not a way to resume. Let a process manager or orchestrator restart the process instead.",
+      "difficulty": "medium",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "Process: Warning: Using 'uncaughtException' correctly",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/process.html#warning-using-uncaughtexception-correctly"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The emitter has an `'error'` listener. What happens when this runs in Node.js 24?",
+      "code": {
+        "lang": "js",
+        "source": "import { EventEmitter } from \"node:events\";\n\nconst jobs = new EventEmitter();\n\njobs.on(\"error\", (err) => console.log(\"error event:\", err.message));\njobs.on(\"job\", async () => {\n  throw new Error(\"job failed\");\n});\n\njobs.emit(\"job\");\nconsole.log(\"emitted\");"
+      },
+      "options": [
+        "It prints emitted, then error event: job failed, as the error is routed there",
+        "It prints emitted, then crashes on the unhandled rejection from the listener",
+        "It prints error event: job failed, then emitted, then exits normally",
+        "It prints only emitted, because emit() ignores what a listener returns"
+      ],
+      "correct": [1],
+      "explanation": "An `async` listener returns a promise, and `emit()` ignores listeners' return values, so the thrown error becomes a **rejected promise that nobody handles**; with the default `--unhandled-rejections=throw`, the process crashes. It never reaches the `'error'` listener. Creating the emitter with **`captureRejections: true`** attaches a rejection handler that forwards such errors to `'error'`, and the script would then print `error event: job failed`.",
+      "difficulty": "hard",
+      "tags": ["errors", "async"],
+      "references": [
+        {
+          "title": "Events: Capture rejections of promises",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/events.html#capture-rejections-of-promises"
+        }
+      ]
+    }
+  ]
+}

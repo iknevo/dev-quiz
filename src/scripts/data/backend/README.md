@@ -16,7 +16,7 @@ Track `backend` · "Backend" · icon `cpu` · color `sw-6` · "Node.js, framewor
 | [FAQGURU/FAQGURU](https://github.com/FAQGURU/FAQGURU) (nodejs, graphql topics)                                               | MIT          | Adapt                                  |
 | [Gauthamjm007/Backend-NodeJS-Golang-Interview_QA](https://github.com/Gauthamjm007/Backend-NodeJS-Golang-Interview_QA)        | MIT          | Adapt                                  |
 
-**Reference hosts:** `nodejs.org`, `expressjs.com`, `docs.nestjs.com`, `graphql.org`, `cheatsheetseries.owasp.org`, `owasp.org`, `rfc-editor.org`, `datatracker.ietf.org`, `developer.mozilla.org`, `redis.io`, `oauth.net`, `openid.net`, `martinfowler.com`, `github.com` (the system-design-primer repo only).
+**Reference hosts:** `nodejs.org`, `expressjs.com`, `docs.nestjs.com`, `graphql.org`, `cheatsheetseries.owasp.org`, `owasp.org`, `rfc-editor.org`, `datatracker.ietf.org`, `developer.mozilla.org`, `redis.io`, `oauth.net`, `openid.net`, `martinfowler.com`, `kafka.apache.org` (the Kafka concepts in `streaming`), `github.com` (the system-design-primer repo only).
 
 **Code:** `js`/`ts` for Node and frameworks, `graphql`, `json`, `bash` for HTTP exchanges and curl.
 
@@ -99,3 +99,19 @@ Track `backend` · "Backend" · icon `cpu` · color `sw-6` · "Node.js, framewor
 - `resilience` (5): timeouts, retries, circuit breakers, bulkheads, rate limiting, backpressure.
 - `architecture` (5): monolith vs. microservices, service discovery, API gateways, event-driven design.
 - `estimation` (3): back-of-the-envelope estimates, latency numbers.
+
+## Attribution and provenance
+
+The questions were written with AI assistance for DevQuiz, against the official docs and RFCs. A separate agent then fact-checked each file:
+
+- ran every Node snippet on Node.js 24 (repeating event-loop orderings until they were deterministic), and every Express 5 and NestJS 11 example with supertest or curl against a real server
+- captured every HTTP exchange from a live server, and ran the GraphQL and DataLoader examples with `graphql` and `dataloader`
+- ran the JWT, session, password-hashing and injection claims against `jose`, `jsonwebtoken`, `express-session`, `bcrypt`, `argon2` and MongoDB, and the cache and pub/sub claims against Redis 7.4
+- recomputed every system-design number (availability, estimates, quorums, consistent hashing)
+
+A maintainer reviewed a sample. docs.nestjs.com answers any path with a page, so its links were checked against the docs source as well as the link checker. OWASP and the MongoDB docs supplied facts only.
+
+Some questions were adapted from **[donnemartin/system-design-primer](https://github.com/donnemartin/system-design-primer)** (CC BY 4.0, © 2017 Donne Martin), rewritten as multiple choice with new options, explanations and references:
+
+- `system-design.json`: performance vs. scalability, latency vs. throughput, CAP theorem, consistency patterns, active-passive failover, availability in numbers (in sequence vs. in parallel), layer 4 and layer 7 load balancing, load balancer vs. reverse proxy, the disadvantages of horizontal scaling, master-slave and master-master replication, federation, sharding, back pressure, service discovery, latency numbers, and the method of the Pastebin solution's usage estimate
+- `caching.json`: cache-aside, write-through, write-behind, refresh-ahead, caching at the query vs. object level, and message queues

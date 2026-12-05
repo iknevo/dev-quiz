@@ -1,0 +1,1016 @@
+{
+  "version": 1,
+  "category": "auth-security",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "A request arrives with a valid, unexpired session cookie for user 7, and the server loads that session. Which question has the server answered so far?",
+      "options": [
+        "What user 7 may do (authorization), since the session lists their roles",
+        "Both who they are and what they may do, since a valid session implies both",
+        "Neither, because a cookie identifies a browser rather than a user",
+        "Who is sending the request (authentication), but not yet what they may do"
+      ],
+      "correct": [3],
+      "explanation": "**Authentication** establishes who is making the request, and a valid session is the result of an earlier login. **Authorization** is a separate decision, made for each request and resource: may user 7 do *this* to *this* object? Roles stored in the session are only input to that check, not the check itself. Many access-control bugs come from treating \"signed in\" as \"allowed\".",
+      "difficulty": "easy",
+      "tags": ["authn-authz"],
+      "references": [
+        {
+          "title": "Authorization Cheat Sheet: Introduction",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html#introduction"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A hospital rule says a doctor may read a patient's record only while assigned to that patient's ward, and only during their shift. Which access control model expresses this rule most directly?",
+      "options": [
+        "Role-based access control, by giving every doctor a doctor role",
+        "Attribute-based access control, using attributes of the user, record and time",
+        "An access control list on every patient record, naming each doctor who may read it",
+        "Discretionary access control, where each patient grants doctors access"
+      ],
+      "correct": [1],
+      "explanation": "**Attribute-based access control (ABAC)** decides from attributes of the subject (the doctor's ward and shift), the object (the record's ward) and the environment (the current time), so the rule maps onto it directly. **RBAC** only asks whether the user has a role: a doctor role can't express \"assigned to this ward, right now\" without an explosion of roles. Per-record lists would need rewriting every time assignments change. OWASP's Authorization Cheat Sheet recommends ABAC or relationship-based models over RBAC for this kind of fine-grained rule.",
+      "difficulty": "medium",
+      "tags": ["authn-authz"],
+      "references": [
+        {
+          "title": "Authorization Cheat Sheet: Prefer ABAC and ReBAC over RBAC",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html#prefer-attribute-and-relationship-based-access-control-over-rbac"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A Node API reads and writes rows in its own three tables. Following least privilege, which database account should it connect with at runtime?",
+      "options": [
+        "The database owner account, so migrations can run when the app starts",
+        "A read-only account on every schema, plus the owner account for any writes",
+        "One account shared by all services, so permissions stay consistent",
+        "An account limited to the operations it uses, on those three tables only"
+      ],
+      "correct": [3],
+      "explanation": "**Least privilege** means granting only what the job needs. If a bug or an SQL injection lets an attacker run queries as the app, a narrow account limits the damage to those tables and operations. OWASP warns never to give application accounts DBA or owner rights, and to use a separate database user per application. Run migrations as a separate step with a more privileged account.",
+      "difficulty": "easy",
+      "tags": ["authn-authz", "injection"],
+      "references": [
+        {
+          "title": "SQL Injection Prevention Cheat Sheet: Least Privilege",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html#least-privilege"
+        },
+        {
+          "title": "Authorization Cheat Sheet: Enforce Least Privileges",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html#enforce-least-privileges"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The app has the roles user and admin today. What is the flaw in this Express middleware?",
+      "code": {
+        "lang": "js",
+        "source": "function requireAdmin(req, res, next) {\n  if (req.user.role === \"user\") {\n    return res.status(403).json({ error: \"Forbidden\" });\n  }\n  next();\n}\n\napp.delete(\"/api/users/:id\", requireAuth, requireAdmin, deleteUser);"
+      },
+      "options": [
+        "It blocks one known role instead of allowing one, so any other role gets in",
+        "It runs before requireAuth, so req.user is always undefined at this point",
+        "Calling next() after the check skips deleteUser, so admins get no response",
+        "Role checks only work inside route handlers, so this middleware can't enforce them"
+      ],
+      "correct": [0],
+      "explanation": "The check denies one role and lets everything else through. A role added later (`support`), a typo, or a user with no role at all (`undefined`) reaches `deleteUser`. OWASP calls for **deny by default**: allow only what is explicitly granted, as in `if (req.user.role !== \"admin\")`. Middleware runs in the order it's listed, so `requireAuth` has already set `req.user` here.",
+      "difficulty": "medium",
+      "tags": ["authn-authz", "owasp"],
+      "references": [
+        {
+          "title": "Authorization Cheat Sheet: Deny by Default",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html#deny-by-default"
+        },
+        {
+          "title": "A01:2025 Broken Access Control",
+          "url": "https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/#description"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A signed-in user makes a request every few minutes. With this express-session configuration, how long can their session last?",
+      "code": {
+        "lang": "js",
+        "source": "app.use(\n  session({\n    secret: process.env.SESSION_SECRET,\n    store: redisStore,\n    resave: false,\n    saveUninitialized: false,\n    rolling: true,\n    cookie: { maxAge: 30 * 60 * 1000 },\n  }),\n);"
+      },
+      "options": [
+        "30 minutes after login, since maxAge counts from when the session was created",
+        "Indefinitely, because each response restarts the 30-minute countdown",
+        "24 hours, the default absolute lifetime express-session gives every session",
+        "Until the browser closes, since rolling turns it into a non-persistent cookie"
+      ],
+      "correct": [1],
+      "explanation": "With **`rolling: true`**, express-session sets the cookie on every response with its expiry pushed to `maxAge` from now, so 30 minutes is an **idle timeout**: an active user's session never ends. OWASP says every session should also have an **absolute timeout** that forces re-authentication after a fixed time since login, however active the user is. One way is to store the login time in the session and destroy sessions older than the limit.",
+      "difficulty": "hard",
+      "tags": ["sessions"],
+      "references": [
+        {
+          "title": "express-session: rolling",
+          "url": "https://expressjs.com/en/resources/middleware/session/#rolling"
+        },
+        {
+          "title": "Session Management Cheat Sheet: Absolute Timeout",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#absolute-timeout"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An attacker plants their own session cookie in a victim's browser before the victim logs in, then reuses it afterwards. Which change to this express-session login handler stops that?",
+      "code": {
+        "lang": "js",
+        "source": "app.post(\"/login\", async (req, res) => {\n  const user = await checkCredentials(req.body.email, req.body.password);\n  if (!user) return res.status(401).send(\"Invalid email or password\");\n\n  req.session.userId = user.id;\n  res.redirect(\"/dashboard\");\n});"
+      },
+      "options": [
+        "Call req.session.regenerate() before setting userId, for a new session ID",
+        "Set cookie.httpOnly to true, so scripts can't read the planted cookie",
+        "Rename the cookie from connect.sid, so attackers can't guess its name",
+        "Call req.session.reload() before setting userId, to discard stale session data"
+      ],
+      "correct": [0],
+      "explanation": "This is **session fixation**: the handler marks the existing session as logged in, so the ID the attacker already knows becomes authenticated. `regenerate()` creates a new session with a new ID and drops the old one, so the planted ID stays anonymous. OWASP requires renewing the session ID after any privilege change, login above all. `HttpOnly` is already the default and only stops scripts reading the cookie, and `reload()` re-reads the same session, keeping its ID.",
+      "difficulty": "medium",
+      "tags": ["sessions"],
+      "references": [
+        {
+          "title": "Session Management Cheat Sheet: Renew the Session ID After Any Privilege Level Change",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#renew-the-session-id-after-any-privilege-level-change"
+        },
+        {
+          "title": "express-session: Session.regenerate(callback)",
+          "url": "https://expressjs.com/en/resources/middleware/session/#sessionregeneratecallback"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: With express-session, a logout route that only calls `res.clearCookie(\"connect.sid\")` ends the session, so the old cookie value stops working.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. `clearCookie` only asks the browser to delete its copy. The session is still in the server's store, so anyone who copied the cookie value can keep using it until the session expires. Logout must invalidate the session on the server with `req.session.destroy()`; clearing the cookie is a courtesy on top. OWASP makes the same point: removing the browser's copy does nothing to a copy an attacker already holds, so logout and expiry have to be enforced on the server.",
+      "difficulty": "easy",
+      "tags": ["sessions"],
+      "references": [
+        {
+          "title": "express-session: Session.destroy(callback)",
+          "url": "https://expressjs.com/en/resources/middleware/session/#sessiondestroycallback"
+        },
+        {
+          "title": "Session Management Cheat Sheet: Expire and Max-Age Attributes",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#expire-and-max-age-attributes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "After login on `https://app.example.com`, an Express app sends this response. What does a browser that supports cookie prefixes do with the cookie?",
+      "code": {
+        "lang": "bash",
+        "source": "HTTP/1.1 204 No Content\nSet-Cookie: __Host-sid=k2Jx9QpT; Domain=example.com; Path=/; HttpOnly; Secure; SameSite=Lax"
+      },
+      "options": [
+        "Stores it for example.com and all its subdomains, as the Domain attribute asks",
+        "Stores it for app.example.com only, silently ignoring the Domain attribute",
+        "Rejects it, because a __Host- cookie must not have a Domain attribute",
+        "Rejects it, because a __Host- cookie can't also be HttpOnly"
+      ],
+      "correct": [2],
+      "explanation": "A **`__Host-`** cookie must be set from a secure origin with `Secure` and `Path=/`, and **without a `Domain` attribute**; otherwise the browser refuses it. Those rules pin the cookie to the exact host, so a sibling subdomain can't set or overwrite it (one route to session fixation). Express's `res.cookie()` writes whatever attributes you pass and doesn't enforce prefix rules, so drop the `domain` option. `HttpOnly` is allowed and recommended for session cookies.",
+      "difficulty": "hard",
+      "tags": ["sessions"],
+      "references": [
+        {
+          "title": "Set-Cookie header: Cookie prefixes",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#cookie_prefixes"
+        },
+        {
+          "title": "Session Management Cheat Sheet: Cookie Name Prefixes",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#cookie-name-prefixes"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "express-session sent this header using its default cookie options. Which statements are true? Select all that apply.",
+      "code": {
+        "lang": "bash",
+        "source": "Set-Cookie: connect.sid=s%3AuRJ-0GxO_P8bl2g-TmOVh315KYDglxyB.B2rGIcUzxxj6oKGdV5riUR3PZPO18CaiWUztWkO%2FJfg; Path=/; HttpOnly"
+      },
+      "options": [
+        "With no Expires or Max-Age, it's a non-persistent cookie",
+        "Without Secure, the browser will also send it over plain HTTP",
+        "The value carries the session data, signed so it can't be altered",
+        "The default name connect.sid reveals which framework set it",
+        "HttpOnly means it's sent over HTTP connections but never over HTTPS"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "The defaults are `{ path: '/', httpOnly: true, secure: false, maxAge: null }`. With no `Expires` or `Max-Age` it's a **non-persistent** cookie, and without `Secure` it also travels over unencrypted HTTP, so production apps set `secure: true`. The value is `s:` plus the **session ID** and an HMAC signature made with `secret`; the data stays in the server's store. OWASP suggests replacing fingerprintable default names like `connect.sid` with a generic one. `HttpOnly` hides the cookie from scripts and has nothing to do with the scheme.",
+      "difficulty": "hard",
+      "tags": ["sessions"],
+      "references": [
+        {
+          "title": "express-session: cookie",
+          "url": "https://expressjs.com/en/resources/middleware/session/#cookie"
+        },
+        {
+          "title": "Session Management Cheat Sheet: Session ID Name Fingerprinting",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#session-id-name-fingerprinting"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An API sends HS256-signed JWTs with this payload to its clients. What is the problem?",
+      "code": {
+        "lang": "json",
+        "source": "{\n  \"sub\": \"8f2c1e\",\n  \"email\": \"ana@example.com\",\n  \"role\": \"member\",\n  \"ssn\": \"123-45-6789\",\n  \"exp\": 1796450000\n}"
+      },
+      "options": [
+        "Anyone holding the token can base64url-decode it and read the SSN",
+        "HS256 signs only the header, so the role claim can be changed unnoticed",
+        "A JWT payload may only hold registered claims such as sub and exp",
+        "The SSN stays private only if the secret has at least 256 bits"
+      ],
+      "correct": [0],
+      "explanation": "A signed JWT (**JWS**) proves who issued it and that nobody changed it, but it **hides nothing**: the payload is base64url text, not ciphertext, so whoever holds the token, and any log or proxy it passes through, can decode every claim. Keep sensitive data on the server behind an identifier, or use JWE if the claims really must travel encrypted. The signature covers the header and the payload together, custom claims are allowed, and a strong secret stops forgery, not reading.",
+      "difficulty": "easy",
+      "tags": ["jwt"],
+      "references": [
+        {
+          "title": "JSON Web Token Cheat Sheet: Signed JWTs are not confidential",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html#signed-jwts-are-not-confidential"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Five internal services must verify access tokens from your auth service. Why do OWASP's JWT guidelines favor a public-key signature over one HS256 secret shared by all six?",
+      "options": [
+        "HMAC signatures can be stripped from a token, but public-key signatures never can",
+        "HS256 tokens can't carry an exp claim, so they would never expire",
+        "A public-key signature also encrypts the payload, hiding claims from services",
+        "Every service holding the HMAC secret can verify tokens and also mint new ones"
+      ],
+      "correct": [3],
+      "explanation": "With a **MAC** such as HS256, the same secret creates and checks signatures, so every verifier could impersonate the issuer, and a leak at any one service compromises them all. With a **digital signature**, verifiers need only the public key, which can be published (for example in a JWKS), making distribution and rotation simpler. Signature stripping is the `alg: none` problem, solved by allowlisting algorithms, and neither kind of signature hides the claims. HS256 fits when the issuer is also the only audience.",
+      "difficulty": "medium",
+      "tags": ["jwt"],
+      "references": [
+        {
+          "title": "JSON Web Token Cheat Sheet: Public-key Signatures vs. MAC",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html#public-key-signatures-vs-mac"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Tokens are issued with RS256, and the API calls `verifyJwt(token, publicKeyPem)`. How can an attacker forge a token this verifier accepts?",
+      "code": {
+        "lang": "js",
+        "source": "import { createHmac, createVerify } from \"node:crypto\";\n\nfunction verifyJwt(token, key) {\n  const [h, p, sig] = token.split(\".\");\n  const { alg } = JSON.parse(Buffer.from(h, \"base64url\"));\n  const data = `${h}.${p}`;\n  const ok =\n    alg === \"HS256\"\n      ? createHmac(\"sha256\", key).update(data).digest(\"base64url\") === sig\n      : createVerify(\"RSA-SHA256\").update(data).verify(key, sig, \"base64url\");\n  if (!ok) throw new Error(\"bad signature\");\n  return JSON.parse(Buffer.from(p, \"base64url\"));\n}"
+      },
+      "options": [
+        "Set alg to RS512, which makes the verifier skip the signature check",
+        "Keep the original signature and edit the payload, since only the header is signed",
+        "Set alg to HS256 and sign with HMAC, using the public key as the secret",
+        "Drop the signature segment, so sig is undefined and the comparison passes"
+      ],
+      "correct": [2],
+      "explanation": "The token chooses the algorithm. With `alg: \"HS256\"` the verifier computes an HMAC keyed with `key`, which is the RSA **public** key, and anyone can download that, so they can produce a matching signature. This is **algorithm (key) confusion**. RFC 8725 says the verifier, not the token, fixes the allowed algorithms, and each key is used with exactly one. jsonwebtoken 9 rejects an RSA public key for HS256 and jose 6 rejects an RSA key object for it, but passing an explicit `algorithms` list is still the real fix. An `RS512` header still goes through the RSA check, and a missing signature fails both branches.",
+      "difficulty": "hard",
+      "tags": ["jwt"],
+      "references": [
+        {
+          "title": "RFC 8725: Perform Algorithm Verification",
+          "url": "https://www.rfc-editor.org/rfc/rfc8725.html#section-3.1"
+        },
+        {
+          "title": "JSON Web Token Cheat Sheet: Key type confusion",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html#key-type-confusion"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Your API accepts stateless JWT access tokens that are valid for 24 hours. An admin bans a user at noon. What happens to the access token the user already holds?",
+      "options": [
+        "It stops working at once, because the ban invalidates the token's signature",
+        "It keeps working until it expires, since verifying it is a local signature check",
+        "It stops working on the next request, because verify always asks the issuer",
+        "It stops working once the user's browser receives a logout response"
+      ],
+      "correct": [1],
+      "explanation": "Verifying a JWT is a local check of its signature and claims, and nothing inside the token changes when the user is banned, so it stays valid until `exp`. To cut access sooner you need **server-side state**: a denylist keyed on `jti` and `iss`, token introspection, or short-lived access tokens renewed with refresh tokens, so the authorization server can refuse the next refresh. That is the trade-off of \"stateless\" tokens; OWASP recommends keeping them short-lived.",
+      "difficulty": "medium",
+      "tags": ["jwt"],
+      "references": [
+        {
+          "title": "JSON Web Token Cheat Sheet: JWT denylist",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html#jwt-denylist"
+        },
+        {
+          "title": "A01:2025 Broken Access Control: How to prevent",
+          "url": "https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/#how-to-prevent"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This token is meant to expire in 15 minutes. What happens when it's later checked with `jwt.verify` from jsonwebtoken 9?",
+      "code": {
+        "lang": "js",
+        "source": "import jwt from \"jsonwebtoken\";\n\nconst token = jwt.sign(\n  { sub: \"42\", exp: Date.now() + 15 * 60 * 1000 },\n  process.env.JWT_SECRET,\n);"
+      },
+      "options": [
+        "jwt.sign throws, because exp has to fit in a signed 32-bit integer",
+        "It expires after 15 minutes, because the library converts milliseconds for you",
+        "It's rejected at once, because the value reads as a date in the past",
+        "It's accepted for tens of thousands of years, because exp is in seconds"
+      ],
+      "correct": [3],
+      "explanation": "JWT time claims are a **NumericDate**: seconds since the Unix epoch. `Date.now()` returns milliseconds, so `exp` lands roughly 57,000 years in the future, and jsonwebtoken signs and verifies the token without complaint. Write `Math.floor(Date.now() / 1000) + 15 * 60`, or let the library do it with `expiresIn: \"15m\"`. A value read as seconds that is 1,000 times too large points far into the future, not the past.",
+      "difficulty": "hard",
+      "tags": ["jwt"],
+      "references": [
+        {
+          "title": "RFC 7519: Terminology (NumericDate)",
+          "url": "https://www.rfc-editor.org/rfc/rfc7519.html#section-2"
+        },
+        {
+          "title": "RFC 7519: \"exp\" (Expiration Time) Claim",
+          "url": "https://www.rfc-editor.org/rfc/rfc7519.html#section-4.1.4"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the security problem in this Express route?",
+      "code": {
+        "lang": "js",
+        "source": "import jwt from \"jsonwebtoken\";\n\napp.get(\"/api/me\", async (req, res) => {\n  const token = req.headers.authorization?.replace(\"Bearer \", \"\");\n  const claims = jwt.decode(token);\n  if (!claims) return res.sendStatus(401);\n  res.json(await findUser(claims.sub));\n});"
+      },
+      "options": [
+        "jwt.decode never checks the signature, so any client can claim any sub",
+        "jwt.decode throws on expired tokens, so users with old tokens get a 500 error",
+        "The Bearer prefix must stay on the token, or the signature won't match",
+        "Reading the token from a header instead of a cookie exposes the route to CSRF"
+      ],
+      "correct": [0],
+      "explanation": "`jwt.decode()` only base64url-decodes the payload: it checks neither the signature nor `exp`. An attacker can write `{\"sub\": \"1\"}`, encode it and be treated as user 1. Use `jwt.verify(token, key, { algorithms: [...] })`, plus the expected `issuer` and `audience`, which rejects forged, tampered and expired tokens. RFC 7519 says a JWT failing any validation step must be rejected. Bearer tokens in a header aren't attached by the browser automatically, so CSRF isn't the issue here.",
+      "difficulty": "easy",
+      "tags": ["jwt"],
+      "references": [
+        {
+          "title": "RFC 7519: Validating a JWT",
+          "url": "https://www.rfc-editor.org/rfc/rfc7519.html#section-7.2"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In OAuth 2.0 terms, what is your API when it accepts access tokens and returns a user's photos?",
+      "options": [
+        "The authorization server",
+        "The resource server",
+        "The client",
+        "The resource owner"
+      ],
+      "correct": [1],
+      "explanation": "OAuth 2.0 defines four roles. The **resource owner** is the user, the **client** is the app acting on their behalf, the **authorization server** authenticates the owner and issues tokens, and the **resource server** hosts the protected data and accepts access tokens. One company often runs both servers, but the roles stay distinct: the API checks tokens, it doesn't issue them.",
+      "difficulty": "easy",
+      "tags": ["oauth"],
+      "references": [
+        {
+          "title": "RFC 6749: Roles",
+          "url": "https://www.rfc-editor.org/rfc/rfc6749.html#section-1.1"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A client prepares PKCE with the S256 method like this. Where does each value go?",
+      "code": {
+        "lang": "js",
+        "source": "import { createHash, randomBytes } from \"node:crypto\";\n\nconst verifier = randomBytes(32).toString(\"base64url\");\nconst challenge = createHash(\"sha256\").update(verifier).digest(\"base64url\");"
+      },
+      "options": [
+        "challenge goes in the authorization request; verifier goes in the token request",
+        "verifier goes in the authorization request; challenge goes in the token request",
+        "Both go in the authorization request, so the server can compare the two right away",
+        "challenge goes in the token request; verifier never leaves the client"
+      ],
+      "correct": [0],
+      "explanation": "The authorization server stores the **code_challenge** with the authorization code. At the token endpoint the client sends the **code_verifier**; the server hashes it and compares. An attacker who steals the code from the redirect can't redeem it without the verifier, which never travelled through the browser. With S256, even someone who reads the authorization request learns only the hash. RFC 9700 makes PKCE mandatory for public clients and recommends it for confidential ones; 32 random bytes encode to 43 characters, the minimum RFC 7636 allows.",
+      "difficulty": "medium",
+      "tags": ["oauth"],
+      "references": [
+        {
+          "title": "RFC 7636: Protocol",
+          "url": "https://www.rfc-editor.org/rfc/rfc7636.html#section-4"
+        },
+        {
+          "title": "RFC 9700: Authorization Code Grant",
+          "url": "https://www.rfc-editor.org/rfc/rfc9700.html#section-2.1.1"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these does OAuth 2.1 change compared with OAuth 2.0 (RFC 6749)? Select all that apply.",
+      "options": [
+        "Every client that uses the authorization code flow must also use PKCE",
+        "The implicit grant, which returned tokens in the redirect URL, is removed",
+        "The grant where the client collects the user's password is removed",
+        "Refresh tokens are removed, so clients repeat the authorization code flow",
+        "Access tokens must be JWTs signed with an asymmetric algorithm"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "OAuth 2.1 folds later security guidance, mainly the Security BCP (RFC 9700), into the core spec: **PKCE for all** authorization code clients, no **implicit grant** (it returned tokens in the URL), and no **password grant** (the client handles the user's password, which RFC 9700 says must not be used). Refresh tokens stay; for public clients they must be rotated or sender-constrained. The access token format is still up to the authorization server: opaque strings and JWTs are both fine.",
+      "difficulty": "medium",
+      "tags": ["oauth"],
+      "references": [
+        {
+          "title": "OAuth 2.1",
+          "url": "https://oauth.net/2.1/"
+        },
+        {
+          "title": "RFC 9700: Resource Owner Password Credentials Grant",
+          "url": "https://www.rfc-editor.org/rfc/rfc9700.html#section-2.4"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An admin of your app authorizes a third-party reporting tool, which receives an access token with the scope read:reports. What should your API let the tool do with that token?",
+      "options": [
+        "Everything the admin can do, since the token acts on the admin's behalf",
+        "Whatever the tool's own client credentials allow, regardless of scope",
+        "Read reports now, plus any scope the admin approves for other apps later",
+        "Only what read:reports covers, even though the admin could do more"
+      ],
+      "correct": [3],
+      "explanation": "**Scope** limits what an access token may be used for to what the client asked for and the user consented to. The tool's effective access is the overlap of the scope and the user's own permissions, so an admin's token with `read:reports` still only reads reports. The API (resource server) checks the scope on every request, as well as the user's rights. RFC 9700 recommends restricting token privileges to the minimum the use case needs, which also limits the damage if a token leaks.",
+      "difficulty": "easy",
+      "tags": ["oauth"],
+      "references": [
+        {
+          "title": "RFC 6749: Access Token Scope",
+          "url": "https://www.rfc-editor.org/rfc/rfc6749.html#section-3.3"
+        },
+        {
+          "title": "RFC 9700: Access Token Privilege Restriction",
+          "url": "https://www.rfc-editor.org/rfc/rfc9700.html#section-2.3"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In OAuth 2.0, a client sends its refresh token only to the authorization server, never to the resource server (the API).",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. RFC 6749 says **refresh tokens** are meant only for authorization servers and are never sent to resource servers. The client presents the refresh token at the token endpoint to get a new **access token**, and only that short-lived access token goes to APIs. Keeping the long-lived credential away from APIs limits the places it can leak.",
+      "difficulty": "easy",
+      "tags": ["oauth"],
+      "references": [
+        {
+          "title": "RFC 6749: Refresh Token",
+          "url": "https://www.rfc-editor.org/rfc/rfc6749.html#section-1.5"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A single-page app uses refresh token rotation. It has already exchanged refresh token RT1 for RT2 when an attacker who stole RT1 tries to use it. Per RFC 9700, what does the authorization server do?",
+      "options": [
+        "Issues the attacker new tokens, since RT1 hasn't reached its expiry yet",
+        "Rejects RT1 but keeps RT2 valid, since it knows the app holds RT2",
+        "Rejects RT1 and revokes RT2 as well, so the app must authorize again",
+        "Resets the user's password and blocks the account until support reviews it"
+      ],
+      "correct": [2],
+      "explanation": "With **refresh token rotation**, every refresh returns a new refresh token and invalidates the old one, but the server remembers the chain. When an invalidated token shows up, someone has a stolen copy, and the server can't tell which party is legitimate, so it **revokes the active refresh token**. That ends the attacker's access, at the cost of making the real app start a new authorization. RFC 9700 requires public clients such as SPAs to use rotation or sender-constrained refresh tokens.",
+      "difficulty": "hard",
+      "tags": ["oauth"],
+      "references": [
+        {
+          "title": "RFC 9700: Refresh Token Protection: Recommendations",
+          "url": "https://www.rfc-editor.org/rfc/rfc9700.html#section-4.14.2"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Your app accepts OpenID Connect sign-ins from several providers. After validating this ID token, what should identify the user's local account?",
+      "code": {
+        "lang": "json",
+        "source": "{\n  \"iss\": \"https://accounts.example.com\",\n  \"sub\": \"248289761001\",\n  \"aud\": \"my-client-id\",\n  \"email\": \"ana@example.com\",\n  \"email_verified\": true,\n  \"nonce\": \"n-0S6_WzA2Mj\",\n  \"exp\": 1796450000\n}"
+      },
+      "options": [
+        "The email claim, since email_verified is true",
+        "The sub claim on its own",
+        "The iss and sub claims together",
+        "The aud and email claims together"
+      ],
+      "correct": [2],
+      "explanation": "OIDC Core guarantees that `sub` is unique and never reassigned **within one issuer**, so the pair **`iss` + `sub`** is the only stable identifier for a user. Email addresses can change and providers may reuse them, so linking accounts by email can let someone who controls that address at another provider take over the account. `sub` alone can collide across providers, and `aud` is just your own client ID.",
+      "difficulty": "medium",
+      "tags": ["oauth"],
+      "references": [
+        {
+          "title": "OpenID Connect Core 1.0: Claim Stability and Uniqueness",
+          "url": "https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability"
+        },
+        {
+          "title": "Authentication Cheat Sheet: Secure Federated Account Linking",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html#secure-federated-account-linking"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "An authorization server checks `redirect_uri` with this function. Which values pass the check yet send the authorization code to a host the attacker controls? Select all that apply.",
+      "code": {
+        "lang": "js",
+        "source": "const registered = \"https://app.example.com\";\n\nfunction isAllowedRedirect(uri) {\n  return uri.startsWith(registered);\n}"
+      },
+      "options": [
+        "https://app.example.com.attacker.net/cb",
+        "https://app.example.com@attacker.net/cb",
+        "https://attacker.net/cb?r=https://app.example.com",
+        "https://app.example.com/cb#@attacker.net"
+      ],
+      "correct": [0, 1],
+      "explanation": "A string prefix isn't a host check. In the first value, `app.example.com` is only the start of the attacker's hostname. In the second, everything before `@` is userinfo, so `new URL()` reports the host as `attacker.net`. The third fails the prefix test, and in the fourth the host is still `app.example.com`, with `@attacker.net` in the fragment. That's why RFC 9700 requires **exact string matching** of redirect URIs (the only exception is the port of localhost redirects for native apps).",
+      "difficulty": "hard",
+      "tags": ["oauth"],
+      "references": [
+        {
+          "title": "RFC 9700: Protecting Redirect-Based Flows",
+          "url": "https://www.rfc-editor.org/rfc/rfc9700.html#section-2.1"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why should a server hash passwords with a password-hashing function instead of encrypting them with AES?",
+      "options": [
+        "AES is too slow to run on every login attempt, unlike a fast hash function",
+        "AES output is too long to store in a typical password column",
+        "Encryption is reversible: whoever gets the key recovers every password",
+        "AES only accepts inputs that are exactly 16 bytes long"
+      ],
+      "correct": [2],
+      "explanation": "**Hashing** is one-way: to log someone in you hash their attempt and compare, and a stolen hash can only be attacked by guessing. **Encryption** is two-way, so a database leak plus the key, often sitting on the same server, reveals every password at once. OWASP reserves encryption for rare cases where the plaintext is genuinely needed. Speed is backwards in the first option: AES is fast, and password hashes are made slow on purpose.",
+      "difficulty": "easy",
+      "tags": ["passwords"],
+      "references": [
+        {
+          "title": "Password Storage Cheat Sheet: Hashing vs Encryption",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#hashing-vs-encryption"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: This logs `false`, `true`, `true`: the two bcrypt hashes differ, yet the password matches both.",
+      "code": {
+        "lang": "js",
+        "source": "import bcrypt from \"bcrypt\";\n\nconst a = await bcrypt.hash(\"correct horse\", 12);\nconst b = await bcrypt.hash(\"correct horse\", 12);\n\nconsole.log(a === b);\nconsole.log(await bcrypt.compare(\"correct horse\", a));\nconsole.log(await bcrypt.compare(\"correct horse\", b));"
+      },
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. bcrypt generates a random **salt** for every hash and stores it inside the result (`$2b$12$`, then 22 characters of salt, then the hash), and `compare` reads it back. Salts make identical passwords hash differently, so attackers can't use precomputed rainbow tables and must crack each hash on its own. With libraries like this you never store the salt separately.",
+      "difficulty": "easy",
+      "tags": ["passwords"],
+      "references": [
+        {
+          "title": "Password Storage Cheat Sheet: Salting",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#salting"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this log with the bcrypt npm package (version 6)?",
+      "code": {
+        "lang": "js",
+        "source": "import bcrypt from \"bcrypt\";\n\nconst prefix = \"x\".repeat(72);\nconst hash = await bcrypt.hash(prefix + \"-first\", 12);\n\nconsole.log(await bcrypt.compare(prefix + \"-second\", hash));"
+      },
+      "options": [
+        "false, because the two inputs differ after the 72nd byte",
+        "true, because bcrypt only uses the first 72 bytes of its input",
+        "It throws an error, because bcrypt rejects inputs longer than 72 bytes",
+        "false, because longer inputs are pre-hashed with SHA-256 first"
+      ],
+      "correct": [1],
+      "explanation": "**bcrypt** reads at most 72 bytes of input, and this package silently ignores the rest, so two passwords that share their first 72 bytes match the same hash. The limit is in **bytes**, not characters: 18 four-byte emoji already fill it. OWASP says to enforce a maximum of 72 bytes when you use bcrypt, or to choose Argon2id for new systems. Pre-hashing long passwords has its own pitfalls (null bytes, password shucking), so it isn't a free fix.",
+      "difficulty": "hard",
+      "tags": ["passwords"],
+      "references": [
+        {
+          "title": "Password Storage Cheat Sheet: Input Limits of bcrypt",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#input-limits-of-bcrypt"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "For a new service with no FIPS-140 requirement, which password storage choice matches OWASP's Password Storage Cheat Sheet?",
+      "options": [
+        "bcrypt with a work factor of 10, preferred over Argon2id for new systems",
+        "PBKDF2-HMAC-SHA256 with 10,000 iterations and a per-user salt",
+        "Argon2id with at least 19 MiB of memory, 2 iterations and parallelism 1",
+        "SHA-512 with a 16-byte per-user salt and a secret pepper"
+      ],
+      "correct": [2],
+      "explanation": "OWASP's first choice is **Argon2id**, with 19 MiB, 2 iterations and parallelism 1 as one of its minimum configurations; scrypt comes next. bcrypt is for legacy systems (work factor 10 or more, 72-byte limit), and PBKDF2 is for FIPS-140 compliance, with at least 600,000 iterations of HMAC-SHA-256, so 10,000 is far too few. SHA-512 is a **fast** hash: salt and pepper don't slow down guessing, and attackers can test huge numbers of candidates per second.",
+      "difficulty": "medium",
+      "tags": ["passwords"],
+      "references": [
+        {
+          "title": "Password Storage Cheat Sheet: Introduction",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#introduction"
+        },
+        {
+          "title": "Password Storage Cheat Sheet: Argon2id",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#argon2id"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these sign-in combinations count as multi-factor authentication? Select all that apply.",
+      "options": [
+        "A password plus a code from an authenticator app (TOTP)",
+        "A password plus a 6-digit PIN",
+        "A password plus a hardware security key",
+        "A password plus answers to security questions",
+        "A password plus a check that the user is in their usual country"
+      ],
+      "correct": [0, 2],
+      "explanation": "**MFA** needs at least two different kinds of factor: something you know, something you have, something you are. An authenticator app and a security key are things you have, so both qualify. A PIN and security answers are more things you know, the same factor as the password; NIST no longer recognizes security questions as an authentication factor. Location is a risk signal that can inform the decision, but it isn't an authentication factor.",
+      "difficulty": "medium",
+      "tags": ["passwords", "authn-authz"],
+      "references": [
+        {
+          "title": "Multifactor Authentication Cheat Sheet: Introduction",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html#introduction"
+        },
+        {
+          "title": "Multifactor Authentication Cheat Sheet: Security Questions",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html#security-questions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This node-postgres route is open to SQL injection through `sort`. Which fix is correct?",
+      "code": {
+        "lang": "js",
+        "source": "// GET /products?sort=price\napp.get(\"/products\", async (req, res) => {\n  const { rows } = await pool.query(\n    `SELECT id, name, price FROM products ORDER BY ${req.query.sort}`,\n  );\n  res.json(rows);\n});"
+      },
+      "options": [
+        "Pass sort as a parameter: ORDER BY $1 with [req.query.sort]",
+        "Map sort to an allowlist of column names and reject anything else",
+        "Wrap the value in single quotes so it's treated as a string literal",
+        "Escape sort with encodeURIComponent before building the query"
+      ],
+      "correct": [1],
+      "explanation": "Placeholders bind **values**, not identifiers or keywords such as column names and `ASC`/`DESC`. A bound `$1` is a constant string, so it can't pick the column to sort by. For structural parts of a query, OWASP says to map the user's choice to a fixed, application-owned **allowlist** (`{ price: \"price\", name: \"name\" }`) and reject the rest. Single quotes can be broken out of, and `encodeURIComponent` is for URLs: it leaves `'`, `(` and `)` untouched.",
+      "difficulty": "hard",
+      "tags": ["injection"],
+      "references": [
+        {
+          "title": "SQL Injection Prevention Cheat Sheet: Allow-List Input Validation",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html#allow-list-input-validation"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An attacker posts `{\"token\": {\"$ne\": null}, \"password\": \"pwned\"}` to this MongoDB route. What happens?",
+      "code": {
+        "lang": "js",
+        "source": "app.post(\"/reset-password\", express.json(), async (req, res) => {\n  const user = await users.findOne({ resetToken: req.body.token });\n  if (!user) return res.status(400).send(\"Invalid token\");\n\n  await users.updateOne(\n    { _id: user._id },\n    {\n      $set: { passwordHash: await hashPassword(req.body.password) },\n      $unset: { resetToken: \"\" },\n    },\n  );\n  res.send(\"Password changed\");\n});"
+      },
+      "options": [
+        "The driver turns the object into the string [object Object], which matches no token",
+        "The driver throws, because query operators are only allowed in update documents",
+        "Every user with a pending reset gets the new password, since findOne matches all of them",
+        "One user who has a pending reset token gets the attacker's password"
+      ],
+      "correct": [3],
+      "explanation": "`express.json()` turns the body into an object, and an object in a filter is read as a **query operator**: `{ resetToken: { $ne: null } }` matches any document whose token isn't null. Because `$ne: null` also skips documents where the field is missing, only users with a pending reset match, and `findOne` returns one of them, whose password the update then replaces. This is **NoSQL injection**. Check that `token` is a string (or validate the body with a schema) before building the filter.",
+      "difficulty": "medium",
+      "tags": ["injection"],
+      "references": [
+        {
+          "title": "NoSQL Security Cheat Sheet: Prevent NoSQL Injection",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/NoSQL_Security_Cheat_Sheet.html#prevent-nosql-injection"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A `file` value like `a.jpg; rm -rf ~` makes this route run a second command. Which change removes the command injection?",
+      "code": {
+        "lang": "js",
+        "source": "import { exec } from \"node:child_process\";\n\napp.post(\"/thumbnail\", (req, res) => {\n  const cmd = `convert uploads/${req.body.file} -resize 200x200 thumbs/out.png`;\n  exec(cmd, (err) => {\n    if (err) return res.status(500).send(\"Failed\");\n    res.send(\"Done\");\n  });\n});"
+      },
+      "options": [
+        "Put double quotes around ${req.body.file} inside the command string",
+        "Remove semicolons from file before building the command string",
+        "Call execFile with the program and an array of arguments, so no shell runs",
+        "Pass a shell option of /bin/bash to exec instead of relying on the default /bin/sh"
+      ],
+      "correct": [2],
+      "explanation": "`exec()` hands the whole string to a shell, which interprets `;`, `|`, `&&`, `$(...)` and more. **`execFile()`** starts the program directly and passes each array item as one argument, so `a.jpg; rm -rf ~` is just an odd filename. Double quotes don't stop `$(...)` or an embedded quote, and removing semicolons leaves every other metacharacter. Still validate `file`: it could point outside `uploads/` or start with `-` and be read as an option.",
+      "difficulty": "medium",
+      "tags": ["injection"],
+      "references": [
+        {
+          "title": "Child process: child_process.execFile()",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/child_process.html#child_processexecfilefile-args-options-callback"
+        },
+        {
+          "title": "OS Command Injection Defense Cheat Sheet: Parameterization",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html#defense-option-3-parameterization-in-conjunction-with-input-validation"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A link-preview endpoint fetches any URL a user submits. On a cloud VM, why is `http://169.254.169.254/` a dangerous input?",
+      "options": [
+        "It's a broadcast address, so the request floods every host on the network",
+        "The server can reach the cloud metadata service and leak its credentials",
+        "Browsers attach the user's cookies to requests sent to link-local addresses",
+        "Node's fetch crashes the process on link-local addresses, causing downtime"
+      ],
+      "correct": [1],
+      "explanation": "This is **server-side request forgery (SSRF)**: the request comes from your server, inside the network, so it can reach things the attacker can't. On AWS, GCP and Azure, `169.254.169.254` serves the **instance metadata service**, which can hand out the machine's cloud credentials. The browser isn't involved at all. Defenses include allowlisting destinations, checking the resolved IP address, disabling redirects and hardening the metadata service (such as AWS IMDSv2).",
+      "difficulty": "easy",
+      "tags": ["injection", "owasp"],
+      "references": [
+        {
+          "title": "Server-Side Request Forgery Prevention Cheat Sheet: IMDSv2 in AWS",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html#imdsv2-in-aws"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In Node.js 24, which submitted URLs get past this check and still make the server send a request to a loopback address (127.0.0.1 or ::1)? Select all that apply.",
+      "code": {
+        "lang": "js",
+        "source": "const BLOCKED = [\"localhost\", \"127.\", \"10.\", \"169.254.\", \"192.168.\"];\n\napp.post(\"/preview\", express.json(), async (req, res) => {\n  const url = new URL(req.body.url);\n  if (BLOCKED.some((prefix) => url.hostname.startsWith(prefix))) {\n    return res.status(400).send(\"Blocked\");\n  }\n  const page = await fetch(url);\n  res.send(await page.text());\n});"
+      },
+      "options": [
+        "http://2130706433:8080/admin (127.0.0.1 written as one decimal number)",
+        "http://[::1]:8080/admin (the IPv6 loopback address)",
+        "A page on the attacker's site that redirects with a 302 to http://127.0.0.1:8080/admin",
+        "http://lo.attacker.example:8080/admin, a hostname whose DNS record is 127.0.0.1",
+        "http://LOCALHOST:8080/admin (localhost written in capital letters)"
+      ],
+      "correct": [1, 2, 3],
+      "explanation": "The WHATWG `URL` parser normalizes hostnames: `2130706433` becomes `127.0.0.1` and names are lowercased, so those two are blocked. But `[::1]` matches no prefix, `fetch` **follows redirects** by default while the check only saw the first URL, and the check reads the name rather than the address it **resolves** to. OWASP's advice: resolve the name, reject private and loopback addresses, connect only to the address you checked, and disable redirects (or check each hop). An allowlist beats a denylist.",
+      "difficulty": "hard",
+      "tags": ["injection"],
+      "references": [
+        {
+          "title": "Server-Side Request Forgery Prevention Cheat Sheet: Application layer",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html#application-layer_1"
+        },
+        {
+          "title": "RequestInit: redirect",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/RequestInit#redirect"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Any signed-in user can read another customer's invoice by changing the id in the URL. What is the right fix?",
+      "code": {
+        "lang": "js",
+        "source": "app.get(\"/api/invoices/:id\", requireLogin, async (req, res) => {\n  const invoice = await db.invoices.findOne({ id: req.params.id });\n  if (!invoice) return res.sendStatus(404);\n  res.json(invoice);\n});"
+      },
+      "options": [
+        "Replace sequential ids with random UUIDs so ids can't be guessed",
+        "Move the id from the URL path into the JSON body of a POST request",
+        "Look up the invoice by id and owner, such as ownerId: req.user.id",
+        "Rate-limit the route so nobody can try many different ids quickly"
+      ],
+      "correct": [2],
+      "explanation": "This is an **insecure direct object reference (IDOR)**, a form of broken access control: the route checks that someone is logged in, but not that *this* user may see *this* invoice. Scoping the query to the owner enforces it on every request, and other users get a 404. Random ids and rate limits are defense in depth only, since ids leak through links, logs and shared screens. Moving the id into the body changes nothing for an attacker who crafts requests.",
+      "difficulty": "easy",
+      "tags": ["owasp", "authn-authz"],
+      "references": [
+        {
+          "title": "Insecure Direct Object Reference Prevention Cheat Sheet: Mitigation",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html#mitigation"
+        },
+        {
+          "title": "A01:2025 Broken Access Control",
+          "url": "https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/#description"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: If the frontend shows the Delete button only to admins, the `DELETE /api/users/:id` route doesn't need its own role check.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. Anyone can send that request directly with curl or the browser's devtools, so hiding a button is a UX choice, not access control. The OWASP Top 10 counts an API whose write methods (`POST`, `PUT`, `DELETE`) skip permission checks as **broken access control**, and says access control only works when it runs in trusted server-side code. Validate permissions on **every request**, ideally in shared middleware.",
+      "difficulty": "medium",
+      "tags": ["owasp", "authn-authz"],
+      "references": [
+        {
+          "title": "A01:2025 Broken Access Control: How to prevent",
+          "url": "https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/#how-to-prevent"
+        },
+        {
+          "title": "Authorization Cheat Sheet: Validate the Permissions on Every Request",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html#validate-the-permissions-on-every-request"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In the OWASP Top 10:2025, which of these fall under A02 Security Misconfiguration? Select all that apply.",
+      "options": [
+        "An admin console that still accepts the vendor's default password",
+        "A cloud storage bucket left readable by anyone on the internet",
+        "A search endpoint that builds SQL by concatenating the query string",
+        "An npm dependency with a published critical vulnerability",
+        "Sample apps and test pages left installed on the production server"
+      ],
+      "correct": [0, 1, 4],
+      "explanation": "**A02 Security Misconfiguration** is about how a system is set up: default accounts left enabled, unnecessary features and pages installed, and cloud permissions that are too open. Concatenated SQL is a code flaw that belongs to **A05 Injection**. A vulnerable or outdated dependency belongs to **A03 Software Supply Chain Failures**, which covers the components you build on.",
+      "difficulty": "medium",
+      "tags": ["owasp"],
+      "references": [
+        {
+          "title": "A02:2025 Security Misconfiguration",
+          "url": "https://top10.owasp.org/2025/A02_2025-Security_Misconfiguration/#description"
+        },
+        {
+          "title": "A03:2025 Software Supply Chain Failures",
+          "url": "https://top10.owasp.org/2025/A03_2025-Software_Supply_Chain_Failures/#description"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "OWASP's Authentication Cheat Sheet says to tie the failed-login counter for account lockout to the account, not to the source IP address. Why?",
+      "options": [
+        "An attacker can spread guesses against one account across many IP addresses",
+        "A per-account counter also stops password spraying, which targets many accounts",
+        "Storing client IP addresses for rate limiting isn't allowed under GDPR",
+        "Per-IP limits only work behind a proxy that adds X-Forwarded-For headers"
+      ],
+      "correct": [0],
+      "explanation": "A per-IP counter is easy to evade with a botnet or a pool of proxies, while a **per-account** counter sees every attempt against that account wherever it comes from. It does little against **password spraying**, which tries one common password once per account across many accounts, and lockout can be abused to lock real users out. So OWASP pairs it with MFA, growing delays and other defenses against automated attacks.",
+      "difficulty": "medium",
+      "tags": ["owasp"],
+      "references": [
+        {
+          "title": "Authentication Cheat Sheet: Account Lockout",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html#account-lockout"
+        },
+        {
+          "title": "Authentication Cheat Sheet: Protect Against Automated Attacks",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html#protect-against-automated-attacks"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "According to OWASP's Logging Cheat Sheet, which events should an API log? Select all that apply.",
+      "options": [
+        "Failed sign-in attempts, not just successful ones",
+        "Authorization failures, like a user requesting another user's order",
+        "Only errors, since successful sign-ins are routine and add noise",
+        "Input validation failures, such as unexpected parameter values",
+        "Nothing from internal monitoring systems, to keep the logs smaller"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "The cheat sheet lists **authentication successes and failures**, **authorization failures** and **input validation failures** among the events to always log, since they are the early signs of credential stuffing, probing and IDOR attempts. Logging only some of them is exactly what A09 Security Logging and Alerting Failures describes. The cheat sheet also says never to exclude events from \"known\" sources such as internal systems or monitoring tools.",
+      "difficulty": "medium",
+      "tags": ["owasp"],
+      "references": [
+        {
+          "title": "Logging Cheat Sheet: Which events to log",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html#which-events-to-log"
+        },
+        {
+          "title": "A09:2025 Security Logging and Alerting Failures",
+          "url": "https://top10.owasp.org/2025/A09_2025-Security_Logging_and_Alerting_Failures/#description"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A developer pushed the production payment API key to a public GitHub repository, then force-pushed to remove the commit ten minutes later. What should happen next?",
+      "options": [
+        "Nothing more, since the force-push erased the commit from the repository",
+        "Make the repository private, so nobody else can view its history",
+        "Revoke the key and issue a new one, treating the old key as compromised",
+        "Add the config file to .gitignore, so the key can't be committed again"
+      ],
+      "correct": [2],
+      "explanation": "Once a secret has been public, assume it was copied: clones, forks and automated scanners don't forget a force-push. OWASP's incident response order is **revoke** the exposed key at once, **rotate** to a new one, then delete it from code and logs. Rewriting history or hiding the repo is cleanup, not containment, and `.gitignore` or secret scanning only helps prevent the next leak.",
+      "difficulty": "easy",
+      "tags": ["secrets"],
+      "references": [
+        {
+          "title": "Secrets Management Cheat Sheet: Remediation",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html#92-remediation"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`DATABASE_URL` in `process.env` holds the production password. Which environment variables can the `pdftotext` process read?",
+      "code": {
+        "lang": "js",
+        "source": "import { execFile } from \"node:child_process\";\n\nexecFile(\"pdftotext\", [upload.path, \"-\"], (err, stdout) => {\n  if (!err) saveText(stdout);\n});"
+      },
+      "options": [
+        "None, because execFile doesn't start a shell to expand variables",
+        "All of the parent's, including DATABASE_URL, unless env is passed",
+        "Only PATH, which Node passes along so that the program can be found",
+        "Only variables whose names start with NODE_, which Node forwards"
+      ],
+      "correct": [1],
+      "explanation": "The `env` option of `child_process` functions **defaults to `process.env`**, so every child inherits every secret in the parent's environment. Whether a shell runs doesn't matter: the operating system hands the environment to the new process. That inheritance is one reason OWASP's Secrets Management Cheat Sheet prefers other ways of delivering secrets when possible; environment variables can also surface in process listings, crash dumps and diagnostic logs. Pass a minimal `env` (for example just `PATH`) to children, or load secrets from a secret manager.",
+      "difficulty": "medium",
+      "tags": ["secrets"],
+      "references": [
+        {
+          "title": "Child process: child_process.execFile()",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/child_process.html#child_processexecfilefile-args-options-callback"
+        },
+        {
+          "title": "Secrets Management Cheat Sheet: Secret Lifecycle",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html#27-secret-lifecycle"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You're rotating the express-session signing secret without logging everyone out. What does this configuration do?",
+      "code": {
+        "lang": "js",
+        "source": "app.use(\n  session({\n    secret: [process.env.SESSION_SECRET, process.env.SESSION_SECRET_OLD],\n    resave: false,\n    saveUninitialized: false,\n  }),\n);"
+      },
+      "options": [
+        "Signs with the first secret and accepts cookies signed with either one",
+        "Signs cookies with both secrets, so a cookie needs two valid signatures",
+        "Signs with the last secret, since later entries are assumed to be newer",
+        "Picks one of the two secrets at random each time a session is created"
+      ],
+      "correct": [0],
+      "explanation": "When `secret` is an array, express-session signs with **only the first** entry and tries **all of them** when verifying. Put the new secret first and keep the old one until sessions signed with it have expired, then remove it. Replacing the secret outright invalidates every existing session, because their cookies no longer verify. The same overlap pattern applies to rotating most signing keys.",
+      "difficulty": "medium",
+      "tags": ["secrets", "sessions"],
+      "references": [
+        {
+          "title": "express-session: secret",
+          "url": "https://expressjs.com/en/resources/middleware/session/#secret"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why would this request-logging middleware fail a security review?",
+      "code": {
+        "lang": "js",
+        "source": "app.use((req, res, next) => {\n  logger.info({ method: req.method, url: req.url, headers: req.headers });\n  next();\n});"
+      },
+      "options": [
+        "req.headers stays empty until a body parser runs, so nothing useful is logged",
+        "Logging before next() adds latency, which makes the server easier to overload",
+        "Header names arrive lowercased, so the log can't be searched reliably",
+        "It logs the Authorization and Cookie headers, so tokens end up in log files"
+      ],
+      "correct": [3],
+      "explanation": "`req.headers` includes `authorization` and `cookie`, so bearer tokens and session IDs end up in log files, where anyone with log access could replay them. OWASP's Logging Cheat Sheet lists session IDs, access tokens, passwords, connection strings and keys as data to remove, mask or hash before logging. Log an allowlist of headers, or use the logger's redaction feature. Headers are parsed before any middleware runs, so they're never empty here.",
+      "difficulty": "easy",
+      "tags": ["secrets", "owasp"],
+      "references": [
+        {
+          "title": "Logging Cheat Sheet: Data to exclude",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html#data-to-exclude"
+        }
+      ]
+    }
+  ]
+}

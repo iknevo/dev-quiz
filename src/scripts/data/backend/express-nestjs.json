@@ -1,0 +1,982 @@
+{
+  "version": 1,
+  "category": "express-nestjs",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "In Express 5, a client sends `GET /`. What does the server log?",
+      "code": {
+        "lang": "js",
+        "source": "app.use((req, res, next) => {\n  console.log(\"A\");\n  next();\n});\napp.get(\"/\", (req, res, next) => {\n  console.log(\"B\");\n  next();\n});\napp.use((req, res) => {\n  console.log(\"C\");\n  res.send(\"done\");\n});\napp.get(\"/\", (req, res) => {\n  console.log(\"D\");\n  res.send(\"home\");\n});"
+      },
+      "options": ["A, B, C, D", "A, B", "A, B, C", "A, C"],
+      "correct": [2],
+      "explanation": "Express runs `app.use()` middleware and matching routes **in the order they were registered**, as one stack. `A` and the first `GET /` handler both call `next()`, so control reaches the third function, which logs `C` and sends the response. Nothing calls `next()` after that, so the second `GET /` handler is never reached, even though it also matches: Express doesn't look for the best match, only the next one in order.",
+      "difficulty": "medium",
+      "tags": ["middleware", "routing"],
+      "references": [
+        {
+          "title": "Using middleware",
+          "url": "https://expressjs.com/en/guide/using-middleware/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Express 5, what does a client see when it requests `GET /health` from this app?",
+      "code": {
+        "lang": "js",
+        "source": "app.use((req, res, next) => {\n  console.log(`${req.method} ${req.url}`);\n});\n\napp.get(\"/health\", (req, res) => {\n  res.send(\"ok\");\n});"
+      },
+      "options": [
+        "A 404, because the middleware ended without calling next()",
+        "The request stays open with no response until a timeout ends it",
+        "ok, because Express calls next() itself when a middleware returns",
+        "A 500 error from Express's default error handler"
+      ],
+      "correct": [1],
+      "explanation": "A middleware function must either **end the request-response cycle** (send a response) or call `next()`. This one only logs, so nothing ever reaches the `/health` route and no response is written. The request is **left hanging**, as Express's docs put it, until the client, a proxy or a server timeout gives up. Express never calls `next()` on your behalf when a synchronous function returns, and a 404 only happens when the whole stack runs out after `next()` calls.",
+      "difficulty": "easy",
+      "tags": ["middleware"],
+      "references": [
+        {
+          "title": "Writing middleware for use in Express apps",
+          "url": "https://expressjs.com/en/guide/writing-middleware/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This Express 5 app has no body-parsing middleware. A client posts `{\"name\":\"Ada\"}` with `Content-Type: application/json`. What does it get back?",
+      "code": {
+        "lang": "js",
+        "source": "const app = express();\n\napp.post(\"/greet\", (req, res) => {\n  res.json({ hello: req.body.name });\n});"
+      },
+      "options": [
+        "A 500 error, because req.body is undefined and reading name throws",
+        "{} as the response, because req.body defaults to an empty object",
+        "{\"hello\":\"Ada\"}, because Express 5 parses JSON bodies by default",
+        "{\"hello\":null}, because the unparsed body is kept as a raw string"
+      ],
+      "correct": [0],
+      "explanation": "Express only fills `req.body` when a **body-parsing middleware** such as `express.json()` has run; until then it is `undefined`, so `req.body.name` throws a `TypeError`, which Express catches and turns into a 500. Express never parses bodies on its own, in version 4 or 5. What Express 5 changed is the parsers: `express.json()` used to set `req.body` to `{}` even for requests it skipped (another `Content-Type`), and now leaves it `undefined` there too.",
+      "difficulty": "medium",
+      "tags": ["middleware", "errors"],
+      "references": [
+        {
+          "title": "Request Object: req.body",
+          "url": "https://expressjs.com/en/5x/api/request/#reqbody"
+        },
+        {
+          "title": "Express Object: express.json()",
+          "url": "https://expressjs.com/en/5x/api/express/#expressjson"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "An Express 5 app registers `app.use(express.json())` with no options. Which statements are true? Select all that apply.",
+      "options": [
+        "It only parses requests whose Content-Type matches application/json",
+        "A JSON body larger than 100kb is passed to next() as a 413 error",
+        "Malformed JSON is passed to next() as an error with status 400",
+        "It must be registered after the routes that read req.body",
+        "It also parses JSON found in the query string of GET requests"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "`express.json()` checks the request's `Content-Type` against its `type` option (default `application/json`) and skips other requests. Its `limit` defaults to **100kb**: a bigger body becomes an error with status 413 (`entity.too.large`), and a body that `JSON.parse` rejects becomes a 400 (`entity.parse.failed`), both forwarded to your error handlers. Middleware runs in registration order, so it must come **before** the routes that need `req.body`, and it never touches the query string.",
+      "difficulty": "medium",
+      "tags": ["middleware"],
+      "references": [
+        {
+          "title": "Express Object: express.json()",
+          "url": "https://expressjs.com/en/5x/api/express/#expressjson"
+        },
+        {
+          "title": "body-parser middleware: errors",
+          "url": "https://expressjs.com/en/resources/middleware/body-parser/#errors"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Express 5, a client requests `GET /report` with no query string. What is the response body?",
+      "code": {
+        "lang": "js",
+        "source": "app.get(\n  \"/report\",\n  (req, res, next) => {\n    if (!req.query.full) return next(\"route\");\n    next();\n  },\n  (req, res) => res.send(\"full report\"),\n);\n\napp.get(\"/report\", (req, res) => res.send(\"summary\"));"
+      },
+      "options": ["full report", "A 404 page", "Nothing: the request hangs", "summary"],
+      "correct": [3],
+      "explanation": "Calling **`next('route')`** skips the remaining callbacks of the current route and moves on to the next route that matches, here the second `GET /report`, which sends `summary`. A plain `next()` would have run the `full report` callback instead. `next('route')` only works in callbacks passed to `app.METHOD()` or `router.METHOD()`, not in `app.use()` middleware.",
+      "difficulty": "medium",
+      "tags": ["middleware", "routing"],
+      "references": [
+        {
+          "title": "Using middleware: skipping to the next route",
+          "url": "https://expressjs.com/en/guide/using-middleware/#skipping-to-the-next-route"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In Express 5, which of these requests run the audit middleware? Select all that apply.",
+      "code": {
+        "lang": "js",
+        "source": "app.use(\"/admin\", (req, res, next) => {\n  console.log(\"audit\", req.method, req.originalUrl);\n  next();\n});"
+      },
+      "options": [
+        "GET /admin/users",
+        "POST /admin",
+        "GET /administrator",
+        "DELETE /admin/users/7",
+        "GET /api/admin"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "A path given to **`app.use()`** is a prefix that matches whole path segments, for every HTTP method: `/admin`, `/admin/users` and `/admin/users/7` all match, whatever the verb. `/administrator` doesn't, because the prefix must end at a `/` boundary, and `/api/admin` doesn't start with `/admin`. By contrast, `app.get('/admin')` matches only GET (and HEAD) requests for the `/admin` path itself.",
+      "difficulty": "easy",
+      "tags": ["middleware", "routing"],
+      "references": [
+        {
+          "title": "Application Object: app.use()",
+          "url": "https://expressjs.com/en/5x/api/application/#appuse"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In Express 5, when `express.static()` finds no file for the requested path, it calls `next()`, so a route registered after it can still answer.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "`express.static()` has a **`fallthrough`** option that defaults to `true`: when no file matches, it passes the request on with `next()`, which is why you can put static files and API routes in the same app. With `fallthrough: false`, a missing file is forwarded as an error (`next(err)`) to the error-handling middleware instead.",
+      "difficulty": "easy",
+      "tags": ["middleware"],
+      "references": [
+        {
+          "title": "Express Object: express.static() fallthrough",
+          "url": "https://expressjs.com/en/5x/api/express/#fallthrough"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Express 5, what does `GET /users/42?tab=posts` return?",
+      "code": {
+        "lang": "js",
+        "source": "const users = express.Router();\n\nusers.get(\"/:id\", (req, res) => {\n  res.json({ baseUrl: req.baseUrl, path: req.path });\n});\n\napp.use(\"/users\", users);"
+      },
+      "options": [
+        "{\"baseUrl\":\"/\",\"path\":\"/users/42\"}",
+        "{\"baseUrl\":\"/users/42\",\"path\":\"/\"}",
+        "{\"baseUrl\":\"/users\",\"path\":\"/42?tab=posts\"}",
+        "{\"baseUrl\":\"/users\",\"path\":\"/42\"}"
+      ],
+      "correct": [3],
+      "explanation": "When a router is mounted with `app.use('/users', users)`, Express strips the mount path before the router sees the request. **`req.baseUrl`** holds the mount path (`/users`) and `req.path` holds the rest of the path without the query string (`/42`). The full original URL, query included, stays available as `req.originalUrl`.",
+      "difficulty": "easy",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "Request Object: req.baseUrl",
+          "url": "https://expressjs.com/en/5x/api/request/#reqbaseurl"
+        },
+        {
+          "title": "Request Object: req.path",
+          "url": "https://expressjs.com/en/5x/api/request/#reqpath"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Express 5, what does `GET /files/docs/2026/report.pdf` return?",
+      "code": {
+        "lang": "js",
+        "source": "app.get(\"/files/*splat\", (req, res) => {\n  res.json(req.params);\n});"
+      },
+      "options": [
+        "{\"splat\":\"docs/2026/report.pdf\"}",
+        "{\"splat\":[\"docs\",\"2026\",\"report.pdf\"]}",
+        "{\"0\":\"docs/2026/report.pdf\"}",
+        "A 404, because *splat matches only one path segment"
+      ],
+      "correct": [1],
+      "explanation": "Express 5 wildcards must be **named** (`*splat`), and a wildcard captures the matched **segments as an array**, so `req.params.splat` is `['docs', '2026', 'report.pdf']`; join it with `/` if you need the path back. A wildcard spans any number of segments but needs at least one, so `/files` alone doesn't match (use `/files{/*splat}` for that). `{\"0\": ...}` is how Express 4 exposed an unnamed `*`.",
+      "difficulty": "medium",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "Upgrade to Express v5: req.params",
+          "url": "https://expressjs.com/en/guide/migrating-5/#reqparams"
+        },
+        {
+          "title": "Routing: wildcards",
+          "url": "https://expressjs.com/en/guide/routing/#wildcards"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With Express 5's default settings, what does `GET /search?tag=node&tag=api&filter[status]=open` return?",
+      "code": {
+        "lang": "js",
+        "source": "app.get(\"/search\", (req, res) => {\n  res.json(req.query);\n});"
+      },
+      "options": [
+        "{\"tag\":[\"node\",\"api\"],\"filter\":{\"status\":\"open\"}}",
+        "{\"tag\":\"api\",\"filter[status]\":\"open\"}",
+        "{\"tag\":[\"node\",\"api\"],\"filter[status]\":\"open\"}",
+        "{\"tag\":\"node\",\"filter\":{\"status\":\"open\"}}"
+      ],
+      "correct": [2],
+      "explanation": "Express 5 changed the default **`query parser`** setting from `extended` (the `qs` library) to **`simple`**, which uses Node's `querystring`. It still collects a repeated key into an array, but it doesn't understand bracket syntax, so `filter[status]` stays a literal key instead of becoming a nested object. To get Express 4's nested objects back, call `app.set('query parser', 'extended')`.",
+      "difficulty": "hard",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "Application Object: application settings",
+          "url": "https://expressjs.com/en/5x/api/application/#application-settings"
+        },
+        {
+          "title": "Upgrade to Express v5: req.query",
+          "url": "https://expressjs.com/en/guide/migrating-5/#reqquery"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Express 5, what does `GET /users/7/posts` return?",
+      "code": {
+        "lang": "js",
+        "source": "const posts = express.Router();\n\nposts.get(\"/\", (req, res) => {\n  res.json({ userId: req.params.userId ?? null });\n});\n\napp.use(\"/users/:userId/posts\", posts);"
+      },
+      "options": [
+        "{\"userId\":\"7\"}",
+        "{\"userId\":7}",
+        "{\"userId\":null}",
+        "A 404, because the router has no :userId route"
+      ],
+      "correct": [2],
+      "explanation": "A router only sees the params of its own paths. `:userId` belongs to the mount path given to `app.use()`, so inside `posts` the `req.params` object is empty and the handler sends `null`. Creating the router with **`express.Router({ mergeParams: true })`** makes it inherit the parent's params, and then it returns `\"7\"`, a string, since route params are never converted to numbers.",
+      "difficulty": "hard",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "Routing: express.Router",
+          "url": "https://expressjs.com/en/guide/routing/#expressrouter"
+        },
+        {
+          "title": "Express Object: express.Router()",
+          "url": "https://expressjs.com/en/5x/api/express/#expressrouter"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these route paths make Express 5 throw an error when the route is registered? Select all that apply.",
+      "options": ["/*", "/books/:id?", "/user/:id(\\d+)", "/files/*splat", "/:file{.:ext}"],
+      "correct": [0, 1, 2],
+      "explanation": "Express 5 uses a newer `path-to-regexp` that is stricter: a wildcard needs a name (`/*splat`, not `/*`), the `?` optional marker is gone in favor of **braces** (`/:file{.:ext}`, `/books{/:id}`), and regular-expression characters such as `(`, `)` and `[` are reserved. Registering a path that uses the old syntax throws a `PathError` at startup rather than silently matching nothing. For a pattern a string can't express, pass an array of paths or a real `RegExp`.",
+      "difficulty": "medium",
+      "tags": ["routing"],
+      "references": [
+        {
+          "title": "Upgrade to Express v5: path route matching syntax",
+          "url": "https://expressjs.com/en/guide/migrating-5/#path-route-matching-syntax"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Express 5, what does a client get from `GET /`?",
+      "code": {
+        "lang": "js",
+        "source": "app.get(\"/\", (req, res) => {\n  throw new Error(\"boom\");\n});\n\napp.use((err, req, res) => {\n  res.status(500).json({ error: err.message });\n});"
+      },
+      "options": [
+        "{\"error\":\"boom\"} with status 500, from the custom handler",
+        "Express's default 500 error page, because the custom handler is skipped",
+        "No response: the request hangs, because the handler can't call next",
+        "An error at startup, because app.use() rejects a three-argument handler"
+      ],
+      "correct": [1],
+      "explanation": "Express recognizes **error-handling middleware by its arity**: only a function declared with four parameters, `(err, req, res, next)`, receives errors. With three parameters this one is ordinary middleware (its `err` would actually be `req`), so Express skips it while an error is pending and the built-in handler answers with a 500 HTML page (with the stack trace outside production). Keep the fourth parameter even if you never call `next`.",
+      "difficulty": "medium",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "Error Handling: writing error handlers",
+          "url": "https://expressjs.com/en/guide/error-handling/#writing-error-handlers"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Express 5, `db.findUser()` rejects with `new Error(\"db offline\")`. What does the client receive?",
+      "code": {
+        "lang": "js",
+        "source": "app.get(\"/users/:id\", async (req, res) => {\n  const user = await db.findUser(req.params.id);\n  res.json(user);\n});\n\napp.use((err, req, res, next) => {\n  res.status(503).json({ error: err.message });\n});"
+      },
+      "options": [
+        "Status 503 with {\"error\":\"db offline\"}",
+        "Nothing, and Node logs an unhandled promise rejection",
+        "Status 500 from the default handler, since async errors skip custom handlers",
+        "Nothing: the process crashes on the rejected promise"
+      ],
+      "correct": [0],
+      "explanation": "In Express 5, a handler or middleware that **returns a rejected promise** has the rejection passed to `next(err)` for you, and an `async` function always returns a promise. So the error reaches the four-argument handler, which answers 503. In Express 4 the rejection was ignored by the router, which left the request hanging and produced an unhandled rejection unless you wrapped the handler in `try`/`catch`.",
+      "difficulty": "easy",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "Error Handling: errors in asynchronous code",
+          "url": "https://expressjs.com/en/guide/error-handling/#errors-in-asynchronous-code"
+        },
+        {
+          "title": "Upgrade to Express v5: rejected promises handled from middleware and handlers",
+          "url": "https://expressjs.com/en/guide/migrating-5/#rejected-promises-handled-from-middleware-and-handlers"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Express 5, a client calls `GET /export` and gets its 202. What happens 100 ms later?",
+      "code": {
+        "lang": "js",
+        "source": "app.get(\"/export\", async (req, res) => {\n  setTimeout(() => {\n    throw new Error(\"export failed\");\n  }, 100);\n  res.status(202).send(\"started\");\n});\n\napp.use((err, req, res, next) => {\n  console.error(\"handled:\", err.message);\n});"
+      },
+      "options": [
+        "The error handler logs handled: export failed",
+        "Nothing, since the response was already sent",
+        "Express forwards the error, since the handler is async",
+        "The thrown error is uncaught and crashes the process"
+      ],
+      "correct": [3],
+      "explanation": "Express 5 forwards errors from a handler's **returned promise**, but the timer callback runs later on its own call stack, outside that promise, so its `throw` becomes an **uncaught exception** and Node exits (unless an `uncaughtException` listener exists). Being inside an `async` function doesn't help: the promise has already resolved by the time the timer fires. Catch errors inside callbacks yourself and pass them to `next(err)`, or use the promise form of the API so the rejection is awaited.",
+      "difficulty": "hard",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "Error Handling: errors in asynchronous code",
+          "url": "https://expressjs.com/en/guide/error-handling/#errors-in-asynchronous-code"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How should an Express 5 app send its own response for requests that no route matches?",
+      "options": [
+        "Add a four-argument error handler that checks for a NotFound error",
+        "Add an app.use((req, res) => res.status(404)...) after all other routes",
+        "Add an app.use((req, res) => res.status(404)...) before all other routes",
+        "Set app.set('not found handler', fn) when the app is created"
+      ],
+      "correct": [1],
+      "explanation": "In Express a 404 is **not an error**: it just means every middleware and route ran and none responded. So error-handling middleware never sees it, and the fix is an ordinary middleware at the **very bottom of the stack**, which only runs when everything above it called `next()`. Placed first, it would answer every request with a 404 before any route ran.",
+      "difficulty": "easy",
+      "tags": ["errors", "middleware"],
+      "references": [
+        {
+          "title": "FAQ: How do I handle 404 responses?",
+          "url": "https://expressjs.com/en/starter/faq/#how-do-i-handle-404-responses"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This Express 5 app runs with `NODE_ENV=production` and has no custom error handler. What does a client get from `GET /admin`?",
+      "code": {
+        "lang": "js",
+        "source": "app.get(\"/admin\", (req, res, next) => {\n  const err = new Error(\"Admins only\");\n  err.status = 403;\n  next(err);\n});"
+      },
+      "options": [
+        "Status 500 and a page saying Internal Server Error",
+        "Status 403 and a page with Admins only and the stack trace",
+        "Status 403 and an HTML page saying Forbidden",
+        "Status 403 and the JSON body {\"error\":\"Admins only\"}"
+      ],
+      "correct": [2],
+      "explanation": "Express's **default error handler** takes the status code from `err.status` (or `err.statusCode`) when it's in the 4xx or 5xx range, and uses 500 otherwise. In production it writes only the HTML for the status message, here `Forbidden`, and hides `err.message` and the stack trace; outside production the body is `err.stack`. It never sends JSON on its own.",
+      "difficulty": "medium",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "Error Handling: the default error handler",
+          "url": "https://expressjs.com/en/guide/error-handling/#the-default-error-handler"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: If an Express 5 route has already started streaming a response when it calls `next(err)`, the default error handler still replaces it with a 500 error page.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "Once headers are sent, the status line can't change. So when an error arrives after the response has started, Express's **default error handler closes the connection** and fails the request, and the client sees a truncated response or a reset. That's why a custom error handler should check **`res.headersSent`** and, if it's true, delegate with `next(err)` instead of trying to send its own response.",
+      "difficulty": "medium",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "Error Handling: the default error handler",
+          "url": "https://expressjs.com/en/guide/error-handling/#the-default-error-handler"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An Express 5 app runs behind one load balancer, which sends `X-Forwarded-For: 203.0.113.9, 198.51.100.4`. What does `GET /ip` return?",
+      "code": {
+        "lang": "js",
+        "source": "app.set(\"trust proxy\", 1);\n\napp.get(\"/ip\", (req, res) => res.send(req.ip));"
+      },
+      "options": [
+        "203.0.113.9",
+        "198.51.100.4",
+        "The load balancer's own address",
+        "203.0.113.9, 198.51.100.4"
+      ],
+      "correct": [1],
+      "explanation": "A number for **`trust proxy`** means \"trust this many hops\": the socket's address (the load balancer) is the first hop, and Express then reads `X-Forwarded-For` **from right to left**. With `1`, the rightmost entry, the address the load balancer itself saw, becomes `req.ip`. The leftmost entry was written by whoever sent the request first and can be forged by the client, which is why `trust proxy: true` (always take the leftmost) is only safe when every hop is under your control.",
+      "difficulty": "hard",
+      "tags": ["security"],
+      "references": [
+        {
+          "title": "Express behind proxies",
+          "url": "https://expressjs.com/en/guide/behind-proxies/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which of these does `app.use(helmet())` do with its default settings? Select all that apply.",
+      "options": [
+        "Sets X-Content-Type-Options: nosniff on responses",
+        "Removes the X-Powered-By header",
+        "Sets a default Content-Security-Policy header",
+        "Sets X-XSS-Protection: 1; mode=block to enable the browser's XSS filter",
+        "Adds Access-Control-Allow-Origin so only same-origin pages can read responses"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**Helmet** is middleware that sets security-related **response headers**: a default `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Strict-Transport-Security` and more, and it removes `X-Powered-By`. It sets `X-XSS-Protection: 0`, deliberately turning the legacy XSS filter **off**, because that filter caused vulnerabilities of its own. CORS headers are the job of the `cors` middleware, not Helmet.",
+      "difficulty": "easy",
+      "tags": ["security"],
+      "references": [
+        {
+          "title": "Production Best Practices: Security (Use Helmet)",
+          "url": "https://expressjs.com/en/advanced/best-practice-security/#use-helmet"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This Express 5 API is called with `curl -X POST https://api.example.com/orders -H \"Origin: https://evil.example\"`. What happens?",
+      "code": {
+        "lang": "js",
+        "source": "app.use(cors({ origin: \"https://app.example.com\" }));\n\napp.post(\"/orders\", async (req, res) => {\n  await createOrder(req.body);\n  res.status(201).json({ ok: true });\n});"
+      },
+      "options": [
+        "The cors middleware rejects the request with a 403",
+        "The order is created and the response is a 201",
+        "The cors middleware answers with a 204 and the route never runs",
+        "The request hangs, because cors() doesn't call next()"
+      ],
+      "correct": [1],
+      "explanation": "The `cors` middleware only **adds response headers**; it never stops a request. With a fixed `origin` string it always sends `Access-Control-Allow-Origin: https://app.example.com`, and the route runs as usual, so curl creates the order and gets a 201. Only a browser enforces CORS, by refusing to let a page from another origin read the response. CORS is not access control: protect the route with authentication and authorization.",
+      "difficulty": "hard",
+      "tags": ["security"],
+      "references": [
+        {
+          "title": "cors middleware: common misconceptions",
+          "url": "https://expressjs.com/en/resources/middleware/cors/#common-misconceptions"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NestJS 11, bootstrapping fails with \"Nest can't resolve dependencies of the SignupService (?)\". What fixes it?",
+      "code": {
+        "lang": "ts",
+        "source": "@Injectable()\nexport class SignupService {\n  constructor(private readonly mail: MailService) {}\n}\n\n@Module({ providers: [MailService] })\nexport class MailModule {}\n\n@Module({ imports: [MailModule], providers: [SignupService] })\nexport class UsersModule {}"
+      },
+      "options": [
+        "Add exports: [MailService] to MailModule",
+        "Add MailModule to AppModule's imports as well",
+        "Decorate the parameter with @Inject(MailService)",
+        "Add MailService to MailModule's controllers"
+      ],
+      "correct": [0],
+      "explanation": "Nest **encapsulates providers** in the module that declares them: importing `MailModule` only gives access to the providers it lists in **`exports`**, its public API. `MailService` is private here, so the injector can't find it in `UsersModule`'s scope. `@Inject()` only names the token, which the class type already does, and importing `MailModule` somewhere else doesn't change what it exports.",
+      "difficulty": "easy",
+      "tags": ["nest-modules"],
+      "references": [
+        {
+          "title": "Modules: shared modules",
+          "url": "https://docs.nestjs.com/modules#shared-modules"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about a NestJS 11 provider with the default scope are true? Select all that apply.",
+      "options": [
+        "A single instance is shared across the whole application",
+        "It's instantiated during bootstrap, not on its first injection",
+        "A new instance is created for each incoming request",
+        "Each class that injects it receives its own new instance"
+      ],
+      "correct": [0, 1],
+      "explanation": "The default scope is **singleton**: one instance, tied to the application's lifetime, and all singletons have been instantiated once bootstrap finishes. Nest's docs call this safe because Node doesn't run each request on its own thread. A new instance per request is `Scope.REQUEST`, and a new instance per consumer is `Scope.TRANSIENT`; both must be asked for explicitly.",
+      "difficulty": "easy",
+      "tags": ["nest-modules"],
+      "references": [
+        {
+          "title": "Injection scopes: provider scope",
+          "url": "https://docs.nestjs.com/fundamentals/injection-scopes#provider-scope"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NestJS 11, how many `OrdersController` instances does Nest create while serving three requests to `/orders`?",
+      "code": {
+        "lang": "ts",
+        "source": "@Injectable({ scope: Scope.REQUEST })\nexport class RequestContext {\n  readonly startedAt = Date.now();\n}\n\n@Controller(\"orders\")\nexport class OrdersController {\n  constructor(private readonly ctx: RequestContext) {}\n\n  @Get()\n  list() {\n    return { startedAt: this.ctx.startedAt };\n  }\n}"
+      },
+      "options": [
+        "One, created at bootstrap, with its ctx swapped before each request",
+        "None: bootstrap fails, since a singleton can't inject a request-scoped class",
+        "One, and every request reads the context created for the first request",
+        "Three, because injecting a request-scoped provider makes it request-scoped"
+      ],
+      "correct": [3],
+      "explanation": "**Request scope bubbles up the injection chain**: a class that depends on a request-scoped provider must itself be created per request, so `OrdersController` becomes request-scoped and Nest builds a new one (and a new `RequestContext`) for each request. Nothing is swapped into an existing instance, and no error is raised. That is also why request scope costs performance: everything above it in the graph is rebuilt on every request.",
+      "difficulty": "hard",
+      "tags": ["nest-modules"],
+      "references": [
+        {
+          "title": "Injection scopes: scope hierarchy",
+          "url": "https://docs.nestjs.com/fundamentals/injection-scopes#scope-hierarchy"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NestJS 11, `UsersRepository` has the constructor parameter `@Inject(\"DB\") private readonly db: Database`. What does it receive as `db`?",
+      "code": {
+        "lang": "ts",
+        "source": "@Module({\n  providers: [\n    ConfigService,\n    UsersRepository,\n    {\n      provide: \"DB\",\n      useFactory: async (config: ConfigService) => {\n        const db = new Database(config.url);\n        await db.connect();\n        return db;\n      },\n      inject: [ConfigService],\n    },\n  ],\n})\nexport class AppModule {}"
+      },
+      "options": [
+        "A Promise of the Database, which each method must await",
+        "The connected Database, as Nest awaits the factory first",
+        "undefined, because async factories run after other providers",
+        "Nothing: bootstrap fails, since useFactory must be synchronous"
+      ],
+      "correct": [1],
+      "explanation": "A **`useFactory`** provider may be `async`: Nest **awaits the returned promise** before it instantiates any class that injects the provider, so `UsersRepository` gets the connected `Database` itself, and the app doesn't finish starting until the connection is up. The `inject` array lists the providers Nest resolves and passes to the factory, in the same order as its parameters. A string token like `\"DB\"` has no class type to infer from, hence the `@Inject(\"DB\")`.",
+      "difficulty": "medium",
+      "tags": ["nest-modules"],
+      "references": [
+        {
+          "title": "Asynchronous providers",
+          "url": "https://docs.nestjs.com/fundamentals/async-providers"
+        },
+        {
+          "title": "Custom providers: factory providers (useFactory)",
+          "url": "https://docs.nestjs.com/fundamentals/custom-providers#factory-providers-usefactory"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In NestJS 11, a module decorated with `@Global()` still has to list a provider in `exports` before other modules can inject it.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "**`@Global()`** only removes the need to import the module: any module can inject what it **exports** without listing it in `imports`. Providers that aren't exported stay private to the module, and injecting one elsewhere still fails with \"Nest can't resolve dependencies\". Nest's docs also advise using global modules sparingly, since explicit imports keep a module's dependencies visible.",
+      "difficulty": "medium",
+      "tags": ["nest-modules"],
+      "references": [
+        {
+          "title": "Modules: global modules",
+          "url": "https://docs.nestjs.com/modules#global-modules"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NestJS 11, in what order do these run for an incoming HTTP request?",
+      "options": [
+        "Middleware, pipes, guards, interceptors, then the handler",
+        "Guards, middleware, interceptors, pipes, then the handler",
+        "Middleware, interceptors, guards, pipes, then the handler",
+        "Middleware, guards, interceptors, pipes, then the handler"
+      ],
+      "correct": [3],
+      "explanation": "Nest's **request lifecycle** runs middleware first, then guards (should this request be allowed at all?), then the \"before\" part of interceptors, then pipes, which transform and validate the handler's arguments right before the call. On the way out, interceptors see the result, and exception filters handle anything thrown along the way. Pipes run last because their work is only worth doing for a request that has been allowed through.",
+      "difficulty": "easy",
+      "tags": ["nest-pipeline"],
+      "references": [
+        {
+          "title": "Request lifecycle",
+          "url": "https://docs.nestjs.com/faq/request-lifecycle"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NestJS 11, a request without the `x-api-key` header reaches a route guarded by `ApiKeyGuard`. What does the client get?",
+      "code": {
+        "lang": "ts",
+        "source": "@Injectable()\nexport class ApiKeyGuard implements CanActivate {\n  canActivate(context: ExecutionContext): boolean {\n    const req = context.switchToHttp().getRequest();\n    return req.headers[\"x-api-key\"] === process.env.API_KEY;\n  }\n}"
+      },
+      "options": [
+        "401 Unauthorized with the message Unauthorized",
+        "403 Forbidden with the message Forbidden resource",
+        "200, because the handler runs and checks the key itself",
+        "500, because a guard must throw rather than return false"
+      ],
+      "correct": [1],
+      "explanation": "When `canActivate()` returns **`false`**, Nest throws a **`ForbiddenException`** for you, so the client gets a 403 with `\"message\": \"Forbidden resource\"` and the handler never runs. A `false` result always means 403; to send a 401 for a missing or wrong key, throw `new UnauthorizedException()` from the guard instead.",
+      "difficulty": "easy",
+      "tags": ["nest-pipeline"],
+      "references": [
+        {
+          "title": "Guards: putting it all together",
+          "url": "https://docs.nestjs.com/guards#putting-it-all-together"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NestJS 11, what is the response body for `GET /stats`?",
+      "code": {
+        "lang": "ts",
+        "source": "// wrap(name) returns an interceptor class whose intercept() is:\n//   return next.handle().pipe(map((data) => ({ [name]: data })));\n// wrap(\"global\") is registered with app.useGlobalInterceptors().\n\n@Controller(\"stats\")\n@UseInterceptors(wrap(\"controller\"))\nexport class StatsController {\n  @Get()\n  @UseInterceptors(wrap(\"route\"))\n  get() {\n    return \"v\";\n  }\n}"
+      },
+      "options": [
+        "{\"route\":{\"controller\":{\"global\":\"v\"}}}",
+        "{\"global\":{\"controller\":{\"route\":\"v\"}}}",
+        "{\"route\":\"v\"}",
+        "{\"controller\":{\"global\":{\"route\":\"v\"}}}"
+      ],
+      "correct": [1],
+      "explanation": "Interceptors run **first in, last out**. On the way in the order is global, controller, route, so the route interceptor sits closest to the handler and its `map()` is the first to see `\"v\"`. The response then travels back out through the controller interceptor and finally the global one, so the global wrapper ends up outermost. A more specific interceptor never replaces the broader ones; they all run.",
+      "difficulty": "hard",
+      "tags": ["nest-pipeline"],
+      "references": [
+        {
+          "title": "Request lifecycle: interceptors",
+          "url": "https://docs.nestjs.com/faq/request-lifecycle#interceptors"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NestJS 11, what happens to the route handler when this interceptor finds a cached value?",
+      "code": {
+        "lang": "ts",
+        "source": "@Injectable()\nexport class CacheInterceptor implements NestInterceptor {\n  intercept(context: ExecutionContext, next: CallHandler) {\n    const url = context.switchToHttp().getRequest().url;\n    const hit = cache.get(url);\n    if (hit) return of(hit);\n    return next.handle().pipe(tap((body) => cache.set(url, body)));\n  }\n}"
+      },
+      "options": [
+        "It never runs, and the cached value is sent as the response",
+        "It runs, but its return value is replaced by the cached value",
+        "It runs after the cached response has been sent to the client",
+        "Nest throws, because every interceptor must call next.handle()"
+      ],
+      "correct": [0],
+      "explanation": "The route handler is only invoked when an interceptor calls **`next.handle()`** and Nest subscribes to the resulting stream. Returning a new Observable such as `of(hit)` short-circuits the chain: the handler (and any pipes bound to it) never run, and the emitted value becomes the response. That's how caching interceptors avoid hitting the database on a cache hit.",
+      "difficulty": "medium",
+      "tags": ["nest-pipeline"],
+      "references": [
+        {
+          "title": "Interceptors: call handler",
+          "url": "https://docs.nestjs.com/interceptors#call-handler"
+        },
+        {
+          "title": "Interceptors: stream overriding",
+          "url": "https://docs.nestjs.com/interceptors#stream-overriding"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NestJS 11, what does a client get from `GET /report`?",
+      "code": {
+        "lang": "ts",
+        "source": "@Catch(HttpException)\nexport class HttpErrorFilter implements ExceptionFilter {\n  catch(exception: HttpException, host: ArgumentsHost) {\n    const res = host.switchToHttp().getResponse();\n    res.status(exception.getStatus()).json({ error: exception.message });\n  }\n}\n\n// In a controller:\n@Get(\"report\")\n@UseFilters(HttpErrorFilter)\nreport() {\n  throw new Error(\"db down\");\n}"
+      },
+      "options": [
+        "500 with {\"error\":\"db down\"}, written by HttpErrorFilter",
+        "No response, because the filter calls getStatus() on a plain Error",
+        "500 with {\"statusCode\":500,\"message\":\"Internal server error\"}",
+        "400 with {\"error\":\"db down\"}, since HttpErrorFilter defaults to 400"
+      ],
+      "correct": [2],
+      "explanation": "**`@Catch(HttpException)`** limits the filter to `HttpException` and its subclasses, so a plain `Error` skips it entirely. The exception falls through to Nest's **built-in global exception filter**, which answers any unrecognized exception with a generic 500 and the body `{\"statusCode\":500,\"message\":\"Internal server error\"}`, without leaking the message. Use `@Catch()` with no arguments to catch every exception.",
+      "difficulty": "medium",
+      "tags": ["nest-pipeline", "errors"],
+      "references": [
+        {
+          "title": "Exception filters",
+          "url": "https://docs.nestjs.com/exception-filters"
+        },
+        {
+          "title": "Exception filters: catch everything",
+          "url": "https://docs.nestjs.com/exception-filters#catch-everything"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NestJS 11, `AuthGuard` throws `UnauthorizedException` for a signed-out user. `ErrorLogInterceptor` logs errors in a `catchError` operator and rethrows them. What does the interceptor log for that request?",
+      "code": {
+        "lang": "ts",
+        "source": "@Controller(\"admin\")\n@UseInterceptors(ErrorLogInterceptor)\n@UseGuards(AuthGuard)\nexport class AdminController {\n  @Get()\n  dashboard() {\n    return { ok: true };\n  }\n}"
+      },
+      "options": [
+        "UnauthorizedException, and then the client gets a 401",
+        "UnauthorizedException, and the error is swallowed",
+        "Nothing, because the interceptor never runs",
+        "Nothing, because catchError never sees HttpException subclasses"
+      ],
+      "correct": [2],
+      "explanation": "**Guards run before interceptors**, whatever order the decorators are written in. When the guard throws, the rest of the lifecycle is skipped and the exception goes straight to the exception filters, which send the 401; the interceptor was never entered, so its `catchError` has nothing to observe. An interceptor's `catchError` sees errors from pipes, the handler and the services it calls.",
+      "difficulty": "hard",
+      "tags": ["nest-pipeline"],
+      "references": [
+        {
+          "title": "Request lifecycle",
+          "url": "https://docs.nestjs.com/faq/request-lifecycle"
+        },
+        {
+          "title": "Guards",
+          "url": "https://docs.nestjs.com/guards"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In NestJS 11, which of these can call `context.getHandler()` to read metadata set on the route handler that is about to run? Select all that apply.",
+      "options": [
+        "A guard implementing CanActivate",
+        "An interceptor implementing NestInterceptor",
+        "A class middleware implementing NestMiddleware",
+        "A plain function applied with consumer.apply()"
+      ],
+      "correct": [0, 1],
+      "explanation": "Guards and interceptors receive an **`ExecutionContext`**, which knows the controller class and handler that will run (`getClass()`, `getHandler()`), so they can read metadata set with decorators through the `Reflector`, for example a `@Roles()` list. Middleware works like Express middleware: it gets `req`, `res` and `next` and is **context-blind**, with no idea which handler will run after `next()`. That's why role checks belong in guards.",
+      "difficulty": "medium",
+      "tags": ["nest-pipeline"],
+      "references": [
+        {
+          "title": "Guards",
+          "url": "https://docs.nestjs.com/guards"
+        },
+        {
+          "title": "Interceptors: execution context",
+          "url": "https://docs.nestjs.com/interceptors#execution-context"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NestJS 11, a route has its own `@UseFilters(RouteFilter)`, and a `GlobalFilter` is registered with `APP_FILTER`. Both are `@Catch()` filters. Which one handles an error thrown by the handler?",
+      "options": [
+        "Only RouteFilter",
+        "Only GlobalFilter",
+        "RouteFilter, then GlobalFilter",
+        "GlobalFilter, then RouteFilter"
+      ],
+      "correct": [0],
+      "explanation": "Exception filters are the one part of the lifecycle that **doesn't resolve global first**: Nest checks route-bound filters, then controller filters, then global ones, and the first matching filter handles the exception. An exception can't be passed on from one filter to another, so `GlobalFilter` never sees it. To share logic between them, have one filter extend the other.",
+      "difficulty": "medium",
+      "tags": ["nest-pipeline", "errors"],
+      "references": [
+        {
+          "title": "Request lifecycle: filters",
+          "url": "https://docs.nestjs.com/faq/request-lifecycle#filters"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NestJS 11, what happens on `GET /users/abc`?",
+      "code": {
+        "lang": "ts",
+        "source": "@Get(\":id\")\nfindOne(@Param(\"id\", ParseIntPipe) id: number) {\n  return this.users.findOne(id);\n}"
+      },
+      "options": [
+        "The handler runs with id set to NaN",
+        "The handler runs with id set to the string abc",
+        "Nest responds with a 404, because the route expects a number",
+        "Nest responds with a 400: numeric string is expected"
+      ],
+      "correct": [3],
+      "explanation": "**`ParseIntPipe`** runs before the handler and converts the string to an integer, throwing a `BadRequestException` when the value isn't a numeric string. The client gets a 400 with `\"Validation failed (numeric string is expected)\"`, and the handler never runs. TypeScript's `id: number` annotation does nothing at runtime on its own: without the pipe, `id` would be the string `\"abc\"`.",
+      "difficulty": "easy",
+      "tags": ["validation", "nest-pipeline"],
+      "references": [
+        {
+          "title": "Pipes: binding pipes",
+          "url": "https://docs.nestjs.com/pipes#binding-pipes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NestJS 11, a client posts `{\"email\":\"ada@example.com\",\"isAdmin\":true}` to this route. What does the handler receive as `dto`?",
+      "code": {
+        "lang": "ts",
+        "source": "export class CreateUserDto {\n  @IsEmail()\n  email: string;\n}\n\napp.useGlobalPipes(new ValidationPipe({ whitelist: true }));\n\n@Post()\ncreate(@Body() dto: CreateUserDto) {\n  return this.users.create(dto);\n}"
+      },
+      "options": [
+        "{ email: \"ada@example.com\", isAdmin: true }, as whitelist needs transform too",
+        "{ email: \"ada@example.com\" }",
+        "Nothing: the client gets a 400 for the isAdmin property",
+        "{ isAdmin: true }, as only unvalidated properties pass"
+      ],
+      "correct": [1],
+      "explanation": "With **`whitelist: true`**, `ValidationPipe` strips every property that has no class-validator decorator in the DTO, so `isAdmin` is silently removed and the handler only sees `email`. This blocks mass-assignment, where a client sets fields it shouldn't. Rejecting the request with a 400 instead is what `forbidNonWhitelisted: true` adds on top of `whitelist`. Stripping doesn't depend on `transform`: without it the handler still gets the stripped plain object, just not a `CreateUserDto` instance.",
+      "difficulty": "easy",
+      "tags": ["validation"],
+      "references": [
+        {
+          "title": "Validation: stripping properties",
+          "url": "https://docs.nestjs.com/application/validation#stripping-properties"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In NestJS 11, `new ValidationPipe({ forbidNonWhitelisted: true })`, without `whitelist`, rejects a body that contains a property the DTO doesn't declare.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "**`forbidNonWhitelisted`** only changes what `whitelist` does with unknown properties: instead of stripping them, it throws, which produces a 400 such as `\"property isAdmin should not exist\"`. Without `whitelist: true` nothing checks for unknown properties at all, so the extra property passes through to the handler. Set both options together.",
+      "difficulty": "hard",
+      "tags": ["validation"],
+      "references": [
+        {
+          "title": "Validation: stripping properties",
+          "url": "https://docs.nestjs.com/application/validation#stripping-properties"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NestJS 11, a client posts `{\"quantity\":\"3\"}` (a string) to a route that takes `@Body() dto: CreateItemDto`. What happens?",
+      "code": {
+        "lang": "ts",
+        "source": "export class CreateItemDto {\n  @IsInt()\n  quantity: number;\n}\n\napp.useGlobalPipes(new ValidationPipe({ transform: true }));"
+      },
+      "options": [
+        "transform converts quantity to the number 3, and validation passes",
+        "Validation passes, because it runs on the raw body before transform",
+        "The client gets a 400: quantity must be an integer number",
+        "The client gets a 500, because transform can't convert the string"
+      ],
+      "correct": [2],
+      "explanation": "**`transform: true`** turns the body into an instance of `CreateItemDto`, but class-transformer copies its property values as they are: the string `\"3\"` stays a string, and `@IsInt()` rejects it with a 400. The automatic primitive conversion described for `transform` applies to a parameter whose **own declared type** is a primitive, such as `@Param('id') id: number`. For body properties, add `@Type(() => Number)` or set `transformOptions: { enableImplicitConversion: true }`.",
+      "difficulty": "hard",
+      "tags": ["validation"],
+      "references": [
+        {
+          "title": "Validation: transform payload objects",
+          "url": "https://docs.nestjs.com/application/validation#transform-payload-objects"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NestJS 11, the app uses `new ValidationPipe({ whitelist: true })` globally. A client posts `{\"email\":42,\"role\":\"admin\"}` to this route. What does the handler receive?",
+      "code": {
+        "lang": "ts",
+        "source": "export interface CreateUserDto {\n  email: string;\n}\n\n@Post()\ncreate(@Body() dto: CreateUserDto) {\n  return dto;\n}"
+      },
+      "options": [
+        "{ email: 42, role: \"admin\" }, unvalidated",
+        "{ email: 42 }, with role stripped by whitelist",
+        "Nothing: the client gets a 400 because 42 isn't a string",
+        "{}, because whitelist strips every property of an interface"
+      ],
+      "correct": [0],
+      "explanation": "`ValidationPipe` works from the parameter's runtime **metatype**, but TypeScript erases interfaces, so the emitted metadata is just `Object`. With nothing to validate against, the pipe returns the body unchanged: no type checks and no whitelisting, so `role` gets through. DTOs must be **classes** carrying class-validator decorators, imported as values rather than with `import type`.",
+      "difficulty": "medium",
+      "tags": ["validation"],
+      "references": [
+        {
+          "title": "Validation: auto-validation",
+          "url": "https://docs.nestjs.com/application/validation#auto-validation"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NestJS 11, `CatsController` returns `catsService.findAll()`, and `CatsModule` provides the real `CatsService`. What does `GET /cats` return in this test?",
+      "code": {
+        "lang": "ts",
+        "source": "const moduleRef = await Test.createTestingModule({\n  imports: [CatsModule],\n})\n  .overrideProvider(CatsService)\n  .useValue({ findAll: () => [\"test cat\"] })\n  .compile();\n\nconst app = moduleRef.createNestApplication();\nawait app.init();\n\nconst res = await request(app.getHttpServer()).get(\"/cats\");"
+      },
+      "options": [
+        "The real data, because CatsModule's own provider takes precedence",
+        "An error, because useValue requires an instance of CatsService",
+        "An error, because overrides must come after compile()",
+        "[\"test cat\"], since the override replaces CatsService everywhere"
+      ],
+      "correct": [3],
+      "explanation": "**`overrideProvider()`** swaps the provider registered for a token across the whole testing module, including inside imported modules, before the graph is compiled. `useValue` accepts any object, so a plain object with the methods the controller calls is enough, and `CatsController` receives it instead of the real service. The overrides must be chained **before `compile()`**, because that call builds the dependency graph.",
+      "difficulty": "easy",
+      "tags": ["testing"],
+      "references": [
+        {
+          "title": "Testing: end-to-end testing",
+          "url": "https://docs.nestjs.com/fundamentals/testing#end-to-end-testing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NestJS 11, `AppModule` has a working `GET /cats` route. What status does this e2e test get?",
+      "code": {
+        "lang": "ts",
+        "source": "const moduleRef = await Test.createTestingModule({\n  imports: [AppModule],\n}).compile();\n\nconst app = moduleRef.createNestApplication();\n\nconst res = await request(app.getHttpServer()).get(\"/cats\");"
+      },
+      "options": [
+        "200, because createNestApplication() fully initializes the app",
+        "500, because supertest needs the app to call listen() first",
+        "404, because the routes are registered by app.init()",
+        "An error, because getHttpServer() returns undefined until listen()"
+      ],
+      "correct": [2],
+      "explanation": "`createNestApplication()` only creates the application object; Nest's testing docs say you must initialize it manually with **`await app.init()`**. Initialization is what registers the controllers' routes, so without it the underlying Express app has none and the request falls through to a 404. Supertest doesn't need `listen()`: given a server that isn't listening, it binds it to a temporary port itself.",
+      "difficulty": "medium",
+      "tags": ["testing"],
+      "references": [
+        {
+          "title": "Testing: end-to-end testing",
+          "url": "https://docs.nestjs.com/fundamentals/testing#end-to-end-testing"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a NestJS 11 unit test, `RequestContext` is declared with `@Injectable({ scope: Scope.REQUEST })`. What does `moduleRef.get(RequestContext)` do?",
+      "options": [
+        "It throws, and you must call moduleRef.resolve() instead",
+        "It returns undefined until a request is simulated",
+        "It returns a new instance on every call, like resolve()",
+        "It returns the instance shared by every test in the file"
+      ],
+      "correct": [0],
+      "explanation": "**`get()`** only retrieves static (singleton) instances. For a transient or request-scoped provider, and for classes made request-scoped by their dependencies, it throws an `InvalidClassScopeException` telling you to use **`resolve()`**. `resolve()` is async and builds the provider in its own DI sub-tree, so two calls return different instances unless you pass the same context id.",
+      "difficulty": "medium",
+      "tags": ["testing", "nest-modules"],
+      "references": [
+        {
+          "title": "Module reference: retrieving instances",
+          "url": "https://docs.nestjs.com/fundamentals/module-ref#retrieving-instances"
+        },
+        {
+          "title": "Module reference: resolving scoped providers",
+          "url": "https://docs.nestjs.com/fundamentals/module-ref#resolving-scoped-providers"
+        }
+      ]
+    }
+  ]
+}

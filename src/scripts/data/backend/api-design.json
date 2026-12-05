@@ -1,0 +1,967 @@
+{
+  "version": 1,
+  "category": "api-design",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "An RPC-style API reads a person's items with `GET /readUsersItemsList?personid=1234`. What is the resource-oriented REST equivalent?",
+      "options": [
+        "GET /items/readList?personid=1234",
+        "POST /persons/1234/items/list",
+        "GET /persons/1234/items",
+        "GET /getPersonItems/1234"
+      ],
+      "correct": [2],
+      "explanation": "REST names **resources** with nouns and lets the HTTP method carry the action, so a person's items are a sub-collection at `/persons/1234/items`, read with `GET`. The other options still put an operation (`readList`, `list`, `getPersonItems`) in the URI, the RPC habit of one endpoint per procedure. `POST` is also a poor fit for a read: it isn't a safe method, so caches and crawlers can't treat it as a plain retrieval.",
+      "difficulty": "easy",
+      "tags": ["rest"],
+      "references": [
+        {
+          "title": "System Design Primer: RPC and REST calls comparison",
+          "url": "https://github.com/donnemartin/system-design-primer#rpc-and-rest-calls-comparison"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An internal API exposes one endpoint per operation: `POST /addItemToUsersItemsList`, `POST /removeItemFromUsersItemsList`, and so on. Compared with a resource-oriented REST design, what is a known drawback of this RPC style?",
+      "options": [
+        "Clients are tied to the service's operations, and each new use case needs a new endpoint",
+        "RPC endpoints can't carry JSON bodies, so every argument has to go in the query string",
+        "RPC calls can't travel over HTTP, so they need a dedicated binary transport between services",
+        "Each RPC call opens a new TCP connection, so it is always slower than the same REST call"
+      ],
+      "correct": [0],
+      "explanation": "With RPC, the API is a list of **procedures**, so clients are written against those exact operations, and every new use case means defining another endpoint. REST exposes resources acted on by a few standard methods, which keeps clients more loosely coupled and lets ordinary HTTP caches understand the reads. RPC isn't tied to a transport or body format: these examples are plain HTTP with JSON, and RPC is often picked for internal calls precisely for its performance.",
+      "difficulty": "medium",
+      "tags": ["rest", "contracts"],
+      "references": [
+        {
+          "title": "System Design Primer: Disadvantage(s): RPC",
+          "url": "https://github.com/donnemartin/system-design-primer#disadvantages-rpc"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An API returns a doctor's appointment slot like this. What does the `_links` object, the idea behind HATEOAS, give the client?",
+      "code": {
+        "lang": "json",
+        "source": "{\n  \"id\": 1234,\n  \"status\": \"open\",\n  \"start\": \"14:00\",\n  \"_links\": {\n    \"self\": { \"href\": \"/slots/1234\" },\n    \"book\": { \"href\": \"/slots/1234/appointment\", \"method\": \"POST\" }\n  }\n}"
+      },
+      "options": [
+        "A list of URIs the client should prefetch, so later requests are served from its cache",
+        "Proof that the server keeps the client's session, so later requests can omit context",
+        "The schema of the slot, so the client can validate the response before rendering it",
+        "The next actions available and their URIs, so the client needn't hardcode them"
+      ],
+      "correct": [3],
+      "explanation": "**HATEOAS** (hypermedia as the engine of application state) is the top level of the Richardson Maturity Model: responses carry **hypermedia controls** that tell the client what it can do next and which URI to use. Here `book` appears because the slot is open; a booked slot could leave it out, so the client follows links instead of building URIs from documentation. Links aren't prefetch hints or a schema, and they have nothing to do with server-side sessions.",
+      "difficulty": "medium",
+      "tags": ["rest"],
+      "references": [
+        {
+          "title": "Richardson Maturity Model",
+          "url": "https://martinfowler.com/articles/richardsonMaturityModel.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Every call to this API looks like the two requests below. Where does it sit on the Richardson Maturity Model?",
+      "code": {
+        "lang": "bash",
+        "source": "POST /appointmentService HTTP/1.1\nContent-Type: application/json\n\n{\"action\": \"getOpenSlots\", \"doctor\": \"mjones\", \"date\": \"2027-01-04\"}\n\nPOST /appointmentService HTTP/1.1\nContent-Type: application/json\n\n{\"action\": \"bookSlot\", \"slotId\": 1234, \"patient\": \"jsmith\"}"
+      },
+      "options": [
+        "Level 1: it has resources, but it uses POST instead of the matching HTTP methods",
+        "Level 0: HTTP is just a tunnel to one endpoint, with the operation in the body",
+        "Level 2: it uses the HTTP methods correctly, but its responses carry no hypermedia",
+        "Level 3: the action names in the body act as hypermedia controls for the client"
+      ],
+      "correct": [1],
+      "explanation": "At **Level 0**, HTTP is only a transport for remote procedure calls: one URI, one method, and the real operation (`getOpenSlots`, `bookSlot`) inside the payload. Level 1 would introduce separate resources such as `/doctors/mjones/slots` and `/slots/1234`, Level 2 would use `GET` for the read and each method as HTTP defines it, and Level 3 adds links to the responses. Action names written by the client aren't hypermedia; controls come from the server.",
+      "difficulty": "medium",
+      "tags": ["rest"],
+      "references": [
+        {
+          "title": "Richardson Maturity Model",
+          "url": "https://martinfowler.com/articles/richardsonMaturityModel.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: The same URI, such as `/reports/7`, can return JSON to one client and CSV to another, chosen by each request's `Accept` header.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "A URI identifies a **resource**, not a file format. With **proactive content negotiation**, the client lists the media types it prefers in `Accept` (say `text/csv` or `application/json`), and the server picks a representation of that same resource. That's why a REST API doesn't need `/reports/7.json` and `/reports/7.csv` as separate resources, although some offer them for convenience.",
+      "difficulty": "easy",
+      "tags": ["rest"],
+      "references": [
+        {
+          "title": "RFC 9110: HTTP Semantics, 12.5.1 Accept",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-12.5.1"
+        },
+        {
+          "title": "Content negotiation - HTTP | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Content_negotiation"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements describe a RESTful HTTP API? Select all that apply.",
+      "options": [
+        "Representations must be JSON, because REST defines its own JSON document format for resources",
+        "Each request is self-contained, so the server keeps no session for the client between calls",
+        "Clients must be generated from a published schema before they can call the API",
+        "Responses are cacheable or say they aren't, so clients and intermediaries can reuse them",
+        "Errors are reported with standard HTTP status codes rather than a custom error scheme"
+      ],
+      "correct": [1, 3, 4],
+      "explanation": "REST communication is **stateless**: each request is self-contained, which is what lets any server instance handle it and makes horizontal scaling straightforward. Responses are **cacheable** (or marked as not), and a RESTful HTTP API reuses HTTP's status codes instead of inventing its own error scheme. REST says nothing about JSON, since resources can have representations in any media type, and it needs no generated client; that's a feature of contract tools such as OpenAPI.",
+      "difficulty": "medium",
+      "tags": ["rest"],
+      "references": [
+        {
+          "title": "System Design Primer: Representational state transfer (REST)",
+          "url": "https://github.com/donnemartin/system-design-primer#representational-state-transfer-rest"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An app signs users out through a plain link to `GET /account/logout`, which deletes the session. Why does this conflict with HTTP semantics?",
+      "options": [
+        "GET requests can't change cookies, so the browser ignores the response's Set-Cookie",
+        "GET is idempotent, so the session is deleted only once and every later call fails",
+        "GET is defined as safe, so prefetchers and crawlers may request it and sign users out",
+        "GET responses are always cached, so the logout reaches the server only the first time"
+      ],
+      "correct": [2],
+      "explanation": "**Safe** methods (`GET`, `HEAD`, `OPTIONS`, `TRACE`) are essentially read-only: the client doesn't ask for a state change. Because of that promise, prefetchers, link checkers and crawlers feel free to `GET` any URI they find, and RFC 9110 says a resource that performs an unsafe action must not allow it through a safe method. Logout belongs on a `POST` (or a `DELETE` of the session). Idempotence isn't the problem: deleting a session twice is idempotent, but it is still a change.",
+      "difficulty": "medium",
+      "tags": ["http-semantics"],
+      "references": [
+        {
+          "title": "RFC 9110: HTTP Semantics, 9.2.1 Safe Methods",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.1"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "User 7 currently has a name and an email. Under RFC 9110's definition of PUT, what is this request asking the server to do?",
+      "code": {
+        "lang": "bash",
+        "source": "PUT /users/7 HTTP/1.1\nContent-Type: application/json\n\n{\"name\":\"Ada Lovelace\"}"
+      },
+      "options": [
+        "Change only the name and leave the stored email exactly as it is",
+        "Replace the stored user with this body, which lacks an email",
+        "Add the new name to a list of the user's previous names",
+        "Create a second user, because PUT always makes a new one"
+      ],
+      "correct": [1],
+      "explanation": "**PUT** asks for the target's state to be created or *replaced* with the enclosed representation, so a body without `email` describes a user without one (the server may reject it if email is required). To change only some fields, use **PATCH** with a patch format such as JSON Merge Patch. PUT creates something only when nothing exists at that URI yet; repeating the same PUT leaves the same state.",
+      "difficulty": "medium",
+      "tags": ["http-semantics"],
+      "references": [
+        {
+          "title": "RFC 9110: HTTP Semantics, 9.3.4 PUT",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-9.3.4"
+        },
+        {
+          "title": "RFC 7396: JSON Merge Patch",
+          "url": "https://www.rfc-editor.org/rfc/rfc7396.html#section-1"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "User 7 is `{\"name\":\"Ada\",\"phone\":\"555-0100\",\"tags\":[\"admin\",\"beta\"],\"address\":{\"city\":\"Paris\",\"zip\":\"75001\"}}`. What is the user after this JSON Merge Patch (RFC 7396)?",
+      "code": {
+        "lang": "bash",
+        "source": "PATCH /users/7 HTTP/1.1\nContent-Type: application/merge-patch+json\n\n{\"phone\": null, \"tags\": [\"beta\"], \"address\": {\"city\": \"Lyon\"}}"
+      },
+      "options": [
+        "{\"name\":\"Ada\",\"tags\":[\"admin\",\"beta\"],\"address\":{\"city\":\"Lyon\",\"zip\":\"75001\"}}",
+        "{\"name\":\"Ada\",\"phone\":null,\"tags\":[\"beta\"],\"address\":{\"city\":\"Lyon\",\"zip\":\"75001\"}}",
+        "{\"name\":\"Ada\",\"tags\":[\"beta\"],\"address\":{\"city\":\"Lyon\",\"zip\":\"75001\"}}",
+        "{\"name\":\"Ada\",\"tags\":[\"beta\"],\"address\":{\"city\":\"Lyon\"}}"
+      ],
+      "correct": [2],
+      "explanation": "In **JSON Merge Patch**, a `null` value removes the member, and objects are merged recursively, so `address.zip` survives while `city` changes. Any value that isn't an object, arrays included, replaces the target value whole: `tags` becomes exactly `[\"beta\"]`, and there's no way to add or remove a single array item. For element-level array edits, use JSON Patch (RFC 6902) instead.",
+      "difficulty": "hard",
+      "tags": ["http-semantics"],
+      "references": [
+        {
+          "title": "RFC 7396: JSON Merge Patch, 2. Processing Merge Patch Documents",
+          "url": "https://www.rfc-editor.org/rfc/rfc7396.html#section-2"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A payments API follows the IETF `Idempotency-Key` header draft for `POST /payments`. Which responses does the draft recommend? Select all that apply.",
+      "options": [
+        "201 with a second payment when a key is reused with a different payload",
+        "422 when a key is reused with a different request payload",
+        "412 when a request arrives with no Idempotency-Key header",
+        "409 when a retry arrives while the original request is still processing"
+      ],
+      "correct": [1, 3],
+      "explanation": "The draft makes `POST` safe to retry: the client sends a unique key, and the server stores it, optionally with a **fingerprint** of the payload. Reusing a key with a different payload is a client error and gets **422**; a retry that arrives while the first request is still in flight gets **409**, and the client can retry it later without changes. Creating a second payment would defeat the purpose, and a missing required key gets **400**, not 412, which is for request preconditions such as `If-Match` that evaluate to false.",
+      "difficulty": "hard",
+      "tags": ["http-semantics"],
+      "references": [
+        {
+          "title": "The Idempotency-Key HTTP Header Field: Error Handling",
+          "url": "https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-09#section-2.7"
+        },
+        {
+          "title": "RFC 9110: HTTP Semantics, 15.5.13 412 Precondition Failed",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.13"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: `DELETE /items/9` returns `204` the first time and `404` when repeated, so this endpoint breaks the rule that DELETE is idempotent.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "**Idempotent** is about the *intended effect on the server*: after one DELETE or ten, item 9 is gone. RFC 9110 notes that the response to a repeated request might differ, so `204` followed by `404` is fine. What would break idempotence is an effect that accumulates, such as each call deleting the next item in a list.",
+      "difficulty": "medium",
+      "tags": ["http-semantics"],
+      "references": [
+        {
+          "title": "RFC 9110: HTTP Semantics, 9.2.2 Idempotent Methods",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Two editors loaded doc 7 when its ETag was `\"v1\"`. Editor B saved first, so the ETag is now `\"v2\"`. Editor A then sends this request. How should the server respond?",
+      "code": {
+        "lang": "bash",
+        "source": "PUT /docs/7 HTTP/1.1\nIf-Match: \"v1\"\nContent-Type: application/json\n\n{\"title\":\"Draft 2\"}"
+      },
+      "options": [
+        "409 Conflict, since the two edits conflict with each other",
+        "200 OK, applying A's version because it arrived last",
+        "304 Not Modified, since A's copy of the document is stale",
+        "412 Precondition Failed, without applying A's changes"
+      ],
+      "correct": [3],
+      "explanation": "`If-Match` makes the request **conditional**: apply the PUT only if the current ETag still matches. It doesn't, and RFC 9110's evaluation rules say the origin server must then answer **412 Precondition Failed** without applying the change, which prevents the *lost update* of B's work. A can fetch the new version and merge. `409` is the general code for a conflict with the resource's current state, but once the client states a precondition and it fails, the rules call for 412; `304` answers only a conditional GET or HEAD, such as one whose `If-None-Match` evaluates to false.",
+      "difficulty": "hard",
+      "tags": ["http-semantics", "status-codes"],
+      "references": [
+        {
+          "title": "RFC 9110: HTTP Semantics, 13.1.1 If-Match",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1"
+        },
+        {
+          "title": "RFC 9110: HTTP Semantics, 13.2.2 Precedence of Preconditions",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-13.2.2"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which statement about this exchange is correct?",
+      "code": {
+        "lang": "bash",
+        "source": "POST /users HTTP/1.1\nContent-Type: application/json\n\n{\"name\":\"Ada\"}\n\nHTTP/1.1 201 Created\nLocation: /users/42\nContent-Type: application/json; charset=utf-8\n\n{\"id\":42,\"name\":\"Ada\"}"
+      },
+      "options": [
+        "The user was created, and /users/42 identifies the new resource",
+        "The request was accepted, and the user will be created at /users/42 later",
+        "The client must now send a GET to /users/42 to finish creating the user",
+        "The server is redirecting, so the client must repeat the POST at /users/42"
+      ],
+      "correct": [0],
+      "explanation": "**201 Created** means the request was fulfilled and a new resource exists; the **Location** header identifies it (without one, the target URI is assumed). RFC 9110 says a POST that creates a resource should answer this way. Work that hasn't finished yet would be `202 Accepted`, and `Location` on a 2xx response isn't a redirect, so nothing needs repeating.",
+      "difficulty": "easy",
+      "tags": ["status-codes"],
+      "references": [
+        {
+          "title": "RFC 9110: HTTP Semantics, 15.3.2 201 Created",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.2"
+        },
+        {
+          "title": "RFC 9110: HTTP Semantics, 9.3.3 POST",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-9.3.3"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `401 Unauthorized` and `403 Forbidden` match RFC 9110? Select all that apply.",
+      "options": [
+        "A 401 response must carry a WWW-Authenticate header with at least one challenge",
+        "401 means the user is signed in but lacks the role this resource requires",
+        "After a 403, the client shouldn't automatically retry with the same credentials",
+        "403 may only be sent in response to requests that carried no credentials at all"
+      ],
+      "correct": [0, 2],
+      "explanation": "**401** means the request lacks valid authentication credentials, so the server must send `WWW-Authenticate` saying how to authenticate; despite its name, it's about *authentication*. **403** means the server understood the request and refuses it: credentials, if any, are insufficient, and repeating them won't help. So a signed-in user without the right role gets 403, while a request with no token or an expired one gets 401.",
+      "difficulty": "medium",
+      "tags": ["status-codes"],
+      "references": [
+        {
+          "title": "RFC 9110: HTTP Semantics, 15.5.2 401 Unauthorized",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.2"
+        },
+        {
+          "title": "RFC 9110: HTTP Semantics, 15.5.4 403 Forbidden",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.4"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A JSON API gets two bad `POST /accounts` requests: one body is cut off mid-object, and the other parses fine but has `\"email\": \"ada\"`. Which status codes match RFC 9110's definitions?",
+      "options": [
+        "422 for the cut-off body and 400 for the invalid email",
+        "400 for the cut-off body and 422 for the invalid email",
+        "415 for the cut-off body and 409 for the invalid email",
+        "409 for both, as each conflicts with the endpoint's schema"
+      ],
+      "correct": [1],
+      "explanation": "**400** covers requests the server can't process because of a client error such as malformed syntax, which a truncated JSON body is. **422 Unprocessable Content** is narrower: the media type is supported and the syntax is correct, but the instructions can't be processed, like a well-formed body with an invalid email. `415` would mean the format itself is unsupported, and `409` means a conflict with the resource's current state.",
+      "difficulty": "medium",
+      "tags": ["status-codes"],
+      "references": [
+        {
+          "title": "RFC 9110: HTTP Semantics, 15.5.1 400 Bad Request",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.1"
+        },
+        {
+          "title": "RFC 9110: HTTP Semantics, 15.5.21 422 Unprocessable Content",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.21"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An API moved `/old-orders` to `/orders` permanently. When curl follows the redirect (`-L`), the order arrives as a GET without its body. Which status code should the server send instead?",
+      "code": {
+        "lang": "bash",
+        "source": "POST /old-orders HTTP/1.1\nContent-Type: application/json\n\n{\"qty\":2}\n\nHTTP/1.1 301 Moved Permanently\nLocation: /orders\n\nGET /orders HTTP/1.1"
+      },
+      "options": [
+        "302 Found, which tells clients to repeat the same method",
+        "303 See Other, which keeps the body on the follow-up request",
+        "307 Temporary Redirect, the permanent form of the 301 code",
+        "308 Permanent Redirect, which forbids changing the method"
+      ],
+      "correct": [3],
+      "explanation": "For historical reasons, a client may turn a POST into a GET when it follows a **301** or **302**, and curl does just that, dropping the body. **307** and **308** were added as unambiguously method-preserving redirects: 307 is the temporary one and **308** the permanent one, so a permanent move calls for 308. `303 See Other` does the opposite: it sends the client to another resource with a GET.",
+      "difficulty": "medium",
+      "tags": ["status-codes"],
+      "references": [
+        {
+          "title": "RFC 9110: HTTP Semantics, 15.4 Redirection 3xx",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.4"
+        },
+        {
+          "title": "RFC 9110: HTTP Semantics, 15.4.9 308 Permanent Redirect",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.4.9"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An API is down for planned maintenance and expects to be back in 10 minutes. Which response tells clients that, so they know when to retry?",
+      "options": [
+        "500 Internal Server Error with Retry-After: 600",
+        "502 Bad Gateway with Retry-After: 600",
+        "503 Service Unavailable with Retry-After: 600",
+        "504 Gateway Timeout with Retry-After: 600"
+      ],
+      "correct": [2],
+      "explanation": "**503 Service Unavailable** is defined for a temporary overload or scheduled maintenance, and with it, **Retry-After** says how long the service is expected to be unavailable, in seconds or as an HTTP date. `500` is an unexpected error with no promise of recovery, while `502` and `504` come from a gateway or proxy that got an invalid response, or no timely response, from the server behind it.",
+      "difficulty": "easy",
+      "tags": ["status-codes"],
+      "references": [
+        {
+          "title": "RFC 9110: HTTP Semantics, 15.6.4 503 Service Unavailable",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.6.4"
+        },
+        {
+          "title": "RFC 9110: HTTP Semantics, 10.2.3 Retry-After",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: A `204 No Content` response to `DELETE /items/9` can include a small JSON body describing the deleted item.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "A **204** response ends with its header section: RFC 9110 says it cannot contain content. It means the action succeeded and there's nothing more to send, which suits a DELETE. To return the deleted item, respond **200 OK** with it as the body.",
+      "difficulty": "easy",
+      "tags": ["status-codes"],
+      "references": [
+        {
+          "title": "RFC 9110: HTTP Semantics, 15.3.5 204 No Content",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.5"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A feed lists posts newest first with `?limit=3&offset=0`, then `?limit=3&offset=3`. A new post is published between the two requests. What does the client see?",
+      "options": [
+        "Page 2 skips one older post, which the client never sees",
+        "The last post of page 1 appears again at the top of page 2",
+        "Page 2 starts with the new post and then continues in order",
+        "Nothing changes, since the offset was fixed when page 1 loaded"
+      ],
+      "correct": [1],
+      "explanation": "An **offset** counts rows from the top *at the moment of each request*. The new post pushes everything down by one, so position 3 now holds the post that ended page 1, and the client sees it twice (a deletion would instead make it skip one). A **cursor** such as \"after post 8\" names a position in the data itself, so inserts above it don't shift the next page.",
+      "difficulty": "medium",
+      "tags": ["pagination"],
+      "references": [
+        {
+          "title": "Pagination | GraphQL",
+          "url": "https://graphql.org/learn/pagination/#pagination-and-edges"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An API returns cursors like `\"b3JkZXI6MTIw\"` (base64 for `order:120`) and documents them as opaque. Why not hand out the raw `order:120`?",
+      "options": [
+        "Base64 encrypts the cursor, so clients can't read the order id inside it",
+        "Base64 strings sort correctly, so the server can compare cursors directly",
+        "Clients can't build or depend on the format, so the server can change it",
+        "Raw ids aren't allowed in query strings, so cursors must be encoded first"
+      ],
+      "correct": [2],
+      "explanation": "An **opaque cursor** is a token the client only hands back. Base64 is a reminder not to parse it, not protection (anyone can decode it), and it leaves the server free to change what's inside, say from an id to a timestamp plus an id, without breaking clients. If clients built cursors themselves, today's pagination model would be frozen into every one of them.",
+      "difficulty": "easy",
+      "tags": ["pagination"],
+      "references": [
+        {
+          "title": "Pagination | GraphQL",
+          "url": "https://graphql.org/learn/pagination/#pagination-and-edges"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does the `Link` header in this response tell the client?",
+      "code": {
+        "lang": "bash",
+        "source": "GET /orders?limit=20 HTTP/1.1\n\nHTTP/1.1 200 OK\nLink: <https://api.example.com/orders?cursor=b3JkZXI6MTQw&limit=20>; rel=\"next\"\nContent-Type: application/json; charset=utf-8\n\n[{\"id\":160}]"
+      },
+      "options": [
+        "The response was cut off, and the rest must be fetched from that URL",
+        "A resource the browser should preload before it renders the page",
+        "The canonical URL of the orders collection, meant for search engines",
+        "The URL of the next page of results, ready to request as it is"
+      ],
+      "correct": [3],
+      "explanation": "The **Link** header (RFC 8288) carries typed links in HTTP, and its `rel` parameter names the relation. `rel=\"next\"` points at the next page in a series, so the client follows it without building URLs or knowing the cursor format. Relations such as `preload` or `canonical` mean other things: the `rel` value, not the header, tells you which.",
+      "difficulty": "easy",
+      "tags": ["pagination"],
+      "references": [
+        {
+          "title": "RFC 8288: Web Linking, 3. Link Serialisation in HTTP Headers",
+          "url": "https://www.rfc-editor.org/rfc/rfc8288.html#section-3"
+        },
+        {
+          "title": "Link header - HTTP | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Link"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In this GraphQL connection schema, why is `cursor` a field of `FriendsEdge` rather than of `User`?",
+      "code": {
+        "lang": "graphql",
+        "source": "type User {\n  id: ID!\n  name: String!\n  friendsConnection(first: Int, after: String): FriendsConnection!\n}\n\ntype FriendsConnection {\n  edges: [FriendsEdge]\n  pageInfo: PageInfo!\n}\n\ntype FriendsEdge {\n  cursor: String!\n  node: User\n}\n\ntype PageInfo {\n  endCursor: String\n  hasNextPage: Boolean!\n}"
+      },
+      "options": [
+        "A cursor marks a position in one particular list, and a user can appear in many lists",
+        "Object types can't have fields computed per request, so the cursor needs its own type",
+        "The ID scalar can't hold base64 text, so a cursor can't sit on User next to its id",
+        "Putting it on the edge lets the server skip cursors for lists with only one page"
+      ],
+      "correct": [0],
+      "explanation": "A cursor is a property of the **connection**, not of the object: Ada can be the third friend in one list and the fortieth in another, each with its own position. The **edge** sits between the list and the node, so it holds the cursor, along with data about the relationship itself, such as when the friendship started. Any field can be computed per request, and `pageInfo` (`endCursor`, `hasNextPage`) tells the client whether and from where to fetch more.",
+      "difficulty": "hard",
+      "tags": ["pagination", "graphql"],
+      "references": [
+        {
+          "title": "Pagination | GraphQL",
+          "url": "https://graphql.org/learn/pagination/#pagination-and-edges"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which change to a public JSON API is backward compatible for existing clients?",
+      "options": [
+        "Renaming the response field total to totalAmount",
+        "Adding a new optional field to the response body",
+        "Making a previously optional request field required",
+        "Changing the id field from a number to a string"
+      ],
+      "correct": [1],
+      "explanation": "A new **optional response field** doesn't affect clients that ignore what they don't recognize, which is the **Tolerant Reader** advice: read only the fields you need. Renaming or retyping a field breaks every client that reads it, and requiring a field that used to be optional makes old clients' requests fail. Those changes need a new version or a deprecation period.",
+      "difficulty": "easy",
+      "tags": ["versioning"],
+      "references": [
+        {
+          "title": "Tolerant Reader",
+          "url": "https://martinfowler.com/bliki/TolerantReader.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In NestJS 11, which path reaches `findAll` with this setup?",
+      "code": {
+        "lang": "ts",
+        "source": "@Controller({ path: \"cats\", version: \"2\" })\nexport class CatsController {\n  @Get()\n  findAll() {\n    return [\"Tom\"];\n  }\n}\n\n// main.ts\nconst app = await NestFactory.create(AppModule);\napp.setGlobalPrefix(\"api\");\napp.enableVersioning({ type: VersioningType.URI });\nawait app.listen(3000);"
+      },
+      "options": ["/api/v2/cats", "/v2/api/cats", "/api/cats?version=2", "/api/cats/v2"],
+      "correct": [0],
+      "explanation": "With **URI versioning**, Nest puts the version in the path after the global prefix and adds a `v` in front of it by default, so version `\"2\"` becomes `/api/v2/cats`. The unversioned `/api/cats` returns 404, because the controller only declares version 2. Nest's header and media type strategies read the version from a custom request header or from the `Accept` header instead of the path.",
+      "difficulty": "medium",
+      "tags": ["versioning"],
+      "references": [
+        {
+          "title": "Versioning | NestJS",
+          "url": "https://docs.nestjs.com/http/versioning"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "It is December 2026. What do these response headers tell a client of `GET /v1/orders`?",
+      "code": {
+        "lang": "bash",
+        "source": "GET /v1/orders HTTP/1.1\n\nHTTP/1.1 200 OK\nDeprecation: @1767225599\nSunset: Wed, 30 Jun 2027 23:59:59 GMT\nLink: <https://developer.example.com/orders-v2>; rel=\"deprecation\"; type=\"text/html\"\nContent-Type: application/json; charset=utf-8"
+      },
+      "options": [
+        "Deprecated at the end of 2025, it still works and is expected to stop in June 2027",
+        "It stopped working at the end of 2025, and this response was served from a stale cache",
+        "Clients must send their own Deprecation header to keep using it until June 2027",
+        "Caches may keep this response until the end of 2025 and must drop it by June 2027"
+      ],
+      "correct": [0],
+      "explanation": "**Deprecation** (RFC 9745) gives the date the resource was or will be deprecated, here `@1767225599`, a Unix timestamp for 31 December 2025 at 23:59:59 UTC. It changes no behavior; it nudges clients to migrate, and the `rel=\"deprecation\"` link points at the details. **Sunset** (RFC 8594) is the separate date after which the resource is expected to stop responding. Neither is a caching directive; that's what `Cache-Control` and `Expires` are for.",
+      "difficulty": "hard",
+      "tags": ["versioning"],
+      "references": [
+        {
+          "title": "RFC 9745: The Deprecation HTTP Response Header Field",
+          "url": "https://www.rfc-editor.org/rfc/rfc9745.html#section-2"
+        },
+        {
+          "title": "RFC 8594: The Sunset HTTP Header Field",
+          "url": "https://www.rfc-editor.org/rfc/rfc8594.html#section-3"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A team replaced `name` with `fullName` like this instead of launching a `/graphql/v2` endpoint. Why do existing clients keep working?",
+      "code": {
+        "lang": "graphql",
+        "source": "type User {\n  id: ID!\n  fullName: String\n  name: String @deprecated(reason: \"Use `fullName`.\")\n}"
+      },
+      "options": [
+        "The server rewrites old queries, so every name selection reads fullName instead",
+        "@deprecated makes name return null, which old clients already treat as missing",
+        "Deprecated fields skip validation, so queries that still use them can never fail",
+        "Old queries still select name, and clients get only the fields they ask for"
+      ],
+      "correct": [3],
+      "explanation": "A GraphQL server returns **only the fields a query selects**, so adding `fullName` changes nothing for old clients, and `name` keeps resolving as before. **`@deprecated`** is metadata: introspection leaves the field out unless deprecated fields are requested, and tools warn about it, but queries that use it still validate and run. That's why GraphQL APIs usually evolve one schema continuously instead of versioning it.",
+      "difficulty": "easy",
+      "tags": ["versioning", "graphql"],
+      "references": [
+        {
+          "title": "Schema Design | GraphQL",
+          "url": "https://graphql.org/learn/schema-design/#versioning"
+        },
+        {
+          "title": "Schemas and Types | GraphQL",
+          "url": "https://graphql.org/learn/schema/#directives"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In this RFC 9457 problem details body, served as `application/problem+json`, which member should clients use as the primary identifier of the kind of problem?",
+      "code": {
+        "lang": "json",
+        "source": "{\n  \"type\": \"https://api.example.com/problems/out-of-credit\",\n  \"title\": \"You do not have enough credit.\",\n  \"status\": 403,\n  \"detail\": \"Your balance is 30, but that costs 50.\",\n  \"instance\": \"/account/12345/msgs/abc\"\n}"
+      },
+      "options": ["title", "instance", "type", "status"],
+      "correct": [2],
+      "explanation": "**type** is a URI reference that identifies the problem type, and RFC 9457 says consumers must use it as the primary identifier; when it's absent, it defaults to `about:blank`, meaning nothing beyond the HTTP status. `title` is a human-readable summary that can be localized, so code shouldn't match on it. `status` only echoes the HTTP status code, and `instance` identifies this particular occurrence.",
+      "difficulty": "easy",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "RFC 9457: Problem Details for HTTP APIs, 3.1.1 \"type\"",
+          "url": "https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1.1"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about RFC 9457 problem details are correct? Select all that apply.",
+      "options": [
+        "The status member can stand in for the HTTP status, so the response itself may be 200",
+        "The detail member should help the client fix the problem, not carry debugging output",
+        "Clients should parse the detail text to pull out values they need to act on",
+        "A problem type may define extension members, such as a balance or an errors array",
+        "Clients must reject a problem object that contains members they don't recognize"
+      ],
+      "correct": [1, 3],
+      "explanation": "**detail** explains this occurrence in human terms, aimed at helping the client correct it; values a program needs belong in **extension members**, which a problem type may define, and clients must ignore extensions they don't recognize, so types can grow over time. `status` is only advisory: the server must use the same code in the real HTTP response, because generic HTTP software looks only at that.",
+      "difficulty": "medium",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "RFC 9457: Problem Details for HTTP APIs, 3.1 Members of a Problem Details Object",
+          "url": "https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1"
+        },
+        {
+          "title": "RFC 9457: Problem Details for HTTP APIs, 3.2 Extension Members",
+          "url": "https://www.rfc-editor.org/rfc/rfc9457.html#section-3.2"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A signup request has two invalid fields, `email` and `age`, both failing validation. Following RFC 9457, how should the API report them?",
+      "options": [
+        "A JSON array holding two problem details objects, one for each field that failed",
+        "Only the first failing field, since one problem details object describes one error",
+        "One problem of a validation type, with an errors extension listing each field",
+        "A problem with type about:blank and both messages joined into its title member"
+      ],
+      "correct": [2],
+      "explanation": "A problem type can define an extension that carries **several occurrences of the same problem**; RFC 9457's own example is a validation error with an `errors` array whose entries hold a `detail` and a JSON Pointer such as `#/age`. The body stays one object, so a top-level array isn't a problem details document. Only when problems of *different* types occur together does the RFC recommend reporting the most relevant one. With `about:blank`, `title` should just be the status phrase.",
+      "difficulty": "hard",
+      "tags": ["errors"],
+      "references": [
+        {
+          "title": "RFC 9457: Problem Details for HTTP APIs, 3 The Problem Details JSON Object",
+          "url": "https://www.rfc-editor.org/rfc/rfc9457.html#section-3"
+        },
+        {
+          "title": "RFC 9457: Problem Details for HTTP APIs, 4.2.1 about:blank",
+          "url": "https://www.rfc-editor.org/rfc/rfc9457.html#section-4.2.1"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The `User` type has 30 fields, but a mobile screen sends only this query. Which REST pain point does it avoid?",
+      "code": {
+        "lang": "graphql",
+        "source": "query {\n  user(id: \"7\") {\n    name\n    avatarUrl\n  }\n}"
+      },
+      "options": [
+        "Under-fetching: it loads the user's posts too, saving a second round trip",
+        "Over-fetching: the response carries name and avatarUrl, not all 30 fields",
+        "Caching: a CDN caches GraphQL responses automatically, unlike REST ones",
+        "Versioning: each query pins the schema version it was written against"
+      ],
+      "correct": [1],
+      "explanation": "A GraphQL result has **the same shape as the query**: the server returns exactly the selected fields, so the client avoids **over-fetching** the other 28. Under-fetching is the opposite problem, needing extra round trips for related data; GraphQL handles it by nesting related fields, which this query doesn't do. Nor is caching automatic: a CDN can reuse GraphQL responses mainly when queries are sent with GET and the server sets caching headers.",
+      "difficulty": "easy",
+      "tags": ["graphql"],
+      "references": [
+        {
+          "title": "Queries | GraphQL",
+          "url": "https://graphql.org/learn/queries/#fields"
+        },
+        {
+          "title": "Performance | GraphQL",
+          "url": "https://graphql.org/learn/performance/#get-requests-for-queries"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With this schema, the `user` resolver returns `{ id: \"1\", name: null, email: \"ada@example.com\" }`. What does `{ user(id: \"1\") { id name email } }` return?",
+      "code": {
+        "lang": "graphql",
+        "source": "type User {\n  id: ID!\n  name: String!\n  email: String\n}\n\ntype Query {\n  user(id: ID!): User\n}"
+      },
+      "options": [
+        "data: { user: { id: \"1\", name: null, email: \"ada@example.com\" } } and an error for user.name",
+        "data: { user: null } and an error for user.name",
+        "Only an errors list and no data, because a non-null rule was broken",
+        "data: { user: { id: \"1\", email: \"ada@example.com\" } } with name left out and no errors"
+      ],
+      "correct": [1],
+      "explanation": "`name` is **non-null** (`String!`), so a null from it is a field error, and since `name` can't hold null, the null moves up to the nearest nullable parent: `user` becomes `null`, with an error whose path is `[\"user\", \"name\"]`. There's still a `data` key, because this is a field error raised during execution, not a request error. That's why GraphQL fields are nullable by default: a failing nullable field nulls only itself.",
+      "difficulty": "hard",
+      "tags": ["graphql"],
+      "references": [
+        {
+          "title": "Schema Design | GraphQL",
+          "url": "https://graphql.org/learn/schema-design/#nullability"
+        },
+        {
+          "title": "Response | GraphQL",
+          "url": "https://graphql.org/learn/response/#field-errors"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about GraphQL mutations are correct? Select all that apply.",
+      "options": [
+        "Top-level query fields also run in order, so one slow field delays the next",
+        "Top-level mutation fields run one after another, each waiting for the last",
+        "If the second mutation field fails, the first one's change stays in place",
+        "A mutation may be sent with HTTP GET like a query, so a CDN can cache it"
+      ],
+      "correct": [1, 2],
+      "explanation": "Top-level **mutation fields run serially**: the second starts only when the first has finished, so two writes in one operation can't race each other. That isn't a transaction: if the second field fails, the first stays applied, and GraphQL has no way to roll it back. Query fields may run in parallel, and over HTTP a mutation must use POST, since GET is only for queries.",
+      "difficulty": "medium",
+      "tags": ["graphql"],
+      "references": [
+        {
+          "title": "Mutations | GraphQL",
+          "url": "https://graphql.org/learn/mutations/#multiple-fields-in-mutations"
+        },
+        {
+          "title": "Serving over HTTP | GraphQL",
+          "url": "https://graphql.org/learn/serving-over-http/#choosing-an-http-method"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A query asks for `posts { title author { name } }` and gets 10 posts written by 3 different authors. How many times does the batch function run, and with which keys?",
+      "code": {
+        "lang": "js",
+        "source": "const createContext = () => ({\n  userLoader: new DataLoader(async (ids) => {\n    console.log(\"batch:\", ids);\n    return db.users.findByIds(ids);\n  }),\n});\n\nconst Post = new GraphQLObjectType({\n  name: \"Post\",\n  fields: {\n    title: { type: GraphQLString },\n    author: {\n      type: User,\n      resolve: (post, _args, ctx) => ctx.userLoader.load(post.authorId),\n    },\n  },\n});"
+      },
+      "options": [
+        "10 times, once per post, with one author id each",
+        "Once, with 10 ids, one per post, repeats included",
+        "Once, with the 3 distinct author ids",
+        "3 times, once per author, with one id each"
+      ],
+      "correct": [2],
+      "explanation": "DataLoader collects the `load()` calls made during one tick of execution and calls the batch function **once** with all of them, so the N+1 queries become 2: one for the posts and one for their authors. Its per-request **cache** returns the same promise for an id it has already seen, so repeats never reach the batch, which logs just the three distinct ids. With `cache: false`, that single batch would hold all 10 ids, duplicates included.",
+      "difficulty": "hard",
+      "tags": ["graphql"],
+      "references": [
+        {
+          "title": "Performance | GraphQL",
+          "url": "https://graphql.org/learn/performance/#the-n1-problem"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In this graphql-js schema, what is `post` inside the `author` resolver?",
+      "code": {
+        "lang": "js",
+        "source": "const Post = new GraphQLObjectType({\n  name: \"Post\",\n  fields: {\n    title: { type: GraphQLString },\n    author: {\n      type: User,\n      resolve: (post, args, context) => context.users.get(post.authorId),\n    },\n  },\n});"
+      },
+      "options": [
+        "The arguments passed to the author field in the query",
+        "The context object shared by every resolver in the request",
+        "The parsed query document and the path to the current field",
+        "The Post object that the parent field's resolver returned"
+      ],
+      "correct": [3],
+      "explanation": "A resolver receives four arguments: the **parent object** (here the Post that the `posts` field returned), the field's `args`, a shared `context` and `info`. That's how `author` reads `post.authorId` without another lookup. The third argument, `context`, is where per-request things such as the database, loaders or the current user live, and `info` holds details about the field being executed.",
+      "difficulty": "easy",
+      "tags": ["graphql"],
+      "references": [
+        {
+          "title": "Execution | GraphQL",
+          "url": "https://graphql.org/learn/execution/#root-fields-and-resolvers"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: If a GraphQL query selects a field that the schema doesn't define, the server returns an error and runs no resolvers at all.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "Every request is **validated against the schema before execution**. An unknown field is a request error (graphql-js reports `Cannot query field \"phone\" on type \"User\"`), so no resolver runs, and the response has an `errors` key but no `data`. Field errors, by contrast, happen during execution and can still come back with partial data.",
+      "difficulty": "easy",
+      "tags": ["graphql"],
+      "references": [
+        {
+          "title": "Validation | GraphQL",
+          "url": "https://graphql.org/learn/validation/#validation-errors"
+        },
+        {
+          "title": "Response | GraphQL",
+          "url": "https://graphql.org/learn/response/#request-errors"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about GraphQL subscriptions are correct? Select all that apply.",
+      "options": [
+        "They share the stateless request-response cycle of queries, so they scale the same way",
+        "Each subscription operation must select exactly one root field",
+        "Each event resends the full current state of a list, like a live query",
+        "The spec leaves the transport open; WebSockets and server-sent events are common",
+        "They fit data that changes rarely best, as a replacement for occasional polling"
+      ],
+      "correct": [1, 3],
+      "explanation": "A subscription is a **long-lived request**: the server keeps each subscriber's document, variables and context and pushes a result whenever an event, usually from a pub/sub system, fires. The spec doesn't fix the transport, and **each subscription operation must have exactly one root field** (graphql-js rejects `subscription { reviewCreated userJoined }`). Since each client is bound to a server instance, subscriptions are harder to scale than queries, and for rarely changing data, polling or refetching is often the better choice. Live queries are a separate, loosely defined feature.",
+      "difficulty": "hard",
+      "tags": ["graphql"],
+      "references": [
+        {
+          "title": "Subscriptions | GraphQL",
+          "url": "https://graphql.org/learn/subscriptions/#subscribing-to-updates"
+        },
+        {
+          "title": "Subscriptions | GraphQL",
+          "url": "https://graphql.org/learn/subscriptions/#using-subscriptions-at-scale"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A client sends this query with `{\"id\": \"7\"}` as its variables, instead of writing the id into the query text. What is the main benefit?",
+      "code": {
+        "lang": "graphql",
+        "source": "query UserName($id: ID!) {\n  user(id: $id) {\n    fullName\n  }\n}"
+      },
+      "options": [
+        "The query text stays fixed and the values travel in a separate JSON object",
+        "The server automatically caches one result for each distinct variable value",
+        "The client substitutes the values into the query before sending it",
+        "Only variables can pass arguments to fields nested below the root"
+      ],
+      "correct": [0],
+      "explanation": "**Variables** factor dynamic values out of the operation: the document stays a constant string with `$id` declared as `ID!`, and the values go in a separate dictionary. Without them, client code would have to rebuild and serialize the query string at runtime for every value. The server does the substitution, checking each value against its declared type, and literal arguments work at any depth.",
+      "difficulty": "easy",
+      "tags": ["graphql"],
+      "references": [
+        {
+          "title": "Queries | GraphQL",
+          "url": "https://graphql.org/learn/queries/#variables"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A NestJS API publishes an OpenAPI document generated by `@nestjs/swagger`. What is that document?",
+      "options": [
+        "A query language that lets each client pick which response fields it receives",
+        "A binary serialization format that replaces JSON in messages between services",
+        "A middleware layer that routes incoming requests to the right controller method",
+        "A language-agnostic description of the API's routes, parameters and schemas"
+      ],
+      "correct": [3],
+      "explanation": "**OpenAPI** is a language-agnostic format for describing HTTP APIs: paths, operations, parameters, and request and response schemas. Because it's machine-readable, tools turn it into documentation such as Swagger UI, client SDKs and request validators. Picking fields per request is what GraphQL does, and a compact binary message format is what serializers such as Protocol Buffers provide.",
+      "difficulty": "easy",
+      "tags": ["contracts"],
+      "references": [
+        {
+          "title": "OpenAPI (Swagger) | NestJS",
+          "url": "https://docs.nestjs.com/openapi/introduction"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This Express 5 webhook receiver rejects some genuine deliveries with 401, although the secret is right. Why?",
+      "code": {
+        "lang": "js",
+        "source": "app.post(\"/webhooks/orders\", express.json(), (req, res) => {\n  const expected = createHmac(\"sha256\", process.env.WEBHOOK_SECRET)\n    .update(JSON.stringify(req.body))\n    .digest(\"hex\");\n\n  if (expected !== req.get(\"X-Signature\")) return res.sendStatus(401);\n\n  handle(req.body);\n  res.sendStatus(204);\n});"
+      },
+      "options": [
+        "Comparing with !== isn't timing-safe, so it sometimes rejects valid signatures",
+        "express.json() consumes the stream, so req.body is empty when the HMAC runs",
+        "JSON.stringify(req.body) may not reproduce the exact bytes the sender signed",
+        "createHmac needs the secret as a Buffer, so a string secret yields a wrong key"
+      ],
+      "correct": [2],
+      "explanation": "An HMAC signs **bytes**. Parsing and re-serializing the body drops the sender's whitespace and rewrites numbers (`10.50` becomes `10.5`), so the digest differs for any payload that wasn't already in `JSON.stringify` form. Verify against the **raw body** instead, for example with `express.raw({ type: \"application/json\" })` on this route, and parse afterwards. `crypto.timingSafeEqual` is still the right comparison, but for security: `!==` can leak timing information, it doesn't reject valid signatures.",
+      "difficulty": "hard",
+      "tags": ["contracts"],
+      "references": [
+        {
+          "title": "Express Object: express.raw() | Express.js 5.x",
+          "url": "https://expressjs.com/en/5x/api/express/#expressraw"
+        },
+        {
+          "title": "Crypto: crypto.createHmac() | Node.js v24",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/crypto.html#cryptocreatehmacalgorithm-key-options"
+        },
+        {
+          "title": "Crypto: crypto.timingSafeEqual() | Node.js v24",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/crypto.html#cryptotimingsafeequala-b"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A company runs a public REST API and is choosing how its own backend services should call each other, where performance matters most. What does the usual trade-off suggest?",
+      "options": [
+        "REST everywhere, because RPC frameworks can't describe typed request messages",
+        "An RPC framework such as gRPC internally, keeping REST for the public API",
+        "gRPC for the public API as well, because RPC keeps clients loosely coupled",
+        "Webhooks between the services, because callbacks are faster than direct calls"
+      ],
+      "correct": [1],
+      "explanation": "**RPC** is often chosen for internal communication for performance: calls can be hand-crafted to fit each use case, client stubs handle the marshalling, and you control both sides, so the tight coupling RPC brings costs less. Public APIs tend to stay **REST**, which any HTTP client understands and which keeps outside clients loosely coupled. Webhooks are event notifications sent to a URL you register, not a way to make request-response calls.",
+      "difficulty": "medium",
+      "tags": ["contracts", "rest"],
+      "references": [
+        {
+          "title": "System Design Primer: Remote procedure call (RPC)",
+          "url": "https://github.com/donnemartin/system-design-primer#remote-procedure-call-rpc"
+        },
+        {
+          "title": "System Design Primer: Disadvantage(s): RPC",
+          "url": "https://github.com/donnemartin/system-design-primer#disadvantages-rpc"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An endpoint's contract says it consumes and produces only `application/json`. A client sends an XML body with `Content-Type: application/xml`. How should the API respond?",
+      "options": [
+        "415 Unsupported Media Type, as the request body's format isn't supported",
+        "406 Not Acceptable, since the server can't accept an XML representation",
+        "422 Unprocessable Content, as the XML is well-formed but can't be used",
+        "400 Bad Request, since any body that fails to parse as JSON is malformed"
+      ],
+      "correct": [0],
+      "explanation": "**415 Unsupported Media Type** means the server refuses the request because its content is in a format the method doesn't support, and the response can list the accepted types in an `Accept` header. **406 Not Acceptable** is the other direction: no representation matches the client's `Accept` request header, which is about the *response* format. `422` presumes the server understands the content type, which is exactly what's missing here.",
+      "difficulty": "medium",
+      "tags": ["contracts", "status-codes"],
+      "references": [
+        {
+          "title": "RFC 9110: HTTP Semantics, 15.5.16 415 Unsupported Media Type",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.16"
+        },
+        {
+          "title": "REST Security Cheat Sheet: Validate request content types",
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html#validate-request-content-types"
+        }
+      ]
+    }
+  ]
+}

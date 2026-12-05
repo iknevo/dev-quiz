@@ -1,0 +1,943 @@
+{
+  "version": 1,
+  "category": "caching",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "An app caches each query result under a hash of the SQL statement's text. When one product's price changes, what makes invalidating the cache hard?",
+      "options": [
+        "Any number of cached results may contain that product, and no key says which",
+        "The hash of the statement changes with the price, so the old entry is left behind",
+        "Query results can't be given a TTL, so stale entries stay until memory runs out",
+        "The database has to notify the cache of each change before a key can be deleted"
+      ],
+      "correct": [0],
+      "explanation": "Keyed by query text, one product can sit inside many cached results (a category list, a search, a deal page), and a key reveals nothing about the rows behind it. A price change then means deleting every query that might include the product, or living with stale results until their TTLs expire. **Caching at the object level** avoids this: store the assembled product under a key such as `product:42`, and a change deletes exactly that key. The key comes from the SQL text, not the result, so it doesn't change when the data does.",
+      "difficulty": "easy",
+      "tags": ["strategies", "invalidation"],
+      "references": [
+        {
+          "title": "system-design-primer: Caching at the database query level",
+          "url": "https://github.com/donnemartin/system-design-primer#caching-at-the-database-query-level"
+        },
+        {
+          "title": "system-design-primer: Caching at the object level",
+          "url": "https://github.com/donnemartin/system-design-primer#caching-at-the-object-level"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which caching strategy acknowledges a write as soon as the cache is updated, and saves it to the database asynchronously afterwards?",
+      "options": ["Write-through", "Write-behind", "Cache-aside", "Read-through"],
+      "correct": [1],
+      "explanation": "**Write-behind** (write-back) updates the cache and returns, then writes to the data store asynchronously, which makes writes fast. The price is durability: if the cache goes down before its contents reach the database, those writes are lost. **Write-through** also writes via the cache, but synchronously, so the write only returns once the database has it.",
+      "difficulty": "easy",
+      "tags": ["strategies"],
+      "references": [
+        {
+          "title": "system-design-primer: Write-behind (write-back)",
+          "url": "https://github.com/donnemartin/system-design-primer#write-behind-write-back"
+        },
+        {
+          "title": "system-design-primer: Write-through",
+          "url": "https://github.com/donnemartin/system-design-primer#write-through"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A cache automatically reloads recently read entries shortly before their TTL runs out (**refresh-ahead**). What is the main risk of this strategy?",
+      "options": [
+        "Readers can get values that are older than the configured TTL allows",
+        "Every read waits while its entry is refreshed in the background",
+        "Writes are acknowledged to clients before they reach the database",
+        "Badly predicted refreshes waste work on entries nobody reads again"
+      ],
+      "correct": [3],
+      "explanation": "**Refresh-ahead** cuts read latency only if the cache predicts well which entries will be read again: those are reloaded before they expire, so readers rarely hit a miss. When the prediction is wrong, the cache spends database queries refreshing entries nobody asks for, and performance can end up worse than without it. Refreshes happen ahead of expiry, so values don't outlive the TTL, and reads don't wait for them; acknowledging writes early is write-behind.",
+      "difficulty": "medium",
+      "tags": ["strategies"],
+      "references": [
+        {
+          "title": "system-design-primer: Refresh-ahead",
+          "url": "https://github.com/donnemartin/system-design-primer#refresh-ahead"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This cache-aside reader is hit by a bot probing user IDs that don't exist. What happens to the database?",
+      "code": {
+        "lang": "js",
+        "source": "async function getUser(id) {\n  const cached = await cache.get(`user:${id}`);\n  if (cached !== null) return JSON.parse(cached);\n\n  const user = await db.users.findById(id); // null when there is no such user\n  if (user) {\n    await cache.set(`user:${id}`, JSON.stringify(user), { EX: 600 });\n  }\n  return user;\n}"
+      },
+      "options": [
+        "Nothing changes: getUser returns null quickly because the miss is remembered",
+        "Every probe for a missing ID queries the database, since a null result is never cached",
+        "The first probe stores null under the key, and JSON.parse then throws for later probes",
+        "The cache fills with one entry per probed ID until memory runs out"
+      ],
+      "correct": [1],
+      "explanation": "This code caches only rows that exist, so a lookup for an ID that isn't there misses the cache **every time** and goes to the database: 1,000 probes for user 999 make 1,000 queries. The fix is **negative caching**: store a \"not found\" sentinel with a short TTL, shorter than the TTL for real entries, so that a user created later shows up quickly. Nothing is stored for a missing user here, so neither a parse error nor memory growth can occur.",
+      "difficulty": "medium",
+      "tags": ["strategies", "invalidation"],
+      "references": [
+        {
+          "title": "Redis cache-aside with node-redis: Handle missing records explicitly",
+          "url": "https://redis.io/docs/latest/develop/use-cases/cache-aside/nodejs/#handle-missing-records-explicitly"
+        },
+        {
+          "title": "system-design-primer: Cache-aside",
+          "url": "https://github.com/donnemartin/system-design-primer#cache-aside"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A cache is filled only by writes (pure **write-through**): every update goes through the cache, which saves it to the database synchronously. Which statements are true? Select all that apply.",
+      "options": [
+        "A write returns only after both the cache and the database have it",
+        "Data that is written but never read still takes up cache memory",
+        "A replacement cache node holds an entry only once that entry is written again",
+        "Writes are faster than with cache-aside, because the database write is deferred",
+        "Reading a value that was just written still goes to the database first"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**Write-through** writes the cache and the database in the same operation, so the cache is never stale for data written through it and reads of fresh writes are fast. Its costs: the write itself is slower, much of what is written may never be read (a TTL limits the waste), and a new node that replaces a failed one stays empty for an entry until that entry is updated again, which is why it's often combined with cache-aside on reads. Deferring the database write is write-behind.",
+      "difficulty": "hard",
+      "tags": ["strategies"],
+      "references": [
+        {
+          "title": "system-design-primer: Write-through",
+          "url": "https://github.com/donnemartin/system-design-primer#write-through"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Four app instances each cache products in their own in-process `Map` with a 10-minute TTL. An admin changes a price through instance 1, which updates the database and its own `Map`. What do users see next?",
+      "options": [
+        "All four instances serve the new price, since they run the same code",
+        "The other instances notice the database change on their next cache hit",
+        "Instances 2 to 4 may serve the old price until their own entries expire",
+        "Instance 1 forwards its cache update to the others over the load balancer"
+      ],
+      "correct": [2],
+      "explanation": "An **in-process cache** belongs to one instance, so updating it on instance 1 does nothing to the copies the other three hold: they keep serving the old price until their TTL runs out. A cache hit never consults the database, which is the whole point of the cache. Keeping per-instance caches consistent needs extra machinery, such as invalidation messages over pub/sub; a shared cache like Redis avoids the problem, because there is only one copy to update or delete.",
+      "difficulty": "easy",
+      "tags": ["strategies", "invalidation"],
+      "references": [
+        {
+          "title": "Client-side caching reference",
+          "url": "https://redis.io/docs/latest/develop/reference/client-side-caching/"
+        },
+        {
+          "title": "Redis cache-aside",
+          "url": "https://redis.io/docs/latest/develop/use-cases/cache-aside/#why-the-problem-is-hard"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Two requests call `updatePrice` for the same product at almost the same time, with prices 10 and 12. The database ends up with 12, and the cache key has no TTL. How can the cache end up wrong?",
+      "code": {
+        "lang": "js",
+        "source": "async function updatePrice(id, price) {\n  await db.products.update(id, { price });\n  await cache.set(`product:${id}`, JSON.stringify({ id, price }));\n}"
+      },
+      "options": [
+        "The database writes commit as 10 then 12, but the cache writes land as 12 then 10",
+        "The second cache.set fails because the key already exists, so the cache keeps 10",
+        "JSON.stringify runs before the update commits, so the cache stores the old row",
+        "It can't: each request awaits its database write before touching the cache"
+      ],
+      "correct": [0],
+      "explanation": "The two requests run concurrently, and nothing ties the order of their cache writes to the order of their database writes: request A can commit 10, request B commit 12 and set 12, and then A's delayed `cache.set` overwrite it with 10. With no TTL, the cache serves 10 until the next update. Awaiting inside each request only orders that request's own steps. That's why cache-aside **deletes the key on write** instead of setting it, and keeps a TTL as a backstop.",
+      "difficulty": "hard",
+      "tags": ["invalidation"],
+      "references": [
+        {
+          "title": "Redis cache-aside with node-redis: Invalidate, don't try to keep the cache in sync",
+          "url": "https://redis.io/docs/latest/develop/use-cases/cache-aside/nodejs/#invalidate-dont-try-to-keep-the-cache-in-sync"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A popular product's cache entry expires every 5 minutes, and at peak hundreds of requests miss at that instant and all query the database. Which changes reduce this **cache stampede**? Select all that apply.",
+      "options": [
+        "Keep serving the expired value while a single request rebuilds it",
+        "Refresh the entry in the background shortly before it expires",
+        "Shorten the TTL to 1 minute so each rebuild has less work to do",
+        "Add app servers so that each one sends fewer database queries"
+      ],
+      "correct": [0, 1],
+      "explanation": "A **stampede** (thundering herd) happens when many concurrent readers see the same miss and all go to the database. The cures make sure only one caller rebuilds: let one request reload while the rest wait or keep getting the old value, or refresh hot keys early, before they expire. A shorter TTL makes the rebuild no cheaper and only triggers stampedes more often, and more app servers send the same total number of queries.",
+      "difficulty": "medium",
+      "tags": ["invalidation"],
+      "references": [
+        {
+          "title": "Redis cache-aside with node-redis: Stampede protection",
+          "url": "https://redis.io/docs/latest/develop/use-cases/cache-aside/nodejs/#stampede-protection-with-a-lua-lock"
+        },
+        {
+          "title": "How to tame the thundering herd problem",
+          "url": "https://redis.io/blog/how-to-tame-the-thundering-herd-problem/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The cache starts empty, and `loadFromDb` takes 50 ms. How many times does `loadFromDb` run?",
+      "code": {
+        "lang": "js",
+        "source": "const cache = new Map();\nconst inflight = new Map();\n\nasync function getProduct(id) {\n  const key = `product:${id}`;\n  if (cache.has(key)) return cache.get(key);\n  if (!inflight.has(key)) {\n    const promise = loadFromDb(id)\n      .then((value) => {\n        cache.set(key, value);\n        return value;\n      })\n      .finally(() => inflight.delete(key));\n    inflight.set(key, promise);\n  }\n  return inflight.get(key);\n}\n\nawait Promise.all(Array.from({ length: 100 }, () => getProduct(42)));"
+      },
+      "options": [
+        "Once: the 99 later calls receive the promise stored by the first",
+        "100 times: every call checks the cache before any load finishes",
+        "Twice: once for the first call and once after finally clears the map",
+        "50 times: about half the calls arrive after the first load finishes"
+      ],
+      "correct": [0],
+      "explanation": "The first call stores the **promise** in `inflight` synchronously, before anything awaits, so the other 99 calls, which run before the load resolves, find it and return the same promise: one query serves them all. This is **request coalescing** (single-flight). Had the code awaited the load and stored the resulting value, all 100 calls would have missed and queried. The map only coalesces calls within one process; across instances you need a shared lock or a cache that collapses requests.",
+      "difficulty": "medium",
+      "tags": ["invalidation", "strategies"],
+      "references": [
+        {
+          "title": "Redis cache-aside with node-redis: Stampede protection",
+          "url": "https://redis.io/docs/latest/develop/use-cases/cache-aside/nodejs/#stampede-protection-with-a-lua-lock"
+        },
+        {
+          "title": "How to tame the thundering herd problem",
+          "url": "https://redis.io/blog/how-to-tame-the-thundering-herd-problem/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "After each deploy, this job fills the cache with every product. Why does it add a random 0 to 299 seconds to each TTL?",
+      "code": {
+        "lang": "js",
+        "source": "const BASE_TTL = 3600;\n\nasync function warmCache(products) {\n  for (const p of products) {\n    const ttl = BASE_TTL + Math.floor(Math.random() * 300);\n    await redis.set(`cache:product:${p.id}`, JSON.stringify(p), { EX: ttl });\n  }\n}"
+      },
+      "options": [
+        "So the eviction policy can tell these keys apart when memory runs low",
+        "Because Redis rounds TTLs to minutes, and the extra seconds keep them exact",
+        "So readers get fresher data on average than with one fixed TTL for all",
+        "So keys written together don't all expire, and miss, at the same moment"
+      ],
+      "correct": [3],
+      "explanation": "Keys written in the same few seconds with the same TTL also **expire in the same few seconds**, and every one of them then misses at once, sending a burst of rebuilds to the database. Adding **jitter** to each TTL spreads the expirations over a window, here five minutes. Redis keeps TTLs to the millisecond and the eviction policy doesn't need it; the average staleness barely changes, only its timing.",
+      "difficulty": "easy",
+      "tags": ["invalidation", "redis-cache"],
+      "references": [
+        {
+          "title": "How to tame the thundering herd problem",
+          "url": "https://redis.io/blog/how-to-tame-the-thundering-herd-problem/"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: when many identical requests for the same uncached URL reach a CDN at the same moment, the CDN may forward a single request to the origin and use that response for all of them.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. This is **request collapse**: a shared cache sits in front of the origin to reduce its traffic, so simultaneous identical requests are merged into one origin fetch whose response serves every waiting client. It protects the origin from a stampede when a popular response expires. Because collapsing happens even with `no-cache` or `max-age=0`, a response personalized for one user needs `private` to stay out of it.",
+      "difficulty": "medium",
+      "tags": ["invalidation", "http-caching"],
+      "references": [
+        {
+          "title": "HTTP caching: Request collapse",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching#request_collapse"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`GET /report` returns JSON or CSV depending on the `Accept` header, and a CDN caches it. Clients asking for JSON sometimes receive CSV. Which response header lets the CDN keep caching both formats correctly?",
+      "code": {
+        "lang": "bash",
+        "source": "$ curl -si -H \"Accept: text/csv\" https://api.example.com/report\nHTTP/1.1 200 OK\nCache-Control: public, max-age=300\nContent-Type: text/csv; charset=utf-8\nETag: W/\"9-lxCdVa+5MpaEk+WM6hA7fIdzRus\"\n\ntotal\n12"
+      },
+      "options": [
+        "Vary: Content-Type",
+        "Vary: Accept",
+        "Accept: application/json, text/csv",
+        "A different ETag value for each format"
+      ],
+      "correct": [1],
+      "explanation": "A cache keys responses by URL unless the response names the request headers it depends on in **`Vary`**. With `Vary: Accept`, the CDN stores the CSV and JSON variants separately and reuses one only for requests with a matching `Accept`. `Vary` lists request headers, so `Content-Type` (a response header) is wrong, and `Accept` means nothing in a response. Express's `res.format()` adds `Vary: Accept` for you, but a handler that branches on `req.accepts()` has to set it itself.",
+      "difficulty": "medium",
+      "tags": ["http-caching"],
+      "references": [
+        {
+          "title": "RFC 9111: Calculating Cache Keys with the Vary Header Field",
+          "url": "https://www.rfc-editor.org/rfc/rfc9111.html#section-4.1"
+        },
+        {
+          "title": "Vary header - HTTP | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Vary"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An API sends this response. For how long may a CDN and a browser each reuse it without checking with the server?",
+      "code": {
+        "lang": "bash",
+        "source": "HTTP/1.1 200 OK\nCache-Control: public, max-age=60, s-maxage=600\nContent-Type: application/json; charset=utf-8\nETag: W/\"b-LsRQql97nDWJFyovX/WfLspkEZs\""
+      },
+      "options": [
+        "Both 600 seconds, since s-maxage overrides max-age everywhere",
+        "Both 60 seconds, since caches take the smaller of the two values",
+        "The CDN 600 seconds, and the browser 60 seconds",
+        "The CDN 60 seconds, and the browser 600 seconds"
+      ],
+      "correct": [2],
+      "explanation": "**`s-maxage`** applies only to **shared caches** such as CDNs and proxies, where it overrides `max-age` and `Expires`. A browser's private cache ignores it and uses `max-age`, so the CDN may serve its copy for 10 minutes while each browser revalidates after one. The split is common for APIs: the CDN absorbs most of the traffic, while browsers, whose copies the origin can't purge, check back sooner.",
+      "difficulty": "easy",
+      "tags": ["http-caching"],
+      "references": [
+        {
+          "title": "RFC 9111: s-maxage",
+          "url": "https://www.rfc-editor.org/rfc/rfc9111.html#section-5.2.2.10"
+        },
+        {
+          "title": "Cache-Control header - HTTP | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In Express 5 with default settings, a client repeats this GET with `If-None-Match` carrying the ETag of its last response, and the product hasn't changed. What happens?",
+      "code": {
+        "lang": "js",
+        "source": "// Express 5, default settings\nlet queries = 0;\n\napp.get(\"/products/:id\", async (req, res) => {\n  queries++;\n  const product = await db.products.findById(req.params.id);\n  res.json(product);\n});"
+      },
+      "options": [
+        "Express replies 304 before the handler runs, so queries stays the same",
+        "Express ignores If-None-Match, because the route never sets an ETag",
+        "Express replies 412 Precondition Failed, since the ETag still matches",
+        "The handler runs and queries the database, then Express sends a 304"
+      ],
+      "correct": [3],
+      "explanation": "Express's default **ETag** is a weak hash of the response body, computed when `res.json()` sends it; only then can Express compare it with `If-None-Match` and turn the reply into `304 Not Modified`. So the handler and its database query still run: the 304 saves bandwidth, not server work. To skip the work, compare a cheap version (such as `updatedAt`) before querying. 412 is the answer to a failed `If-Match`, used for safe updates.",
+      "difficulty": "medium",
+      "tags": ["http-caching"],
+      "references": [
+        {
+          "title": "Application Object · Express.js 5.x: Options for etag setting",
+          "url": "https://expressjs.com/en/5x/api/application/#options-for-etag-setting"
+        },
+        {
+          "title": "RFC 9110: 304 Not Modified",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.4.5"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A CDN that supports `stale-while-revalidate` stored this response. A request arrives when the stored copy is 100 seconds old. What happens?",
+      "code": {
+        "lang": "bash",
+        "source": "HTTP/1.1 200 OK\nCache-Control: max-age=60, stale-while-revalidate=30\nContent-Type: application/json; charset=utf-8"
+      },
+      "options": [
+        "The CDN serves the stale copy at once and refreshes it in the background",
+        "The CDN revalidates with the origin first, and this request waits for it",
+        "The CDN serves the stale copy, because the 30 seconds count from the last request",
+        "The CDN returns 504 Gateway Timeout, because the copy is too old to use"
+      ],
+      "correct": [1],
+      "explanation": "The copy is fresh for 60 seconds, and **`stale-while-revalidate=30`** lets the cache serve it stale for 30 more while it revalidates in the background, so between 60 and 90 seconds requests get an instant answer. At 100 seconds the window has passed and the response is truly stale: the request blocks while the cache revalidates or refetches, as without the directive. That's why `max-age` plus the window should cover the longest staleness you accept.",
+      "difficulty": "hard",
+      "tags": ["http-caching"],
+      "references": [
+        {
+          "title": "RFC 5861: The stale-while-revalidate Cache-Control Extension",
+          "url": "https://www.rfc-editor.org/rfc/rfc5861.html#section-3"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Requests to an API carry an `Authorization` header. Which response headers allow a shared cache, such as a CDN, to reuse a stored response for later requests? Select all that apply.",
+      "options": [
+        "Cache-Control: public, max-age=600",
+        "Cache-Control: s-maxage=600",
+        "Cache-Control: max-age=600, must-revalidate",
+        "Cache-Control: max-age=600",
+        "Cache-Control: private, max-age=600"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "A shared cache must not reuse a response to a request with **`Authorization`** unless the response explicitly allows it, and RFC 9111 names three directives that do: `public`, `s-maxage` and `must-revalidate`. A plain `max-age` sets freshness but isn't enough for an authenticated request, which protects APIs that forget about the CDN. `private` forbids shared caches from storing the response at all. Use these directives only when the response really is the same for every user.",
+      "difficulty": "hard",
+      "tags": ["http-caching"],
+      "references": [
+        {
+          "title": "RFC 9111: Storing Responses to Authenticated Requests",
+          "url": "https://www.rfc-editor.org/rfc/rfc9111.html#section-3.5"
+        },
+        {
+          "title": "Cache-Control header - HTTP | MDN",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a `200 OK` response to `GET /api/prices` that has a `Last-Modified` header but no `Cache-Control` or `Expires` can't be reused from a cache without asking the server.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. When a response has no explicit freshness, a cache may assign it a **heuristic freshness lifetime**, typically a fraction (around 10%) of the time since `Last-Modified`, as long as the status code is heuristically cacheable, as 200 is. A price list last changed ten days ago might be reused for a day. To control this, send an explicit `Cache-Control` on every API response, such as `no-cache` or a `max-age`.",
+      "difficulty": "medium",
+      "tags": ["http-caching"],
+      "references": [
+        {
+          "title": "RFC 9111: Calculating Heuristic Freshness",
+          "url": "https://www.rfc-editor.org/rfc/rfc9111.html#section-4.2.2"
+        },
+        {
+          "title": "HTTP caching: Heuristic caching",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching#heuristic_caching"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Two services share one Redis database and write these keys. What goes wrong?",
+      "code": {
+        "lang": "js",
+        "source": "// catalog-service\nawait redis.set(`product:${id}`, JSON.stringify(product), { EX: 300 });\n\n// billing-service, same Redis database\nawait redis.set(`product:${id}`, JSON.stringify(priceInfo), { EX: 60 });"
+      },
+      "options": [
+        "Redis rejects the second SET, because a key with that name already exists",
+        "Each service gets its own copy, since keys are scoped per connection",
+        "Each service can overwrite the other's entry and misread what it gets",
+        "Both values are kept under the key, and GET returns the most recent one"
+      ],
+      "correct": [2],
+      "explanation": "Redis has **no namespaces**: every client of a database shares one keyspace, so `product:42` written by billing replaces the one catalog wrote, and catalog then parses price data as a product. A plain `SET` overwrites whatever is there (only `NX` refuses), and connections don't scope keys. The usual fix is a key schema with a prefix per application, such as `cache:catalog:product:42`.",
+      "difficulty": "easy",
+      "tags": ["redis-cache"],
+      "references": [
+        {
+          "title": "Redis cache-aside with node-redis: Namespace cache keys",
+          "url": "https://redis.io/docs/latest/develop/use-cases/cache-aside/nodejs/#namespace-cache-keys-in-shared-redis-deployments"
+        },
+        {
+          "title": "Keys and values",
+          "url": "https://redis.io/docs/latest/develop/using-commands/keyspace/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On a 64-bit Redis 7.4 server used as a cache, these settings are in place. What happens as the cache keeps growing?",
+      "code": {
+        "lang": "bash",
+        "source": "> CONFIG GET maxmemory\n1) \"maxmemory\"\n2) \"0\"\n> CONFIG GET maxmemory-policy\n1) \"maxmemory-policy\"\n2) \"allkeys-lru\""
+      },
+      "options": [
+        "Every write fails, because a limit of 0 means no memory at all",
+        "Redis evicts keys once it reaches its implicit 3 GB memory limit",
+        "Nothing is ever evicted, and memory grows until the host runs out",
+        "Redis evicts the least recently used keys when free RAM gets low"
+      ],
+      "correct": [2],
+      "explanation": "**`maxmemory 0`** means no limit, which is the default on 64-bit systems, and the eviction policy only acts when used memory exceeds `maxmemory`. So `allkeys-lru` never evicts anything, and the dataset grows until the machine swaps or the OS kills the process. The implicit 3 GB limit applies only to 32-bit builds, and Redis doesn't watch the host's free RAM. Set `maxmemory` below the RAM available, leaving room for replication and persistence buffers.",
+      "difficulty": "easy",
+      "tags": ["redis-cache"],
+      "references": [
+        {
+          "title": "Key eviction: Using the maxmemory configuration directive",
+          "url": "https://redis.io/docs/latest/develop/reference/eviction/#maxmem"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A Redis 7.4 cache with `allkeys-lru` serves popular products that are each read many times a minute. A periodic export reads every product once, and after each run the hit rate drops. Which policy would best keep the frequently read products cached?",
+      "options": ["allkeys-lfu", "volatile-ttl", "allkeys-random", "noeviction"],
+      "correct": [0],
+      "explanation": "Under **LRU**, a key's rank depends only on its last access, so the export's one-off reads make thousands of products look as recent as the popular ones and push other cached data out. **LFU** ranks keys by an access-frequency counter, so a key read once scores low and goes first, while keys read many times a minute keep high counts. The counter decays (by default one step per idle minute, `lfu-decay-time 1`), so LFU tracks recent frequency, not all-time totals. `volatile-ttl` only looks at remaining TTLs, `allkeys-random` ignores usage, and `noeviction` makes writes fail when memory is full.",
+      "difficulty": "hard",
+      "tags": ["redis-cache"],
+      "references": [
+        {
+          "title": "Key eviction: LFU eviction",
+          "url": "https://redis.io/docs/latest/develop/reference/eviction/#lfu-eviction"
+        },
+        {
+          "title": "Key eviction: Eviction policies",
+          "url": "https://redis.io/docs/latest/develop/reference/eviction/#eviction-policies"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "With `maxmemory-policy allkeys-lru`, how does Redis 7.4 choose which key to evict when it needs memory?",
+      "options": [
+        "It evicts the single least recently used key, tracked in a list of all keys",
+        "It evicts the least recently used key among a small random sample",
+        "It evicts the oldest keys by creation time, as in least recently created",
+        "It evicts random keys, because LRU only applies to keys that have a TTL"
+      ],
+      "correct": [1],
+      "explanation": "Redis uses an **approximated LRU**: it samples a small number of keys (`maxmemory-samples`, 5 by default) and evicts the one with the longest idle time, and since 3.0 it also keeps a pool of good candidates, which brings it close to true LRU. Exact LRU would need extra memory per key to keep everything ordered. Raising the sample size to 10 gets closer to true LRU for a little more CPU. Restricting eviction to keys with a TTL is what the volatile-* policies do.",
+      "difficulty": "hard",
+      "tags": ["redis-cache"],
+      "references": [
+        {
+          "title": "Key eviction: Approximated LRU algorithm",
+          "url": "https://redis.io/docs/latest/develop/reference/eviction/#apx-lru"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A signup endpoint sends a welcome email through a slow third-party API. Which benefits come from handing the email to a message queue processed by a worker? Select all that apply.",
+      "options": [
+        "The endpoint can respond without waiting for the email API",
+        "A burst of signups waits in the queue instead of overloading the email API",
+        "Each welcome email is guaranteed to be sent exactly once",
+        "The user sees an error right away if the email fails later"
+      ],
+      "correct": [0, 1],
+      "explanation": "A **queue** decouples the request from the slow work: the endpoint publishes a job and returns, and workers consume jobs at their own pace, so spikes turn into a backlog rather than failures. It doesn't make delivery exactly-once (most brokers deliver at least once, so a crash can repeat a send), and because the work happens later, the user no longer learns about failures in the response: you need retries and monitoring instead.",
+      "difficulty": "easy",
+      "tags": ["queues"],
+      "references": [
+        {
+          "title": "system-design-primer: Message queues",
+          "url": "https://github.com/donnemartin/system-design-primer#message-queues"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a message consumer is **idempotent** when handling the same message twice has the same effect as handling it once.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. That's the definition, and it matters because most brokers deliver **at least once**: a consumer that crashes after doing the work but before acknowledging gets the message again. Setting a field to a value is naturally idempotent; adding to a balance is not, so such handlers record which message IDs they've processed and skip repeats.",
+      "difficulty": "easy",
+      "tags": ["queues"],
+      "references": [
+        {
+          "title": "Idempotent Receiver",
+          "url": "https://martinfowler.com/articles/patterns-of-distributed-systems/idempotent-receiver.html"
+        },
+        {
+          "title": "Design | Apache Kafka: Message Delivery Semantics",
+          "url": "https://kafka.apache.org/44/design/design/#message-delivery-semantics"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`POST /videos/42/transcode` puts a job on a queue and returns immediately; a worker does the transcoding minutes later. Which response fits best?",
+      "options": [
+        "202 Accepted, with a link to a resource that reports the job's status",
+        "201 Created, with a Location header pointing at the finished video",
+        "200 OK, with the URL where the transcoded video will later appear",
+        "204 No Content, since the server has nothing to return to the client yet"
+      ],
+      "correct": [0],
+      "explanation": "**202 Accepted** says the request was accepted for processing but isn't done, which is exactly what handing work to a queue means; the body should describe the job's state and point to a status monitor the client can poll. 201 claims the resource already exists, and 200 suggests the work is complete. HTTP has no way to send a second status code later, so the client learns the outcome from the status resource or a webhook.",
+      "difficulty": "medium",
+      "tags": ["queues"],
+      "references": [
+        {
+          "title": "RFC 9110: 202 Accepted",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.3"
+        },
+        {
+          "title": "system-design-primer: Message queues",
+          "url": "https://github.com/donnemartin/system-design-primer#message-queues"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The broker delivers at least once, and one consumer process handles messages one at a time. Which failure can still credit an account twice?",
+      "code": {
+        "lang": "js",
+        "source": "consumer.on(\"message\", async (msg) => {\n  if (await processed.has(msg.id)) return msg.ack();\n\n  await accounts.credit(msg.accountId, msg.amount);\n  await processed.add(msg.id);\n  await msg.ack();\n});"
+      },
+      "options": [
+        "The process crashes after processed.add but before msg.ack, so the message comes back",
+        "msg.ack fails on a network error, so the broker redelivers the message",
+        "The process crashes after accounts.credit but before processed.add records the ID",
+        "The broker redelivers a message that this consumer already acknowledged earlier"
+      ],
+      "correct": [2],
+      "explanation": "The ID is recorded in a **separate step** after the credit. A crash between the two leaves the money credited but the ID unrecorded, so when the message is redelivered, `processed.has` says no and the credit runs again. Every other case finds the ID and just acks. The fix is to write the ID and the credit in **one database transaction** (for example a processed-messages table with a unique key), so either both happen or neither does.",
+      "difficulty": "hard",
+      "tags": ["queues"],
+      "references": [
+        {
+          "title": "Idempotent Receiver",
+          "url": "https://martinfowler.com/articles/patterns-of-distributed-systems/idempotent-receiver.html"
+        },
+        {
+          "title": "Design | Apache Kafka: Message Delivery Semantics",
+          "url": "https://kafka.apache.org/44/design/design/#message-delivery-semantics"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "One message has a malformed payload, so the consumer throws every time it handles it, and the broker redelivers it again and again. What is the standard fix?",
+      "options": [
+        "Acknowledge it before processing, so a failure can't cause a redelivery",
+        "Retry it forever with a longer delay, since the payload may fix itself",
+        "Restart the consumer whenever it throws, so it starts from a clean state",
+        "After a few failed attempts, move it to a dead-letter queue for inspection"
+      ],
+      "correct": [3],
+      "explanation": "A message that can never succeed is a **poison message**: retried forever, it burns consumer time and, in an ordered queue, blocks everything behind it. A **dead-letter queue** takes such messages out of the flow after a set number of attempts, so the rest keep moving and someone can inspect or replay them once the bug is fixed. Acking before processing would silently lose every message whose handler fails, not just this one.",
+      "difficulty": "easy",
+      "tags": ["queues"],
+      "references": [
+        {
+          "title": "Kafka Connect User Guide: Error Reporting in Connect",
+          "url": "https://kafka.apache.org/44/kafka-connect/user-guide/#error-reporting-in-connect"
+        },
+        {
+          "title": "Design | Apache Kafka: The Share Consumer",
+          "url": "https://kafka.apache.org/44/design/design/#the-share-consumer"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A consumer retries a failed message after `retryDelay(attempt)` milliseconds. What delay can `retryDelay(3)` return?",
+      "code": {
+        "lang": "js",
+        "source": "const BASE_MS = 100;\nconst CAP_MS = 10_000;\n\nfunction retryDelay(attempt) {\n  return Math.random() * Math.min(CAP_MS, BASE_MS * 2 ** attempt);\n}"
+      },
+      "options": [
+        "Any value from 0 up to 800 ms",
+        "Exactly 800 ms every time",
+        "Any value from 400 up to 800 ms",
+        "Any value from 800 up to 1,600 ms"
+      ],
+      "correct": [0],
+      "explanation": "The exponential part is 100 × 2³ = 800 ms (capped at 10 s), and multiplying by `Math.random()` picks any delay from 0 up to 800 ms: **exponential backoff with full jitter**. Without the random part, every consumer that failed at the same moment, say during a database outage, would retry at the same moments too, hitting the recovering service in waves. Jitter spreads those retries out.",
+      "difficulty": "medium",
+      "tags": ["queues"],
+      "references": [
+        {
+          "title": "How to tame the thundering herd problem",
+          "url": "https://redis.io/blog/how-to-tame-the-thundering-herd-problem/"
+        },
+        {
+          "title": "Consumer Configs | Apache Kafka: retry.backoff.max.ms",
+          "url": "https://kafka.apache.org/44/configuration/consumer-configs/#consumerconfigs_retry.backoff.max.ms"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A traditional message queue, such as a RabbitMQ queue, waits for each consumer's **acknowledgement** before it considers a message consumed. Which statements are true? Select all that apply.",
+      "options": [
+        "Until the ack arrives, the broker keeps the message so it can deliver it again",
+        "A consumer that acks before processing gets at-most-once handling for that message",
+        "An acked message stays on the broker, so the consumer can read it again later",
+        "Acknowledgements guarantee that each handler runs exactly once"
+      ],
+      "correct": [0, 1],
+      "explanation": "Waiting for an **ack** is what keeps a failed delivery from losing the message: until the consumer confirms, the broker still holds it and can redeliver it. Acking first and processing second flips the guarantee: a crash in between loses that message, which is **at-most-once**. Once acked, a traditional broker deletes the message, unlike Kafka's retained log, and a crash after processing but before the ack still causes a repeat, so acks give at-least-once, not exactly-once.",
+      "difficulty": "medium",
+      "tags": ["queues"],
+      "references": [
+        {
+          "title": "Design | Apache Kafka: Consumer Position",
+          "url": "https://kafka.apache.org/44/design/design/#consumer-position"
+        },
+        {
+          "title": "Design | Apache Kafka: Message Delivery Semantics",
+          "url": "https://kafka.apache.org/44/design/design/#message-delivery-semantics"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "When an order is placed, the email, analytics and stock services must each react to it, and the order service shouldn't know who is listening. Which messaging model fits?",
+      "options": [
+        "Point-to-point: one queue that all three services read from",
+        "Publish-subscribe: each service subscribes and gets its own copy",
+        "Request-reply: the order service calls each one and awaits answers",
+        "A priority queue that delivers to the most important service first"
+      ],
+      "correct": [1],
+      "explanation": "In **publish-subscribe**, the publisher sends to a topic or channel without knowing the subscribers, and every subscriber receives each message: one event **fans out** to many reactions. A point-to-point queue gives each message to only one of its consumers, so the three services would split the orders between them. Request-reply works, but the order service then has to know and wait for every listener.",
+      "difficulty": "easy",
+      "tags": ["pubsub"],
+      "references": [
+        {
+          "title": "Redis Pub/sub",
+          "url": "https://redis.io/docs/latest/develop/pubsub/"
+        },
+        {
+          "title": "KafkaConsumer (kafka 4.4.0 API)",
+          "url": "https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/consumer/KafkaConsumer.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "On one connection, client A runs these two commands. Then client B runs `PUBLISH orders.created \"hi\"`. What does client A receive?",
+      "code": {
+        "lang": "bash",
+        "source": "> SUBSCRIBE orders.created\n1) \"subscribe\"\n2) \"orders.created\"\n3) (integer) 1\n> PSUBSCRIBE orders.*\n1) \"psubscribe\"\n2) \"orders.*\"\n3) (integer) 2"
+      },
+      "options": [
+        "One message, since Redis delivers each message to a client once",
+        "One pmessage, since the pattern subscription replaces the channel one",
+        "Two messages: a message for the channel and a pmessage for the pattern",
+        "Nothing, because a client can't hold channel and pattern subscriptions at once"
+      ],
+      "correct": [2],
+      "explanation": "A client gets a copy for **every subscription that matches**: here `message` for the exact channel and `pmessage` (with the pattern) for `orders.*`. The same happens with several overlapping patterns. Redis doesn't deduplicate per client, so code that subscribes both ways must handle repeats or pick one. One connection may hold any mix of channel and pattern subscriptions.",
+      "difficulty": "medium",
+      "tags": ["pubsub"],
+      "references": [
+        {
+          "title": "Redis Pub/sub: Messages matching both a pattern and a channel subscription",
+          "url": "https://redis.io/docs/latest/develop/pubsub/#messages-matching-both-a-pattern-and-a-channel-subscription"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Staging and production share one Redis server: staging uses logical database 1, production database 0, and both apps send cache invalidations over the same channel name. What happens?",
+      "code": {
+        "lang": "bash",
+        "source": "# staging app\n$ redis-cli -n 1 SUBSCRIBE cache:invalidate\n\n# production app\n$ redis-cli -n 0 PUBLISH cache:invalidate \"product:42\""
+      },
+      "options": [
+        "Each app only hears its own messages, because channels belong to a database",
+        "Subscribers in both apps receive every invalidation message from either app",
+        "PUBLISH fails in database 1, because pub/sub only works in database 0",
+        "Messages are only delivered within a database once SELECT has been run"
+      ],
+      "correct": [1],
+      "explanation": "**Pub/sub ignores the keyspace**, database numbers included: a message published while database 0 is selected reaches subscribers that selected database 1. So production's invalidations would also invalidate staging's entries, and vice versa. Separate environments by prefixing channel names (`prod:invalidate`, `staging:invalidate`), or better, by not sharing the server.",
+      "difficulty": "medium",
+      "tags": ["pubsub", "invalidation"],
+      "references": [
+        {
+          "title": "Redis Pub/sub: Database & Scoping",
+          "url": "https://redis.io/docs/latest/develop/pubsub/#database--scoping"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a Redis 7 cluster, heavy chat traffic sent with `PUBLISH` is flooding the cluster bus. What does switching to `SPUBLISH` and `SSUBSCRIBE` change?",
+      "options": [
+        "Messages are stored, so subscribers that reconnect receive the ones they missed",
+        "Each message reaches just one subscriber, so the work is shared between them",
+        "Messages are sent over a separate port that bypasses the cluster bus",
+        "Each message stays within the shard that owns its channel's hash slot"
+      ],
+      "correct": [3],
+      "explanation": "Classic pub/sub in a cluster propagates every message to **every node**, so traffic on the cluster bus grows with the number of nodes. **Sharded pub/sub** (Redis 7.0+) hashes the channel to a slot like a key, and a message only travels to the primary and replicas of that shard, so adding shards scales pub/sub. Delivery is still fire-and-forget to every subscriber of the channel; storing and sharing out messages is what streams are for.",
+      "difficulty": "hard",
+      "tags": ["pubsub"],
+      "references": [
+        {
+          "title": "Redis Pub/sub: Sharded Pub/Sub",
+          "url": "https://redis.io/docs/latest/develop/pubsub/#sharded-pubsub"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: Kafka guarantees that a consumer reads all the events of a topic with several partitions in the order they were produced.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. Kafka's ordering guarantee is **per partition**: a consumer reads each partition's events in exactly the order they were written, but events in different partitions have no order relative to each other. Events that must stay in order, such as everything about one customer, have to land in the same partition, which is what record keys are for. A single-partition topic is totally ordered, at the cost of parallelism.",
+      "difficulty": "easy",
+      "tags": ["streaming"],
+      "references": [
+        {
+          "title": "Introduction | Apache Kafka: Main Concepts and Terminology",
+          "url": "https://kafka.apache.org/44/getting-started/introduction/#main-concepts-and-terminology"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A topic has 6 partitions, and its consumer group runs 8 consumer instances. What happens?",
+      "options": [
+        "Kafka splits two partitions so that all 8 consumers get some of the work",
+        "Each partition's records are dealt round-robin across all 8 consumers",
+        "Kafka adds 2 partitions to the topic when the extra consumers join",
+        "6 consumers get one partition each, and the other 2 receive nothing"
+      ],
+      "correct": [3],
+      "explanation": "Within a **consumer group**, each partition is assigned to exactly one consumer, so a group can't use more consumers than the topic has partitions: here 2 sit idle, kept as standbys that take over partitions in a rebalance if a member fails. Partitions are never split and never added automatically, which is why the partition count caps a consumer group's parallelism. Kafka 4's **share groups**, a separate kind of group, are the exception: their consumers share partitions and may outnumber them.",
+      "difficulty": "medium",
+      "tags": ["streaming"],
+      "references": [
+        {
+          "title": "KafkaConsumer (kafka 4.4.0 API)",
+          "url": "https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/consumer/KafkaConsumer.html"
+        },
+        {
+          "title": "Design | Apache Kafka: Consumer Position",
+          "url": "https://kafka.apache.org/44/design/design/#consumer-position"
+        },
+        {
+          "title": "Design | Apache Kafka: The Share Consumer",
+          "url": "https://kafka.apache.org/44/design/design/#the-share-consumer"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "All the events about one order must be processed in the order they were produced, while orders in general are spread across a topic's partitions. What should the producer do?",
+      "options": [
+        "Use the order ID as the record key",
+        "Put a sequence number in a header so the broker can sort by it",
+        "Leave the key empty so events spread evenly across partitions",
+        "Give every event the timestamp of the order's creation"
+      ],
+      "correct": [0],
+      "explanation": "The producer sends records with the **same key to the same partition**, and a partition is read in the order it was written, so keying by order ID keeps each order's events in sequence while different orders spread across partitions (as long as the partition count doesn't change). Brokers don't reorder records by headers or timestamps, and a null key lets the producer place records anywhere, which breaks per-order ordering.",
+      "difficulty": "easy",
+      "tags": ["streaming"],
+      "references": [
+        {
+          "title": "Introduction | Apache Kafka: Main Concepts and Terminology",
+          "url": "https://kafka.apache.org/44/getting-started/introduction/#main-concepts-and-terminology"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A consumer with `enable.auto.commit=false` processes each batch of 100 records, then calls `commitSync()`. It crashes after processing 60 records of a batch. What happens after its partitions are reassigned?",
+      "options": [
+        "The new owner starts at the 61st record, because the broker tracks each processed record",
+        "The new owner starts at the last committed offset, so those 60 records are processed again",
+        "The new owner skips the whole batch, because the crashed consumer had already fetched it",
+        "The partitions stay paused until the crashed consumer restarts and picks them up again"
+      ],
+      "correct": [1],
+      "explanation": "A consumer's progress is just the **committed offset** per partition; the broker doesn't know which records were processed. Another consumer in the group takes over from that offset, which is still at the start of the batch, so the 60 records run again. Committing after processing gives **at-least-once** delivery, which is why handlers should be idempotent; committing before processing would lose records instead (at-most-once).",
+      "difficulty": "hard",
+      "tags": ["streaming", "queues"],
+      "references": [
+        {
+          "title": "Design | Apache Kafka: Message Delivery Semantics",
+          "url": "https://kafka.apache.org/44/design/design/#message-delivery-semantics"
+        },
+        {
+          "title": "KafkaConsumer (kafka 4.4.0 API)",
+          "url": "https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/consumer/KafkaConsumer.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A new analytics service subscribes with a new `group.id` to a topic that retains 7 days of events. With the consumer's default `auto.offset.reset`, what does it read?",
+      "options": [
+        "Only events produced after the group starts consuming",
+        "Every event still retained in the topic, oldest first",
+        "Only events that no other consumer group has read yet",
+        "Nothing, until an administrator sets a starting offset"
+      ],
+      "correct": [0],
+      "explanation": "A new group has no committed offsets, so `auto.offset.reset` decides where it starts, and the default is **`latest`**: the end of each partition, so it sees only new events. Kafka keeps events for the retention period regardless of who has read them, so setting `earliest` lets the group replay the 7 days. Other groups' progress doesn't matter, since each group tracks its own offsets; `none` is the setting that throws an error instead.",
+      "difficulty": "medium",
+      "tags": ["streaming"],
+      "references": [
+        {
+          "title": "Consumer Configs | Apache Kafka: auto.offset.reset",
+          "url": "https://kafka.apache.org/44/configuration/consumer-configs/#consumerconfigs_auto.offset.reset"
+        },
+        {
+          "title": "Introduction | Apache Kafka: Main Concepts and Terminology",
+          "url": "https://kafka.apache.org/44/getting-started/introduction/#main-concepts-and-terminology"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The process crashes right after the order is inserted, before the publish runs. What is the result?",
+      "code": {
+        "lang": "js",
+        "source": "app.post(\"/orders\", async (req, res) => {\n  const order = await db.orders.insert(req.body);\n  await broker.publish(\"order.placed\", { orderId: order.id });\n  res.status(201).json(order);\n});"
+      },
+      "options": [
+        "The insert is rolled back automatically, because the request never finished",
+        "The order is saved, but no order.placed event is ever published for it",
+        "The broker publishes the event when the process restarts, since it was queued",
+        "The client gets 201, but the order is missing from the database"
+      ],
+      "correct": [1],
+      "explanation": "The database insert and the broker publish are two separate writes with no transaction spanning both (the **dual write** problem): the insert has committed, the publish never happened, and services waiting for `order.placed` never hear about the order. Nothing was queued yet, and the client never got its 201. The **transactional outbox** fixes this by inserting the event into an outbox table in the same transaction as the order, then publishing it from there.",
+      "difficulty": "medium",
+      "tags": ["background-jobs", "queues"],
+      "references": [
+        {
+          "title": "Design | Apache Kafka: Message Delivery Semantics",
+          "url": "https://kafka.apache.org/44/design/design/#message-delivery-semantics"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A service uses the **transactional outbox** pattern to publish its events. Which statements are true? Select all that apply.",
+      "options": [
+        "The business row and the outbox row are written in one local database transaction",
+        "A separate relay reads committed outbox rows and publishes them to the broker",
+        "A relay crash between publishing and marking a row sent republishes the event",
+        "Consumers can skip deduplication, because the outbox delivers each event exactly once",
+        "The database and the broker must take part in a two-phase commit"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "The outbox turns two writes into one: the event is a row inserted in the **same local transaction** as the change, so both commit or neither does, with no two-phase commit across the database and the broker. A **relay** (a poller or change data capture) then publishes the rows. Publishing and marking a row as sent are again two steps, so a crash between them republishes the event: delivery is at least once, and consumers must be idempotent.",
+      "difficulty": "hard",
+      "tags": ["background-jobs", "queues"],
+      "references": [
+        {
+          "title": "Design | Apache Kafka: Message Delivery Semantics",
+          "url": "https://kafka.apache.org/44/design/design/#message-delivery-semantics"
+        },
+        {
+          "title": "Idempotent Receiver",
+          "url": "https://martinfowler.com/articles/patterns-of-distributed-systems/idempotent-receiver.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This NestJS 11 service is deployed as 3 replicas behind a load balancer. What happens at 2:00 each night?",
+      "code": {
+        "lang": "ts",
+        "source": "import { Injectable } from \"@nestjs/common\";\nimport { Cron } from \"@nestjs/schedule\";\n\n@Injectable()\nexport class InvoicesJob {\n  @Cron(\"0 2 * * *\")\n  async exportInvoices() {\n    // export yesterday's invoices to the accounting system\n  }\n}"
+      },
+      "options": [
+        "The export runs once, on whichever replica the load balancer picks",
+        "The export runs once, on the replica that started first",
+        "The export runs three times, once in each replica",
+        "The export doesn't run, because the replicas block each other"
+      ],
+      "correct": [2],
+      "explanation": "The scheduler lives inside each process, and **every replica runs every scheduled job**: three replicas mean three invoice exports. The load balancer only routes incoming HTTP requests, and the replicas don't coordinate on their own. To run once per tick, guard the job with a lock that all replicas share (for example in Redis or the database), or run scheduled jobs in a single dedicated worker.",
+      "difficulty": "easy",
+      "tags": ["background-jobs"],
+      "references": [
+        {
+          "title": "Task scheduling: Running on several instances",
+          "url": "https://docs.nestjs.com/application/task-scheduling#running-on-several-instances"
+        }
+      ]
+    }
+  ]
+}
