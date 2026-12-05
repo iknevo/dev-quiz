@@ -1,0 +1,981 @@
+{
+  "version": 1,
+  "category": "sql",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL 17, what happens when you run this query?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT price * qty AS total\nFROM order_items\nWHERE total > 100;"
+      },
+      "options": [
+        "It returns the rows whose price times qty is greater than 100",
+        "It fails because AS can only rename plain columns, not expressions",
+        "It fails because WHERE is evaluated before the SELECT list defines total",
+        "It works only if the alias is written in double quotes, as \"total\""
+      ],
+      "correct": [2],
+      "explanation": "SQL clauses run in a **logical order** that differs from the written order: `FROM`, then `WHERE`, `GROUP BY` and `HAVING`, and only then the `SELECT` list, followed by `ORDER BY`. When `WHERE` runs, the alias `total` doesn't exist yet, so PostgreSQL reports `column \"total\" does not exist`. Repeat the expression (`WHERE price * qty > 100`) or wrap the query in a subquery. The alias does work in `ORDER BY`, which runs after the `SELECT` list.",
+      "difficulty": "easy",
+      "tags": ["select"],
+      "references": [
+        {
+          "title": "SELECT: SELECT List",
+          "url": "https://www.postgresql.org/docs/17/sql-select.html#SQL-SELECT-LIST"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How many rows does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "-- customers (name, city, country):\n-- ('Ana', 'Paris', 'FR'), ('Ben', 'Paris', 'FR'),\n-- ('Cy', 'Paris', 'US'), ('Dee', 'Lyon', 'FR')\nSELECT DISTINCT city, country\nFROM customers;"
+      },
+      "options": [
+        "2 rows: DISTINCT applies to city, the first column after it",
+        "3 rows: DISTINCT compares the whole city and country pair",
+        "4 rows: DISTINCT has no effect when more than one column is listed",
+        "An error: DISTINCT can't be followed by more than one column"
+      ],
+      "correct": [1],
+      "explanation": "`DISTINCT` applies to the **whole output row**, not to the column written right after it. Two rows are duplicates only if they match in every selected column, so the result is (Paris, FR), (Paris, US) and (Lyon, FR). To keep one row per city you would select only `city`, or in PostgreSQL use `DISTINCT ON (city)`.",
+      "difficulty": "easy",
+      "tags": ["select"],
+      "references": [
+        {
+          "title": "Select Lists: DISTINCT",
+          "url": "https://www.postgresql.org/docs/17/queries-select-lists.html#QUERIES-DISTINCT"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL, `score` is NULL for players who haven't played yet. Which rows does this leaderboard query return?",
+      "code": {
+        "lang": "sql",
+        "source": "-- players: ('ana', 90), ('ben', NULL), ('cy', 75),\n--          ('dee', NULL), ('eli', 82)\nSELECT name, score\nFROM players\nORDER BY score DESC\nLIMIT 3;"
+      },
+      "options": [
+        "ana, eli and cy: NULLs sort as smaller than any value, so they come last",
+        "ana, eli and cy: ORDER BY skips the rows whose sort key is NULL",
+        "An error: ORDER BY needs NULLS FIRST or NULLS LAST on a nullable column",
+        "ben, dee and ana: NULLs sort as larger than any value, so DESC puts them first"
+      ],
+      "correct": [3],
+      "explanation": "In PostgreSQL, **NULLs sort as if larger than any non-null value**, so they come last in ascending order and *first* with `DESC`. The top three are therefore the two players without a score, then ana. Write `ORDER BY score DESC NULLS LAST` (or filter with `WHERE score IS NOT NULL`). Engines disagree here: SQLite treats NULL as the smallest value, so the same query there would put the NULLs at the end.",
+      "difficulty": "medium",
+      "tags": ["select", "nulls"],
+      "references": [
+        {
+          "title": "Sorting Rows (ORDER BY)",
+          "url": "https://www.postgresql.org/docs/17/queries-order.html"
+        },
+        {
+          "title": "SQLite: SELECT, the ORDER BY clause",
+          "url": "https://www.sqlite.org/lang_select.html#orderby"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In PostgreSQL, `SELECT * FROM orders LIMIT 10` without an `ORDER BY` always returns the 10 rows that were inserted first.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. SQL promises **no row order without `ORDER BY`**: PostgreSQL returns rows in whatever order its chosen plan produces them, which can change after updates, `VACUUM`, a parallel scan or a different plan. `LIMIT` then takes an unpredictable subset. If you want the first 10 by insertion, order by something that records it, such as `ORDER BY id` or `ORDER BY created_at`.",
+      "difficulty": "easy",
+      "tags": ["select"],
+      "references": [
+        {
+          "title": "LIMIT and OFFSET",
+          "url": "https://www.postgresql.org/docs/17/queries-limit.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A PostgreSQL API pages through 5 million rows with `ORDER BY id LIMIT 50 OFFSET n`, and `id` is indexed. Why do the later pages get slower?",
+      "options": [
+        "Skipped rows are still read and thrown away, so OFFSET n costs about n + 50 rows",
+        "OFFSET turns off the index, so every page sorts the whole table again",
+        "PostgreSQL caches the earlier pages, and the cache fills up as n grows",
+        "LIMIT runs before ORDER BY, so a larger n means sorting more rows first"
+      ],
+      "correct": [0],
+      "explanation": "**`OFFSET` doesn't jump**: the rows it skips still have to be produced inside the server and then discarded, so page 10,000 reads about 500,000 rows to return 50. The index still provides the order, which is why the first pages are fast. **Keyset pagination** avoids the cost: remember the last `id` you returned and ask for `WHERE id > $last ORDER BY id LIMIT 50`, which starts right at the next row.",
+      "difficulty": "medium",
+      "tags": ["select"],
+      "references": [
+        {
+          "title": "LIMIT and OFFSET",
+          "url": "https://www.postgresql.org/docs/17/queries-limit.html"
+        },
+        {
+          "title": "OFFSET is bad for skipping previous rows",
+          "url": "https://use-the-index-luke.com/sql/partial-results/fetch-next-page"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which ids does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "-- tickets (id, status, priority):\n-- (1, 'open', 'low'), (2, 'open', 'high'), (3, 'pending', 'low'),\n-- (4, 'pending', 'high'), (5, 'closed', 'high')\nSELECT id\nFROM tickets\nWHERE status = 'open' OR status = 'pending' AND priority = 'high';"
+      },
+      "options": ["2 and 4", "1, 2, 3 and 4", "1, 2 and 4", "2, 4 and 5"],
+      "correct": [2],
+      "explanation": "**`AND` binds more tightly than `OR`**, so the condition reads `status = 'open' OR (status = 'pending' AND priority = 'high')`: every open ticket (1 and 2) plus the high-priority pending one (4). If the intent was \"open or pending, and high priority\" (2 and 4), add parentheses: `(status = 'open' OR status = 'pending') AND priority = 'high'`, or use `status IN ('open', 'pending')`.",
+      "difficulty": "medium",
+      "tags": ["filtering"],
+      "references": [
+        {
+          "title": "Lexical Structure: Operator Precedence",
+          "url": "https://www.postgresql.org/docs/17/sql-syntax-lexical.html#SQL-PRECEDENCE"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`created_at` is a `timestamp` column. Which January events does this query miss?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT id\nFROM events\nWHERE created_at BETWEEN '2026-01-01' AND '2026-01-31';"
+      },
+      "options": [
+        "None: BETWEEN includes both January 1 and January 31",
+        "Every event on January 31 that happened after midnight",
+        "The events on January 1 and January 31, since BETWEEN excludes both ends",
+        "Every event on January 31, because the upper bound is exclusive"
+      ],
+      "correct": [1],
+      "explanation": "**`BETWEEN` is inclusive**, but the bound `'2026-01-31'` is converted to the timestamp `2026-01-31 00:00:00`. An event at midnight on the 31st is included, while one at 09:30 that day is greater than the upper bound and is left out. For time ranges, use a half-open range instead: `created_at >= '2026-01-01' AND created_at < '2026-02-01'`.",
+      "difficulty": "medium",
+      "tags": ["filtering"],
+      "references": [
+        {
+          "title": "Comparison Functions and Operators",
+          "url": "https://www.postgresql.org/docs/17/functions-comparison.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which of these codes does this PostgreSQL query return?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT code\nFROM parts\nWHERE code LIKE 'A_1%';"
+      },
+      "options": ["AB12", "A1", "ABC1", "XAB1"],
+      "correct": [0],
+      "explanation": "In `LIKE`, **`_` matches exactly one character** and `%` matches any sequence, including an empty one. The pattern also covers the whole string, so `AB12` matches (`A`, then `B` for `_`, then `1`, then `2` for `%`). `A1` has no character for `_`, `ABC1` has two characters where `_` allows one, and `XAB1` doesn't start with `A`: a pattern without a leading `%` is anchored at the start.",
+      "difficulty": "easy",
+      "tags": ["filtering"],
+      "references": [
+        {
+          "title": "Pattern Matching: LIKE",
+          "url": "https://www.postgresql.org/docs/17/functions-matching.html#FUNCTIONS-LIKE"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "In PostgreSQL 17 with a default (deterministic) collation, which expressions are true? Select all that apply.",
+      "options": [
+        "'Apple' LIKE 'a%'",
+        "'Apple' ILIKE 'a%'",
+        "lower('Apple') LIKE 'a%'",
+        "'abc' LIKE 'ab'"
+      ],
+      "correct": [1, 2],
+      "explanation": "**`LIKE` is case-sensitive** in PostgreSQL, so `'Apple' LIKE 'a%'` is false. `ILIKE`, a PostgreSQL extension, matches case-insensitively, and lowering the value first has the same effect. A pattern without `%` or `_` must match the whole string, so `'abc' LIKE 'ab'` is false: `LIKE` is not a \"contains\" test.",
+      "difficulty": "medium",
+      "tags": ["filtering"],
+      "references": [
+        {
+          "title": "Pattern Matching: LIKE",
+          "url": "https://www.postgresql.org/docs/17/functions-matching.html#FUNCTIONS-LIKE"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "One employee has no manager, so their `manager_id` is NULL. What does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT name\nFROM employees\nWHERE manager_id = NULL;"
+      },
+      "options": [
+        "That one employee, since both sides of the = are NULL",
+        "Every employee, because a comparison with NULL is ignored",
+        "An error: NULL can't be used with the = operator",
+        "No rows, because manager_id = NULL is never true"
+      ],
+      "correct": [3],
+      "explanation": "Comparing anything with NULL using `=` gives **NULL (unknown)**, not true, even when the other side is NULL too. `WHERE` keeps only rows whose condition is true, so nothing comes back, and PostgreSQL raises no error. Test for missing values with `WHERE manager_id IS NULL`.",
+      "difficulty": "easy",
+      "tags": ["nulls", "filtering"],
+      "references": [
+        {
+          "title": "Comparison Functions and Operators",
+          "url": "https://www.postgresql.org/docs/17/functions-comparison.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`customers` has ids 1, 2 and 3, and `orders.customer_id` holds 1, 1, 2 and one NULL (a guest checkout). What does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT name\nFROM customers\nWHERE id NOT IN (SELECT customer_id FROM orders);"
+      },
+      "options": [
+        "No rows at all",
+        "Customer 3 only",
+        "Customer 3, plus a row for the NULL",
+        "An error, because the subquery returned a NULL"
+      ],
+      "correct": [0],
+      "explanation": "For customer 3, `3 NOT IN (1, 1, 2, NULL)` means `3 <> 1 AND 3 <> 2 AND 3 <> NULL`. The last comparison is unknown, so the whole expression is **NULL, not true**, and the row is dropped. One NULL in a `NOT IN` subquery empties the result. Use `NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)`, or exclude NULLs inside the subquery.",
+      "difficulty": "hard",
+      "tags": ["nulls", "subqueries"],
+      "references": [
+        {
+          "title": "Subquery Expressions: NOT IN",
+          "url": "https://www.postgresql.org/docs/17/functions-subquery.html#FUNCTIONS-SUBQUERY-NOTIN"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "-- contacts.email: 'a@x.io', NULL, 'a@x.io', 'b@x.io', NULL\nSELECT COUNT(*), COUNT(email)\nFROM contacts;"
+      },
+      "options": ["5 and 5", "3 and 3", "5 and 3", "5 and 2"],
+      "correct": [2],
+      "explanation": "**`COUNT(*)` counts rows**, whatever they contain, so it returns 5. `COUNT(email)` counts only the rows where `email` is not NULL, so it returns 3, duplicates included. Use `COUNT(*)` for \"how many rows\" and `COUNT(col)` for \"how many rows have a value\"; the gap between them is the number of NULLs.",
+      "difficulty": "easy",
+      "tags": ["nulls", "grouping"],
+      "references": [
+        {
+          "title": "Aggregate Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-aggregate.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "No payment matches the date filter. What does this PostgreSQL query return?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT SUM(amount) AS total\nFROM payments\nWHERE paid_on >= '2026-12-01';"
+      },
+      "options": [
+        "No rows, since no payment matched the WHERE clause",
+        "One row, where total is NULL",
+        "One row, where total is 0",
+        "An error, because SUM needs at least one input row"
+      ],
+      "correct": [1],
+      "explanation": "An aggregate without `GROUP BY` always produces **exactly one row**, even from zero input rows. Every aggregate except `count` returns **NULL when there are no rows**, so `SUM` gives NULL, not 0. Write `COALESCE(SUM(amount), 0)` when the caller expects a number.",
+      "difficulty": "medium",
+      "tags": ["nulls", "grouping"],
+      "references": [
+        {
+          "title": "Aggregate Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-aggregate.html"
+        },
+        {
+          "title": "Conditional Expressions: COALESCE",
+          "url": "https://www.postgresql.org/docs/17/functions-conditional.html#FUNCTIONS-COALESCE-NVL-IFNULL"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Under SQL's three-valued logic, which expressions evaluate to TRUE? Select all that apply.",
+      "options": [
+        "NULL OR TRUE",
+        "NULL AND TRUE",
+        "NULL IS NOT DISTINCT FROM NULL",
+        "NOT (NULL = 1)",
+        "NULL <> 1"
+      ],
+      "correct": [0, 2],
+      "explanation": "In **three-valued logic** NULL means unknown. `NULL OR TRUE` is true whatever the unknown is, but `NULL AND TRUE` depends on it, so it stays NULL. Any ordinary comparison with NULL (`=`, `<>`) is NULL, and `NOT NULL` is still NULL. `IS NOT DISTINCT FROM` is the null-safe comparison: it treats two NULLs as equal and returns true.",
+      "difficulty": "medium",
+      "tags": ["nulls"],
+      "references": [
+        {
+          "title": "Logical Operators",
+          "url": "https://www.postgresql.org/docs/17/functions-logical.html"
+        },
+        {
+          "title": "Comparison Functions and Operators",
+          "url": "https://www.postgresql.org/docs/17/functions-comparison.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Some customers have no orders. Which joins keep those customers in the result of `customers c ? JOIN orders o ON o.customer_id = c.id`, with `?` replaced by the join? Select all that apply.",
+      "options": ["LEFT JOIN", "INNER JOIN", "FULL OUTER JOIN", "RIGHT JOIN"],
+      "correct": [0, 2],
+      "explanation": "A **`LEFT JOIN`** keeps every row of the left table (`customers`) and fills the right side with NULLs when nothing matches. A `FULL OUTER JOIN` keeps unmatched rows from both sides, so it keeps them too. An `INNER JOIN` returns only matching pairs, and a `RIGHT JOIN` keeps unmatched rows of the right table (`orders`), not the left.",
+      "difficulty": "easy",
+      "tags": ["joins"],
+      "references": [
+        {
+          "title": "Table Expressions: Joined Tables",
+          "url": "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-JOIN"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Acme has two paid orders, Bolt has only a refunded order, and Core has no orders. Which customers does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT c.name, o.id\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id\nWHERE o.status = 'paid';"
+      },
+      "options": [
+        "Acme, Bolt and Core, with NULL order ids for Bolt and Core",
+        "Acme and Core, since Core has no order to filter out",
+        "Acme and Bolt, since Bolt still has a matching order row",
+        "Only Acme, because the WHERE filter removes the NULL-extended rows"
+      ],
+      "correct": [3],
+      "explanation": "A condition in `ON` is applied **while joining**; a condition in `WHERE` is applied **after** the join. Core's row has `o.status` NULL and Bolt's has `'refunded'`, so `WHERE o.status = 'paid'` removes both, quietly turning the left join into an inner join. To keep every customer and attach only paid orders, move the filter into the join: `LEFT JOIN orders o ON o.customer_id = c.id AND o.status = 'paid'`.",
+      "difficulty": "hard",
+      "tags": ["joins", "filtering"],
+      "references": [
+        {
+          "title": "Table Expressions: Joined Tables",
+          "url": "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-JOIN"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Acme has two orders (50 and 150) and two addresses. What total does this query report for Acme?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT c.name, SUM(o.amount) AS total\nFROM customers c\nJOIN orders o ON o.customer_id = c.id\nJOIN addresses a ON a.customer_id = c.id\nGROUP BY c.name;"
+      },
+      "options": [
+        "200: GROUP BY removes the duplicate join rows before SUM runs",
+        "200: a join never repeats a row from the left table",
+        "400: each order is joined to both addresses, so it is counted twice",
+        "800: the two joins square the number of rows per customer"
+      ],
+      "correct": [2],
+      "explanation": "Joining one customer to 2 orders and to 2 addresses produces 2 × 2 = 4 rows, each order appearing once per address. This **row multiplication** (fan-out) happens before grouping, so `SUM` adds 50 + 150 twice and reports 400. Join only the tables you need, or aggregate each child table in a subquery before joining it.",
+      "difficulty": "hard",
+      "tags": ["joins", "grouping"],
+      "references": [
+        {
+          "title": "Table Expressions: Joined Tables",
+          "url": "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-JOIN"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`products` has 4 rows and `sizes` has 3 rows (S, M, L). How many rows does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT p.name, s.size\nFROM products p\nCROSS JOIN sizes s;"
+      },
+      "options": [
+        "7, one for each row in either table",
+        "12, every product paired with every size",
+        "4, one per product with its first size",
+        "An error, since CROSS JOIN needs an ON clause"
+      ],
+      "correct": [1],
+      "explanation": "A **`CROSS JOIN`** is the Cartesian product: every row of the first table combined with every row of the second, so 4 × 3 = 12 rows. It takes no join condition. The same fan-out happens by accident when you list two tables in `FROM` and forget the condition that links them.",
+      "difficulty": "easy",
+      "tags": ["joins"],
+      "references": [
+        {
+          "title": "Table Expressions: Joined Tables",
+          "url": "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-JOIN"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Ada is the CEO, so her `manager_id` is NULL. What does this self join return for Ada as an employee?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT e.name AS employee, m.name AS manager\nFROM employees e\nJOIN employees m ON e.manager_id = m.id;"
+      },
+      "options": [
+        "No row with Ada as the employee, since her NULL manager_id matches nothing",
+        "One row with Ada as the employee and NULL as her manager",
+        "One row where Ada is listed as her own manager",
+        "An error, because a table can't be joined to itself without a subquery"
+      ],
+      "correct": [0],
+      "explanation": "A **self join** joins a table to itself under two aliases, here `e` for the employee and `m` for the manager. It is an inner join, and `NULL = m.id` is never true, so Ada has no row as an employee (she still appears in the `manager` column of her reports). Use `LEFT JOIN employees m ON e.manager_id = m.id` to list her with a NULL manager.",
+      "difficulty": "medium",
+      "tags": ["joins", "nulls"],
+      "references": [
+        {
+          "title": "Joins Between Tables",
+          "url": "https://www.postgresql.org/docs/17/tutorial-join.html"
+        },
+        {
+          "title": "Table Expressions: Table and Column Aliases",
+          "url": "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-TABLE-ALIASES"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How many rows does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "-- a.id: 1, 2, 3\n-- b.id: 2, 3, 4\nSELECT a.id AS a_id, b.id AS b_id\nFROM a\nFULL JOIN b ON a.id = b.id;"
+      },
+      "options": [
+        "2: only the ids found in both tables",
+        "3: every row of a, with NULL where b has no match",
+        "9: every combination of a row from a and a row from b",
+        "4: the two matches plus one unmatched row from each side"
+      ],
+      "correct": [3],
+      "explanation": "A **`FULL OUTER JOIN`** returns the inner join (ids 2 and 3), plus each unmatched row of `a` with NULLs for `b` (id 1), plus each unmatched row of `b` with NULLs for `a` (id 4). Three rows would be a `LEFT JOIN`, two an `INNER JOIN`, and nine a `CROSS JOIN`.",
+      "difficulty": "medium",
+      "tags": ["joins"],
+      "references": [
+        {
+          "title": "Table Expressions: Joined Tables",
+          "url": "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-JOIN"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In PostgreSQL, if `orders` and `customers` both have a `customer_id` column, `SELECT * FROM orders JOIN customers USING (customer_id)` returns that column only once.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. `USING (customer_id)` is shorthand for a join condition that compares the two columns of that name, and because the matched values are equal by definition, the output **merges them into one column**, listed first. `JOIN ... ON o.customer_id = c.customer_id` is the same match but keeps both columns, so `SELECT *` shows `customer_id` twice. `USING` only works when the columns have the same name in both tables.",
+      "difficulty": "easy",
+      "tags": ["joins"],
+      "references": [
+        {
+          "title": "Table Expressions: Joined Tables",
+          "url": "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-JOIN"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when PostgreSQL runs this query?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT customer_id, status, COUNT(*)\nFROM orders\nGROUP BY customer_id;"
+      },
+      "options": [
+        "It returns one row per customer, with the status of their latest order",
+        "It returns one row per customer and status pair",
+        "It fails: status must appear in GROUP BY or be used in an aggregate",
+        "It returns one row per customer, with any one status from the group"
+      ],
+      "correct": [2],
+      "explanation": "After `GROUP BY customer_id`, each output row stands for a whole group, and a group can contain several statuses. So every selected column must be **grouped or aggregated**, and PostgreSQL rejects the query with `column \"orders.status\" must appear in the GROUP BY clause or be used in an aggregate function`. Add `status` to `GROUP BY` for one row per pair, or aggregate it, as in `string_agg(status, ', ')`.",
+      "difficulty": "easy",
+      "tags": ["grouping"],
+      "references": [
+        {
+          "title": "Table Expressions: GROUP BY and HAVING",
+          "url": "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-GROUP"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "You want only the customers who placed more than 5 orders. Where does the condition `COUNT(*) > 5` belong in `SELECT customer_id, COUNT(*) FROM orders GROUP BY customer_id`?",
+      "options": [
+        "In a HAVING clause after GROUP BY",
+        "In a WHERE clause before GROUP BY",
+        "Inside GROUP BY, as GROUP BY customer_id, COUNT(*) > 5",
+        "In a WHERE clause placed after GROUP BY"
+      ],
+      "correct": [0],
+      "explanation": "**`WHERE` filters rows before they are grouped**, so it can't see aggregates; PostgreSQL reports `aggregate functions are not allowed in WHERE`. **`HAVING` filters groups after** the aggregates are computed: `GROUP BY customer_id HAVING COUNT(*) > 5`. `WHERE` always comes before `GROUP BY`, so there's no \"WHERE after GROUP BY\".",
+      "difficulty": "easy",
+      "tags": ["grouping"],
+      "references": [
+        {
+          "title": "Aggregate Functions (tutorial)",
+          "url": "https://www.postgresql.org/docs/17/tutorial-agg.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "-- sales (rep, amount): ('kim', 50), ('kim', 120), ('kim', 200),\n-- ('lee', 300), ('lee', 40), ('max', 150), ('max', 110)\nSELECT rep, COUNT(*) AS n\nFROM sales\nWHERE amount > 100\nGROUP BY rep\nHAVING COUNT(*) >= 2;"
+      },
+      "options": [
+        "kim 3, lee 2 and max 2",
+        "kim 2 and max 2",
+        "kim 3 and max 2",
+        "kim 2, lee 1 and max 2"
+      ],
+      "correct": [1],
+      "explanation": "`WHERE` runs first and keeps only sales over 100: kim's 120 and 200, lee's 300, and max's 150 and 110. Grouping those gives kim 2, lee 1, max 2, and **`HAVING COUNT(*) >= 2`** then drops lee. The counts are of the filtered rows, which is why kim shows 2, not 3.",
+      "difficulty": "medium",
+      "tags": ["grouping", "filtering"],
+      "references": [
+        {
+          "title": "Aggregate Functions (tutorial)",
+          "url": "https://www.postgresql.org/docs/17/tutorial-agg.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`customers.id` is the primary key. Does PostgreSQL 17 accept `c.name` in this select list?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT c.id, c.name, COUNT(o.id) AS orders\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id\nGROUP BY c.id;"
+      },
+      "options": [
+        "No: every selected column that isn't aggregated must appear in GROUP BY",
+        "Yes, but it picks the name from an arbitrary row in each group",
+        "Only if name also has a UNIQUE constraint of its own",
+        "Yes: c.name is functionally dependent on the primary key c.id"
+      ],
+      "correct": [3],
+      "explanation": "PostgreSQL recognizes **functional dependency**: when you group by a table's primary key, every other column of that table has exactly one value per group, so it may be selected without being listed in `GROUP BY`. Nothing is arbitrary, because there is only one `name` per `id`. Group by a column that isn't the primary key (or drop the key) and the same query fails with \"must appear in the GROUP BY clause\".",
+      "difficulty": "hard",
+      "tags": ["grouping"],
+      "references": [
+        {
+          "title": "Table Expressions: GROUP BY and HAVING",
+          "url": "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-GROUP"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "-- reviews.rating: 4, NULL, 2\nSELECT AVG(rating)\nFROM reviews;"
+      },
+      "options": [
+        "3, because AVG skips the NULL rating",
+        "2, because the NULL rating counts as 0",
+        "NULL, because any NULL input makes the result NULL",
+        "An error, because AVG needs non-null input"
+      ],
+      "correct": [0],
+      "explanation": "**Aggregate functions ignore NULL inputs** (except `COUNT(*)`), so `AVG` averages 4 and 2 and returns 3. This differs from arithmetic, where `4 + NULL` is NULL. If a missing rating should count as 0, say so explicitly: `AVG(COALESCE(rating, 0))` returns 2.",
+      "difficulty": "medium",
+      "tags": ["grouping", "nulls"],
+      "references": [
+        {
+          "title": "Aggregate Functions",
+          "url": "https://www.postgresql.org/docs/17/functions-aggregate.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about `GROUP BY` in PostgreSQL are true? Select all that apply.",
+      "options": [
+        "Rows with NULL in the grouping column are put together in a single group",
+        "Groups come back sorted by the grouping column even without ORDER BY",
+        "HAVING without GROUP BY treats all the selected rows as one group",
+        "GROUP BY 1 groups by the first column of the select list",
+        "A WHERE clause may use an aggregate once the query has a GROUP BY"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "For grouping, **NULLs are not distinct** from each other, so all of them form one group. A grouping item may be an output column's ordinal number, so `GROUP BY 1` means the first select-list column. A `HAVING` with no `GROUP BY` makes the whole input one group (and can remove it). Grouping does not promise any order, since PostgreSQL often groups with a hash table; add `ORDER BY` when order matters. Aggregates are never allowed in `WHERE`.",
+      "difficulty": "hard",
+      "tags": ["grouping", "nulls"],
+      "references": [
+        {
+          "title": "SELECT: GROUP BY Clause",
+          "url": "https://www.postgresql.org/docs/17/sql-select.html#SQL-GROUPBY"
+        },
+        {
+          "title": "Table Expressions: GROUP BY and HAVING",
+          "url": "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-GROUP"
+        },
+        {
+          "title": "Null (SQL): When two nulls are equal",
+          "url": "https://en.wikipedia.org/wiki/Null_(SQL)#When_two_nulls_are_equal:_grouping,_sorting,_and_some_set_operations"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Paid orders exist for several different customers. What happens when PostgreSQL runs this query?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT name\nFROM customers\nWHERE id = (SELECT customer_id FROM orders WHERE status = 'paid');"
+      },
+      "options": [
+        "It returns the customers who have at least one paid order",
+        "It compares id with the first paid order's customer_id only",
+        "It fails at run time: the subquery returned more than one row",
+        "It returns no rows, since id can't equal a set of values"
+      ],
+      "correct": [2],
+      "explanation": "A subquery used with `=` is a **scalar subquery**: it must return at most one row and one column. Several rows raise `more than one row returned by a subquery used as an expression`; zero rows aren't an error and give NULL. To match against a list, use `WHERE id IN (SELECT customer_id ...)` or an `EXISTS` test.",
+      "difficulty": "medium",
+      "tags": ["subqueries"],
+      "references": [
+        {
+          "title": "Value Expressions: Scalar Subqueries",
+          "url": "https://www.postgresql.org/docs/17/sql-expressions.html#SQL-SYNTAX-SCALAR-SUBQUERIES"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Department 1 pays Ada 100 and Bo 200; department 2 pays Cy 300, Di 400 and Ed 500. Which names does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT e.name\nFROM employees e\nWHERE e.salary > (\n  SELECT AVG(e2.salary)\n  FROM employees e2\n  WHERE e2.dept_id = e.dept_id\n);"
+      },
+      "options": [
+        "Di and Ed, the two salaries above the company-wide average of 300",
+        "An error, because the subquery returns one average per department",
+        "Bo and Ed, each above the average of their own department",
+        "An error, because the subquery can't refer to the outer alias e"
+      ],
+      "correct": [2],
+      "explanation": "This is a **correlated subquery**: it refers to `e.dept_id` from the outer query, so it is evaluated for each outer row with that row's department as a constant. Each evaluation returns one value, the average of that department (150 for department 1, 400 for department 2), so Bo and Ed qualify and no \"more than one row\" error occurs. Comparing with the company-wide average of 300 is what the subquery would do without its `WHERE`.",
+      "difficulty": "medium",
+      "tags": ["subqueries"],
+      "references": [
+        {
+          "title": "Value Expressions: Scalar Subqueries",
+          "url": "https://www.postgresql.org/docs/17/sql-expressions.html#SQL-SYNTAX-SCALAR-SUBQUERIES"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does `SELECT NULL` inside the `EXISTS` subquery do here?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT name\nFROM customers c\nWHERE EXISTS (\n  SELECT NULL\n  FROM orders o\n  WHERE o.customer_id = c.id\n);"
+      },
+      "options": [
+        "It makes EXISTS false for every customer, so no rows come back",
+        "It keeps customers whose orders have a NULL in some column",
+        "It is a syntax error: EXISTS needs SELECT * or SELECT 1",
+        "Nothing: EXISTS only checks whether the subquery returns any row"
+      ],
+      "correct": [3],
+      "explanation": "**`EXISTS` is true as soon as the subquery returns at least one row**; the values in those rows are never looked at. So `SELECT NULL`, `SELECT 1` and `SELECT *` behave the same, and PostgreSQL skips computing the select list. The query returns every customer with at least one order.",
+      "difficulty": "easy",
+      "tags": ["subqueries"],
+      "references": [
+        {
+          "title": "Subquery Expressions: EXISTS",
+          "url": "https://www.postgresql.org/docs/17/functions-subquery.html#FUNCTIONS-SUBQUERY-EXISTS"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Acme has two orders, Bolt has one and Core has none. Which queries list Acme and Bolt exactly once each? Select all that apply.",
+      "options": [
+        "SELECT c.name FROM customers c WHERE c.id IN (SELECT customer_id FROM orders)",
+        "SELECT c.name FROM customers c WHERE EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)",
+        "SELECT c.name FROM customers c JOIN orders o ON o.customer_id = c.id",
+        "SELECT c.name FROM customers c LEFT JOIN orders o ON o.customer_id = c.id"
+      ],
+      "correct": [0, 1],
+      "explanation": "`IN (subquery)` and `EXISTS` are **semi-joins**: they ask whether at least one matching order exists, so each customer appears once however many orders match. A plain join returns one row per matching pair, so Acme appears twice, and the left join adds Core as well. When you only need to know that a match exists, a semi-join avoids the duplicates that `DISTINCT` would otherwise have to clean up.",
+      "difficulty": "medium",
+      "tags": ["subqueries", "joins"],
+      "references": [
+        {
+          "title": "Subquery Expressions: EXISTS",
+          "url": "https://www.postgresql.org/docs/17/functions-subquery.html#FUNCTIONS-SUBQUERY-EXISTS"
+        },
+        {
+          "title": "Subquery Expressions: IN",
+          "url": "https://www.postgresql.org/docs/17/functions-subquery.html#FUNCTIONS-SUBQUERY-IN"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "This query is meant to return the average number of orders per customer. What happens in PostgreSQL?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT AVG(COUNT(*))\nFROM orders\nGROUP BY customer_id;"
+      },
+      "options": [
+        "It fails, because aggregates can't be nested; average a grouped derived table instead",
+        "It returns one row per customer, each holding that customer's own order count",
+        "It returns a single row holding the average of the per-customer order counts",
+        "It fails, because COUNT(*) can't be passed to any other function"
+      ],
+      "correct": [0],
+      "explanation": "PostgreSQL rejects it with `aggregate function calls cannot be nested`: within one query level an aggregate can't take another aggregate as input. Compute the counts in a **derived table** and aggregate them one level up: `SELECT AVG(n) FROM (SELECT customer_id, COUNT(*) AS n FROM orders GROUP BY customer_id) AS per_customer;`. Wrapping an aggregate in an ordinary function or expression, such as `COUNT(*) + 1`, is fine; only an aggregate inside another aggregate is refused.",
+      "difficulty": "hard",
+      "tags": ["subqueries", "grouping"],
+      "references": [
+        {
+          "title": "Value Expressions: Aggregate Expressions",
+          "url": "https://www.postgresql.org/docs/17/sql-expressions.html#SYNTAX-AGGREGATES"
+        },
+        {
+          "title": "Table Expressions: Subqueries",
+          "url": "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-SUBQUERIES"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How many rows does this query return?",
+      "code": {
+        "lang": "sql",
+        "source": "-- web_signups.email: 'a@x.io', 'b@x.io', 'b@x.io'\n-- app_signups.email: 'b@x.io', 'c@x.io'\nSELECT email FROM web_signups\nUNION\nSELECT email FROM app_signups;"
+      },
+      "options": [
+        "5, one per input row",
+        "4, dropping only the copy of b@x.io found in both tables",
+        "3, one per distinct email",
+        "1, only the email found in both tables"
+      ],
+      "correct": [2],
+      "explanation": "**`UNION` removes duplicate rows** from the combined result, the same way `DISTINCT` does, including duplicates that come from a single input. That leaves `a@x.io`, `b@x.io` and `c@x.io`. `UNION ALL` keeps all 5 rows and skips the duplicate check, so prefer it when duplicates are impossible or wanted. One row would be `INTERSECT`.",
+      "difficulty": "easy",
+      "tags": ["set-ops"],
+      "references": [
+        {
+          "title": "Combining Queries (UNION, INTERSECT, EXCEPT)",
+          "url": "https://www.postgresql.org/docs/17/queries-union.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does this query return in PostgreSQL?",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT x FROM (VALUES (1), (2), (2), (NULL)) AS t(x)\nEXCEPT\nSELECT y FROM (VALUES (2), (NULL)) AS u(y);"
+      },
+      "options": [
+        "1 and NULL, because NULL never equals another NULL",
+        "Only 1: set operations treat two NULLs as duplicates",
+        "1 and 2, because only one of the two 2s is removed",
+        "No rows, because the NULL makes every comparison unknown"
+      ],
+      "correct": [1],
+      "explanation": "`EXCEPT` returns the distinct rows of the first query that don't appear in the second. Set operations compare rows the way `DISTINCT` does, where **NULLs count as equal**, so the NULL is removed along with the 2s. That's unlike `WHERE x NOT IN (2, NULL)`, which returns nothing. Removing only one 2 per match is what `EXCEPT ALL` does.",
+      "difficulty": "hard",
+      "tags": ["set-ops", "nulls"],
+      "references": [
+        {
+          "title": "Combining Queries (UNION, INTERSECT, EXCEPT)",
+          "url": "https://www.postgresql.org/docs/17/queries-union.html"
+        },
+        {
+          "title": "Select Lists: DISTINCT",
+          "url": "https://www.postgresql.org/docs/17/queries-select-lists.html#QUERIES-DISTINCT"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which rules apply to combining two queries with `UNION` in PostgreSQL? Select all that apply.",
+      "options": [
+        "Both queries must return the same number of columns",
+        "Corresponding columns must have compatible data types",
+        "An ORDER BY written after the last query sorts the combined result",
+        "The column names must be the same in both queries",
+        "Each query may end with its own ORDER BY, without parentheses"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "The queries must be **union compatible**: the same number of columns, with compatible types position by position. Columns are matched by position, not by name, and the result takes its column names from the first query. An `ORDER BY` (or `LIMIT`) after the last query applies to the whole result. Writing `ORDER BY` inside the first query is a syntax error; to sort or limit one input, wrap that query in parentheses.",
+      "difficulty": "medium",
+      "tags": ["set-ops"],
+      "references": [
+        {
+          "title": "Combining Queries (UNION, INTERSECT, EXCEPT)",
+          "url": "https://www.postgresql.org/docs/17/queries-union.html"
+        },
+        {
+          "title": "SELECT: UNION Clause",
+          "url": "https://www.postgresql.org/docs/17/sql-select.html#SQL-UNION"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In PostgreSQL, this query, which has no parentheses, is evaluated from left to right, as `(stores UNION warehouses) INTERSECT suppliers`.",
+      "code": {
+        "lang": "sql",
+        "source": "SELECT city FROM stores\nUNION\nSELECT city FROM warehouses\nINTERSECT\nSELECT city FROM suppliers;"
+      },
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "False. In PostgreSQL **`INTERSECT` binds more tightly than `UNION` and `EXCEPT`**, much like `AND` binds more tightly than `OR`, so the query means `stores UNION (warehouses INTERSECT suppliers)`: every store city, plus the warehouse cities that also have a supplier. `UNION` and `EXCEPT` associate left to right among themselves. Engines differ: SQLite groups all compound operators from left to right, so the same query returns different rows there. Add parentheses whenever you mix them.",
+      "difficulty": "medium",
+      "tags": ["set-ops"],
+      "references": [
+        {
+          "title": "Combining Queries (UNION, INTERSECT, EXCEPT)",
+          "url": "https://www.postgresql.org/docs/17/queries-union.html"
+        },
+        {
+          "title": "SQLite: SELECT, Compound Select Statements",
+          "url": "https://www.sqlite.org/lang_select.html#compound"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`inventory` holds one row, ('A-1', 5), and `sku` is its primary key. What does it hold after this statement?",
+      "code": {
+        "lang": "sql",
+        "source": "INSERT INTO inventory (sku, qty)\nVALUES ('A-1', 3), ('B-2', 4)\nON CONFLICT (sku) DO UPDATE\nSET qty = inventory.qty + EXCLUDED.qty;"
+      },
+      "options": [
+        "A-1 with 3 and B-2 with 4",
+        "A-1 with 5 and B-2 with 4",
+        "Only A-1 with 8: the statement stops at the first conflict",
+        "A-1 with 8 and B-2 with 4"
+      ],
+      "correct": [3],
+      "explanation": "`ON CONFLICT ... DO UPDATE` turns the insert into an **upsert**: rows without a conflict (`B-2`) are inserted, and a row that collides on `sku` updates the existing row instead. In the `SET`, the table name refers to the existing row and **`EXCLUDED`** to the row proposed for insertion, so `qty` becomes 5 + 3 = 8. Plain `INSERT` would fail on the duplicate key and insert nothing.",
+      "difficulty": "medium",
+      "tags": ["dml"],
+      "references": [
+        {
+          "title": "INSERT: ON CONFLICT Clause",
+          "url": "https://www.postgresql.org/docs/17/sql-insert.html#SQL-ON-CONFLICT"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In PostgreSQL, if a transaction runs `TRUNCATE orders` and is then rolled back, the rows of `orders` are still there.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "True. **`TRUNCATE` is transaction-safe in PostgreSQL**: it takes part in the surrounding transaction, and a rollback undoes it. That isn't true everywhere: in MySQL, `TRUNCATE TABLE` causes an implicit commit, so it can't be rolled back. `TRUNCATE` still differs from `DELETE`: it doesn't scan the table or fire `ON DELETE` triggers, and it can't take a `WHERE`.",
+      "difficulty": "hard",
+      "tags": ["dml"],
+      "references": [
+        {
+          "title": "TRUNCATE",
+          "url": "https://www.postgresql.org/docs/17/sql-truncate.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`users.id` is generated by the database. What does `RETURNING id` do in this PostgreSQL statement?",
+      "code": {
+        "lang": "sql",
+        "source": "INSERT INTO users (email)\nVALUES ('ana@x.io')\nRETURNING id;"
+      },
+      "options": [
+        "It returns the id generated for the new row, in the same round trip",
+        "It returns the id of the row most recently inserted by any session",
+        "It makes the INSERT fail if the generated id would be NULL",
+        "It returns the number of rows the INSERT affected"
+      ],
+      "correct": [0],
+      "explanation": "**`RETURNING`** makes `INSERT`, `UPDATE` or `DELETE` return values from the rows it changed, as if it were a `SELECT`. Here it returns the id assigned to the new row, so you don't need a second query, which could see another session's row. It can list any columns or expressions, such as `RETURNING id, email`.",
+      "difficulty": "easy",
+      "tags": ["dml"],
+      "references": [
+        {
+          "title": "Returning Data from Modified Rows",
+          "url": "https://www.postgresql.org/docs/17/dml-returning.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`price_updates` holds two rows for product 1, with prices 12 and 15. What happens to product 1 when PostgreSQL runs this?",
+      "code": {
+        "lang": "sql",
+        "source": "UPDATE products p\nSET price = u.new_price\nFROM price_updates u\nWHERE u.product_id = p.id;"
+      },
+      "options": [
+        "It is updated twice, so it ends with the later row's price, 15",
+        "The statement fails because product 1 matches more than one row",
+        "It is updated once, with 12 or 15, and which one is unpredictable",
+        "It is skipped, because its join is ambiguous"
+      ],
+      "correct": [2],
+      "explanation": "In `UPDATE ... FROM`, each target row is updated **at most once**. If the join gives it several matching rows, PostgreSQL silently uses one of them, and which one is not predictable. No error is raised. Make the `FROM` side unique per target row first, for example by aggregating or picking the latest update in a subquery.",
+      "difficulty": "hard",
+      "tags": ["dml", "joins"],
+      "references": [
+        {
+          "title": "UPDATE",
+          "url": "https://www.postgresql.org/docs/17/sql-update.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when this runs in PostgreSQL 17?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE TABLE accounts (\n  id int PRIMARY KEY,\n  email text UNIQUE\n);\n\nINSERT INTO accounts VALUES (1, NULL), (2, NULL);"
+      },
+      "options": [
+        "The insert fails: the second NULL duplicates the first under UNIQUE",
+        "Both rows are inserted: by default, NULLs don't count as equal for UNIQUE",
+        "CREATE TABLE fails, because a UNIQUE column must also be NOT NULL",
+        "Only the first row is inserted, and the second is silently skipped"
+      ],
+      "correct": [1],
+      "explanation": "A unique constraint is violated only by rows whose values are **equal**, and by default two NULLs are not considered equal, so any number of rows may have a NULL `email`. Add `NOT NULL` if every account needs an email, or declare `UNIQUE NULLS NOT DISTINCT` (PostgreSQL 15 and later) to allow at most one NULL. It's `PRIMARY KEY`, not `UNIQUE`, that implies `NOT NULL`.",
+      "difficulty": "medium",
+      "tags": ["ddl", "nulls"],
+      "references": [
+        {
+          "title": "Constraints: Unique Constraints",
+          "url": "https://www.postgresql.org/docs/17/ddl-constraints.html#DDL-CONSTRAINTS-UNIQUE-CONSTRAINTS"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens when the `INSERT` runs?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE TABLE items (\n  id int PRIMARY KEY,\n  price numeric CHECK (price > 0)\n);\n\nINSERT INTO items VALUES (1, NULL);"
+      },
+      "options": [
+        "It fails, because NULL > 0 is not true",
+        "It succeeds, and price is stored as 0",
+        "It succeeds, because a CHECK passes when its expression is NULL",
+        "It fails, because a column with a CHECK is implicitly NOT NULL"
+      ],
+      "correct": [2],
+      "explanation": "A **check constraint is satisfied when its expression is true or NULL**; only false rejects the row. `NULL > 0` is NULL, so the row is stored with a NULL price. This is deliberate, so that optional columns can carry a check. If the price is required, add `NOT NULL` alongside the check.",
+      "difficulty": "hard",
+      "tags": ["ddl", "nulls"],
+      "references": [
+        {
+          "title": "Constraints: Check Constraints",
+          "url": "https://www.postgresql.org/docs/17/ddl-constraints.html#DDL-CONSTRAINTS-CHECK-CONSTRAINTS"
+        }
+      ]
+    }
+  ]
+}

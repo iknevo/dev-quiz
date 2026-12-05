@@ -3,6 +3,7 @@
  * with its categories and v1 import files. Pure data, so the seed test can
  * check it without a database. How new questions are written: AUTHORING.md.
  */
+import { databases } from "./databases";
 import { flutter } from "./flutter";
 import { frontend } from "./frontend";
 import type { SeedPack } from "./pack";
@@ -12,7 +13,7 @@ import { webdev } from "./webdev";
 export type { SeedCategory, SeedFile, SeedPack } from "./pack";
 
 /** In display order. New packs go at the end so existing `order`s stay put. */
-export const PACKS: SeedPack[] = [webdev, frontend, flutter, reactNative];
+export const PACKS: SeedPack[] = [webdev, frontend, flutter, reactNative, databases];
 
 export const TRACKS = PACKS.map((p) => p.track);
 

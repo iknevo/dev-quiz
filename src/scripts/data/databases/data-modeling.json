@@ -1,0 +1,987 @@
+{
+  "version": 1,
+  "category": "data-modeling",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "A student can enroll in many courses, and a course has many students. How is this relationship usually modeled in a relational database?",
+      "options": [
+        "A course_id column on students and a student_id column on courses",
+        "A comma-separated list of course ids in a students.course_ids column",
+        "A third table with a foreign key to each, holding one row per enrollment",
+        "One students row per course, repeating the student's name and email"
+      ],
+      "correct": [2],
+      "explanation": "A many-to-many relationship needs a **junction table** (also called an associative or link table): each row pairs one student with one course through two foreign keys, and the pair is usually its primary key. A single foreign key column on either side can hold only one value per row, so it can express one-to-many at most, and putting a column on both sides just stores two unrelated one-to-many links.",
+      "difficulty": "easy",
+      "tags": ["relationships"],
+      "references": [
+        {
+          "title": "Associative entity",
+          "url": "https://en.wikipedia.org/wiki/Associative_entity"
+        },
+        {
+          "title": "Many-to-many (data model)",
+          "url": "https://en.wikipedia.org/wiki/Many-to-many_(data_model)"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Students and courses are linked by this junction table. Where should the grade a student earned in a course be stored?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE TABLE enrollments (\n  student_id int REFERENCES students (id),\n  course_id  int REFERENCES courses (id),\n  PRIMARY KEY (student_id, course_id)\n);"
+      },
+      "options": [
+        "In a grade column on enrollments, next to the two foreign keys",
+        "In a grade column on students, updated after each course ends",
+        "In a grade column on courses, since every course gives grades",
+        "In a separate grades table whose primary key is student_id alone"
+      ],
+      "correct": [0],
+      "explanation": "A grade describes one student **in one course**, so it depends on the whole (student_id, course_id) pair: it is an attribute of the relationship itself, and the junction table is where that relationship lives. On students it could hold only one grade per student, and on courses only one grade per course, whatever the number of enrollments.",
+      "difficulty": "easy",
+      "tags": ["relationships", "normalization"],
+      "references": [
+        {
+          "title": "Associative entity",
+          "url": "https://en.wikipedia.org/wiki/Associative_entity"
+        },
+        {
+          "title": "Constraints: Foreign Keys",
+          "url": "https://www.postgresql.org/docs/17/ddl-constraints.html#DDL-CONSTRAINTS-FK"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which relationship between users and profiles does this schema enforce?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE TABLE users (\n  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY\n);\n\nCREATE TABLE user_profiles (\n  user_id bigint PRIMARY KEY REFERENCES users (id),\n  bio     text\n);"
+      },
+      "options": [
+        "Exactly one-to-one: every user must have exactly one profile",
+        "One-to-zero-or-one: a user has at most one profile, possibly none",
+        "One-to-many: a user can have several profiles, each with its own bio",
+        "Many-to-many: both tables have their own primary key, so either side can repeat"
+      ],
+      "correct": [1],
+      "explanation": "The foreign key `user_id` is also the **primary key** of `user_profiles`, so it is unique: no user can have two profiles, and every profile must point at an existing user. Nothing forces a profile to exist, though, so users without one are allowed. Requiring exactly one would need more than these constraints (for example, keeping the columns in `users`). Without the uniqueness on `user_id`, the same design would be one-to-many.",
+      "difficulty": "medium",
+      "tags": ["relationships", "keys"],
+      "references": [
+        {
+          "title": "One-to-one (data model)",
+          "url": "https://en.wikipedia.org/wiki/One-to-one_(data_model)"
+        },
+        {
+          "title": "Constraints: Primary Keys",
+          "url": "https://www.postgresql.org/docs/17/ddl-constraints.html#DDL-CONSTRAINTS-PRIMARY-KEYS"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Customers place many orders, and each order belongs to one customer. What is the standard way to link the two tables?",
+      "options": [
+        "An order_id column on customers that references orders",
+        "A foreign key on each table that references the other one",
+        "A customer_orders junction table, as for any relationship",
+        "A customer_id column on orders that references customers"
+      ],
+      "correct": [3],
+      "explanation": "In a **one-to-many** relationship the foreign key goes on the \"many\" side: each order row stores the one customer it belongs to, and a customer's orders are found by looking up that column. A column on `customers` could hold only one order per customer. A junction table is the tool for many-to-many; using one here adds a join and still needs a unique constraint to stop an order from having two customers.",
+      "difficulty": "easy",
+      "tags": ["relationships"],
+      "references": [
+        {
+          "title": "One-to-many (data model)",
+          "url": "https://en.wikipedia.org/wiki/One-to-many_(data_model)"
+        },
+        {
+          "title": "Constraints: Foreign Keys",
+          "url": "https://www.postgresql.org/docs/17/ddl-constraints.html#DDL-CONSTRAINTS-FK"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Business rules: every order belongs to exactly one customer, and a customer may have no orders or many. Which constraints on orders.customer_id implement these rules? Select all that apply.",
+      "options": [
+        "A foreign key that references customers (id)",
+        "A NOT NULL constraint",
+        "A UNIQUE constraint",
+        "A CHECK constraint requiring every customer to have at least one order",
+        "An ON DELETE CASCADE action on the foreign key"
+      ],
+      "correct": [0, 1],
+      "explanation": "\"Exactly one customer\" splits into two constraints: the **foreign key** makes any value point at a real customer, and **NOT NULL** stops an order from having none. \"Zero or many orders\" needs no constraint at all, which is why `UNIQUE` is wrong: it would allow only one order per customer. Requiring at least one order contradicts the rule, and PostgreSQL rejects a `CHECK` with a subquery anyway. `ON DELETE CASCADE` is a choice about deletes that these rules don't ask for.",
+      "difficulty": "medium",
+      "tags": ["relationships", "keys"],
+      "references": [
+        {
+          "title": "Cardinality (data modeling)",
+          "url": "https://en.wikipedia.org/wiki/Cardinality_(data_modeling)"
+        },
+        {
+          "title": "Constraints: Foreign Keys",
+          "url": "https://www.postgresql.org/docs/17/ddl-constraints.html#DDL-CONSTRAINTS-FK"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Comments can belong to posts or to photos, stored with this polymorphic association. What does this design give up?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE TABLE comments (\n  id               bigint PRIMARY KEY,\n  commentable_type text   NOT NULL, -- 'post' or 'photo'\n  commentable_id   bigint NOT NULL,\n  body             text   NOT NULL\n);"
+      },
+      "options": [
+        "A foreign key: no single constraint can make commentable_id reference posts or photos depending on the type",
+        "Indexing: an index can't cover both commentable_type and commentable_id, so lookups scan the table",
+        "First normal form: a column whose meaning depends on another column breaks atomicity",
+        "Simple queries: fetching one post's comments needs a UNION of the posts and photos tables"
+      ],
+      "correct": [0],
+      "explanation": "A foreign key always references **one** table, so the database can't check that `commentable_id` names a real post or photo: deleting a post can leave orphaned comments, and a typo in the type goes unnoticed. A composite index on (commentable_type, commentable_id) works fine, and one post's comments are a plain `WHERE`. Designs that keep integrity use a nullable foreign key per parent (`post_id`, `photo_id`) with a `CHECK` that exactly one is set, or a shared parent table that both posts and photos reference.",
+      "difficulty": "hard",
+      "tags": ["relationships", "keys"],
+      "references": [
+        {
+          "title": "Constraints: Foreign Keys",
+          "url": "https://www.postgresql.org/docs/17/ddl-constraints.html#DDL-CONSTRAINTS-FK"
+        },
+        {
+          "title": "Referential integrity",
+          "url": "https://en.wikipedia.org/wiki/Referential_integrity"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why do many designs avoid using a user's email address as the primary key of a users table?",
+      "options": [
+        "Primary keys must be integers, so a text column can't serve as one",
+        "Emails change, and every foreign key holding the old value must change too",
+        "A text primary key can't be indexed, so lookups by email get slow",
+        "Foreign keys can reference surrogate keys only, never natural keys"
+      ],
+      "correct": [1],
+      "explanation": "An email is a **natural key**: it means something in the real world, and real-world values change. When it is the primary key, it is also copied into every referencing row, so one address change becomes an update across many tables. A **surrogate key** (a generated id with no meaning) never needs to change; keep the email unique with a `UNIQUE` constraint instead. Text primary keys are allowed and indexed like any other.",
+      "difficulty": "easy",
+      "tags": ["keys"],
+      "references": [
+        {
+          "title": "Surrogate key",
+          "url": "https://en.wikipedia.org/wiki/Surrogate_key"
+        },
+        {
+          "title": "Natural key",
+          "url": "https://en.wikipedia.org/wiki/Natural_key"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Customer 1 has order 10, which has two items. In PostgreSQL 17, what does the final DELETE do?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE TABLE customers (id int PRIMARY KEY);\n\nCREATE TABLE orders (\n  id          int PRIMARY KEY,\n  customer_id int NOT NULL REFERENCES customers (id)\n);\n\nCREATE TABLE order_items (\n  order_id int REFERENCES orders (id) ON DELETE CASCADE,\n  line_no  int,\n  PRIMARY KEY (order_id, line_no)\n);\n\nDELETE FROM customers WHERE id = 1;"
+      },
+      "options": [
+        "It deletes the customer, order 10 and both items, since the cascade applies down the chain",
+        "It deletes the customer and sets orders.customer_id to NULL for order 10",
+        "It fails, because order 10 still references customer 1 under the default NO ACTION rule",
+        "It deletes the customer and leaves order 10 pointing at a row that no longer exists"
+      ],
+      "correct": [2],
+      "explanation": "A foreign key without an `ON DELETE` clause gets the default **NO ACTION**: deleting a referenced row is an error while any row still points at it. The `CASCADE` on `order_items` only fires when an order is deleted; it doesn't reach up to `orders.customer_id`, whose own action decides what happens to customers. Deleting order 10 first would remove its items, and then the customer could go.",
+      "difficulty": "medium",
+      "tags": ["keys", "relationships"],
+      "references": [
+        {
+          "title": "Constraints: Foreign Keys",
+          "url": "https://www.postgresql.org/docs/17/ddl-constraints.html#DDL-CONSTRAINTS-FK"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In PostgreSQL 17, what happens when the last statement runs?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE TABLE authors (id int PRIMARY KEY);\n\nCREATE TABLE books (\n  id        int PRIMARY KEY,\n  author_id int NOT NULL REFERENCES authors (id) ON DELETE SET NULL\n);\n\nINSERT INTO authors VALUES (1);\nINSERT INTO books VALUES (1, 1);\nDELETE FROM authors WHERE id = 1;"
+      },
+      "options": [
+        "The author is deleted and the book's author_id becomes NULL, overriding NOT NULL",
+        "The author is deleted and the book is deleted with it, as if the action were CASCADE",
+        "The DELETE fails with a not-null violation raised by the SET NULL action",
+        "Nothing gets that far: CREATE TABLE books fails because SET NULL conflicts with NOT NULL"
+      ],
+      "correct": [2],
+      "explanation": "PostgreSQL accepts this table: the conflict only shows up at run time. `ON DELETE SET NULL` runs an `UPDATE` that sets `author_id` to NULL, and that update must still pass every constraint, so the `NOT NULL` violation aborts the whole `DELETE` and the author stays. **Referential actions don't bypass other constraints.** Pick the action from the business rule: `SET NULL` needs a nullable column, a required parent needs `RESTRICT`/`NO ACTION` or `CASCADE`.",
+      "difficulty": "hard",
+      "tags": ["keys"],
+      "references": [
+        {
+          "title": "Constraints: Foreign Keys",
+          "url": "https://www.postgresql.org/docs/17/ddl-constraints.html#DDL-CONSTRAINTS-FK"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A team compares random (version 4) UUID primary keys with bigint identity keys. Which statements are true? Select all that apply.",
+      "options": [
+        "Any app server or client can generate a UUID without asking the database for the next value",
+        "A UUID takes 16 bytes, twice a bigint, in the key and in every foreign key and index that copies it",
+        "Ids shown in URLs reveal nothing about row counts, and the next id can't be guessed by counting up",
+        "Version 4 UUIDs sort in creation order, so ORDER BY id lists the newest rows last",
+        "A UUID primary key doesn't need a unique index, because collisions are impossible"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "A **UUID** is a 128-bit (16-byte) value built to be unique without coordination, so any client can create one, and a random (version 4) value says nothing about how many rows exist or which ids sit next to it. The costs are size, since a bigint is 8 bytes and every foreign key and index entry copies the key, and order: version 4 values are random, so sorting by id says nothing about when a row was created. A primary key always keeps its unique index, whatever its type. PostgreSQL 17 generates version 4 values with `gen_random_uuid()`; a built-in `uuidv7()` for time-ordered values arrived only in PostgreSQL 18.",
+      "difficulty": "hard",
+      "tags": ["keys"],
+      "references": [
+        {
+          "title": "UUID Type",
+          "url": "https://www.postgresql.org/docs/17/datatype-uuid.html"
+        },
+        {
+          "title": "UUID Functions (PostgreSQL 17)",
+          "url": "https://www.postgresql.org/docs/17/functions-uuid.html"
+        },
+        {
+          "title": "Numeric Types: Integer Types",
+          "url": "https://www.postgresql.org/docs/17/datatype-numeric.html#DATATYPE-INT"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: with `PRIMARY KEY (student_id, course_id)`, the same `student_id` may appear in many rows of the table.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "A **composite key** makes the *combination* of its columns unique, not each column on its own. Student 1 can appear once per course, and course 7 once per student; only a second (1, 7) row is rejected. Each column of a primary key is also implicitly `NOT NULL`.",
+      "difficulty": "easy",
+      "tags": ["keys"],
+      "references": [
+        {
+          "title": "Constraints: Primary Keys",
+          "url": "https://www.postgresql.org/docs/17/ddl-constraints.html#DDL-CONSTRAINTS-PRIMARY-KEYS"
+        },
+        {
+          "title": "Composite key",
+          "url": "https://en.wikipedia.org/wiki/Composite_key"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Each order row stores its customer's city. A customer moves, and a support tool updates customer_city on their latest order only. What problem does the table have now?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE TABLE orders (\n  order_id      int  PRIMARY KEY,\n  customer_id   int  NOT NULL,\n  customer_city text NOT NULL,\n  ordered_on    date NOT NULL\n);"
+      },
+      "options": [
+        "An update anomaly: the same fact now has different values in different rows",
+        "An insertion anomaly: the new city can't be stored until another order arrives",
+        "A deletion anomaly: changing the city removes the customer's older orders",
+        "A lost update: two transactions overwrote each other's change to the city"
+      ],
+      "correct": [0],
+      "explanation": "The customer's city is one fact stored on many rows, so every change must reach all of them; missing one leaves the table contradicting itself. That is an **update anomaly**, and the fix is to store the city once, in a customers table keyed by `customer_id`. A lost update is a concurrency problem between two transactions; here a single change was simply incomplete.",
+      "difficulty": "easy",
+      "tags": ["normalization"],
+      "references": [
+        {
+          "title": "Database normalization: Objectives",
+          "url": "https://en.wikipedia.org/wiki/Database_normalization#Objectives"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Instructor details are stored only in this table. What happens when the last course an instructor teaches is cancelled and its row is deleted?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE TABLE course_assignments (\n  course_code      text PRIMARY KEY,\n  instructor_id    int  NOT NULL,\n  instructor_name  text NOT NULL,\n  instructor_phone text NOT NULL\n);"
+      },
+      "options": [
+        "The delete fails, because instructor_id is declared NOT NULL",
+        "The instructor's name and phone are lost along with the course",
+        "The instructor's details move to a row whose course_code is NULL",
+        "Only the course goes; the instructor's details stay in the other rows"
+      ],
+      "correct": [1],
+      "explanation": "This is a **deletion anomaly**: two different facts (the course and who the instructor is) share one row, so removing the last course removes the only record of the instructor too. The same design has an insertion anomaly as well, since a new instructor can't be recorded until they teach something. Moving instructors to their own table, referenced by `instructor_id`, fixes both. `NOT NULL` only limits what a row can hold; it never blocks deleting the row.",
+      "difficulty": "easy",
+      "tags": ["normalization"],
+      "references": [
+        {
+          "title": "Database normalization: Objectives",
+          "url": "https://en.wikipedia.org/wiki/Database_normalization#Objectives"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which normal form does this design break, and what is the usual fix?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE TABLE customers (\n  id     int  PRIMARY KEY,\n  name   text NOT NULL,\n  phones text -- e.g. '555-0101, 555-0199'\n);"
+      },
+      "options": [
+        "2NF: split name and phones into two tables that both use id as the key",
+        "3NF: phones depends on name, so move it into a table keyed by name",
+        "BCNF: make phones a candidate key so that every determinant is a key",
+        "1NF: move the numbers to a customer_phones table with one row per number"
+      ],
+      "correct": [3],
+      "explanation": "**First normal form** asks for one atomic value per column in each row. A list packed into a string can't be indexed, constrained or joined per number, and finding \"who has 555-0199\" means string matching. The standard fix is a child table, `customer_phones(customer_id, phone)`, with one row per number. 2NF, 3NF and BCNF are about dependencies between columns, and they only apply once the table is in 1NF.",
+      "difficulty": "easy",
+      "tags": ["normalization"],
+      "references": [
+        {
+          "title": "First normal form",
+          "url": "https://en.wikipedia.org/wiki/First_normal_form"
+        },
+        {
+          "title": "Database normalization: Satisfying 1NF",
+          "url": "https://en.wikipedia.org/wiki/Database_normalization#Satisfying_1NF"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The comments list every functional dependency of this table (plus what they imply). What is the highest normal form it satisfies?",
+      "code": {
+        "lang": "sql",
+        "source": "-- FDs: (order_id, product_id) -> quantity\n--      product_id -> product_name\nCREATE TABLE order_lines (\n  order_id     int,\n  product_id   int,\n  product_name text NOT NULL,\n  quantity     int  NOT NULL,\n  PRIMARY KEY (order_id, product_id)\n);"
+      },
+      "options": ["1NF", "2NF", "3NF", "BCNF"],
+      "correct": [0],
+      "explanation": "The only candidate key is (order_id, product_id). `product_name` depends on `product_id` alone, a **proper subset** of that key, which is a partial dependency, so the table breaks **2NF** and stays at 1NF. The symptom: a product's name is repeated on every order line and can drift. Moving `product_name` to a products table keyed by `product_id` fixes it, and both tables then reach BCNF.",
+      "difficulty": "medium",
+      "tags": ["normalization"],
+      "references": [
+        {
+          "title": "Second normal form",
+          "url": "https://en.wikipedia.org/wiki/Second_normal_form"
+        },
+        {
+          "title": "Functional dependency",
+          "url": "https://en.wikipedia.org/wiki/Functional_dependency"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The comments list every functional dependency of this employees table (plus what they imply). What is the highest normal form it satisfies?",
+      "code": {
+        "lang": "sql",
+        "source": "-- FDs: employee_id -> name, dept_id\n--      dept_id -> dept_name\nCREATE TABLE employees (\n  employee_id int  PRIMARY KEY,\n  name        text NOT NULL,\n  dept_id     int  NOT NULL,\n  dept_name   text NOT NULL\n);"
+      },
+      "options": ["1NF", "2NF", "3NF", "BCNF"],
+      "correct": [1],
+      "explanation": "`employee_id` is the only candidate key, and it is a single column, so no partial dependency is possible: the table is in **2NF**. But `dept_name` depends on `dept_id`, which isn't a key, so it reaches the key only **transitively** (employee_id → dept_id → dept_name). That breaks **3NF**, and renaming a department means updating every employee in it. A departments table keyed by `dept_id` fixes it.",
+      "difficulty": "medium",
+      "tags": ["normalization"],
+      "references": [
+        {
+          "title": "Third normal form",
+          "url": "https://en.wikipedia.org/wiki/Third_normal_form"
+        },
+        {
+          "title": "Functional dependency",
+          "url": "https://en.wikipedia.org/wiki/Functional_dependency"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Business rules: each tutor teaches exactly one subject, and a student has one tutor per subject. The comments give the resulting functional dependencies. Which normal form describes this table best?",
+      "code": {
+        "lang": "sql",
+        "source": "-- FDs: (student, subject) -> tutor\n--      tutor -> subject\nCREATE TABLE tutoring (\n  student text,\n  subject text,\n  tutor   text NOT NULL,\n  PRIMARY KEY (student, subject)\n);"
+      },
+      "options": ["1NF but not 2NF", "2NF but not 3NF", "3NF but not BCNF", "BCNF"],
+      "correct": [2],
+      "explanation": "The candidate keys are (student, subject) and (student, tutor), since tutor → subject. Every column belongs to some key, so there are no non-prime attributes and 2NF and 3NF hold trivially. **BCNF** is stricter: every determinant must be a superkey, and `tutor` determines `subject` without being one. The visible problem: a tutor's subject is repeated for each of their students. Splitting into (tutor, subject) and (student, tutor) reaches BCNF, but then \"one tutor per subject per student\" can't be enforced by a key, which is the classic BCNF trade-off.",
+      "difficulty": "hard",
+      "tags": ["normalization"],
+      "references": [
+        {
+          "title": "Boyce–Codd normal form",
+          "url": "https://en.wikipedia.org/wiki/Boyce%E2%80%93Codd_normal_form"
+        },
+        {
+          "title": "Third normal form",
+          "url": "https://en.wikipedia.org/wiki/Third_normal_form"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Looking only at these rows, which functional dependency is shown NOT to hold?",
+      "code": {
+        "lang": "sql",
+        "source": "INSERT INTO staff (emp_id, dept, building) VALUES\n  (1, 'Sales', 'A'),\n  (2, 'Sales', 'A'),\n  (3, 'IT', 'B'),\n  (4, 'IT', 'C');"
+      },
+      "options": ["emp_id -> dept", "emp_id -> building", "building -> dept", "dept -> building"],
+      "correct": [3],
+      "explanation": "A **functional dependency** X → Y means equal X values always come with equal Y values. Department IT appears with buildings B and C, so dept → building is refuted. The other three hold in this sample: each emp_id is unique, and buildings A, B and C each map to one department. But a sample can only **disprove** a dependency, never prove it: whether building → dept really holds is a business rule, not something the data can tell you.",
+      "difficulty": "medium",
+      "tags": ["normalization"],
+      "references": [
+        {
+          "title": "Functional dependency",
+          "url": "https://en.wikipedia.org/wiki/Functional_dependency"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about third normal form (3NF) and Boyce–Codd normal form (BCNF) are true? Select all that apply.",
+      "options": [
+        "Every table in BCNF is also in 3NF",
+        "Every table in 3NF is also in BCNF",
+        "Some tables can't be split into BCNF tables that still enforce every original functional dependency",
+        "A 3NF table without overlapping candidate keys is in BCNF",
+        "Splitting a table into BCNF always loses the ability to rebuild it with a join"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "**BCNF** is stricter than 3NF, so BCNF implies 3NF but not the reverse; the gap only appears with **overlapping candidate keys**. For some dependency sets, such as {AB → C, C → B}, every BCNF design loses a dependency, which then needs a trigger or application check. Splitting is still **lossless**: splitting on a dependency X → Y lets a join rebuild the original exactly (Heath's theorem), so the cost of BCNF is dependency preservation, not lost data.",
+      "difficulty": "hard",
+      "tags": ["normalization"],
+      "references": [
+        {
+          "title": "Boyce–Codd normal form: Achievability of BCNF",
+          "url": "https://en.wikipedia.org/wiki/Boyce%E2%80%93Codd_normal_form#Achievability_of_BCNF"
+        },
+        {
+          "title": "Functional dependency: Heath's theorem",
+          "url": "https://en.wikipedia.org/wiki/Functional_dependency#Heath's_theorem"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: a table in 1NF whose primary key is a single column is always in 2NF, whatever other candidate keys it has.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "**2NF** forbids a non-key column from depending on part of *any* candidate key, not just the primary key. If the table also has a composite candidate key, say (store_id, sku) next to a surrogate `id`, then a column like `store_city` that depends on `store_id` alone breaks 2NF. The rule of thumb \"single-column key means 2NF\" holds only when there are **no composite candidate keys** at all.",
+      "difficulty": "hard",
+      "tags": ["normalization"],
+      "references": [
+        {
+          "title": "Second normal form",
+          "url": "https://en.wikipedia.org/wiki/Second_normal_form"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What is the main reason to denormalize part of a relational schema?",
+      "options": [
+        "To save disk space by storing each fact in exactly one place",
+        "To speed up writes, since each change touches fewer rows",
+        "To make frequent reads cheaper by avoiding joins, at the cost of syncing copies",
+        "To let the database enforce more business rules with constraints"
+      ],
+      "correct": [2],
+      "explanation": "**Denormalization** deliberately stores data redundantly (a copied column, a precomputed total) so that hot queries need fewer joins or aggregations. The price is paid on writes: every copy must be updated, by the application, a trigger or a refresh, or it drifts. Saving space by storing each fact once is what normalization does, so denormalizing usually costs space and write work in exchange for read speed.",
+      "difficulty": "easy",
+      "tags": ["denormalization"],
+      "references": [
+        {
+          "title": "Denormalization",
+          "url": "https://en.wikipedia.org/wiki/Denormalization"
+        },
+        {
+          "title": "Handle Duplicate Data",
+          "url": "https://www.mongodb.com/docs/v8.0/data-modeling/handle-duplicate-data/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Before the INSERT, the view showed a total of 15 for 2026-12-01. In PostgreSQL 17, what does the final SELECT return?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE MATERIALIZED VIEW daily_sales AS\nSELECT sold_on, sum(amount) AS total\nFROM sales\nGROUP BY sold_on;\n\nINSERT INTO sales (sold_on, amount) VALUES ('2026-12-01', 20);\n\nSELECT total FROM daily_sales WHERE sold_on = '2026-12-01';"
+      },
+      "options": [
+        "35, because the view re-runs its query whenever it is selected",
+        "35, because PostgreSQL refreshes it after each write to sales",
+        "An error, because the view is marked stale until it is refreshed",
+        "15, because the view keeps its stored result until it is refreshed"
+      ],
+      "correct": [3],
+      "explanation": "A **materialized view** runs its query once and stores the result like a table, which is what makes it fast to read. It isn't maintained automatically: it keeps returning the stored rows until `REFRESH MATERIALIZED VIEW daily_sales` runs the query again. A plain view is the one that re-runs its query on every read. Only a view created `WITH NO DATA` and never refreshed raises an error when selected.",
+      "difficulty": "medium",
+      "tags": ["denormalization"],
+      "references": [
+        {
+          "title": "Materialized Views",
+          "url": "https://www.postgresql.org/docs/17/rules-materializedviews.html"
+        },
+        {
+          "title": "REFRESH MATERIALIZED VIEW",
+          "url": "https://www.postgresql.org/docs/17/sql-refreshmaterializedview.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A dashboard reads the materialized view daily_sales all day, and a job refreshes it every 10 minutes. In PostgreSQL 17, what does REFRESH MATERIALIZED VIEW CONCURRENTLY offer here, and what does it require?",
+      "options": [
+        "It splits the refresh across parallel workers; it requires max_parallel_workers above zero",
+        "It lets reads continue during the refresh; it requires a unique index on columns of the view",
+        "It applies only the rows that changed; it requires a trigger on the base table to track them",
+        "It lets reads continue during the refresh; it requires the view to be created WITH NO DATA"
+      ],
+      "correct": [1],
+      "explanation": "A plain refresh takes a lock that blocks readers until it finishes. **CONCURRENTLY** computes the new result and applies the changes without locking out selects; to match old rows with new ones it needs a **unique index** on plain columns of the view, with no `WHERE` clause, and fails without one. It still re-runs the whole query, and it can be slower than a plain refresh when many rows change. It also needs a populated view: `WITH NO DATA` and `CONCURRENTLY` can't be combined.",
+      "difficulty": "hard",
+      "tags": ["denormalization"],
+      "references": [
+        {
+          "title": "REFRESH MATERIALIZED VIEW",
+          "url": "https://www.postgresql.org/docs/17/sql-refreshmaterializedview.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "At checkout, order_items stores unit_price copied from products.price. Is this redundant data that normalization should remove?",
+      "options": [
+        "No: it records the price charged at checkout, a different fact from the current price",
+        "Yes: it can be derived from products.price, so it should be dropped and joined instead",
+        "Yes: unit_price depends only on product_id, so the copy breaks second normal form",
+        "Yes, but it's acceptable as long as a trigger copies every later price change into it"
+      ],
+      "correct": [0],
+      "explanation": "Normalization removes copies of the **same fact**. The price charged on an order is a historical fact, and it must not change when the catalog price changes tomorrow, so `product_id → unit_price` doesn't hold and nothing is redundant. Joining to `products.price` would silently rewrite old invoices, and a trigger that syncs price changes would do the same. Snapshot values like this (price, tax rate, shipping address at the time) belong on the order.",
+      "difficulty": "medium",
+      "tags": ["denormalization", "normalization"],
+      "references": [
+        {
+          "title": "Functional dependency",
+          "url": "https://en.wikipedia.org/wiki/Functional_dependency"
+        },
+        {
+          "title": "Building with Patterns: The Extended Reference Pattern",
+          "url": "https://www.mongodb.com/company/blog/building-with-patterns-the-extended-reference-pattern"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: in PostgreSQL, a plain (non-materialized) view stores no rows, and its query runs again every time the view is referenced.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "A regular **view** is a stored query, not stored data: PostgreSQL substitutes its definition into each query that uses it, so the results are always current and cost as much as running the query itself. To store the result and read it cheaply, at the price of staleness between refreshes, you need a **materialized view**.",
+      "difficulty": "easy",
+      "tags": ["denormalization"],
+      "references": [
+        {
+          "title": "CREATE VIEW",
+          "url": "https://www.postgresql.org/docs/17/sql-createview.html"
+        },
+        {
+          "title": "Materialized Views",
+          "url": "https://www.postgresql.org/docs/17/rules-materializedviews.html"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a document database, which related data is the best candidate to embed inside its parent document?",
+      "options": [
+        "Every review of a popular product, which can number in the hundreds of thousands",
+        "An author's details, shared by many books and edited often",
+        "A city's weather readings, usually queried on their own by date range",
+        "A user's two or three shipping addresses, always shown on their profile"
+      ],
+      "correct": [3],
+      "explanation": "**Embedding** fits data that is small, bounded, owned by one parent and read together with it: one read returns the whole profile, and one write updates it atomically. Reviews grow without limit, author details would be duplicated into every book and need many updates on each edit, and readings queried by themselves are better as their own documents. Those cases call for **references**.",
+      "difficulty": "easy",
+      "tags": ["document-modeling"],
+      "references": [
+        {
+          "title": "Embedded Data in Your MongoDB Schema",
+          "url": "https://www.mongodb.com/docs/v8.0/data-modeling/embedding/"
+        },
+        {
+          "title": "Reference Data in Your MongoDB Schema",
+          "url": "https://www.mongodb.com/docs/v8.0/data-modeling/referencing/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Each order document copies a few customer fields next to the customer's id, a design MongoDB calls the extended reference pattern. What is its main trade-off?",
+      "code": {
+        "lang": "js",
+        "source": "// a document in the orders collection\n{\n  _id: ObjectId(\"6750a1f2c3d4e5f6a7b8c9d0\"),\n  placedAt: ISODate(\"2026-11-30T10:00:00Z\"),\n  customer: {\n    _id: ObjectId(\"6750a1f2c3d4e5f6a7b8c9aa\"),\n    name: \"Ada Lovelace\",\n    shippingAddress: \"12 Analytical St, London\",\n  },\n  items: [{ sku: \"KB-01\", qty: 1, price: 49 }],\n}"
+      },
+      "options": [
+        "Orders get smaller than with a plain reference, but every read now needs a $lookup",
+        "The customer document can be deleted safely, because each order keeps a full copy",
+        "Showing an order needs no $lookup, but the copied fields can go stale and need a plan",
+        "Reads need no join, and the database keeps the copies in sync with the customer"
+      ],
+      "correct": [2],
+      "explanation": "The **extended reference** copies only the fields that are read with almost every order (here name and shipping address) and keeps the `_id` for everything else, so the common read is a single document. Those copies are duplicated data: nothing updates them when the customer changes, so pick fields that rarely change, or that should keep their historical value anyway (the address the order shipped to), and decide how updates propagate for the rest.",
+      "difficulty": "medium",
+      "tags": ["document-modeling", "denormalization"],
+      "references": [
+        {
+          "title": "Building with Patterns: The Extended Reference Pattern",
+          "url": "https://www.mongodb.com/company/blog/building-with-patterns-the-extended-reference-pattern"
+        },
+        {
+          "title": "Handle Duplicate Data",
+          "url": "https://www.mongodb.com/docs/v8.0/data-modeling/handle-duplicate-data/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Sensor readings are stored as one document per sensor per hour (the bucket pattern). Compared with one document per reading, what does this mainly save?",
+      "code": {
+        "lang": "js",
+        "source": "{\n  sensorId: 42,\n  start: ISODate(\"2026-12-01T10:00:00Z\"),\n  count: 3,\n  sum: 63.9,\n  readings: [\n    { t: ISODate(\"2026-12-01T10:00:00Z\"), temp: 21.2 },\n    { t: ISODate(\"2026-12-01T10:01:00Z\"), temp: 21.3 },\n    { t: ISODate(\"2026-12-01T10:02:00Z\"), temp: 21.4 },\n  ],\n}"
+      },
+      "options": [
+        "Documents and index entries: one per sensor-hour, with count and sum ready for averages",
+        "Write work: adding a reading no longer needs to modify any existing document",
+        "Indexes: readings are found by their position in the array, so none are needed",
+        "Space per document: each bucket stays smaller than a single-reading document"
+      ],
+      "correct": [0],
+      "explanation": "The **bucket pattern** groups many small, similar items under their common fields. With one document per reading, `sensorId` and the timestamp would be stored and indexed for every measurement; with buckets there is one document and one set of index entries per hour, and fields like `count` and `sum` give summaries without scanning readings. The cost lands on writes: each new reading updates an existing bucket (a `$push` plus `$inc`), and buckets need a cap so they don't grow forever.",
+      "difficulty": "medium",
+      "tags": ["document-modeling"],
+      "references": [
+        {
+          "title": "Building with Patterns: The Bucket Pattern",
+          "url": "https://www.mongodb.com/company/blog/building-with-patterns-the-bucket-pattern"
+        },
+        {
+          "title": "Group Data with the Bucket Pattern",
+          "url": "https://www.mongodb.com/docs/v8.0/data-modeling/design-patterns/group-data/bucket-pattern/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A product page shows a product with its 10 newest reviews; another page pages through all of them, and popular products have 50,000 reviews. Which design serves the product page in one document read without letting the product document grow with every review?",
+      "options": [
+        "Embed every review in the product, since the product page reads them together",
+        "Embed the 10 newest reviews in the product, and keep every review in a reviews collection",
+        "Keep reviews only in a reviews collection, and join them on each product page view",
+        "Embed an array of every review id in the product, and fetch the reviews by those ids"
+      ],
+      "correct": [1],
+      "explanation": "This is the **subset pattern**: the hot path (the product page) reads one document that holds only the reviews it shows, while the full, unbounded list lives in its own collection for the paging view. Embedding everything, or even every review id, makes the product document grow without limit and drags thousands of reviews into memory to show ten. A collection alone works, but costs a second query or `$lookup` on the most frequent page. The price of the subset is duplication: each new review is written twice and the oldest embedded one dropped.",
+      "difficulty": "hard",
+      "tags": ["document-modeling"],
+      "references": [
+        {
+          "title": "Group Data with the Subset Pattern",
+          "url": "https://www.mongodb.com/docs/v8.0/data-modeling/design-patterns/group-data/subset-pattern/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "When is a reference to another collection a better choice than embedding the related data? Select all that apply.",
+      "options": [
+        "The related data changes often and would be duplicated in many parent documents",
+        "The related entity is often queried on its own, not through its parent",
+        "The relationship is many-to-many, such as students and courses",
+        "The parent and the child must always be updated together in one atomic write",
+        "The child data is small and always displayed with its parent"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**References** keep each entity in one place: they suit data that is shared and updated often (no copies to chase), entities with their own queries, and many-to-many relationships, which embedding would duplicate on both sides. Embedding wins in the other two cases: a single-document write is atomic, so data that must change together belongs together, and small data that is always read with its parent saves a lookup.",
+      "difficulty": "medium",
+      "tags": ["document-modeling"],
+      "references": [
+        {
+          "title": "Reference Data in Your MongoDB Schema",
+          "url": "https://www.mongodb.com/docs/v8.0/data-modeling/referencing/"
+        },
+        {
+          "title": "Embedded Data in Your MongoDB Schema",
+          "url": "https://www.mongodb.com/docs/v8.0/data-modeling/embedding/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "When designing a document schema, what should mainly decide which data goes in the same document?",
+      "options": [
+        "The normal forms: each entity in its own collection, as in a relational design",
+        "Index limits: each field that needs an index goes into its own collection",
+        "Document size: split fields across collections to keep every document tiny",
+        "The application's frequent queries: data that is read together is stored together"
+      ],
+      "correct": [3],
+      "explanation": "Document modeling starts from the **workload**: list the operations the application runs, how often, and what data each needs, then shape documents so the frequent ones touch as few documents as possible. A relational schema is designed around the data's structure and lets joins serve any query; copying that one-table-per-entity layout into documents throws away the main advantage of the model and turns every page into several lookups.",
+      "difficulty": "easy",
+      "tags": ["document-modeling", "sql-vs-nosql"],
+      "references": [
+        {
+          "title": "Identify Application Workload",
+          "url": "https://www.mongodb.com/docs/v8.0/data-modeling/schema-design-process/identify-workload/"
+        },
+        {
+          "title": "Designing Your Schema",
+          "url": "https://www.mongodb.com/docs/v8.0/data-modeling/schema-design-process/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which kind of database is built for queries such as \"friends of my friends who also follow this band\", which follow relationships several hops deep?",
+      "options": [
+        "A key-value store",
+        "A wide-column store",
+        "A graph database",
+        "A document database"
+      ],
+      "correct": [2],
+      "explanation": "A **graph database** stores relationships as first-class edges, so walking from a node to its neighbors costs about the same at every hop, whatever the total data size. In a relational or document store, each hop is another join or lookup, and multi-hop queries get expensive fast. Key-value and wide-column stores are tuned for lookups by key, not traversals.",
+      "difficulty": "easy",
+      "tags": ["sql-vs-nosql"],
+      "references": [
+        {
+          "title": "What Is NoSQL? NoSQL Databases Explained",
+          "url": "https://www.mongodb.com/resources/basics/databases/nosql-explained"
+        },
+        {
+          "title": "Graph database",
+          "url": "https://en.wikipedia.org/wiki/Graph_database"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which workloads fit a key-value store well? Select all that apply.",
+      "options": [
+        "Looking up a web session by its session id",
+        "Caching a rendered page under its URL",
+        "Holding a shopping cart under the user's id",
+        "Finding every session created last Tuesday by users in France",
+        "Joining orders to customers for a monthly revenue report"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "A **key-value store** is fastest when every access starts from a known key: a session id, a URL, a user id. The store treats values as opaque, so questions about what's *inside* them (sessions by date and country) need a scan or a secondary index you maintain yourself, and there are no joins for reporting. Those two belong in a relational or document database.",
+      "difficulty": "medium",
+      "tags": ["sql-vs-nosql"],
+      "references": [
+        {
+          "title": "What Is NoSQL? NoSQL Databases Explained",
+          "url": "https://www.mongodb.com/resources/basics/databases/nosql-explained"
+        },
+        {
+          "title": "Key–value database",
+          "url": "https://en.wikipedia.org/wiki/Key%E2%80%93value_database"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A fleet of devices writes billions of events a day across several data centers, and the app only ever reads one device's events for a time range. Which kind of store fits best?",
+      "options": [
+        "A graph database, which links each event to its device",
+        "A wide-column store, partitioned by device and sorted by time",
+        "A single relational server, normalized to 3NF with joins",
+        "A key-value store holding each device's history as one value"
+      ],
+      "correct": [1],
+      "explanation": "**Wide-column stores** such as Cassandra are built for huge write volumes and **known query patterns**: the partition key (device) spreads data across nodes, and rows within a partition are kept sorted by a clustering key (time), so a time-range read for one device is one sequential scan. A single relational server struggles with that write rate across regions, and a single key-value entry per device would have to be rewritten on every event.",
+      "difficulty": "medium",
+      "tags": ["sql-vs-nosql"],
+      "references": [
+        {
+          "title": "What Is NoSQL? NoSQL Databases Explained",
+          "url": "https://www.mongodb.com/resources/basics/databases/nosql-explained"
+        },
+        {
+          "title": "Wide-column store",
+          "url": "https://en.wikipedia.org/wiki/Wide-column_store"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: choosing a document database means the application no longer needs a schema design.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "Document databases have a **flexible schema**, not no schema: the shape of the data still decides which queries are fast, and the code that reads documents still expects particular fields. Without deliberate design, that schema lives implicitly in the application and drifts. MongoDB, for example, lets you add **schema validation** rules once the structure settles.",
+      "difficulty": "easy",
+      "tags": ["sql-vs-nosql"],
+      "references": [
+        {
+          "title": "Schema Validation",
+          "url": "https://www.mongodb.com/docs/v8.0/core/schema-validation/"
+        },
+        {
+          "title": "Designing Your Schema",
+          "url": "https://www.mongodb.com/docs/v8.0/data-modeling/schema-design-process/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A replicated store guarantees that every read sees the latest write (it chooses consistency under the CAP theorem). What must it do while a network partition cuts a minority of its nodes off from the rest?",
+      "options": [
+        "Accept writes on both sides and merge any conflicting versions after the partition heals",
+        "Keep answering every request, because replicas let it keep consistency and availability",
+        "Let the majority side take writes while every replica, minority included, keeps serving reads",
+        "Refuse or time out requests on the side that can't confirm it has the latest data"
+      ],
+      "correct": [3],
+      "explanation": "The **CAP theorem** says that during a partition a distributed store must choose: answer every request (availability) or guarantee up-to-date answers (consistency). A consistent system gives up availability on the side that can't reach a majority. Merging later is the available choice, with conflicts as its cost. Letting the cut-off minority keep serving reads is the subtle trap: it can't see the writes the majority side accepts, so its reads may be stale.",
+      "difficulty": "hard",
+      "tags": ["sql-vs-nosql"],
+      "references": [
+        {
+          "title": "CAP theorem",
+          "url": "https://en.wikipedia.org/wiki/CAP_theorem"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Old and new versions of an app run side by side during a rolling deploy. Which plan renames users.fullname to display_name without breaking either version?",
+      "options": [
+        "Rename the column in one migration, then deploy code that uses the new name",
+        "Deploy code that reads display_name, then add the column and backfill it",
+        "Add the new column, dual-write, backfill, switch reads, then drop the old one",
+        "Add the new column and drop the old one in one migration, then backfill"
+      ],
+      "correct": [2],
+      "explanation": "This is **expand and contract**: first expand the schema so both shapes exist, deploy code that writes both and backfill old rows, switch reads to the new column, and only after no running code uses the old column, contract by dropping it. Every step is compatible with the code deployed before it. A rename in one step breaks every old instance still selecting `fullname`, and shipping code before its column exists breaks the new instances.",
+      "difficulty": "medium",
+      "tags": ["evolution"],
+      "references": [
+        {
+          "title": "Modifying Tables: Renaming a Column",
+          "url": "https://www.postgresql.org/docs/17/ddl-alter.html#DDL-ALTER-RENAMING-COLUMN"
+        },
+        {
+          "title": "ALTER TABLE",
+          "url": "https://www.postgresql.org/docs/17/sql-altertable.html"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "A migration ships before the code that uses it, so the previous app version keeps running against the new schema for a while. It names its columns in every query. Which changes are safe for that old version? Select all that apply.",
+      "options": [
+        "Adding a nullable column",
+        "Adding a new table",
+        "Adding a column with a default value",
+        "Renaming a column the old version reads",
+        "Adding a NOT NULL column with no default"
+      ],
+      "correct": [0, 1, 2],
+      "explanation": "**Additive** changes are backward compatible: old code never mentions the new table or column, and its `INSERT`s still work because the new column takes NULL or its default. Renaming breaks every old query that names the column. A `NOT NULL` column without a default can't even be added to a populated table (existing rows would be NULL), and on an empty one it would reject the old version's inserts.",
+      "difficulty": "medium",
+      "tags": ["evolution"],
+      "references": [
+        {
+          "title": "ALTER TABLE: ADD COLUMN",
+          "url": "https://www.postgresql.org/docs/17/sql-altertable.html#SQL-ALTERTABLE-DESC-ADD-COLUMN"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Accounts are soft-deleted by setting deleted_at. What happens when someone who deleted their account signs up again with the same email?",
+      "code": {
+        "lang": "sql",
+        "source": "CREATE TABLE accounts (\n  id         int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  email      text NOT NULL UNIQUE,\n  deleted_at timestamptz\n);\n\n-- deleting an account:\n-- UPDATE accounts SET deleted_at = now() WHERE id = $1;"
+      },
+      "options": [
+        "The INSERT fails: the soft-deleted row still holds that email under the UNIQUE constraint",
+        "The INSERT succeeds, because UNIQUE skips rows whose deleted_at is set",
+        "The INSERT succeeds and reactivates the old row, keeping its original id",
+        "The INSERT fails, because the new row's deleted_at is NULL and must be set"
+      ],
+      "correct": [0],
+      "explanation": "A **soft delete** is just an `UPDATE`, so the row and its email are still in the table, and the constraint has no idea the account counts as deleted. The usual fix in PostgreSQL is to replace the constraint with a **partial unique index**, `CREATE UNIQUE INDEX ON accounts (email) WHERE deleted_at IS NULL`, which enforces uniqueness only among live rows. The same trap applies to every query: each one must remember to filter out deleted rows.",
+      "difficulty": "hard",
+      "tags": ["evolution"],
+      "references": [
+        {
+          "title": "Partial Indexes",
+          "url": "https://www.postgresql.org/docs/17/indexes-partial.html"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: when posts are soft-deleted with `UPDATE posts SET deleted_at = now()`, an `ON DELETE CASCADE` foreign key from comments to posts removes that post's comments.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "Referential actions fire on a real `DELETE` (or a key update), and a **soft delete** is an ordinary `UPDATE` of another column, so the comments stay, still pointing at the hidden post. Soft-deleting a parent means handling its children yourself: soft-delete them in the same transaction, or filter them out through the parent in every query.",
+      "difficulty": "medium",
+      "tags": ["evolution", "keys"],
+      "references": [
+        {
+          "title": "Constraints: Foreign Keys",
+          "url": "https://www.postgresql.org/docs/17/ddl-constraints.html#DDL-CONSTRAINTS-FK"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Support must see who changed an order's status and when, including changes made with ad hoc SQL in a database console. Which design records that?",
+      "options": [
+        "An updated_at column that is set on every update",
+        "Logging in the app's service layer before each save",
+        "A version number column that increases with each change",
+        "A trigger that writes the old row, user and time to an audit table"
+      ],
+      "correct": [3],
+      "explanation": "A **trigger** runs inside the database for every change, whichever client made it, so an audit table filled by one (old and new values, `current_user`, `now()`) is a complete history. Application logging misses anything that bypasses the app, such as console fixes or other services. `updated_at` and a version counter only describe the latest change, with no who and no previous value.",
+      "difficulty": "medium",
+      "tags": ["evolution"],
+      "references": [
+        {
+          "title": "Trigger Functions: auditing example",
+          "url": "https://www.postgresql.org/docs/17/plpgsql-trigger.html#PLPGSQL-TRIGGER-AUDIT-EXAMPLE"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A document collection holds both old-shape and new-shape documents after a requirements change. What does the schema versioning pattern add to make that manageable?",
+      "options": [
+        "A separate collection for each version, merged later with a migration job",
+        "A schemaVersion field in each document, so code can tell the shapes apart",
+        "A validator that rejects every document still in the old shape",
+        "A copy of the old fields in every new document, so both shapes look the same"
+      ],
+      "correct": [1],
+      "explanation": "The **schema versioning pattern** stores a `schemaVersion` field in each document. The application reads both shapes, branching on the version, and can upgrade documents lazily when it next writes them or with a background job, so no big-bang migration is needed. A validator that rejects old documents would break reads and updates of data that hasn't been migrated yet.",
+      "difficulty": "easy",
+      "tags": ["evolution", "document-modeling"],
+      "references": [
+        {
+          "title": "Maintain Different Schema Versions",
+          "url": "https://www.mongodb.com/docs/v8.0/data-modeling/design-patterns/data-versioning/schema-versioning/"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,994 @@
+{
+  "version": 1,
+  "category": "mongodb",
+  "questions": [
+    {
+      "type": "single",
+      "prompt": "In MongoDB 8, you call `insertOne({ name: \"Ann\" })` with no `_id` field. What ends up in the stored document?",
+      "options": [
+        "An _id holding a new ObjectId, added by the driver before the document is sent",
+        "Nothing: the insert is rejected because every document must supply its own _id",
+        "An _id holding the next integer in a per-collection counter kept by the server",
+        "No _id at all, so the document can only be found by its other fields"
+      ],
+      "correct": [0],
+      "explanation": "The **`_id`** field is the primary key: every document in a regular collection carries one, and no two may share a value. When you leave it out, the driver (or `mongosh`) generates an `ObjectId` and adds it before sending the insert. MongoDB has no auto-increment counter: if you want sequential integers, you have to generate them yourself.",
+      "difficulty": "easy",
+      "tags": ["documents", "crud"],
+      "references": [
+        {
+          "title": "Documents: The _id Field",
+          "url": "https://www.mongodb.com/docs/v8.0/core/document/#the-_id-field"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about the default `ObjectId` values used for `_id` in MongoDB 8 are true? Select all that apply.",
+      "options": [
+        "It starts with a 4-byte timestamp, so you can recover when it was created, to the second",
+        "Drivers normally generate it on the client, without a round trip to the server",
+        "ObjectIds from different clients are strictly increasing, so sorting by _id gives the exact insert order",
+        "It encodes the database and collection the document was first inserted into"
+      ],
+      "correct": [0, 1],
+      "explanation": "An **ObjectId** is 12 bytes: a 4-byte timestamp in seconds, a 5-byte random value fixed per process, and a 3-byte counter. Because the time comes first, `getTimestamp()` returns the creation second, and drivers can build one locally. Sorting by `_id` is only *roughly* chronological: IDs made in the same second by different clients have no guaranteed order, and client clocks can disagree. Nothing in the value refers to a database or collection.",
+      "difficulty": "medium",
+      "tags": ["documents"],
+      "references": [
+        {
+          "title": "ObjectId() (mongosh method)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/method/objectid/"
+        },
+        {
+          "title": "MongoDB BSON Types: ObjectId",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/bson-types/#objectid"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In MongoDB 8, a single document can be at most 16 MB of BSON, and larger files such as videos are meant to be stored with GridFS instead.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "A BSON document can't exceed **16 mebibytes**: an insert, or an update that would grow a document past it, fails with \"object to insert too large\". The limit stops one document from hogging RAM or network transfer. For larger binary data, **GridFS** splits a file into chunks stored as separate documents.",
+      "difficulty": "easy",
+      "tags": ["documents", "schema-design"],
+      "references": [
+        {
+          "title": "MongoDB Limits and Thresholds: BSON Document Size",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/limits/#mongodb-limit-BSON-Document-Size"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "A database has no collection named `orders`. What happens when your code runs `db.orders.insertOne({ total: 30 })`?",
+      "options": [
+        "It fails with a namespace error until you call createCollection(\"orders\")",
+        "The document goes into the database's default collection until orders is created",
+        "MongoDB creates the orders collection on the spot and stores the document in it",
+        "The insert is acknowledged, but the document is dropped because orders doesn't exist"
+      ],
+      "correct": [2],
+      "explanation": "Collections, and databases too, are **created implicitly** the first time you store data in them, so the insert creates `orders` and writes the document. You only need `createCollection()` when you want options up front, such as a schema validator, a capped size or a time series collection. There is no fallback collection.",
+      "difficulty": "easy",
+      "tags": ["documents", "crud"],
+      "references": [
+        {
+          "title": "Databases and Collections in MongoDB",
+          "url": "https://www.mongodb.com/docs/v8.0/core/databases-and-collections/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The `posts` collection holds `{ _id: 1, title: \"Hi\" }`. What does it hold after this update?",
+      "code": {
+        "lang": "js",
+        "source": "db.posts.updateOne({ _id: 1 }, { $inc: { views: 1 } });"
+      },
+      "options": [
+        "{ _id: 1, title: \"Hi\" }, because there is no views field to increment",
+        "{ _id: 1, title: \"Hi\", views: 1 }",
+        "{ _id: 1, title: \"Hi\", views: null }, and the update reports an error",
+        "{ _id: 1, title: \"Hi\", views: 0 }, since a new field starts at zero"
+      ],
+      "correct": [1],
+      "explanation": "When the field is missing, **`$inc`** adds it with the increment as its value, so `views` becomes `1`. That makes `$inc` handy for counters with no setup step. It only fails when the field exists and holds something that isn't a number, such as a string.",
+      "difficulty": "easy",
+      "tags": ["crud"],
+      "references": [
+        {
+          "title": "$inc (update operator)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/operator/update/inc/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The document starts as `{ _id: 2, tags: [\"a\", \"b\"] }`. What is `tags` after both updates?",
+      "code": {
+        "lang": "js",
+        "source": "db.posts.updateOne({ _id: 2 }, { $addToSet: { tags: \"b\" } });\ndb.posts.updateOne({ _id: 2 }, { $push: { tags: \"b\" } });"
+      },
+      "options": [
+        "[\"a\", \"b\"], because $push also skips values already in the array",
+        "[\"a\", \"b\", \"b\", \"b\"], one \"b\" from each update",
+        "An error: $push can't be used on an array that $addToSet has written",
+        "[\"a\", \"b\", \"b\"]"
+      ],
+      "correct": [3],
+      "explanation": "**`$addToSet`** appends a value only if the array doesn't already contain it, so the first update changes nothing. **`$push`** always appends, duplicates included, so the second update adds another `\"b\"`. Arrays have no memory of which operator wrote them; uniqueness is only enforced at the moment you use `$addToSet`.",
+      "difficulty": "medium",
+      "tags": ["crud"],
+      "references": [
+        {
+          "title": "$addToSet (update operator)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/operator/update/addtoset/"
+        },
+        {
+          "title": "$push (update operator)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/operator/update/push/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The `people` collection holds `{ _id: 3, name: \"Ann\", age: 30 }`. What does it hold after this call?",
+      "code": {
+        "lang": "js",
+        "source": "db.people.replaceOne({ _id: 3 }, { name: \"Bea\" });"
+      },
+      "options": [
+        "{ _id: 3, name: \"Bea\" }",
+        "{ _id: 3, name: \"Bea\", age: 30 }",
+        "{ _id: <new ObjectId>, name: \"Bea\" }",
+        "It still holds the original, because the replacement has no update operators"
+      ],
+      "correct": [0],
+      "explanation": "**`replaceOne`** swaps the whole document for the one you pass, keeping only the `_id`, so `age` is gone. Merging new fields into the existing document is what `updateOne` with `$set` does. The two are mirror images: a replacement must not contain update operators, and `updateOne` in mongosh and the drivers rejects a plain document without them (\"Update document requires atomic operators\").",
+      "difficulty": "easy",
+      "tags": ["crud"],
+      "references": [
+        {
+          "title": "db.collection.replaceOne() (mongosh method)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/method/db.collection.replaceone/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The `inventory` collection is empty. What document does this upsert insert?",
+      "code": {
+        "lang": "js",
+        "source": "db.inventory.updateOne(\n  { sku: \"A1\", qty: { $gt: 5 } },\n  { $set: { price: 10 } },\n  { upsert: true },\n);"
+      },
+      "options": [
+        "{ _id: <ObjectId>, sku: \"A1\", qty: 6, price: 10 }",
+        "{ _id: <ObjectId>, price: 10 }",
+        "{ _id: <ObjectId>, sku: \"A1\", price: 10 }",
+        "None: an upsert only inserts when the filter matches on _id"
+      ],
+      "correct": [2],
+      "explanation": "When an **upsert** finds no match, MongoDB builds the new document from the filter's **equality conditions** and then applies the update, so `sku: \"A1\"` is copied and `$set` adds `price`. A range like `qty: { $gt: 5 }` doesn't describe one value, so it isn't copied, and MongoDB never invents a value to satisfy it. Use `$setOnInsert` for fields that should only be set when the document is created.",
+      "difficulty": "hard",
+      "tags": ["crud"],
+      "references": [
+        {
+          "title": "db.collection.update(): Upsert with Operator Expressions ($set)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/method/db.collection.update/#upsert-with-operator-expressions-set"
+        },
+        {
+          "title": "$setOnInsert (update operator)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/operator/update/setoninsert/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which projection does MongoDB 8 reject with an error when passed to `find()`?",
+      "options": [
+        "{ name: 1, _id: 0 }",
+        "{ name: 1, age: 0 }",
+        "{ age: 0, _id: 0 }",
+        "{ name: 1, \"address.city\": 1 }"
+      ],
+      "correct": [1],
+      "explanation": "A projection is either an **inclusion** (list the fields to return) or an **exclusion** (list the fields to drop), and you can't mix the two: `{ name: 1, age: 0 }` fails with \"Cannot do exclusion on field age in inclusion projection\". The one exception is `_id`, which is returned by default and may be excluded inside an inclusion projection. Dot notation like `\"address.city\": 1` is a normal inclusion.",
+      "difficulty": "medium",
+      "tags": ["crud", "queries"],
+      "references": [
+        {
+          "title": "Project Fields to Return from Query",
+          "url": "https://www.mongodb.com/docs/v8.0/tutorial/project-fields-from-query-results/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The `items` collection is empty. After this call throws a duplicate key error, which documents does it hold?",
+      "code": {
+        "lang": "js",
+        "source": "db.items.insertMany([{ _id: 1 }, { _id: 2 }, { _id: 1 }, { _id: 3 }]);"
+      },
+      "options": [
+        "None, because insertMany is all or nothing",
+        "_id 1, 2 and 3: only the duplicate is skipped",
+        "Only _id 1, because the batch stops at its first write",
+        "_id 1 and 2"
+      ],
+      "correct": [3],
+      "explanation": "`insertMany` is **ordered** by default: it inserts in array order and stops at the first error, so the documents before the duplicate stay and the rest are never tried. It isn't a transaction, so nothing is rolled back. With `{ ordered: false }`, MongoDB keeps going after errors and the collection would end up with `_id` 1, 2 and 3.",
+      "difficulty": "medium",
+      "tags": ["crud"],
+      "references": [
+        {
+          "title": "db.collection.insertMany() (mongosh method)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/method/db.collection.insertmany/"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In MongoDB 8, if an `updateMany` fails partway, for example on a document whose field can't be incremented, the documents it already modified are rolled back.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "Atomicity in MongoDB is **per document**. An `updateMany` that hits an error stops there, and the documents it already changed keep their new values: incrementing `stock` across four documents where the third holds a string leaves the first two incremented and the last untouched. If several documents must change together or not at all, run the writes in a multi-document transaction.",
+      "difficulty": "medium",
+      "tags": ["crud", "transactions"],
+      "references": [
+        {
+          "title": "Atomicity and Transactions",
+          "url": "https://www.mongodb.com/docs/v8.0/core/write-operations-atomicity/"
+        },
+        {
+          "title": "db.collection.updateMany() (mongosh method)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/method/db.collection.updatemany/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The `people` collection holds the document in the comment. Which of the two queries return it?",
+      "code": {
+        "lang": "js",
+        "source": "// { _id: 1, address: { city: \"Paris\", zip: \"75001\" } }\n\ndb.people.find({ address: { city: \"Paris\" } }); // query A\ndb.people.find({ \"address.city\": \"Paris\" }); // query B"
+      },
+      "options": [
+        "Both, since each one asks for city to be Paris",
+        "Only A, because B needs $elemMatch to look inside address",
+        "Only B",
+        "Neither, because embedded fields must be queried with $eq"
+      ],
+      "correct": [2],
+      "explanation": "Query A compares `address` with a whole embedded document, and that is an **exact match**: the embedded document must have the same fields, with the same values, in the same order, so the extra `zip` makes it fail. Query B uses **dot notation** to test one field inside the embedded document, which is almost always what you want. `$elemMatch` is for array elements, not embedded documents.",
+      "difficulty": "medium",
+      "tags": ["queries", "documents"],
+      "references": [
+        {
+          "title": "Query on Embedded/Nested Documents",
+          "url": "https://www.mongodb.com/docs/v8.0/tutorial/query-embedded-documents/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which documents does this query return?",
+      "code": {
+        "lang": "js",
+        "source": "// { _id: 1, s: [82, 95] }\n// { _id: 2, s: [70, 90] }\n// { _id: 3, s: [60, 99] }\n// { _id: 4, s: [86] }\n\ndb.scores.find({ s: { $gt: 80, $lt: 85 } });"
+      },
+      "options": ["Only _id 1", "_id 1, 2 and 3", "_id 1 and 4", "All four documents"],
+      "correct": [1],
+      "explanation": "Without `$elemMatch`, each condition on an array field may be satisfied by a **different element**: in `[70, 90]`, 90 is above 80 and 70 is below 85, so it matches, and so does `[60, 99]`. `[86]` fails because its only element isn't below 85. To require one element that satisfies both bounds, write `{ s: { $elemMatch: { $gt: 80, $lt: 85 } } }`, which returns only `_id` 1.",
+      "difficulty": "medium",
+      "tags": ["queries"],
+      "references": [
+        {
+          "title": "Query an Array",
+          "url": "https://www.mongodb.com/docs/v8.0/tutorial/query-arrays/"
+        },
+        {
+          "title": "$elemMatch (query predicate operator)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/operator/query/elemmatch/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "The `users` collection holds the three documents in the comment. Which queries return the document with `_id: 3`? Select all that apply.",
+      "code": {
+        "lang": "js",
+        "source": "// { _id: 1, email: \"a@x.io\" }\n// { _id: 2, email: null }\n// { _id: 3 }"
+      },
+      "options": [
+        "db.users.find({ email: null })",
+        "db.users.find({ email: { $exists: false } })",
+        "db.users.find({ email: { $type: \"null\" } })",
+        "db.users.find({ email: { $ne: \"a@x.io\" } })",
+        "db.users.find({ email: \"\" })"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "An equality match on **`null`** returns documents where the field is `null` *or* missing, so it finds `_id` 2 and 3. `$exists: false` finds only the missing one, and `$ne` also matches documents that lack the field. `$type: \"null\"` is the strict test: it matches only a stored BSON null, so it returns `_id` 2. An empty string is a value like any other.",
+      "difficulty": "medium",
+      "tags": ["queries"],
+      "references": [
+        {
+          "title": "Query for Null or Missing Fields",
+          "url": "https://www.mongodb.com/docs/v8.0/tutorial/query-for-null-fields/"
+        },
+        {
+          "title": "$ne (query predicate operator)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/operator/query/ne/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which documents does `find({ n: 5 })` return? Select all that apply.",
+      "code": {
+        "lang": "js",
+        "source": "import { Double, Long } from \"mongodb\";\n\nawait nums.insertMany([\n  { _id: 1, n: Long.fromNumber(5) },\n  { _id: 2, n: new Double(5) },\n  { _id: 3, n: \"5\" },\n  { _id: 4, n: [5, 6] },\n  { _id: 5, n: [[5]] },\n]);\n\nawait nums.find({ n: 5 }).toArray();"
+      },
+      "options": [
+        "_id 1, the 64-bit integer 5",
+        "_id 2, the double 5.0",
+        "_id 3, the string \"5\"",
+        "_id 4, the array [5, 6]",
+        "_id 5, the nested array [[5]]"
+      ],
+      "correct": [0, 1, 3],
+      "explanation": "BSON keeps each value's type, and queries compare across the **numeric types** (int, long, double, decimal) by value, so the long and the double both equal 5. A string is a different type and never equals a number. A query on an array field matches if **any element** matches, so `[5, 6]` is returned, but the element of `[[5]]` is the array `[5]`, not the number 5.",
+      "difficulty": "hard",
+      "tags": ["queries", "documents"],
+      "references": [
+        {
+          "title": "Comparison/Sort Order",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/bson-type-comparison-order/"
+        },
+        {
+          "title": "Query an Array",
+          "url": "https://www.mongodb.com/docs/v8.0/tutorial/query-arrays/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How does MongoDB combine the two conditions in this filter?",
+      "code": {
+        "lang": "js",
+        "source": "db.inventory.find({ status: \"A\", qty: { $lt: 30 } });"
+      },
+      "options": [
+        "As an AND: a document must have status \"A\" and a qty below 30",
+        "As an OR: a document matches if either condition holds",
+        "It applies only the first condition and uses the second for sorting",
+        "It rejects the filter, because two conditions need an explicit $and"
+      ],
+      "correct": [0],
+      "explanation": "Listing several fields in one filter document is an **implicit AND**: every condition must hold. Two conditions on one field can share it too (`{ qty: { $gt: 5, $lt: 30 } }`); you only need an explicit `$and` when the same key would appear twice, such as two `$or` clauses, since a JavaScript object can't hold a key twice. For \"either condition\", wrap them in `$or: [ … ]`.",
+      "difficulty": "easy",
+      "tags": ["queries"],
+      "references": [
+        {
+          "title": "$and (query predicate operator)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/operator/query/and/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Why is it usually best to put `$match` at the very start of an aggregation pipeline?",
+      "options": [
+        "A $match anywhere but the first stage is rejected with an error",
+        "Only a first-stage $match is allowed to filter on embedded fields",
+        "Stages after $match can only see the fields that $match names",
+        "At the start it can use an index, and later stages get fewer documents"
+      ],
+      "correct": [3],
+      "explanation": "Only stages at the **beginning of the pipeline** can use the input collection's indexes, because later stages work on documents produced by earlier ones. An early `$match` (or `$sort`) can be served by an index, and filtering first means every later stage processes less data. `$match` is allowed anywhere, often several times, and it doesn't change which fields later stages see.",
+      "difficulty": "easy",
+      "tags": ["aggregation", "indexes"],
+      "references": [
+        {
+          "title": "Aggregation Pipeline Optimization: Improve Performance with Indexes and Document Filters",
+          "url": "https://www.mongodb.com/docs/v8.0/core/aggregation-pipeline-optimization/#improve-performance-with-indexes-and-document-filters"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The `orders` collection holds `{ status: \"A\", amount: 10 }`, `{ status: \"B\", amount: 5 }` and `{ status: \"A\", amount: 7 }`. What does this pipeline output?",
+      "code": {
+        "lang": "js",
+        "source": "db.orders.aggregate([\n  { $group: { _id: \"$status\", total: { $sum: \"$amount\" } } },\n]);"
+      },
+      "options": [
+        "{ status: \"A\", total: 17 } and { status: \"B\", total: 5 }",
+        "{ _id: \"A\", total: 17 } and { _id: \"B\", total: 5 }",
+        "Three documents, each with its group's total added",
+        "One document: { _id: null, A: 17, B: 5 }"
+      ],
+      "correct": [1],
+      "explanation": "**`$group`** outputs one document per distinct value of its `_id` expression, and the group key is stored in the output's `_id` field, not under the original field name. Accumulators such as `$sum` become the other fields. If you want the key called `status`, add a `$project` (or `$set`) stage afterwards.",
+      "difficulty": "easy",
+      "tags": ["aggregation"],
+      "references": [
+        {
+          "title": "$group (aggregation stage)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/operator/aggregation/group/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "How many documents does this pipeline output?",
+      "code": {
+        "lang": "js",
+        "source": "// { _id: 1, tags: [\"a\", \"b\"] }\n// { _id: 2, tags: [] }\n// { _id: 3 }\n\ndb.posts.aggregate([{ $unwind: \"$tags\" }]);"
+      },
+      "options": [
+        "2: one for each element of _id 1's array",
+        "3: _id 1 twice, plus _id 2 with tags set to null",
+        "4: _id 1 twice, plus _id 2 and _id 3 unchanged",
+        "None: it fails, because _id 3 has no tags field"
+      ],
+      "correct": [0],
+      "explanation": "**`$unwind`** outputs one document per array element, so `_id` 1 becomes two documents. By default, a document where `tags` is an empty array, `null` or absent yields no documents, so `_id` 2 and 3 silently disappear. Pass `{ path: \"$tags\", preserveNullAndEmptyArrays: true }` to keep them.",
+      "difficulty": "medium",
+      "tags": ["aggregation"],
+      "references": [
+        {
+          "title": "$unwind (aggregation stage)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/operator/aggregation/unwind/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Customer `{ _id: 2, name: \"Bo\" }` has no orders. What does this pipeline output for Bo?",
+      "code": {
+        "lang": "js",
+        "source": "db.customers.aggregate([\n  {\n    $lookup: {\n      from: \"orders\",\n      localField: \"_id\",\n      foreignField: \"customerId\",\n      as: \"orders\",\n    },\n  },\n]);"
+      },
+      "options": [
+        "Nothing: customers without a matching order are dropped",
+        "{ _id: 2, name: \"Bo\", orders: null }",
+        "{ _id: 2, name: \"Bo\", orders: [] }",
+        "{ _id: 2, name: \"Bo\" }, with no orders field"
+      ],
+      "correct": [2],
+      "explanation": "**`$lookup`** works like a left outer join: every input document comes out, with the `as` field set to an **array** of the matching documents. With no matches, that array is empty; with one match, it's still an array of one. To drop customers without orders, follow it with `$match: { orders: { $ne: [] } }`.",
+      "difficulty": "medium",
+      "tags": ["aggregation"],
+      "references": [
+        {
+          "title": "$lookup (aggregation stage)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/operator/aggregation/lookup/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "There is no index on `score`. How does MongoDB 8 run this pipeline?",
+      "code": {
+        "lang": "js",
+        "source": "db.scores.aggregate([{ $sort: { score: -1 } }, { $limit: 3 }]);"
+      },
+      "options": [
+        "It sorts every document in memory first, then keeps the first 3",
+        "It reads the first 3 documents in storage order, then sorts those 3",
+        "It builds a temporary index on score, then reads 3 entries from it",
+        "It merges the two stages, so the sort keeps only the best 3 while it scans"
+      ],
+      "correct": [3],
+      "explanation": "When `$limit` follows `$sort`, the optimizer **coalesces** them: `explain()` shows one `SORT` stage with `limitAmount: 3`. It still has to scan every document, but it only holds the top 3 in memory, so a top-N query over a huge collection stays cheap. Reading 3 documents first would give the wrong answer, and MongoDB never builds indexes on its own.",
+      "difficulty": "hard",
+      "tags": ["aggregation"],
+      "references": [
+        {
+          "title": "Aggregation Pipeline Optimization: $sort + $limit Coalescence",
+          "url": "https://www.mongodb.com/docs/v8.0/core/aggregation-pipeline-optimization/#sort--limit-coalescence"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The `orders` collection holds three documents, the largest with `amount: 10`. What does this pipeline output?",
+      "code": {
+        "lang": "js",
+        "source": "db.orders.aggregate([\n  {\n    $facet: {\n      count: [{ $count: \"n\" }],\n      top: [{ $sort: { amount: -1 } }, { $limit: 1 }, { $project: { _id: 0, amount: 1 } }],\n    },\n  },\n]);"
+      },
+      "options": [
+        "One document: { count: [{ n: 3 }], top: [{ amount: 10 }] }",
+        "Two documents, one per facet: { count: 3 } and { amount: 10 }",
+        "One document: { count: 3, top: { amount: 10 } }",
+        "One document: { count: [{ n: 3 }], top: [] }, because top only sees count's output"
+      ],
+      "correct": [0],
+      "explanation": "**`$facet`** runs several sub-pipelines over the same input documents and returns a single document with one field per facet. Each field is always an **array** of that sub-pipeline's results, even when it has only one. The facets are independent, so `top` sees all three orders, which is why `$facet` suits pages that need a total count and a list of results at once.",
+      "difficulty": "medium",
+      "tags": ["aggregation"],
+      "references": [
+        {
+          "title": "$facet (aggregation stage)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/operator/aggregation/facet/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Which aggregation stage adds a computed field to each document and keeps all the fields it already has?",
+      "options": ["$project", "$addFields", "$group", "$replaceRoot"],
+      "correct": [1],
+      "explanation": "**`$addFields`** (also available under the alias `$set`) adds or overwrites the fields you list and passes every other field through. `$project` can compute fields too, but it's a reshape: in inclusion mode, only `_id` and the fields you name survive. `$group` produces new documents per group, and `$replaceRoot` swaps the whole document for an embedded one.",
+      "difficulty": "easy",
+      "tags": ["aggregation"],
+      "references": [
+        {
+          "title": "$addFields (aggregation stage)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/operator/aggregation/addfields/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The `payments` collection holds the four documents in the comment. What does this pipeline output?",
+      "code": {
+        "lang": "js",
+        "source": "// { amount: 10 }, { amount: \"20\" }, {}, { amount: 30 }\n\ndb.payments.aggregate([\n  {\n    $group: {\n      _id: null,\n      n: { $sum: 1 },\n      total: { $sum: \"$amount\" },\n      avg: { $avg: \"$amount\" },\n    },\n  },\n]);"
+      },
+      "options": [
+        "{ _id: null, n: 4, total: 60, avg: 20 }",
+        "{ _id: null, n: 4, total: 40, avg: 10 }",
+        "{ _id: null, n: 4, total: 40, avg: 20 }",
+        "An error, because \"20\" is not a number"
+      ],
+      "correct": [2],
+      "explanation": "**`$sum` and `$avg` ignore non-numeric values**, including strings and missing fields, without raising an error. So `total` adds only 10 and 30, and `avg` divides 40 by the two numeric values, not by four. `n` is 4 because `$sum: 1` adds the constant for every document. A string stored where a number belongs is therefore silently left out of your totals, which is a good reason for schema validation.",
+      "difficulty": "hard",
+      "tags": ["aggregation", "schema-design"],
+      "references": [
+        {
+          "title": "$sum (accumulator operator)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/operator/aggregation/sum/"
+        },
+        {
+          "title": "$avg (accumulator operator)",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/operator/aggregation/avg/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The `games` collection has an index on `{ score: 1 }`, yet `explain()` shows a `COLLSCAN` for this pipeline. Why?",
+      "code": {
+        "lang": "js",
+        "source": "db.games.aggregate([\n  { $addFields: { doubled: { $multiply: [\"$score\", 2] } } },\n  { $match: { doubled: { $gt: 1980 } } },\n]);"
+      },
+      "options": [
+        "Any $addFields stage turns off index use for every later stage of the pipeline",
+        "Aggregation pipelines only use an index when you pass a hint",
+        "An index on a number can't serve a $gt filter inside a pipeline",
+        "Its $match tests a field computed by $addFields, so it can't run before that stage"
+      ],
+      "correct": [3],
+      "explanation": "`doubled` doesn't exist until `$addFields` computes it, so the `$match` must run after that computation, on documents that no longer come from an index, and the index on `score` knows nothing about `score * 2`. Only stages at the **start of the pipeline** can use the input collection's indexes, and the optimizer only moves a `$match` there when it filters on stored fields. Filtering on the stored field, `{ $match: { score: { $gt: 990 } } }`, uses the index even after the same `$addFields`, because the optimizer moves that `$match` first.",
+      "difficulty": "hard",
+      "tags": ["aggregation", "indexes"],
+      "references": [
+        {
+          "title": "Aggregation Pipeline Optimization: Improve Performance with Indexes and Document Filters",
+          "url": "https://www.mongodb.com/docs/v8.0/core/aggregation-pipeline-optimization/#improve-performance-with-indexes-and-document-filters"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In MongoDB 8, calling `createIndex({ tags: 1 })` on a field that holds arrays creates a multikey index automatically, with one index key per distinct element of the array.",
+      "options": ["True", "False"],
+      "correct": [0],
+      "explanation": "There is no special option: when any indexed value is an array, MongoDB makes the index **multikey** and stores one key per distinct element, so `find({ tags: \"a\" })` can use it (`explain()` shows `isMultiKey: true`). The trade-off is size, since a document with 100 different tags adds 100 keys. A compound index may include at most one array field per document; inserting two arrays fails with \"cannot index parallel arrays\".",
+      "difficulty": "easy",
+      "tags": ["indexes"],
+      "references": [
+        {
+          "title": "Multikey Indexes",
+          "url": "https://www.mongodb.com/docs/v8.0/core/indexes/index-types/index-multikey/"
+        },
+        {
+          "title": "Multikey Indexes: Compound Multikey Indexes",
+          "url": "https://www.mongodb.com/docs/v8.0/core/indexes/index-types/index-multikey/#compound-multikey-indexes"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Following the Equality, Sort, Range (ESR) guideline, which index best supports this query?",
+      "code": {
+        "lang": "js",
+        "source": "db.orders.find({ status: \"A\", qty: { $gt: 10 } }).sort({ date: -1 });"
+      },
+      "options": [
+        "{ status: 1, qty: 1, date: -1 }",
+        "{ status: 1, date: -1, qty: 1 }",
+        "{ qty: 1, status: 1, date: -1 }",
+        "{ date: -1, qty: 1, status: 1 }"
+      ],
+      "correct": [1],
+      "explanation": "The **ESR guideline** orders a compound index's fields as equality matches first, then sort fields, then range filters. With `{ status, date, qty }`, MongoDB jumps to `status: \"A\"`, walks those keys already ordered by `date`, and checks `qty` from the index itself, so `explain()` shows no `SORT` stage. Putting the range field `qty` before `date` breaks the order: keys come out sorted by `qty`, and MongoDB must add an in-memory sort.",
+      "difficulty": "hard",
+      "tags": ["indexes"],
+      "references": [
+        {
+          "title": "The ESR (Equality, Sort, Range) Guideline",
+          "url": "https://www.mongodb.com/docs/v8.0/tutorial/equality-sort-range-guideline/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Some minutes after this runs, which documents has the TTL monitor deleted?",
+      "code": {
+        "lang": "js",
+        "source": "db.sessions.createIndex({ createdAt: 1 }, { expireAfterSeconds: 3600 });\n\ndb.sessions.insertMany([\n  { _id: \"a\", createdAt: new Date(\"2020-01-01\") },\n  { _id: \"b\", createdAt: \"2020-01-01\" },\n]);"
+      },
+      "options": [
+        "Only \"a\"",
+        "Both, since each createdAt is more than an hour old",
+        "Neither yet, because TTL waits an hour after the index was created",
+        "Only \"b\", because a string date is compared as text"
+      ],
+      "correct": [0],
+      "explanation": "A **TTL index** deletes a document once its indexed date plus `expireAfterSeconds` is in the past, so `\"a\"` goes. The field must hold a BSON date (or an array of dates); a document whose field is a string, or missing, **never expires**. Deletion isn't instant: a background task runs about every 60 seconds.",
+      "difficulty": "medium",
+      "tags": ["indexes"],
+      "references": [
+        {
+          "title": "TTL Indexes",
+          "url": "https://www.mongodb.com/docs/v8.0/core/index-ttl/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "The `users` collection is empty. What happens when this runs?",
+      "code": {
+        "lang": "js",
+        "source": "db.users.createIndex({ email: 1 }, { unique: true });\n\ndb.users.insertOne({ name: \"Ann\" });\ndb.users.insertOne({ name: \"Bo\" });"
+      },
+      "options": [
+        "Both inserts succeed, because missing fields aren't indexed",
+        "The first insert fails, because a unique index makes email required",
+        "The second insert fails with a duplicate key error on email: null",
+        "Both succeed, and MongoDB fills in a unique placeholder email"
+      ],
+      "correct": [2],
+      "explanation": "A regular index stores a **missing field as `null`**, so in a **unique index** the first document without `email` takes the `null` key and the second one collides (`E11000 … dup key: { email: null }`). If `email` is optional, make the index partial with `partialFilterExpression: { email: { $exists: true } }`, so only documents that have the field must be unique.",
+      "difficulty": "medium",
+      "tags": ["indexes"],
+      "references": [
+        {
+          "title": "Unique Indexes and Duplicate Values",
+          "url": "https://www.mongodb.com/docs/v8.0/core/index-unique/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "`users` holds `{ username: \"ann\", active: true }` and `{ username: \"bo\", active: false }`, and has the index below. Which of these inserts succeed? Select all that apply.",
+      "code": {
+        "lang": "js",
+        "source": "db.users.createIndex(\n  { username: 1 },\n  { unique: true, partialFilterExpression: { active: true } },\n);"
+      },
+      "options": [
+        "db.users.insertOne({ username: \"ann\", active: false })",
+        "db.users.insertOne({ username: \"ann\", active: true, role: \"admin\" })",
+        "db.users.insertOne({ username: \"bo\", active: true })",
+        "db.users.insertOne({ username: \"ann\" })"
+      ],
+      "correct": [0, 2, 3],
+      "explanation": "With **`unique` plus `partialFilterExpression`**, uniqueness is only enforced among the documents the index holds, here the ones with `active: true`. A second active \"ann\" collides with the first (`E11000 … dup key: { username: \"ann\" }`), whatever other fields it has. An inactive \"ann\", an \"ann\" with no `active` field and an active \"bo\" all go in, because the existing \"bo\" is inactive and so isn't in the index. That makes a value unique among live records while archived ones keep theirs.",
+      "difficulty": "hard",
+      "tags": ["indexes"],
+      "references": [
+        {
+          "title": "Partial Indexes: Partial Index with Unique Constraint",
+          "url": "https://www.mongodb.com/docs/v8.0/core/index-partial/#partial-index-with-unique-constraint"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`orders` has an index on `{ status: 1, qty: 1, date: 1 }`. `explain(\"executionStats\")` for this query shows a `FETCH` stage and `totalDocsExamined: 1250`. Why isn't it a covered query?",
+      "code": {
+        "lang": "js",
+        "source": "db.orders.find({ status: \"A\" }, { status: 1, qty: 1 });"
+      },
+      "options": [
+        "A covered query must project every indexed field, and this one leaves out date",
+        "The projection returns _id by default, and _id isn't one of the indexed fields",
+        "The planner only covers a query when you pass hint() with the index name",
+        "Index keys only locate matches; field values always come from the documents"
+      ],
+      "correct": [1],
+      "explanation": "A query is **covered** only when the index holds every field it filters on and every field it returns. **`_id` is returned unless you exclude it**, and it isn't in `{ status, qty, date }`, so MongoDB fetches each document to read it. With `{ _id: 0, status: 1, qty: 1 }` the plan becomes `PROJECTION_COVERED` over `IXSCAN` and `totalDocsExamined` drops to 0. The projection doesn't need to list every indexed field: the index only has to contain what the query uses.",
+      "difficulty": "medium",
+      "tags": ["indexes", "crud"],
+      "references": [
+        {
+          "title": "Query Optimization: Run Covered Queries",
+          "url": "https://www.mongodb.com/docs/v8.0/core/query-optimization/#run-covered-queries"
+        },
+        {
+          "title": "Explain Results",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/explain-results/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "An order and its line items live in one document. Why can a single `updateOne` that adds a line item and raises the order total do without a transaction?",
+      "options": [
+        "updateOne retries in the background until both changes have been applied",
+        "MongoDB locks the whole collection for as long as each updateOne runs",
+        "A write to one document is atomic, including every embedded field it changes",
+        "Embedded arrays are written before top-level fields, so a crash leaves a valid order"
+      ],
+      "correct": [2],
+      "explanation": "In MongoDB, a **single-document write is atomic**: other readers see either the whole change or none of it, even when it touches several embedded fields and arrays. That's one of the main reasons to embed data that changes together. If the line items lived in a separate collection, keeping them in step with the total would need a multi-document transaction.",
+      "difficulty": "easy",
+      "tags": ["schema-design", "transactions"],
+      "references": [
+        {
+          "title": "Atomicity and Transactions",
+          "url": "https://www.mongodb.com/docs/v8.0/core/write-operations-atomicity/"
+        },
+        {
+          "title": "Embedded Data in Your MongoDB Schema",
+          "url": "https://www.mongodb.com/docs/v8.0/data-modeling/embedding/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "An app `$push`es every page view into a `views` array inside one document per article, and the array grows without limit. Which problems does this cause in MongoDB 8? Select all that apply.",
+      "options": [
+        "Once the document would pass 16 MB, further pushes are rejected",
+        "If views is indexed, the multikey index grows by a key per distinct value",
+        "MongoDB silently moves the overflow into a new linked document",
+        "Elements past the first 1,000 are left out of every index on the array"
+      ],
+      "correct": [0, 1],
+      "explanation": "An **unbounded array** eventually runs into the 16 MB document limit, after which writes fail, and long before that every read and update of the article handles a huge document. A multikey index adds a key for each distinct value, so it grows with the array. MongoDB never splits a document for you and has no 1,000-element cut-off. Store each view in its own collection, with the article's `_id` as a reference.",
+      "difficulty": "medium",
+      "tags": ["schema-design", "indexes"],
+      "references": [
+        {
+          "title": "Avoid Unbounded Arrays",
+          "url": "https://www.mongodb.com/docs/v8.0/data-modeling/design-antipatterns/unbounded-arrays/"
+        },
+        {
+          "title": "Multikey Indexes",
+          "url": "https://www.mongodb.com/docs/v8.0/core/indexes/index-types/index-multikey/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens to the `insertOne` call?",
+      "code": {
+        "lang": "js",
+        "source": "db.createCollection(\"users\", {\n  validator: {\n    $jsonSchema: {\n      bsonType: \"object\",\n      required: [\"email\"],\n      properties: { email: { bsonType: \"string\" } },\n    },\n  },\n});\n\ndb.users.insertOne({ name: \"Ann\" });"
+      },
+      "options": [
+        "It's rejected with a \"Document failed validation\" error",
+        "It succeeds, and the server only logs a validation warning",
+        "It succeeds, and the server adds email: null to satisfy required",
+        "It succeeds, because validators only check documents updated later"
+      ],
+      "correct": [0],
+      "explanation": "A **`$jsonSchema` validator** checks every insert and update, and with the default `validationAction: \"error\"` a document that breaks the rules is rejected (error code 121, with details naming the missing `email`). Logging a warning and storing the document anyway is what `validationAction: \"warn\"` does. Validators never change documents to make them pass.",
+      "difficulty": "easy",
+      "tags": ["schema-design"],
+      "references": [
+        {
+          "title": "Specify JSON Schema Validation",
+          "url": "https://www.mongodb.com/docs/v8.0/core/schema-validation/specify-json-schema/"
+        },
+        {
+          "title": "Choose How to Handle Invalid Documents",
+          "url": "https://www.mongodb.com/docs/v8.0/core/schema-validation/handle-invalid-documents/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "`users` already holds `{ _id: 1, name: \"Old\" }`, written before any validator existed. What happens to the `updateOne`?",
+      "code": {
+        "lang": "js",
+        "source": "db.runCommand({\n  collMod: \"users\",\n  validator: { $jsonSchema: { required: [\"email\"] } },\n  validationLevel: \"moderate\",\n});\n\ndb.users.updateOne({ _id: 1 }, { $set: { name: \"Older\" } });"
+      },
+      "options": [
+        "It fails, because the updated document still has no email",
+        "It succeeds, but only after collMod adds email: null to old documents",
+        "The update never runs: collMod fails because an existing document is invalid",
+        "It succeeds, because moderate skips updates to documents that were already invalid"
+      ],
+      "correct": [3],
+      "explanation": "Adding a validator never touches existing documents. The **validation level** decides what gets checked from then on: `strict` (the default) checks every insert and update, so this update would fail, while **`moderate`** skips updates to documents that didn't satisfy the rules beforehand. Under `moderate`, inserts and updates to already-valid documents are still checked, so you can tighten a schema without breaking writes to legacy data.",
+      "difficulty": "hard",
+      "tags": ["schema-design"],
+      "references": [
+        {
+          "title": "Specify Validation Level for Existing Documents",
+          "url": "https://www.mongodb.com/docs/v8.0/core/schema-validation/specify-validation-level/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What happens to the `insertOne` call?",
+      "code": {
+        "lang": "js",
+        "source": "db.createCollection(\"tags\", {\n  validator: {\n    $jsonSchema: {\n      bsonType: \"object\",\n      required: [\"name\"],\n      properties: { name: { bsonType: \"string\" } },\n      additionalProperties: false,\n    },\n  },\n});\n\ndb.tags.insertOne({ name: \"mongodb\" });"
+      },
+      "options": [
+        "It succeeds, because _id is always exempt from additionalProperties",
+        "It fails validation, because the _id field isn't listed in properties",
+        "It succeeds, and the server strips any field not listed in properties",
+        "It fails, because required can't be combined with additionalProperties"
+      ],
+      "correct": [1],
+      "explanation": "With **`additionalProperties: false`**, every field must appear in `properties`, and that includes the `_id` the driver adds to each insert, so this schema rejects every document (the error lists `_id` under `additionalProperties`). Add `_id: { bsonType: \"objectId\" }` to `properties` to fix it. Validators only accept or reject; they never remove fields.",
+      "difficulty": "hard",
+      "tags": ["schema-design"],
+      "references": [
+        {
+          "title": "Tips for JSON Schema Validation",
+          "url": "https://www.mongodb.com/docs/v8.0/core/schema-validation/specify-json-schema/json-schema-tips/"
+        },
+        {
+          "title": "Specify JSON Schema Validation",
+          "url": "https://www.mongodb.com/docs/v8.0/core/schema-validation/specify-json-schema/"
+        }
+      ]
+    },
+    {
+      "type": "true_false",
+      "prompt": "True or false: In MongoDB 8, all documents in a collection must have the same set of fields, unless a validator marks some of them as optional.",
+      "options": ["True", "False"],
+      "correct": [1],
+      "explanation": "MongoDB has a **flexible schema**: with no validator, documents in one collection can have different fields, and even different types for the same field. Schema validation is opt-in; it adds rules on top of that freedom rather than relaxing a fixed structure. That flexibility is also why consistency is the application's job unless you add a `$jsonSchema` validator.",
+      "difficulty": "easy",
+      "tags": ["schema-design", "documents"],
+      "references": [
+        {
+          "title": "Data Modeling in MongoDB",
+          "url": "https://www.mongodb.com/docs/v8.0/data-modeling/"
+        },
+        {
+          "title": "Schema Validation",
+          "url": "https://www.mongodb.com/docs/v8.0/core/schema-validation/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a MongoDB replica set, which members accept writes from clients?",
+      "options": [
+        "Every member: writes go to the nearest one and sync to the others",
+        "The primary and any secondary with a priority above 0",
+        "Only the primary",
+        "Whichever member the client's read preference selects"
+      ],
+      "correct": [2],
+      "explanation": "A replica set has exactly one **primary**, and it receives all writes; it records them in its oplog, which the secondaries copy and apply. Secondaries can serve reads if the client's **read preference** allows it, but read preference never routes writes. Priority only affects which member is likely to win an election and become the next primary.",
+      "difficulty": "easy",
+      "tags": ["replication"],
+      "references": [
+        {
+          "title": "Replica Set Members",
+          "url": "https://www.mongodb.com/docs/v8.0/core/replica-set-members/"
+        },
+        {
+          "title": "Read Preference",
+          "url": "https://www.mongodb.com/docs/v8.0/core/read-preference/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "What does a write concern of `{ w: \"majority\" }` guarantee once the write is acknowledged?",
+      "options": [
+        "A majority of data-bearing voters have it, so a failover won't roll it back",
+        "Every member of the replica set has applied it, including hidden members",
+        "The primary has written it to its journal; secondaries copy it later",
+        "Nothing extra: the server acknowledges as soon as it receives the write"
+      ],
+      "correct": [0],
+      "explanation": "With **`w: \"majority\"`**, the primary waits until a majority of the voting, data-bearing members have the write. Any member that can win the next election must then have it, so it can't be rolled back. With `w: 1`, the primary alone confirms, and a write it never replicated can be rolled back after a failover. In MongoDB 8, majority is the implicit default for most replica sets (arbiters can change that).",
+      "difficulty": "medium",
+      "tags": ["replication"],
+      "references": [
+        {
+          "title": "Write Concern",
+          "url": "https://www.mongodb.com/docs/v8.0/reference/write-concern/"
+        },
+        {
+          "title": "Rollbacks During Replica Set Failover",
+          "url": "https://www.mongodb.com/docs/v8.0/core/replica-set-rollbacks/#avoid-replica-set-rollbacks"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "In a three-member replica set, both secondaries crash at the same moment. What does the primary do?",
+      "options": [
+        "It keeps accepting writes and replicates them once the secondaries return",
+        "It switches to standalone mode and accepts writes until the set reforms",
+        "It holds an election on its own and wins it with its own vote",
+        "It steps down to secondary, so no member can accept writes"
+      ],
+      "correct": [3],
+      "explanation": "A primary must be able to reach a **majority** of the voting members. Alone it sees one vote out of three, so it steps down, and no election can succeed either, since winning takes two votes; until a secondary returns, the set accepts no writes, though reads that allow secondaries still work. The majority rule is what stops a network split from producing two primaries that take conflicting writes.",
+      "difficulty": "hard",
+      "tags": ["replication"],
+      "references": [
+        {
+          "title": "Replica Set Elections",
+          "url": "https://www.mongodb.com/docs/v8.0/core/replica-set-elections/"
+        }
+      ]
+    },
+    {
+      "type": "single",
+      "prompt": "Accounts `a` and `b` hold balances of 100 and 0. While this transaction is open, another client runs `accounts.find()`. What does it see?",
+      "code": {
+        "lang": "js",
+        "source": "const session = client.startSession();\nsession.startTransaction();\n\nawait accounts.updateOne({ _id: \"a\" }, { $inc: { bal: -30 } }, { session });\nawait accounts.updateOne({ _id: \"b\" }, { $inc: { bal: 30 } }, { session });\n// the other client reads here\n\nawait session.commitTransaction();"
+      },
+      "options": [
+        "a: 70 and b: 30, because each update is applied as it runs",
+        "a: 70 and b: 0, the first update only",
+        "a: 100 and b: 0",
+        "Nothing until the commit: its read blocks on the transaction's locks"
+      ],
+      "correct": [2],
+      "explanation": "Writes inside a **multi-document transaction** stay invisible outside it until it commits, and then they all appear at once. Other clients keep reading the last committed values without waiting, so they see the original balances. Only reads that pass the same `session` see the transaction's own changes (70 and 30). If the transaction aborts instead, nothing it wrote ever becomes visible.",
+      "difficulty": "medium",
+      "tags": ["transactions"],
+      "references": [
+        {
+          "title": "Transactions",
+          "url": "https://www.mongodb.com/docs/v8.0/core/transactions/"
+        }
+      ]
+    },
+    {
+      "type": "multiple",
+      "prompt": "Which statements about multi-document transactions in MongoDB 8 are true? Select all that apply.",
+      "options": [
+        "They need a replica set or sharded cluster; a standalone server doesn't support them",
+        "By default, a transaction still running after 60 seconds is aborted",
+        "Reads inside a transaction can go to a secondary to take load off the primary",
+        "Prefer a transaction over embedding whenever two kinds of data are read together"
+      ],
+      "correct": [0, 1],
+      "explanation": "**Multi-document transactions** run on replica sets and sharded clusters only, and `transactionLifetimeLimitSeconds` (60 by default) aborts any that run longer. Every operation in a transaction goes to the primary, so its reads must use read preference `primary`; the driver refuses `secondary`. Transactions cost more than plain writes, so MongoDB's advice is to embed data that is read and changed together, since a single-document write is already atomic, and keep transactions for the cases embedding can't cover.",
+      "difficulty": "hard",
+      "tags": ["transactions", "schema-design"],
+      "references": [
+        {
+          "title": "Transactions",
+          "url": "https://www.mongodb.com/docs/v8.0/core/transactions/"
+        },
+        {
+          "title": "Production Considerations",
+          "url": "https://www.mongodb.com/docs/v8.0/core/transactions-production-consideration/"
+        }
+      ]
+    }
+  ]
+}
