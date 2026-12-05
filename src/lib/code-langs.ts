@@ -14,6 +14,7 @@ export const CODE_LANGS = [
   "graphql",
   "dart",
   "vue",
+  "svelte",
   "dockerfile",
 ] as const;
 export type CodeLang = (typeof CODE_LANGS)[number];

@@ -22,6 +22,7 @@ const GRAMMARS: Record<CodeLang, () => Promise<unknown>> = {
   graphql: () => import("shiki/langs/graphql.mjs"),
   dart: () => import("shiki/langs/dart.mjs"),
   vue: () => import("shiki/langs/vue.mjs"),
+  svelte: () => import("shiki/langs/svelte.mjs"),
   dockerfile: () => import("shiki/langs/dockerfile.mjs"),
 };
 
@@ -41,6 +42,7 @@ const SHIKI_ID: Record<CodeLang, string> = {
   graphql: "graphql",
   dart: "dart",
   vue: "vue",
+  svelte: "svelte",
   dockerfile: "dockerfile",
 };
 
